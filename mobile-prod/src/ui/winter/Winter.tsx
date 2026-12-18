@@ -2,8 +2,8 @@
  * Зимнее оформление веб-версии (макет «Зима в Кстати»): снег на кнопках, гирлянда, снеговик и ёлка в сугробе,
  * падающий снег, пиксельные снежинки. Вне зимы (WINTER = false, телефон) компоненты ничего не рисуют.
  */
-import { memo, useMemo, useState, type ReactNode } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { useDesktop } from '../desktop';
 import { useTheme } from '../useTheme';
@@ -22,6 +22,27 @@ const reducedMotion = (): boolean => {
   const mm = (globalThis as { matchMedia?: (q: string) => { matches: boolean } }).matchMedia;
   return !!mm && mm('(prefers-reduced-motion: reduce)').matches;
 };
+
+/**
+ * Анимация по нажатию: kick() перезапускает её (счётчик идёт в key, CSS-анимация стартует заново),
+ * через ms возвращает 0 — рисунок снова в покое
+ */
+function useKick(ms: number): [number, () => void] {
+  const [k, setK] = useState(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const kick = useCallback(() => {
+    setK((n) => n + 1);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setK(0), ms);
+  }, [ms]);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+  return [k, kick];
+}
+
+/** Метка снеговика и ёлки в DOM (data-winter): нажатие по ним не ловит заодно снежинку рядом */
+const SPRITE_MARK = { dataSet: { winter: 'sprite' } } as object;
 
 /* ---------- снег на кнопке ---------- */
 
@@ -110,21 +131,31 @@ type SunkProps = {
   ground?: 'edge' | 'floor';
 };
 
-/** Снеговик или ёлка, частично в сугробе: рисунок, а спереди свой сугроб закрывает его низ */
+/** Снеговик или ёлка, частично в сугробе: рисунок, а спереди свой сугроб закрывает его низ. По нажатию оживают */
 export const SunkSprite = memo(function SunkSprite({ kind, cell, frac, lip, seed, pad = 14, side, x, ground = 'edge' }: SunkProps) {
   const w = useWinterColors();
   const tree = useTree(cell);
   const man = useSnowman(cell);
   const s: Sunk = useMemo(() => sink(kind === 'man' ? man : tree, frac, lip, seed, pad), [kind, man, tree, frac, lip, seed, pad]);
+  // Нажатие: снеговик подпрыгивает и качается, ёлка трясёт ветками
+  const [k, kick] = useKick(900);
   if (!WINTER) return null;
   const dx = (pad / 2) | 0;
   const objPos: ViewStyle = ground === 'edge' ? { top: s.o.t } : { bottom: -cell };
   const driftPos: ViewStyle = ground === 'edge' ? { top: s.d.t } : { bottom: 0 };
   return (
     <>
-      <View pointerEvents="none" style={[styles.sprite, { [side]: x, zIndex: 3 }, objPos]}>
-        <PixelSprite art={s.o} />
-      </View>
+      <Pressable
+        accessible={false}
+        focusable={false}
+        onPress={kick}
+        {...SPRITE_MARK}
+        style={[styles.sprite, styles.tappable, { [side]: x, zIndex: 3 }, objPos]}
+      >
+        <View key={k} style={k ? (kind === 'man' ? styles.hop : styles.shake) : null}>
+          <PixelSprite art={s.o} />
+        </View>
+      </Pressable>
       <View pointerEvents="none" style={[styles.sprite, { [side]: x - dx, zIndex: 4 }, driftPos]}>
         <Svg width={s.d.w} height={s.d.h} viewBox={`0 0 ${s.d.w} ${s.d.h}`}>
           <Path d={s.d.fill} fill={w.capFill} />
@@ -138,8 +169,6 @@ export const SunkSprite = memo(function SunkSprite({ kind, cell, frac, lip, seed
 
 /* ---------- гирлянда ---------- */
 
-const GLOW = [{ '0%': { opacity: 1 }, '45%': { opacity: 0.4 }, '100%': { opacity: 1 } }];
-
 const Lamps = memo(function Lamps({ g, w }: { g: GarlandPath; w: WinterColors }) {
   const still = reducedMotion();
   return (
@@ -151,15 +180,8 @@ const Lamps = memo(function Lamps({ g, w }: { g: GarlandPath; w: WinterColors })
             style={[
               styles.lamp,
               css({ filter: `drop-shadow(0 0 ${w.lampGlow}px ${b.color})` }),
-              still
-                ? null
-                : css({
-                    animationKeyframes: GLOW,
-                    animationDuration: '3s',
-                    animationTimingFunction: 'steps(3)',
-                    animationIterationCount: 'infinite',
-                    animationDelay: `${b.delay.toFixed(2)}s`,
-                  }),
+              // keyframes react-native-web понимает только в StyleSheet.create, задержка — у каждой лампочки своя
+              still ? null : [styles.glow, css({ animationDelay: `${b.delay.toFixed(2)}s` })],
             ]}
           >
             <View style={[styles.lampBody, { backgroundColor: b.color }]} />
@@ -218,11 +240,64 @@ export const SagGarland = memo(function SagGarland({ width, top }: { width: numb
 
 /* ---------- падающий снег ---------- */
 
-const FALL = (h: number) => [{ from: { transform: [{ translateY: -h }] }, to: { transform: [{ translateY: h }] } }];
+/** Кнопки и поля: нажатие по ним снежинки не трогает */
+const INTERACTIVE = '[role="button"],[role="tab"],[role="link"],[role="checkbox"],[role="switch"],a,input,textarea,[contenteditable="true"],[data-winter]';
+/** Радиус, в котором нажатие ловит снежинку (снежинки мелкие и летят) */
+const CATCH = 20;
+
+type Live = { node: () => { getBoundingClientRect(): { left: number; top: number; width: number; height: number } } | null; kick: () => void };
+
+type FlakeProps = {
+  f: ReturnType<typeof flakes>[number];
+  kind: 'phone' | 'desktop';
+  w: WinterColors;
+  dark: boolean;
+  tinyPath: string;
+  tinyBox: number;
+  still: boolean;
+  live: Set<Live>;
+};
+
+/** Одна снежинка: падает по кругу; по нажатию вспыхивает, кружится и тает, через пару секунд возвращается */
+const Flake = memo(function Flake({ f, kind, w, dark, tinyPath, tinyBox, still, live }: FlakeProps) {
+  const ref = useRef<View>(null);
+  const [k, kick] = useKick(2400);
+  useEffect(() => {
+    const entry: Live = { node: () => ref.current as unknown as ReturnType<Live['node']>, kick };
+    live.add(entry);
+    return () => {
+      live.delete(entry);
+    };
+  }, [live, kick]);
+  return (
+    <View
+      ref={ref}
+      style={[
+        styles.flake,
+        { left: `${f.left}%`, top: `${f.top}%`, width: f.size, height: f.size, opacity: f.op },
+        still ? null : [kind === 'phone' ? styles.fallPhone : styles.fallDesktop, css({ animationDuration: `${f.dur}s`, animationDelay: `${f.delay}s` })],
+      ]}
+    >
+      <View key={k} style={[styles.fill, k ? styles.pop : null, kind === 'desktop' ? css({ backgroundColor: w.snow, boxShadow: w.snowShadow }) : null]}>
+        {kind === 'phone' ? (
+          <Svg
+            width={f.size}
+            height={f.size}
+            viewBox={`0 0 ${tinyBox} ${tinyBox}`}
+            style={css({ overflow: 'visible', filter: dark ? 'none' : 'drop-shadow(0 0 0.5px rgba(60,80,110,0.8))' })}
+          >
+            <Path d={tinyPath} fill={w.snow} />
+          </Svg>
+        ) : null}
+      </View>
+    </View>
+  );
+});
 
 /**
  * Падающий снег за содержимым экрана. phone — пиксельные снежинки 7–13 px (45 штук),
  * desktop — белые квадратики 3–6 px (70 штук), как в макетах. Ставится первым ребёнком экрана.
+ * Снежинка ловится нажатием рядом с ней (не по кнопкам): слой лежит под содержимым, поэтому нажатие слушается у окна
  */
 export const Snowfall = memo(function Snowfall({ kind: forced }: { kind?: 'phone' | 'desktop' }) {
   const { dark } = useTheme();
@@ -234,40 +309,39 @@ export const Snowfall = memo(function Snowfall({ kind: forced }: { kind?: 'phone
     [kind, dark],
   );
   const tiny = useMemo(() => pixels(TINY_FLAKE, 1, { X: w.snow }), [w.snow]);
+  const live = useMemo(() => new Set<Live>(), []);
+  useEffect(() => {
+    const win = globalThis as unknown as {
+      addEventListener?: (t: 'pointerdown', fn: (e: { clientX: number; clientY: number; target: unknown }) => void) => void;
+      removeEventListener?: (t: 'pointerdown', fn: (e: { clientX: number; clientY: number; target: unknown }) => void) => void;
+    };
+    if (!WINTER || !win.addEventListener) return;
+    const onDown = (e: { clientX: number; clientY: number; target: unknown }) => {
+      const t = e.target as { closest?: (s: string) => unknown } | null;
+      if (t?.closest?.(INTERACTIVE)) return;
+      let best: Live | null = null;
+      let bd = CATCH * CATCH;
+      live.forEach((f) => {
+        const r = f.node()?.getBoundingClientRect();
+        if (!r || !r.width) return;
+        const dx = r.left + r.width / 2 - e.clientX;
+        const dy = r.top + r.height / 2 - e.clientY;
+        if (dx * dx + dy * dy < bd) {
+          bd = dx * dx + dy * dy;
+          best = f;
+        }
+      });
+      (best as Live | null)?.kick();
+    };
+    win.addEventListener('pointerdown', onDown);
+    return () => win.removeEventListener?.('pointerdown', onDown);
+  }, [live]);
   if (!WINTER) return null;
   const still = reducedMotion();
-  const fall = FALL(kind === 'phone' ? 900 : 1000);
   return (
     <View pointerEvents="none" style={styles.snow}>
       {list.map((f, i) => (
-        <View
-          key={i}
-          style={[
-            styles.flake,
-            { left: `${f.left}%`, top: `${f.top}%`, width: f.size, height: f.size, opacity: f.op },
-            kind === 'desktop' ? css({ backgroundColor: w.snow, boxShadow: w.snowShadow }) : null,
-            still
-              ? null
-              : css({
-                  animationKeyframes: fall,
-                  animationDuration: `${f.dur}s`,
-                  animationDelay: `${f.delay}s`,
-                  animationTimingFunction: 'linear',
-                  animationIterationCount: 'infinite',
-                }),
-          ]}
-        >
-          {kind === 'phone' ? (
-            <Svg
-              width={f.size}
-              height={f.size}
-              viewBox={`0 0 ${tiny.w} ${tiny.h}`}
-              style={css({ overflow: 'visible', filter: dark ? 'none' : 'drop-shadow(0 0 0.5px rgba(60,80,110,0.8))' })}
-            >
-              <Path d={tiny.parts[0]?.d ?? ''} fill={w.snow} />
-            </Svg>
-          ) : null}
-        </View>
+        <Flake key={i} f={f} kind={kind} w={w} dark={dark} tinyPath={tiny.parts[0]?.d ?? ''} tinyBox={tiny.w} still={still} live={live} />
       ))}
     </View>
   );
@@ -305,5 +379,73 @@ const styles = StyleSheet.create({
   snow: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden', zIndex: 0 },
   flake: { position: 'absolute' },
   watermark: { position: 'absolute', right: 96, bottom: 96 },
+  fill: { width: '100%', height: '100%' },
+  tappable: css({ cursor: 'pointer' }),
+  /* Анимации (keyframes — только здесь: react-native-web не принимает их во встроенном стиле) */
+  fallPhone: css({
+    animationKeyframes: [{ from: { transform: 'translateY(-900px)' }, to: { transform: 'translateY(900px)' } }],
+    animationTimingFunction: 'linear',
+    animationIterationCount: 'infinite',
+  }),
+  fallDesktop: css({
+    animationKeyframes: [{ from: { transform: 'translateY(-1000px)' }, to: { transform: 'translateY(1000px)' } }],
+    animationTimingFunction: 'linear',
+    animationIterationCount: 'infinite',
+  }),
+  glow: css({
+    animationKeyframes: [{ '0%': { opacity: 1 }, '45%': { opacity: 0.4 }, '100%': { opacity: 1 } }],
+    animationDuration: '3s',
+    animationTimingFunction: 'steps(3)',
+    animationIterationCount: 'infinite',
+  }),
+  /** Снежинка: вспышка, оборот и тает; через 1.6 с проявляется снова */
+  pop: css({
+    animationKeyframes: [
+      {
+        '0%': { opacity: 1, transform: 'scale(1) rotate(0deg)' },
+        '18%': { opacity: 1, transform: 'scale(2.4) rotate(120deg)' },
+        '30%': { opacity: 0, transform: 'scale(3) rotate(200deg)' },
+        '85%': { opacity: 0, transform: 'scale(0.2) rotate(0deg)' },
+        '100%': { opacity: 1, transform: 'scale(1) rotate(0deg)' },
+      },
+    ],
+    animationDuration: '2.4s',
+    animationTimingFunction: 'ease-out',
+  }),
+  /** Снеговик: подпрыгивает из сугроба и качается */
+  hop: css({
+    transformOrigin: '50% 100%',
+    animationKeyframes: [
+      {
+        '0%': { transform: 'translateY(0px) rotate(0deg)' },
+        '18%': { transform: 'translateY(-14px) rotate(-8deg)' },
+        '36%': { transform: 'translateY(0px) rotate(7deg)' },
+        '52%': { transform: 'translateY(-6px) rotate(-5deg)' },
+        '68%': { transform: 'translateY(0px) rotate(3deg)' },
+        '84%': { transform: 'translateY(0px) rotate(-1.5deg)' },
+        '100%': { transform: 'translateY(0px) rotate(0deg)' },
+      },
+    ],
+    animationDuration: '0.9s',
+    animationTimingFunction: 'ease-out',
+  }),
+  /** Ёлка: трясёт ветками, затухая */
+  shake: css({
+    transformOrigin: '50% 100%',
+    animationKeyframes: [
+      {
+        '0%': { transform: 'rotate(0deg)' },
+        '12%': { transform: 'rotate(-7deg)' },
+        '26%': { transform: 'rotate(6deg)' },
+        '40%': { transform: 'rotate(-4deg)' },
+        '54%': { transform: 'rotate(3deg)' },
+        '68%': { transform: 'rotate(-1.5deg)' },
+        '82%': { transform: 'rotate(1deg)' },
+        '100%': { transform: 'rotate(0deg)' },
+      },
+    ],
+    animationDuration: '0.9s',
+    animationTimingFunction: 'ease-out',
+  }),
   rel: { position: 'relative' },
 });
