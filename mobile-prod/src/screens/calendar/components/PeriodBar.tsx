@@ -4,7 +4,7 @@
  */
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
-import { IconButton, fonts, size as S, useTheme } from '@/ui';
+import { IconButton, SnowCap, WINTER, fonts, size as S, useTheme } from '@/ui';
 
 /** onPress — заголовок становится кнопкой (месяц → год); без него рендер тот же */
 export const PeriodTitle = memo(function PeriodTitle({ text, onPress }: { text: string; onPress?: () => void }) {
@@ -50,8 +50,8 @@ type NavProps = {
 export const PeriodArrows = memo(function PeriodArrows({ prevLabel, nextLabel, onPrev, onNext }: NavProps) {
   return (
     <>
-      <IconButton icon="back" iconSize={S.iconSmall} accessibilityLabel={prevLabel} onPress={onPrev} style={styles.push} />
-      <IconButton icon="forward" iconSize={S.iconSmall} accessibilityLabel={nextLabel} onPress={onNext} />
+      <IconButton icon="back" iconSize={S.iconSmall} accessibilityLabel={prevLabel} onPress={onPrev} style={styles.push} snow={WINTER ? 25 : undefined} />
+      <IconButton icon="forward" iconSize={S.iconSmall} accessibilityLabel={nextLabel} onPress={onNext} snow={WINTER ? 26 : undefined} />
     </>
   );
 });
@@ -67,6 +67,7 @@ export const TodayButton = memo(function TodayButton({ active, onPress }: { acti
       style={[styles.today, { borderColor: c.border, backgroundColor: active ? c.text : c.panel }]}
     >
       <Text style={[styles.todayText, { color: active ? c.bg : c.text }]}>СЕГОДНЯ</Text>
+      <SnowCap seed={33} inset={S.border} />
     </Pressable>
   );
 });

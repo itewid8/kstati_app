@@ -25,6 +25,10 @@ import {
   type NavTab,
   type TopBarAction,
   useDesktop,
+  Snowfall,
+  SunkSprite,
+  WIN,
+  WINTER,
 } from '@/ui';
 import { selectAction, type SelectionProps } from './selection';
 import { FilterTabs, type FilterTab } from './components/FilterTabs';
@@ -180,21 +184,24 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
 
   return (
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
+      {WINTER ? <Snowfall /> : null}
       <TopBar
         lead={{ kind: 'group', label: groupLabel, onPress: onPickGroup }}
         actions={actions}
-        style={[styles.abs, { top: insets.top + S.topBarTop }]}
+        snow="buttons"
+        style={[styles.abs, { top: insets.top + S.topBarTop + WIN.bar }]}
       />
-      <ScreenTitle title="Смотреть" style={[styles.abs, { top: insets.top + S.titleTop }]} />
+      <ScreenTitle title="Смотреть" style={[styles.abs, { top: insets.top + S.titleTop + WIN.head }]} />
       <FilterTabs
         items={FILTERS}
         value={filter}
         onChange={onChangeFilter}
         onOpenFilters={onOpenFilters}
-        style={[styles.abs, { top: insets.top + S.tabsTop }]}
+        snow={WINTER}
+        style={[styles.abs, { top: insets.top + S.tabsTop + WIN.tabs }]}
       />
 
-      <View style={[styles.abs, { top: insets.top + S.contentTop, bottom: insets.bottom + S.contentBottom }]}>
+      <View style={[styles.abs, { top: insets.top + S.contentTop + WIN.content, bottom: insets.bottom + S.contentBottom + WIN.bottom }]}>
         <ListMotion key={filter}>
         <SectionBox
           title="В ОЧЕРЕДИ"
@@ -203,6 +210,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
           onToggle={selecting ? undefined : toggleQueue}
           action={selectAction(props, queue.length > 0)}
           scrollable
+          snow={WINTER ? 19 : undefined}
         >
           {queue.map((item) => (
             <RowMotion key={item.id}>
@@ -225,6 +233,8 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
           collapsed={!watchedOpen}
           onToggle={toggleWatched}
           scrollable
+          snow={WINTER ? 7 : undefined}
+          decor={WINTER ? <WatchScene /> : null}
           style={styles.watched}
         >
           {watched.map((w) => (
@@ -265,10 +275,20 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
   );
 });
 
+/** Зимняя сцена на сугробе «Посмотрели»: две ёлки и снеговик (как в макете) */
+const WatchScene = () => (
+  <>
+    <SunkSprite kind="tree" cell={2.4} frac={0.18} lip={3} seed={67} side="left" x={75} />
+    <SunkSprite kind="man" cell={2} frac={0.25} lip={3} seed={68} side="left" x={152} />
+    <SunkSprite kind="tree" cell={1.8} frac={0.18} lip={3} seed={69} side="right" x={77} />
+  </>
+);
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   abs: { position: 'absolute', left: space.side, right: space.side },
-  spacer: { flexGrow: 1, minHeight: 10 },
+  /** Зимой над «Посмотрели» — ёлки и снеговик в сугробе */
+  spacer: { flexGrow: 1, minHeight: WINTER ? 70 : 10 },
   /** «Посмотрели» не выше ~5 строк, дальше прокрутка */
   watched: { flexShrink: 0, maxHeight: S.border * 2 + S.sectionHeader + S.doneRow * 5 },
 });

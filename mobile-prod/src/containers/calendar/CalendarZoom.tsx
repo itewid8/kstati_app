@@ -41,7 +41,7 @@ import {
 import { toISODate } from '@/lib/dates';
 import { useStore } from '@/lib/store';
 import { CalendarContentWrap } from '@/screens/calendar/components/CalendarScaffold';
-import { size as S, useDesktop } from '@/ui';
+import { WIN, size as S, useDesktop } from '@/ui';
 import { useInsets } from '../common';
 import { nextDay, prevDay } from './DayContainer';
 import { nextMonth, prevMonth } from './MonthContainer';
@@ -157,7 +157,7 @@ export function CalendarZoom({ view, children }: Props) {
         dir: d,
         x,
         y,
-        frame: { width, height, top: insets.top, bottom: insets.bottom + S.contentBottom },
+        frame: { width, height, top: insets.top + WIN.calendar, bottom: insets.bottom + S.contentBottom + WIN.bottom },
         today: toISODate(new Date()),
       });
       if (!target) return;

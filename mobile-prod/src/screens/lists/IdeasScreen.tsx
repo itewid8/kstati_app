@@ -23,6 +23,10 @@ import {
   type TabItem,
   type TopBarAction,
   useDesktop,
+  Snowfall,
+  SunkSprite,
+  WIN,
+  WINTER,
 } from '@/ui';
 import { AccessoryListRow } from './components/AccessoryListRow';
 
@@ -204,12 +208,20 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
 
   return (
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
+      {WINTER ? <Snowfall /> : null}
       <TopBar
         lead={selecting ? { kind: 'back', label: `ВЫБРАНО ${pad2(picked.size)}`, onBack: props.onCancelSelect } : { kind: 'title', text: 'Заметки' }}
-        actions={actions} style={[styles.abs, { top: insets.top + S.topBarTop }]} />
-      <Tabs items={tabs} value={selectedPersonId} onChange={onSelectPerson} style={[styles.abs, { top: insets.top + S.tabsTopCompact }]} />
+        actions={actions} snow="buttons" style={[styles.abs, { top: insets.top + S.topBarTop + WIN.bar }]} />
+      <Tabs
+        items={tabs}
+        value={selectedPersonId}
+        onChange={onSelectPerson}
+        snow={WINTER ? 31 : undefined}
+        decor={WINTER ? <SunkSprite kind="man" cell={1.5} frac={0.25} lip={3} seed={70} side="right" x={100} /> : null}
+        style={[styles.abs, { top: insets.top + S.tabsTopCompact + WIN.tabsCompact }]}
+      />
 
-      <View style={[styles.abs, { top: insets.top + S.contentTopCompact, bottom: insets.bottom + S.contentBottom }]}>
+      <View style={[styles.abs, { top: insets.top + S.contentTopCompact + WIN.contentCompact, bottom: insets.bottom + S.contentBottom + WIN.bottom }]}>
         <SectionBox
           title="ТЕМЫ"
           count={pad2(topics.length)}
@@ -223,6 +235,7 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
                 : undefined
           }
           scrollable
+          snow={WINTER ? 19 : undefined}
         >
           {topics.map((t) => (
             <TopicRow
@@ -244,6 +257,7 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
           collapsed={!archiveOpen}
           onToggle={toggleArchive}
           scrollable
+          snow={WINTER ? 7 : undefined}
           style={styles.archive}
         >
           {archive.map((a) =>
@@ -286,7 +300,8 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   abs: { position: 'absolute', left: space.side, right: space.side },
-  spacer: { flexGrow: 1, minHeight: 10 },
+  /** Зимой между секциями лежит снег */
+  spacer: { flexGrow: 1, minHeight: WINTER ? 28 : 10 },
   /** «Архив» не выше ~5 строк, дальше прокрутка */
   archive: { flexShrink: 0, maxHeight: S.border * 2 + S.sectionHeader + S.doneRow * 5 },
 });

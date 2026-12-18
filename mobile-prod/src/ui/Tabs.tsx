@@ -1,8 +1,9 @@
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Marquee } from './Marquee';
 import { size as S, type as T } from './tokens';
 import { useTheme } from './useTheme';
+import { SnowCap } from './winter/Winter';
 
 export type TabItem<K extends string> = {
   key: K;
@@ -20,6 +21,10 @@ type Props<K extends string> = {
    * view — переключатель вида 28px по ширине подписи (СПИСОК / НЕДЕЛЯ)
    */
   variant?: 'tabs' | 'view';
+  /** Зимой (веб) — сугроб на всей полосе вкладок; число — зерно рисунка */
+  snow?: number;
+  /** Поверх полосы (снеговик в сугробе) */
+  decor?: ReactNode;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -27,7 +32,7 @@ type Props<K extends string> = {
  * Сегменты встык: соседние рамки 1.5px накладываются (margin-left −1.5 как в макете),
  * поэтому каждая ячейка — равная колонка, а кнопка в ней шире на толщину рамки.
  */
-function TabsInner<K extends string>({ items, value, onChange, variant = 'tabs', style }: Props<K>) {
+function TabsInner<K extends string>({ items, value, onChange, variant = 'tabs', snow, decor, style }: Props<K>) {
   const { c } = useTheme();
   const view = variant === 'view';
   return (
@@ -55,6 +60,8 @@ function TabsInner<K extends string>({ items, value, onChange, variant = 'tabs',
           </View>
         );
       })}
+      {snow != null ? <SnowCap seed={snow} /> : null}
+      {decor}
     </View>
   );
 }

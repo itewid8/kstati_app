@@ -12,7 +12,7 @@ import { nav } from '@/containers/common/nav';
 import { useSignedIn } from '@/containers/common/signedIn';
 import { cancelVoice, toggleRecording } from '@/lib/voice';
 import { useStore } from '@/lib/store';
-import { CONTENT_MAX, Icon, SIDEBAR_WIDTH, fonts, hovered, personColor, personInk, size as S, type as T, useDesktop, useTheme, type IconName, type NavTab } from '@/ui';
+import { CONTENT_MAX, Icon, SIDEBAR_WIDTH, SagGarland, SnowCap, Snowfall, SunkSprite, WINTER, fonts, hovered, personColor, personInk, size as S, type as T, useDesktop, useTheme, type IconName, type NavTab } from '@/ui';
 
 const TABS: ReadonlyArray<{ key: NavTab; label: string; key1: string }> = [
   { key: 'tasks', label: 'Дела', key1: '1' },
@@ -85,6 +85,7 @@ export function DesktopShell({ children }: { children: ReactNode }) {
   const full = /^\/(tasks|edit)/.test(under.current);
   return (
     <View style={[styles.row, { backgroundColor: c.bg }]}>
+      {WINTER ? <Snowfall /> : null}
       <Sidebar active={tabOf(path)} />
       <View style={[styles.main, { borderLeftColor: c.border }]}>
         <View style={[styles.content, !full && styles.narrow]}>{children}</View>
@@ -99,9 +100,11 @@ function Sidebar({ active }: { active: NavTab | null }) {
   useHotkeys(chrome.onNavigate);
   const meFill = personColor(chrome.me.color, scheme);
   return (
-    <View style={[styles.side, { backgroundColor: c.bg }]}>
+    <View style={[styles.side, { backgroundColor: WINTER ? 'transparent' : c.bg }]}>
       <Text style={[styles.brand, { color: c.text }]}>Кстати</Text>
 
+      {/* Зимой (веб): на выборе группы сугроб, под ним гирлянда двумя провисами */}
+      <View style={styles.rel}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Группа: ${chrome.groupLabel}`}
@@ -110,10 +113,13 @@ function Sidebar({ active }: { active: NavTab | null }) {
       >
         <Text numberOfLines={1} style={[T.group, styles.flex, { color: c.text }]}>{chrome.groupLabel}</Text>
         <Icon name="chevronDown" size={12} color={c.text} strokeWidth={2.5} />
+        <SnowCap seed={21} inset={S.border} />
       </Pressable>
+      {WINTER ? <SagGarland width={SIDEBAR_WIDTH - 32} top={36} /> : null}
+      </View>
 
-      <View style={styles.tabs}>
-        {TABS.map((t) => {
+      <View style={[styles.tabs, WINTER && styles.tabsWinter]}>
+        {TABS.map((t, i) => {
           const on = t.key === active;
           return (
             <Pressable
@@ -125,6 +131,7 @@ function Sidebar({ active }: { active: NavTab | null }) {
             >
               <Text style={[styles.tabLabel, { color: on ? c.bg : c.text }]}>{t.label}</Text>
               <Text style={[styles.hint, { color: on ? c.bg : c.muted }]}>{t.key1}</Text>
+              {i === 0 ? <SnowCap seed={41} inset={S.border} /> : null}
             </Pressable>
           );
         })}
@@ -145,16 +152,26 @@ function Sidebar({ active }: { active: NavTab | null }) {
         <Text style={[styles.linkLabel, { color: c.text }]}>Профиль</Text>
       </Pressable>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Голосовая команда"
-        onPress={chrome.onRec}
-        style={(st) => [styles.rec, { borderColor: c.border, backgroundColor: hovered(st) ? c.hair : c.panel }]}
-      >
-        <View style={[styles.recDot, { backgroundColor: c.red }]} />
-        <Text style={[T.navActive, styles.flex, { color: c.text }]}>ЗАПИСАТЬ</Text>
-        <Text style={[styles.hint, { color: c.muted }]}>R</Text>
-      </Pressable>
+      {/* Зимой над записью — ёлка и снеговик в сугробе, на кнопке снег */}
+      <View style={[styles.rel, WINTER && styles.recWinter]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Голосовая команда"
+          onPress={chrome.onRec}
+          style={(st) => [styles.rec, WINTER && styles.recFlat, { borderColor: c.border, backgroundColor: hovered(st) ? c.hair : c.panel }]}
+        >
+          <View style={[styles.recDot, { backgroundColor: c.red }]} />
+          <Text style={[T.navActive, styles.flex, { color: c.text }]}>ЗАПИСАТЬ</Text>
+          <Text style={[styles.hint, { color: c.muted }]}>R</Text>
+          <SnowCap seed={2} inset={S.border} />
+        </Pressable>
+        {WINTER ? (
+          <>
+            <SunkSprite kind="tree" cell={3} frac={0.2} lip={3} seed={61} side="left" x={8} />
+            <SunkSprite kind="man" cell={3} frac={0.24} lip={3} seed={62} side="right" x={6} />
+          </>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -182,6 +199,12 @@ const styles = StyleSheet.create({
   brand: { fontFamily: fonts.sans700, fontSize: 24, letterSpacing: -1, marginBottom: 6 },
   group: { height: 40, borderWidth: S.border, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
   tabs: { gap: 6, marginTop: 6 },
+  /** Под выбором группы висит гирлянда */
+  tabsWinter: { marginTop: 44 },
+  rel: { position: 'relative' },
+  /** Над записью стоят ёлка и снеговик */
+  recWinter: { marginTop: 92 },
+  recFlat: { marginTop: 0 },
   tab: { height: 40, borderWidth: S.border, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center' },
   tabLabel: { flex: 1, fontFamily: fonts.sans500, fontSize: 14 },
   hint: { fontFamily: fonts.mono400, fontSize: 10, letterSpacing: 0.8 },

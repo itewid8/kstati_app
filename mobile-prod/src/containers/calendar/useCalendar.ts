@@ -10,6 +10,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { CalendarSnapshot } from '@/adapters/calendar/events';
 import { isPlan, parseKey } from '@/adapters/common/tasks';
 import { useStore } from '@/lib/store';
+import { WIN } from '@/ui';
 import type { ID } from '@/lib/types';
 import type { CalendarChromeProps, CalendarView } from '@/screens/calendar/types';
 import { togglePhoneLayer } from './usePhone';
@@ -51,7 +52,9 @@ export type CalendarChrome = Required<Pick<CalendarChromeProps, 'groupLabel' | '
 
 export function useCalendarChrome(): CalendarChrome {
   const { me, hasNews, groupLabel, onNavigate, onRec, onOpenFeed, onOpenSettings, onOpenGroup } = useChrome('tasks');
-  const insets = useInsets();
+  // Зимой (веб) содержимое календаря ниже на WIN.calendar: над ним гирлянда и сугробы; панели каркас ставит сам
+  const base = useInsets();
+  const insets = useMemo(() => (WIN.calendar ? { top: base.top + WIN.calendar, bottom: base.bottom } : base), [base]);
   const phoneOn = useStore((s) => s.phoneCal.show);
   return useMemo(
     () => ({

@@ -27,6 +27,10 @@ import {
   type TabItem,
   type TopBarAction,
   useDesktop,
+  Snowfall,
+  SunkSprite,
+  WIN,
+  WINTER,
 } from '@/ui';
 import { selectAction, type SelectionProps } from './lists/selection';
 
@@ -198,10 +202,11 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
 
   return (
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
-      <TopBar lead={{ kind: 'title', text: 'Хочу' }} actions={actions} style={[styles.top, { top: insets.top + S.topBarTop }]} />
-      <Tabs items={tabs} value={selectedPersonId} onChange={onSelectPerson} style={[styles.tabs, { top: insets.top + S.tabsTopCompact }]} />
+      {WINTER ? <Snowfall /> : null}
+      <TopBar lead={{ kind: 'title', text: 'Хочу' }} actions={actions} snow="buttons" style={[styles.top, { top: insets.top + S.topBarTop + WIN.bar }]} />
+      <Tabs items={tabs} value={selectedPersonId} onChange={onSelectPerson} snow={WINTER ? 31 : undefined} style={[styles.tabs, { top: insets.top + S.tabsTopCompact + WIN.tabsCompact }]} />
 
-      <View style={[styles.content, { top: insets.top + S.contentTopCompact, bottom: insets.bottom + S.contentBottom }]}>
+      <View style={[styles.content, { top: insets.top + S.contentTopCompact + WIN.contentCompact, bottom: insets.bottom + S.contentBottom + WIN.bottom }]}>
         {/* Другой человек — новый список целиком, без анимации строк */}
         <ListMotion key={selectedPersonId}>
         <SectionBox
@@ -211,6 +216,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
           onToggle={selecting ? undefined : toggleWishes}
           action={selectAction(props, wishes.some((w) => canPick(w.id)))}
           scrollable
+          snow={WINTER ? 19 : undefined}
         >
           {wishes.map((w) => (
             <RowMotion key={w.id}>
@@ -235,6 +241,8 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
           collapsed={!giftedOpen}
           onToggle={toggleGifted}
           scrollable
+          snow={WINTER ? 7 : undefined}
+          decor={WINTER ? <SunkSprite kind="man" cell={1.5} frac={0.25} lip={3} seed={66} side="right" x={40} /> : null}
           style={styles.gifted}
         >
           {gifted.map((g) => (
@@ -281,7 +289,8 @@ const styles = StyleSheet.create({
   tabs: { position: 'absolute', left: space.side, right: space.side },
   content: { position: 'absolute', left: space.side, right: space.side },
   /** Не меньше 10px между секциями, когда «Хочу» длинный */
-  spacer: { flexGrow: 1, minHeight: 10 },
+  /** Зимой над «Подарено» стоит снеговик в сугробе */
+  spacer: { flexGrow: 1, minHeight: WINTER ? 56 : 10 },
   /** «Подарено» не выше ~5 строк, дальше прокрутка */
   gifted: { flexShrink: 0, maxHeight: S.border * 2 + S.sectionHeader + S.doneRow * 5 },
   nav: { position: 'absolute', left: space.side, right: space.side },

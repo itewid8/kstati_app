@@ -10,7 +10,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { dragProgress } from '@/adapters/voice/recording';
-import { DIALOG_WIDTH, fonts, size as S, space, type as T, useDesktop, useTheme } from '@/ui';
+import { DIALOG_WIDTH, WIN, fonts, size as S, space, type as T, useDesktop, useTheme } from '@/ui';
 import type { RecDrag } from '@/ui/BottomNav';
 import { SheetActions } from './components/SheetActions';
 import { VoiceHeader } from './components/VoiceHeader';
@@ -67,7 +67,7 @@ export const RecordingSheet = memo(function RecordingSheet({
   const desktop = useDesktop();
   /** Низ навигации и её верх (над ним — окно) */
   const navBottom = bottomInset + S.navBottom;
-  const navTop = navBottom + S.navHeight;
+  const navTop = navBottom + S.navHeight + WIN.nav;
   const scrim = { backgroundColor: c.scrim };
   // Компьютер: нижней навигации нет — окно записи по центру, затемнение целиком
   if (desktop)
@@ -113,14 +113,14 @@ const styles = StyleSheet.create({
   above: { position: 'absolute', left: 0, right: 0, top: 0 },
   below: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   /** Слева от REC: сетка разделов и поле экрана */
-  beside: { position: 'absolute', left: 0, right: REC_RIGHT + S.recWidth, height: S.navHeight },
+  beside: { position: 'absolute', left: 0, right: REC_RIGHT + S.recWidth, height: S.navHeight + WIN.nav },
   /** Справа от REC: «＋» и поле экрана */
-  edge: { position: 'absolute', right: 0, width: REC_RIGHT, height: S.navHeight },
+  edge: { position: 'absolute', right: 0, width: REC_RIGHT, height: S.navHeight + WIN.nav },
   track: {
     position: 'absolute',
     left: space.side,
     right: GRID_RIGHT,
-    height: S.navHeight,
+    height: S.navHeight + WIN.nav,
     borderWidth: S.border,
     alignItems: 'flex-end',
     justifyContent: 'center',

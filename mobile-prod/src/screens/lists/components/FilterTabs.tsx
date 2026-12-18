@@ -5,7 +5,7 @@
  */
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Icon, size as S, type as T, useTheme } from '@/ui';
+import { Icon, SnowCap, WINTER, size as S, type as T, useTheme } from '@/ui';
 
 export type FilterTab<K extends string> = {
   key: K;
@@ -20,13 +20,16 @@ type Props<K extends string> = {
   onChange?: (key: K) => void;
   /** Кнопка «Фильтры»; без колбэка всё равно рисуется */
   onOpenFilters?: () => void;
+  /** Зимой (веб) — сугробы на вкладках и на кнопке фильтров */
+  snow?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilters, style }: Props<K>) {
+function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilters, snow, style }: Props<K>) {
   const { c } = useTheme();
   return (
     <View style={[styles.row, style]}>
+      <View style={styles.tabs}>
       {items.map((item, i) => {
         const on = item.key === value;
         return (
@@ -48,6 +51,8 @@ function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilte
           </Pressable>
         );
       })}
+      {snow ? <SnowCap seed={31} /> : null}
+      </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Фильтры"
@@ -55,6 +60,7 @@ function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilte
         style={[styles.filter, { borderColor: c.border, backgroundColor: c.panel }]}
       >
         <Icon name="filter" size={15} color={c.text} />
+        {snow ? <SnowCap seed={51} inset={S.border} width={S.tab} /> : null}
       </Pressable>
     </View>
   );
@@ -64,12 +70,14 @@ export const FilterTabs = memo(FilterTabsInner) as typeof FilterTabsInner;
 
 const styles = StyleSheet.create({
   row: { height: S.tab, flexDirection: 'row' },
+  tabs: { flex: 1, flexDirection: 'row' },
   /** Поля 6 как у кнопки в макете: при весах колонок они входят в ширину до деления остатка */
   tab: { minWidth: 0, paddingHorizontal: 6, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   overlap: { marginLeft: -S.border },
   filter: {
     width: S.tab,
-    marginLeft: 6,
+    /** Зимой шире: сугробы свисают на 3 px с каждой стороны */
+    marginLeft: WINTER ? 8 : 6,
     borderWidth: S.border,
     alignItems: 'center',
     justifyContent: 'center',

@@ -7,6 +7,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon } from './Icon';
 import { fonts, size as S } from './tokens';
+import { WIN } from './winter/season';
 import { useTheme } from './useTheme';
 
 /** n — к скольким применится (нет — без числа, например «ПЕРЕНЕСТИ…» с выбором) */
@@ -43,7 +44,7 @@ export const SelectBar = memo(function SelectBar({ actions, onCancel, style }: P
 });
 
 const styles = StyleSheet.create({
-  bar: { height: S.navHeight, flexDirection: 'row', gap: 6, alignItems: 'stretch' },
+  bar: { height: S.navHeight + WIN.nav, flexDirection: 'row', gap: 6, alignItems: 'stretch' },
   cancel: { width: 44, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   button: { flex: 1, borderWidth: S.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   text: { fontFamily: fonts.mono600, fontSize: 10, letterSpacing: 0.6 },

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import { Icon, type IconName } from './Icon';
 import { size as S, type as T } from './tokens';
 import { useTheme } from './useTheme';
+import { SnowCap } from './winter/Winter';
 
 type Props = {
   accessibilityLabel: string;
@@ -19,6 +20,8 @@ type Props = {
   /** Сторона кнопки, по умолчанию 40 */
   side?: number;
   iconSize?: number;
+  /** Зимой (веб) — сугроб сверху; число — зерно рисунка */
+  snow?: number;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -32,6 +35,7 @@ export const IconButton = memo(function IconButton({
   badge,
   side = S.iconButton,
   iconSize = S.icon,
+  snow,
   style,
 }: Props) {
   const { c } = useTheme();
@@ -46,6 +50,7 @@ export const IconButton = memo(function IconButton({
       {icon ? <Icon name={icon} size={iconSize} color={color} /> : null}
       {letter ? <Text style={[T.avatar, { color }]}>{letter}</Text> : null}
       {badge ? <View style={[styles.badge, { backgroundColor: c.red, boxShadow: `0 0 6px ${c.glow}` }]} /> : null}
+      {snow != null ? <SnowCap seed={snow} inset={S.border} width={side} /> : null}
     </Pressable>
   );
 });

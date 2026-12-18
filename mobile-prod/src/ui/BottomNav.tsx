@@ -8,6 +8,8 @@ import { Icon } from './Icon';
 import { size as S, space, type as T } from './tokens';
 import { useTheme } from './useTheme';
 import { useDesktop } from './desktop';
+import { MarkFlake, SnowCap } from './winter/Winter';
+import { WIN, WINTER } from './winter/season';
 
 export type NavTab = 'tasks' | 'wishes' | 'watch' | 'ideas';
 
@@ -56,7 +58,8 @@ const RecFace = ({ on }: { on: boolean }) => {
   const { c } = useTheme();
   return (
     <>
-      <View style={[styles.dot, { backgroundColor: c.red, boxShadow: `0 0 10px ${c.glow}` }]} />
+      {/* Зимой — красная пиксельная снежинка вместо точки */}
+      {WINTER ? <MarkFlake cell={2.8} color={c.red} /> : <View style={[styles.dot, { backgroundColor: c.red, boxShadow: `0 0 10px ${c.glow}` }]} />}
       <Text style={[T.rec, { color: on ? c.bg : c.text }]}>REC</Text>
     </>
   );
@@ -123,6 +126,7 @@ const RecHold = memo(function RecHold({ hold }: { hold: RecButtonHandlers }) {
         style={[styles.rec, { borderColor: c.border, backgroundColor: held ? c.text : c.panel }]}
       >
         <RecFace on={held} />
+        <SnowCap seed={4} inset={S.border} width={S.recWidth} />
       </View>
     </GestureDetector>
   );
@@ -140,9 +144,9 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
   return (
     <View style={[styles.bar, style]}>
       <View style={styles.grid}>
-        {[TABS.slice(0, 2), TABS.slice(2)].map((line) => (
+        {[TABS.slice(0, 2), TABS.slice(2)].map((line, row) => (
           <View key={line[0].key} style={styles.line}>
-            {line.map(({ key, label }) => {
+            {line.map(({ key, label }, i) => {
               const on = key === active;
               return (
                 <Pressable
@@ -154,6 +158,7 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
                   style={[styles.tab, { borderColor: c.border, backgroundColor: on ? c.text : c.panel }]}
                 >
                   <Text style={[on ? T.navActive : T.nav, { color: on ? c.bg : c.text }]}>{label}</Text>
+                  <SnowCap seed={27 + row * 2 + i} inset={S.border} />
                 </Pressable>
               );
             })}
@@ -170,6 +175,7 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
           style={[styles.rec, { borderColor: c.border, backgroundColor: recHeld ? c.text : c.panel }]}
         >
           <RecFace on={!!recHeld} />
+          <SnowCap seed={4} inset={S.border} width={S.recWidth} />
         </Pressable>
       )}
       <Pressable
@@ -181,15 +187,17 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
         style={({ pressed }) => [styles.add, { borderColor: c.border, backgroundColor: pressed ? c.hair : c.panel }]}
       >
         <Icon name="plus" size={S.icon} color={onAdd ? c.text : c.muted} />
+        <SnowCap seed={5} inset={S.border} width={S.addWidth} />
       </Pressable>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
-  bar: { height: S.navHeight, flexDirection: 'row', gap: S.navBarGap },
-  grid: { flex: 1, gap: space.navGap },
-  line: { flex: 1, flexDirection: 'row', gap: space.navGap },
+  /** Зимой ряды разнесены на 22 px: над нижним рядом лежит снег */
+  bar: { height: S.navHeight + WIN.nav, flexDirection: 'row', gap: S.navBarGap },
+  grid: { flex: 1, gap: space.navGap + WIN.nav },
+  line: { flex: 1, flexDirection: 'row', gap: WINTER ? 8 : space.navGap },
   tab: { flex: 1, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   rec: {
     width: S.recWidth,

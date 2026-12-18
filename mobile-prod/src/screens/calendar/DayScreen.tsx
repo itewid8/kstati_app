@@ -19,7 +19,7 @@ import {
   type LaneBlock,
 } from '@/lib/calendarLayout';
 import type { ID } from '@/lib/types';
-import { size as S, useDesktop, useTheme, type LiftTarget } from '@/ui';
+import { WIN, size as S, useDesktop, useTheme, type LiftTarget } from '@/ui';
 import { AllDayBar, DAY_BAR } from './components/AllDayBar';
 import { CAL, CalendarScaffold, NO_INSETS, useScreenSize } from './components/CalendarScaffold';
 import { DayEventBlock } from './components/DayEventBlock';
@@ -231,7 +231,7 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
   const rows = barRows.rowCount;
   const hairY = rows ? top + D.barsTop + rows * D.barPitch - (D.barPitch - DAY_BAR.height) + D.hairGap : null;
   const gridY = hairY !== null ? hairY + D.gridGap : top + D.barsTop;
-  const gridBottom = screen.height - insets.bottom - S.contentBottom;
+  const gridBottom = screen.height - insets.bottom - S.contentBottom - WIN.bottom;
 
   const range = useMemo(() => hourRange([...events, ...phone], nowShown), [events, phone, nowShown]);
   const hourPx = Math.max(1, gridBottom - gridY) / (range.hEnd - range.h0);

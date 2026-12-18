@@ -5,7 +5,7 @@
  */
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Icon, fonts, size as S, useTheme } from '@/ui';
+import { Icon, SnowCap, SunkSprite, fonts, size as S, useDesktop, useTheme } from '@/ui';
 import type { CalendarView } from '../types';
 
 /** Что выбрано: список или вид календаря */
@@ -24,11 +24,14 @@ type Props = {
   /** Ячейка «ТЕЛ»: есть onTogglePhone — показана, phoneOn — залита */
   phoneOn?: boolean;
   onTogglePhone?: () => void;
+  /** Зимой (веб): сугроб на переключателе, на телефоне в нём ещё и снеговик */
+  snow?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, onTogglePhone, style }: Props) {
+export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, onTogglePhone, snow, style }: Props) {
   const { c } = useTheme();
+  const desktop = useDesktop();
   const press = (key: TasksSwitchValue) => (onChange && key !== value ? () => onChange(key) : undefined);
   const listOn = value === 'list';
   return (
@@ -73,6 +76,8 @@ export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, o
           </Text>
         </Pressable>
       ) : null}
+      {snow ? <SnowCap seed={31} /> : null}
+      {snow && !desktop ? <SunkSprite kind="man" cell={1.5} frac={0.22} lip={3} seed={71} side="right" x={104} /> : null}
     </View>
   );
 });

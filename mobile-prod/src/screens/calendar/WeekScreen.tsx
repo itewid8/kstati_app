@@ -19,7 +19,7 @@ import {
   type IsoDate,
 } from '@/lib/calendarLayout';
 import type { ID } from '@/lib/types';
-import { fonts, size as S, useDesktop, useTheme, type LiftTarget } from '@/ui';
+import { WIN, fonts, size as S, useDesktop, useTheme, type LiftTarget } from '@/ui';
 import { AllDayBar, WEEK_BAR } from './components/AllDayBar';
 import { CAL, CalendarScaffold, NO_INSETS, useScreenSize } from './components/CalendarScaffold';
 import { HourLines } from './components/HourLines';
@@ -230,7 +230,7 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
   const barById = useMemo(() => new Map(bars.map((b) => [b.id, b])), [bars]);
   const barsBottom = top + W.barsTop + barRows.rowCount * W.barPitch;
   const gridY = barsBottom + W.gridGap;
-  const gridBottom = screen.height - insets.bottom - S.contentBottom;
+  const gridBottom = screen.height - insets.bottom - S.contentBottom - WIN.bottom;
 
   const range = useMemo(
     () => hourRange([...days.flatMap((d) => events[d] ?? NO_EVENTS), ...days.flatMap((d) => phone[d] ?? NO_PHONE)], nowShown),

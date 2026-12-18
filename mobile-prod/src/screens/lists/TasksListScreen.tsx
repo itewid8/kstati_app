@@ -22,6 +22,7 @@ import {
   type Scheme,
   type TopBarAction,
   useDesktop,
+  WIN,
 } from '@/ui';
 import { selectAction, type SelectionProps } from './selection';
 import { CAL } from '@/screens/calendar/components/CalendarScaffold';
@@ -292,7 +293,7 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
 
       <ScrollView
         // Непрозрачный фон: на web прозрачный слой прокрутки выключает субпиксельное сглаживание текста
-        style={[styles.abs, { top: insets.top + SECTIONS_TOP, bottom: insets.bottom + S.contentBottom, backgroundColor: c.bg }]}
+        style={[styles.abs, { top: insets.top + SECTIONS_TOP, bottom: insets.bottom + S.contentBottom + WIN.bottom, backgroundColor: c.bg }]}
         contentContainerStyle={styles.sections}
         showsVerticalScrollIndicator={false}
       >

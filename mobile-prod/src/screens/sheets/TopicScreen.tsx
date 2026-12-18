@@ -33,6 +33,7 @@ import {
   type NavTab,
   type TopBarAction,
   useDesktop,
+  WIN,
 } from '@/ui';
 import { NOTE_TOOL, NoteLines, NoteTools, useKeyboardOverlap, type NoteHandlers } from '../lists/components/NoteLines';
 import { TitleField } from '../lists/components/TitleField';
@@ -214,7 +215,7 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
   // Пустой текст темы при заметках внутри не занимает места: писать — «Далее» в названии
   const hideBody = !!body && ideas.length > 0 && body.active === null && body.blocks.every((b) => !b.text.trim());
 
-  const bottom = typing ? overlap + KB_GAP + NOTE_TOOL + BAR_PAD : insets.bottom + S.contentBottom;
+  const bottom = typing ? overlap + KB_GAP + NOTE_TOOL + BAR_PAD : insets.bottom + S.contentBottom + WIN.bottom;
 
   return (
     <View ref={root} style={[styles.screen, { backgroundColor: c.bg }]}>

@@ -11,7 +11,7 @@ import { memo, useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MONTH_GRID, dayNo, fitRows, monthCellItems, monthLayout, type IsoDate } from '@/lib/calendarLayout';
 import type { ID, PersonColor } from '@/lib/types';
-import { Hatch, Icon, LONG_PRESS_MS, Marquee, SectionBox, fonts, size as S, space, tint, useLift, useTheme, type LiftTarget } from '@/ui';
+import { Hatch, Icon, LONG_PRESS_MS, MarkFlake, Marquee, SectionBox, SnowCap, SunkSprite, WIN, WINTER, fonts, size as S, space, tint, useDesktop, useLift, useTheme, type LiftTarget } from '@/ui';
 import { CalendarScaffold, NO_INSETS, frameOf, useScreenSize } from './components/CalendarScaffold';
 import { PeopleFill, PeopleTip, usePeopleColors, usePeopleMap } from './components/PeopleColor';
 import { useLongPressId } from './components/longPress';
@@ -172,6 +172,10 @@ const MonthCell = memo(function MonthCell({ cell, height, items, plan, today, se
   const cap = fitRows(height - CELL_ITEMS.top - CELL_ITEMS.border, CELL_ITEMS.row, CELL_ITEMS.gap, CELL_ITEMS.max);
   const { shown, more } = cap > 0 ? monthCellItems(items, cap) : { shown: NO_ITEMS, more: 0 };
   const { m } = parts(cell.date);
+  const desktop = useDesktop();
+  // Зима (веб): 31 декабря — ёлка в сугробе и красная рамка; сегодня на телефоне — красное число и снежинка
+  const newYear = WINTER && cell.inMonth && cell.date.endsWith('-12-31');
+  const flakeToday = WINTER && today && !desktop;
   const select = useCallback(() => onSelectDate?.(cell.date), [onSelectDate, cell.date]);
   return (
     <Pressable
@@ -187,9 +191,17 @@ const MonthCell = memo(function MonthCell({ cell, height, items, plan, today, se
     >
       {selected ? <View pointerEvents="none" style={[styles.ring, { boxShadow: `inset 0 0 0 1.5px ${c.text}` }]} /> : null}
       {plan ? <View pointerEvents="none" style={[styles.planBar, { backgroundColor: plan }]} /> : null}
-      <View style={[styles.number, today && { backgroundColor: c.red }]}>
-        <Text style={[styles.numberText, { color: today ? TODAY_INK : cell.inMonth ? c.text : c.faint }]}>{cell.n}</Text>
-      </View>
+      {newYear ? <View pointerEvents="none" style={[styles.newYear, { borderColor: c.red }]} /> : null}
+      {flakeToday ? (
+        <View style={[styles.number, styles.numberRow]}>
+          <Text style={[styles.numberText, styles.todayText, { color: c.red }]}>{cell.n}</Text>
+          <MarkFlake cell={1.4} color={c.red} />
+        </View>
+      ) : (
+        <View style={[styles.number, today && { backgroundColor: c.red }]}>
+          <Text style={[styles.numberText, { color: today ? TODAY_INK : cell.inMonth ? c.text : c.faint }]}>{cell.n}</Text>
+        </View>
+      )}
       <View style={styles.items}>
         {shown.map((it) => (
           <CellItem
@@ -202,6 +214,13 @@ const MonthCell = memo(function MonthCell({ cell, height, items, plan, today, se
         ))}
         {more ? <Text style={[styles.more, { color: c.muted }]}>{`+${more}`}</Text> : null}
       </View>
+      {newYear ? (
+        desktop ? (
+          <SunkSprite kind="tree" cell={2} frac={0.16} lip={0} seed={63} side="right" x={8} ground="floor" />
+        ) : (
+          <SunkSprite kind="tree" cell={1.5} frac={0.14} lip={0} seed={65} pad={6} side="right" x={6} ground="floor" />
+        )
+      ) : null}
     </Pressable>
   );
 });
@@ -331,7 +350,13 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
 
   return (
     <CalendarScaffold view="month" period={period} onLayout={onLayout} insets={insets} {...chrome}>
-      <View style={[styles.side, styles.weekdays, { top: top + MONTH_GRID.weekdaysTop }]}>
+      {/* Зимой над днями недели — верхняя рамка календаря, на ней сугроб */}
+      {WINTER ? (
+        <View style={[styles.side, styles.boxTop, { top: top + MONTH_GRID.weekdaysTop - 6, backgroundColor: c.border }]}>
+          <SnowCap seed={3} />
+        </View>
+      ) : null}
+      <View style={[styles.side, styles.weekdays, { top: top + MONTH_GRID.weekdaysTop }, WINTER && { backgroundColor: c.bg }]}>
         {WEEKDAYS.map((w) => (
           <Text key={w} style={[styles.weekday, { color: c.muted }]}>
             {w}
@@ -339,7 +364,7 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
         ))}
       </View>
 
-      <View style={[styles.side, styles.grid, { top: layout.gridTop, borderTopColor: c.border, borderLeftColor: c.hair }]}>
+      <View style={[styles.side, styles.grid, { top: layout.gridTop, borderTopColor: c.border, borderLeftColor: c.hair }, WINTER && { backgroundColor: c.bg }]}>
         {weeks.map((week) => (
           <View key={week[0].date} style={styles.week}>
             {week.map((cell) => (
@@ -365,7 +390,8 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
           title={panelTitle}
           count={`${agenda.length} ${tasksWord(agenda.length)}`}
           scrollable
-          style={[styles.side, styles.panel, { top: layout.panelTop, maxHeight: layout.panelMax }]}
+          snow={WINTER ? 19 : undefined}
+          style={[styles.side, styles.panel, { top: layout.panelTop + WIN.sectionGap, maxHeight: layout.panelMax - WIN.sectionGap }]}
         >
           {agenda.map((r) => (
             <AgendaItem key={r.id} row={r} byId={byId} onOpenEvent={onOpenEvent} onLongPressEvent={onLongPressEvent} onOpenPhone={onOpenPhone} />
@@ -404,6 +430,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   numberText: { fontFamily: fonts.mono600, fontSize: 9.5, lineHeight: 14 },
+  numberRow: { flexDirection: 'row', alignItems: 'center', gap: 1, paddingHorizontal: 0 },
+  todayText: { fontFamily: fonts.mono600, fontWeight: '700' },
+  newYear: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderWidth: 2 },
+  boxTop: { height: S.border },
   items: { position: 'absolute', left: 2, right: 2, top: CELL_ITEMS.top, gap: CELL_ITEMS.gap },
   item: { height: CELL_ITEMS.row, paddingLeft: 3, overflow: 'hidden' },
   phoneItem: { borderWidth: 0.5, borderStyle: 'dashed', paddingLeft: 2 },

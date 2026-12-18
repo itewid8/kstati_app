@@ -4,6 +4,7 @@ import { Icon } from './Icon';
 import { Marquee } from './Marquee';
 import { size as S, type as T } from './tokens';
 import { useTheme } from './useTheme';
+import { SnowCap } from './winter/Winter';
 
 type Props = {
   title: string;
@@ -21,6 +22,10 @@ type Props = {
   action?: { label: string; onPress: () => void };
   /** Тело прокручивается внутри рамки, шапка остаётся на месте (секции во flex-колонке) */
   scrollable?: boolean;
+  /** Зимой (веб) — сугроб на верхней рамке; число — зерно рисунка */
+  snow?: number;
+  /** Поверх рамки (снеговик в сугробе) */
+  decor?: ReactNode;
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
 };
@@ -34,6 +39,8 @@ export const SectionBox = memo(function SectionBox({
   onToggle,
   action,
   scrollable = false,
+  snow,
+  decor,
   children,
   style,
 }: Props) {
@@ -88,6 +95,8 @@ export const SectionBox = memo(function SectionBox({
       ) : (
         children
       )}
+      {snow != null ? <SnowCap seed={snow} inset={S.border} /> : null}
+      {decor}
     </View>
   );
 });

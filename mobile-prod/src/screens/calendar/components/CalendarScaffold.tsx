@@ -9,7 +9,7 @@
 import { createContext, memo, useCallback, useContext, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { GRID, type ViewFrame } from '@/lib/calendarLayout';
-import { BottomNav, TopBar, size as S, space, useDesktop, useTheme, type TopBarAction } from '@/ui';
+import { BottomNav, KnitWatermark, Snowfall, TopBar, WIN, WINTER, size as S, space, useDesktop, useTheme, type TopBarAction } from '@/ui';
 import type { CalendarChromeProps, CalendarView } from '../types';
 import { ViewSwitch, type TasksSwitchValue } from './ViewSwitch';
 
@@ -33,7 +33,7 @@ export const frameOf = (size: ScreenSize, insets: { top: number; bottom: number 
   width: size.width,
   height: size.height,
   top: insets.top,
-  bottom: insets.bottom + S.contentBottom,
+  bottom: insets.bottom + S.contentBottom + WIN.bottom,
 });
 
 /** Обёртка содержимого вида (на весь экран, касания насквозь); нет — содержимое без обёртки */
@@ -85,6 +85,7 @@ export const CalendarScaffold = memo(function CalendarScaffold(props: Props) {
   } = props;
   const { c, person, personInk } = useTheme();
   const Wrap = useContext(CalendarContentWrap);
+  const chromeTop = insets.top - WIN.calendar;
 
   // «＋» на телефоне — в нижней навигации справа от REC; на компьютере нижней навигации нет, он остаётся в шапке
   const desktop = useDesktop();
@@ -111,17 +112,21 @@ export const CalendarScaffold = memo(function CalendarScaffold(props: Props) {
 
   return (
     <View style={[styles.screen, { backgroundColor: c.bg }]} onLayout={onLayout}>
+      {WINTER ? <Snowfall /> : null}
+      {WINTER && desktop ? <KnitWatermark /> : null}
       {Wrap ? <Wrap>{children}</Wrap> : children}
       {overlay}
-      <TopBar lead={lead} actions={actions} style={[styles.side, { top: insets.top + S.topBarTop }]} />
+      {/* Зимой содержимое ниже на WIN.calendar (insets.top уже с ним), панели — на своих местах с зазорами под снег */}
+      <TopBar lead={lead} actions={actions} snow="full" style={[styles.side, { top: chromeTop + S.topBarTop + WIN.bar }]} />
       <ViewSwitch
         value={view}
         onChange={changeView}
         phoneOn={phoneOn}
         onTogglePhone={onTogglePhone}
-        style={[styles.side, { top: insets.top + CAL.viewTop }]}
+        snow={WINTER}
+        style={[styles.side, { top: chromeTop + CAL.viewTop + WIN.view }]}
       />
-      <View style={[styles.side, styles.period, { top: insets.top + CAL.periodTop }]}>{period}</View>
+      <View style={[styles.side, styles.period, { top: chromeTop + CAL.periodTop + WIN.head }]}>{period}</View>
       <BottomNav active="tasks" onSelect={onNavigate} onRec={onRec} onAdd={onAdd} addLabel="Добавить" style={[styles.side, { bottom: insets.bottom + S.navBottom }]} />
     </View>
   );

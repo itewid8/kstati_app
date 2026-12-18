@@ -11,7 +11,7 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { dayNo, hourRange, layoutDayLanes, type DayMinute, type IsoDate, type LaneBlock } from '@/lib/calendarLayout';
 import type { ID, PersonColor } from '@/lib/types';
-import { BottomNav, IconButton, LONG_PRESS_MS, Marquee, fonts, size as S, space, tint, type as T, useLift, useTheme, type LiftTarget, type NavTab } from '@/ui';
+import { BottomNav, IconButton, WIN, LONG_PRESS_MS, Marquee, fonts, size as S, space, tint, type as T, useLift, useTheme, type LiftTarget, type NavTab } from '@/ui';
 import { NO_INSETS, useScreenSize } from './components/CalendarScaffold';
 import { HourLines } from './components/HourLines';
 import { useLongPressId } from './components/longPress';
@@ -165,7 +165,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
   const col = (screen.width - P.gridLeft - P.gridRight) / days.length;
   const colTop = top + P.headerTop + headerH + P.headerGap;
   const gridY = colTop + P.gridTop;
-  const gridBottom = screen.height - insets.bottom - S.contentBottom;
+  const gridBottom = screen.height - insets.bottom - S.contentBottom - WIN.bottom;
 
   const range = useMemo(() => hourRange(steps), [steps]);
   const hourPx = Math.max(1, gridBottom - gridY) / (range.hEnd - range.h0);

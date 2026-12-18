@@ -15,7 +15,8 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
 from fonts import font_face_css  # noqa: E402
 
-W, H = 390, 844
+import os
+W, H = int(os.environ.get('SHOT_W', 390)), int(os.environ.get('SHOT_H', 844))
 BASE_CSS = f'html,body{{margin:0;padding:0;background:#fff}}#root{{width:{W}px;height:{H}px;display:flex;flex-direction:column;overflow:hidden;position:relative}}'
 
 
@@ -54,7 +55,7 @@ def main(argv: list[str]) -> int:
     url = write_page(bundle).as_uri()
     failed = 0
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        browser = pw.chromium.launch(executable_path=os.environ.get('CHROME') or None)
         if not names:
             ctx, page, console = open_page(browser, 'light')
             status = load(page, url)
