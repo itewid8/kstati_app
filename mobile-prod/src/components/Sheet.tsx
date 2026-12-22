@@ -52,6 +52,11 @@ export function Sheet({ visible, onClose, children, footer, inset = false, locke
   const { height } = useWindowDimensions();
   const desktop = useDesktop();
   const [mounted, setMounted] = useState(visible);
+  // iOS с onClosed: Modal уже скрыт, ждём настоящий onDismiss
+  const [dismissing, setDismissing] = useState(false);
+  const dismissingRef = useRef(false);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
   const y = useRef(new Animated.Value(1)).current;
   // Смахивание вниз: окно едет за пальцем, дальше 100 px или быстро — закрывается
   const drag = useRef(new Animated.Value(0)).current;
@@ -70,9 +75,7 @@ export function Sheet({ visible, onClose, children, footer, inset = false, locke
     }
     if (!wasMounted.current) return;
     wasMounted.current = false;
-    // iOS: даём системе снять контроллер прежнего Modal
-    const id = setTimeout(() => onClosedRef.current?.(), Platform.OS === 'ios' ? 50 : 0);
-    return () => clearTimeout(id);
+    onClosedRef.current?.();
   }, [mounted]);
   const pan = useMemo(() => {
     // Тянуть вниз можно из любого места, когда содержимое не прокручено (иначе палец прокручивает его вверх)
@@ -90,15 +93,38 @@ export function Sheet({ visible, onClose, children, footer, inset = false, locke
     });
   }, [drag]);
 
+  const open = () => {
+    drag.setValue(0);
+    setMounted(true);
+    Animated.timing(y, { toValue: 0, duration: OPEN_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  };
+  const finishClose = () => {
+    if (onClosedRef.current) {
+      // Закрытие прервано повторным открытием
+      if (visibleRef.current) return;
+      if (Platform.OS === 'ios') {
+        dismissingRef.current = true;
+        setDismissing(true);
+        return;
+      }
+    }
+    setMounted(false);
+  };
+  const onDismiss = () => {
+    if (!dismissingRef.current) return;
+    dismissingRef.current = false;
+    setDismissing(false);
+    if (visibleRef.current) open();
+    else setMounted(false);
+  };
+
   useEffect(() => {
+    // Система ещё снимает окно: дальнейшее решит onDismiss
+    if (dismissingRef.current) return;
     if (visible) {
-      drag.setValue(0);
-      setMounted(true);
-      Animated.timing(y, { toValue: 0, duration: OPEN_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+      open();
     } else if (mounted) {
-      Animated.timing(y, { toValue: 1, duration: CLOSE_MS, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() =>
-        setMounted(false),
-      );
+      Animated.timing(y, { toValue: 1, duration: CLOSE_MS, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(finishClose);
     }
     // Только по visible: mounted меняется внутри
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -111,7 +137,7 @@ export function Sheet({ visible, onClose, children, footer, inset = false, locke
     const fade = y.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
     const lift = y.interpolate({ inputRange: [0, 1], outputRange: [0, 16] });
     return (
-      <Modal transparent visible animationType="none" onRequestClose={onClose}>
+      <Modal transparent visible={!dismissing} onDismiss={onDismiss} animationType="none" onRequestClose={onClose}>
         <ModalShot>
           <View style={[styles.fill, styles.center]}>
             <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim, opacity: fade }]}>
@@ -139,7 +165,7 @@ export function Sheet({ visible, onClose, children, footer, inset = false, locke
   const scrim = compact ? (dark ? '#00000088' : '#171b243e') : c.scrim;
 
   return (
-    <Modal transparent visible statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
+    <Modal transparent visible={!dismissing} onDismiss={onDismiss} statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
       <ModalShot>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: scrim, opacity }]}>
@@ -159,6 +185,7 @@ export function Sheet({ visible, onClose, children, footer, inset = false, locke
               transform: [{ translateY }],
             },
             compact && styles.compact,
+            compact && (Platform.OS === 'web' ? ({ boxShadow: `0 -5px 22px ${dark ? '#0006' : '#0002'}` } as object) : styles.compactShadow),
           ]}
         >
           <View style={[styles.grabber, { backgroundColor: compact ? c.border : c.hair }, compact && styles.compactGrabber]} />
@@ -187,6 +214,9 @@ const styles = StyleSheet.create({
   grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: 10 },
   compact: {
     borderTopWidth: 0, paddingTop: 9, borderTopLeftRadius: 17, borderTopRightRadius: 17,
+  },
+  /** Только натив: в web тень задаёт boxShadow */
+  compactShadow: {
     shadowColor: '#000', shadowOffset: { width: 0, height: -8 }, shadowOpacity: 0.16, shadowRadius: 24, elevation: 16,
   },
   compactGrabber: { width: 38, height: 4, borderRadius: 2, marginBottom: 3 },

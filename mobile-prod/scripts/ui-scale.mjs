@@ -137,6 +137,25 @@ async function checkHome(browser, width, theme, scale, solo = false) {
     await button('Добавить').waitFor();
     await page.evaluate(() => document.fonts.ready);
     if (solo) await button('Вступить по коду').waitFor();
+    if (scale === 100) {
+      if (!solo) {
+        const first = await button('Создать: Дело').boundingBox();
+        assert.equal(first.y, width === 320 ? 104 : 115);
+      }
+      const cells = [
+        ...['Домой', 'Дела', 'Хочу', 'Смотреть', 'Заметки'].map(name => page.getByRole('tab', { name, exact: true })),
+        button('Добавить'), button('Голосовая команда'),
+      ];
+      const step = (width - 12) / cells.length;
+      for (const [i, cell] of cells.entries()) {
+        const b = await cell.boundingBox();
+        assert.equal(b.width, step);
+        assert.equal(b.height, 52);
+        assert.equal(b.x, 6 + i * step);
+        assert.equal(b.y, page.viewportSize().height - 59);
+        assert.equal((await cell.locator('svg').boundingBox()).width, 22);
+      }
+    }
     await snap('home');
     const open = async () => {
       await button('Добавить').tap();
@@ -178,7 +197,10 @@ async function checkHome(browser, width, theme, scale, solo = false) {
         else if (i === 1) await page.getByText('Ссылка', { exact: true }).last().waitFor();
         else if (i === 2) await page.getByText('Жанры', { exact: true }).last().waitFor();
         else await page.locator('[contenteditable=true]').last().waitFor();
-        await snap('add-' + i);
+        if (process.env.SHOTS) {
+          await page.waitForTimeout(300);
+          await snap('add-' + i);
+        }
         if (i < 3) await page.goto(origin + '/home');
       }
     }
@@ -197,7 +219,7 @@ try {
   for (const width of [320, 390]) {
     await Promise.all(['light', 'dark'].map(theme => checkHome(browser, width, theme, 100)));
     await Promise.all([checkHome(browser, width, 'light', 110), checkHome(browser, width, 'dark', 75)]);
-    if (process.env.HOME_ONLY !== '1') await Promise.all([75, 80].map(scale => check(browser, width, scale)));
+    await Promise.all([75, 80].map(scale => check(browser, width, scale)));
   }
   await checkHome(browser, 320, 'light', 100, true);
 } finally {

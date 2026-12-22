@@ -62,7 +62,7 @@ test('список растёт за счёт полей и панелей, кн
     assert.ok(d.noteTool >= 38 && d.notePanel >= d.noteTool * 2);
   }
   const base = metrics(100);
-  assert.deepEqual([base.contentTop, base.bottom, base.noteTool + base.notePanel], [150, 69, 140]);
+  assert.deepEqual([base.contentTop, base.bottom, base.noteTool + base.notePanel], [150, 75, 140]);
   for (const scale of [75, 80, 85, 90, 95] as const) {
     const d = metrics(scale);
     assert.ok(d.contentTop < base.contentTop && d.bottom < base.bottom);

@@ -5,6 +5,7 @@ import { router, useFocusEffect, usePathname } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { BottomNav, Icon, WIN, WINTER, SagGarland, SnowCap, Snowfall, fonts, type as T, useTheme } from '@/ui';
+import { PixelSprite, useSnowman } from '@/ui/winter/Winter';
 import Svg, { Path } from 'react-native-svg';
 import { Sheet } from '@/components/Sheet';
 import { FeedbackShortcut } from '@/ui/FeedbackShortcut';
@@ -38,6 +39,7 @@ function Row({ hit, h, meta, onOpen, onToggle }: {
 }) {
   const s = useStyles();
   const t = useTheme(), c = t.c;
+  const compactTime = useWindowDimensions().width < 346;
   const sub = meta ?? hit.sub;
   return (
     <View style={[s.row, { minHeight: h, borderBottomColor: c.hair }]}>
@@ -50,8 +52,8 @@ function Row({ hit, h, meta, onOpen, onToggle }: {
         accessibilityLabel={[hit.time, hit.title, sub, hit.done && !onToggle ? 'выполнено' : ''].filter(Boolean).join(', ')}
         accessibilityHint="Удерживайте, чтобы изменить"
       >
+        {meta === undefined || hit.time ? <Text style={[s.time, compactTime && s.timeN, { color: c.muted }]} numberOfLines={1}>{hit.time ?? ''}</Text> : null}
         <View style={[s.stripe, { backgroundColor: hit.color ? t.person(hit.color) : c.accent }]} />
-        {meta === undefined || hit.time ? <Text style={[s.time, { color: c.muted }]} numberOfLines={1}>{hit.time ?? ''}</Text> : null}
         <View style={s.grow}>
           <Text style={[s.title, { color: hit.done ? c.muted : c.text }]} numberOfLines={2}>{hit.title}</Text>
           {sub ? <Text style={[s.sub, { color: c.muted }]} numberOfLines={hit.inText ? 2 : 1}>{sub}</Text> : null}
@@ -92,13 +94,15 @@ function EventRow({ e, narrow, onEvent }: { e: HomeEvent; narrow: boolean; onEve
   );
 }
 
-function Head({ title, extra, link, linkLabel, onLink }: {
+function Head({ title, extra, link, linkLabel, onLink, first }: {
+  /** Сразу под разделителем: малый отступ сверху */
+  first?: boolean;
   title: string; extra?: string; link?: string; linkLabel?: string; onLink?: () => void;
 }) {
   const s = useStyles();
   const c = useTheme().c;
   return (
-    <View style={s.head}>
+    <View style={[s.head, first && s.headFirst]}>
       <Text style={[s.headT, { color: c.text }]} accessibilityRole="header" numberOfLines={1}>{title}</Text>
       {extra ? <Text style={[s.count, { color: c.muted }]} numberOfLines={1}>{extra}</Text> : null}
       {link ? (
@@ -131,8 +135,8 @@ function KindMark({ kind, path, w, h, icon, plus }: {
       </Svg>
       {plus ? (
         <View style={[s.plus, { width: plus, height: plus, borderRadius: plus / 2, backgroundColor: ink, borderColor: t.c.bg }]}>
-          <View style={[s.plusH, { backgroundColor: soft }]} />
-          <View style={[s.plusV, { backgroundColor: soft }]} />
+          <View style={[s.plusH, { backgroundColor: t.c.bg }]} />
+          <View style={[s.plusV, { backgroundColor: t.c.bg }]} />
         </View>
       ) : null}
     </View>
@@ -173,7 +177,7 @@ function AddSheet({ visible, side, narrow, onClose, onCreate }: {
           {KINDS.map(([kind, label, a11y, path]) => (
             <Pressable key={kind} onPress={() => pick(kind)} style={(st) => [s.add, dim(st)]} accessibilityRole="button" accessibilityLabel={a11y}>
               <KindMark kind={kind} path={path} w={narrow ? 40 : 43} h={narrow ? 38 : 40} icon={20} plus={19} />
-              <Text style={[s.qaT, narrow && s.addTN, { color: c.text }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{label}</Text>
+              <Text style={[s.qaT, s.addT, narrow && s.addTN, { color: c.text }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{label}</Text>
             </Pressable>
           ))}
         </View>
@@ -203,6 +207,9 @@ export function HomeScreen(p: HomeProps) {
   const [adding, setAdding] = useState(false);
   const closeAdd = useCallback(() => setAdding(false), []);
   const searching = query !== null;
+  // Высота рисунка с контуром — 36 клеток. Он не должен растягивать строку заголовка.
+  const snowman = useSnowman(density.px(narrow ? 36 : 42) / 36);
+  const barH = Math.max(44, density.px(searching ? 52 : narrow ? 47 : 51));
   const q = (query ?? '').trim();
   const { search } = p;
   const found = useMemo(() => (q ? search(q, kind ?? undefined, Infinity) : []), [q, kind, search]);
@@ -224,9 +231,11 @@ export function HomeScreen(p: HomeProps) {
   return (
     <View style={[s.root, { backgroundColor: c.bg }]}>
       {WINTER ? <Snowfall /> : null}
-      <View style={{ paddingTop: p.insets.top + WIN.bar, borderBottomWidth: HAIR, borderBottomColor: c.hair }}>
-        {WINTER ? <SagGarland width={width} top={p.insets.top - 2} /> : null}
-        <View style={[s.bar, { height: Math.max(44, density.px(52)), paddingLeft: side, paddingRight: Math.max(4, side - 10) }]}>
+      <View style={searching
+        ? { paddingTop: p.insets.top + WIN.bar, borderBottomWidth: HAIR, borderBottomColor: c.hair }
+        : { paddingTop: p.insets.top, paddingBottom: density.px(13) }}>
+        {WINTER ? <SagGarland width={width} top={p.insets.top + (searching ? 0 : barH) - 2} /> : null}
+        <View style={[s.bar, { height: barH, paddingLeft: side, paddingRight: searching ? Math.max(4, side - 10) : side - 5, gap: searching ? 0 : 2 }]}>
           {searching ? (
             <>
               <View style={[s.field, { backgroundColor: c.panel }]}>
@@ -285,7 +294,7 @@ export function HomeScreen(p: HomeProps) {
       </View>
 
       <ScrollView key={searching ? `results:${kind ?? 'all'}` : 'summary'} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: side, paddingTop: density.px(14), paddingBottom: p.insets.bottom + density.nav + density.px(28) }}>
+        contentContainerStyle={{ paddingHorizontal: side, paddingTop: searching ? density.px(14) : 0, paddingBottom: p.insets.bottom + density.nav + density.px(28) }}>
         {searching ? (
           !q ? <Empty text="Ищите среди дел, желаний, фильмов и заметок" />
           : found.length ? (
@@ -317,12 +326,15 @@ export function HomeScreen(p: HomeProps) {
           )
         ) : (
           <>
-            <View style={s.h1Row}>
-              <Text style={[s.h1, { color: c.text }]} accessibilityRole="header">Домой</Text>
-              <Text style={[s.date, { color: c.muted }]} numberOfLines={1}>{p.dateLabel}</Text>
+            <View style={[s.h1Row, { minHeight: density.px(narrow ? 39 : 46) }]}>
+              <View style={s.h1Base}>
+                <Text style={[s.h1, { color: c.text }]} accessibilityRole="header">Домой</Text>
+                <Text style={[s.date, { color: c.muted }]} numberOfLines={1}>{p.dateLabel}</Text>
+              </View>
+              {WINTER ? <View pointerEvents="none" style={s.snowman}><PixelSprite art={snowman} /></View> : null}
             </View>
-             {!p.hasGroups && <Head title="Личные списки" />}
-            <View style={[s.quick, { borderBottomColor: c.hair }]}>
+            {!p.hasGroups && <Head first title="Личные списки" />}
+            <View style={[s.quick, { borderBottomColor: c.hair, gap: narrow ? 0 : 2 }]}>
               {KINDS.filter(([k])=>p.hasGroups||k==='wish'||k==='note').map(([kind, label, , path]) => {
                 return (
                   <Pressable key={kind} onPress={() => p.hasGroups ? p.onCreate(kind) : p.onNavigate(kind==='wish'?'wishes':'ideas')} style={(st) => [s.qa, dim(st)]} accessibilityRole="button" accessibilityLabel={p.hasGroups?`Создать: ${label}`:kind==='wish'?'Хочу':'Заметки'}>
@@ -340,7 +352,7 @@ export function HomeScreen(p: HomeProps) {
             ) : null}
             {p.hasGroups ? (
               <>
-                <Head title="Сегодня" extra={p.today.length ? `✓ ${done} из ${p.today.length}` : undefined} link="Все дела" linkLabel="Все дела на сегодня" onLink={() => p.onAllTasks()} />
+                <Head first title="Сегодня" extra={p.today.length ? `✓ ${done} из ${p.today.length}` : undefined} link="Все дела" linkLabel="Все дела на сегодня" onLink={() => p.onAllTasks()} />
                 {shown.map((h) => <Row key={h.key} hit={h} h={rowH} onOpen={p.onOpen} onToggle={p.onToggle} />)}
                 {p.today.length ? null : (
                   <Pressable onPress={() => p.onCreate('task')} style={dim} accessibilityRole="button">
@@ -410,28 +422,32 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: px(8), height: 36, borderRadius: 10, paddingHorizontal: px(10) },
   input: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 16, paddingVertical: 0 },
   cancel: { minHeight: hit(44), justifyContent: 'center', paddingLeft: px(12), paddingRight: px(6) },
-  h1Row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: px(12) },
+  h1Row: { flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  h1Base: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: px(12) },
+  snowman: { flexShrink: 0 },
   h1: T.h1,
   date: { ...T.rowMeta, flexShrink: 1, textAlign: 'right' },
-  quick: { flexDirection: 'row', marginHorizontal: -4, paddingTop: px(5), paddingBottom: px(10), borderBottomWidth: HAIR },
-  qa: { flex: 1, minWidth: 0, alignItems: 'center', gap: px(7) },
+  quick: { flexDirection: 'row', marginHorizontal: -4, paddingTop: px(5), paddingBottom: px(10), marginBottom: 3, borderBottomWidth: HAIR },
+  qa: { flex: 1, minWidth: 0, minHeight: px(63), alignItems: 'center', justifyContent: 'center', gap: px(7) },
   addHead: { flexDirection: 'row', alignItems: 'center', minHeight: px(46), marginBottom: px(15) },
   addTitle: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 23, lineHeight: 27, letterSpacing: -0.73 },
   addTitleN: { fontSize: 21, lineHeight: 25 },
   addClose: { marginRight: -9 },
   addRow: { flexDirection: 'row', gap: px(6) },
   add: { flex: 1, minWidth: 0, minHeight: px(78), alignItems: 'center', justifyContent: 'center', gap: px(10) },
+  addT: { letterSpacing: -0.16 },
   addTN: { fontSize: 12, lineHeight: 14 },
   qaIcon: { borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   plus: { position: 'absolute', right: -6, bottom: -4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   plusH: { position: 'absolute', width: 7, height: 1.5, borderRadius: 1 },
   plusV: { position: 'absolute', width: 1.5, height: 7, borderRadius: 1 },
-  qaT: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },
+  qaT: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16, letterSpacing: -0.28 },
   qaTN: { fontSize: 12, lineHeight: 15 },
   sync: { flexDirection: 'row', alignItems: 'center', gap: px(8), minHeight: hit(40), marginTop: px(8), borderTopWidth: HAIR, borderBottomWidth: HAIR },
   syncDot: { width: 6, height: 6, borderRadius: 3 },
   syncT: { flex: 1, fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: px(8), marginTop: px(22), paddingBottom: px(4) },
+  head: { flexDirection: 'row', alignItems: 'center', gap: px(8), minHeight: px(40), marginTop: px(14) },
+  headFirst: { marginTop: px(3) },
   headT: { ...T.sectionTitle, flexShrink: 1 },
   count: { ...T.rowMeta, flexShrink: 1 },
   link: { marginLeft: 'auto', minHeight: 32, justifyContent: 'center' },
@@ -439,7 +455,8 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'stretch', borderBottomWidth: HAIR },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: px(10), paddingVertical: px(7) },
   stripe: { width: 2, alignSelf: 'stretch', borderRadius: 1, marginVertical: px(2) },
-  time: { ...T.rowMeta, minWidth: 40 },
+  time: { ...T.rowMeta, width: px(44), flexShrink: 0 },
+  timeN: { width: px(38) },
   title: T.rowTitle,
   sub: { ...T.rowMeta, marginTop: px(1) },
   check: { width: hit(44), minHeight: hit(44), alignItems: 'center', justifyContent: 'center', marginRight: -10 },
