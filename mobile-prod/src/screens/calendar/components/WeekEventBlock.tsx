@@ -16,20 +16,29 @@ const EDGE_STROKE = 4;
 /** Отступ текста от правого края блока */
 const TEXT_RIGHT = 1;
 const EPS = 1e-3;
-/** Вся типографика карточки — Geist Medium 9.5/11 (320–390): название, время, кто */
-const FONT = 9.5;
-const TITLE_SIZE = FONT;
-const TITLE_TRACKING = -0.1;
-/** Время тем же кеглем; значки 8px через 2 */
-const MONO_SIZE = FONT;
-const MONO_TRACKING = -0.1;
-const MARK = 8;
+/** Кегли до редизайна, до применения пользовательского масштаба. */
+const TITLE_SIZE = 8;
+const TITLE_TRACKING = -0.08;
+const MONO_SIZE = 7;
+const MONO_TRACKING = -0.14;
+const MARK = 7;
 const MARK_GAP = 2;
 /** Галочка «сделано» перед названием */
 const CHECK = 8;
 const CHECK_GAP = 2;
-const LINE = { title: 11, mono: 11 } as const;
-const GAP = 0;
+const LINE = { title: 9.5, mono: 8.5 } as const;
+const GAP = 1;
+
+/** Одна и та же высота строки при расчёте мест для соседних дел и при выводе. */
+export function useWeekLineHeights() {
+  const scale = useUiScale();
+  const scaleFont = useFontScaler();
+  return useMemo(() => {
+    // При 100% ScaledText сохраняет дробную высоту без округления.
+    const line = (px: number) => scale === 100 ? px : Math.round(scaleFont(px, scale));
+    return [line(LINE.title), line(LINE.mono), line(LINE.mono)] as const;
+  }, [scale, scaleFont]);
+}
 
 /**
  * Название (titlePlan): переносится по словам, слово шире колонки — по слогам с дефисом (мягкие переносы);
@@ -99,26 +108,22 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
   const scale = useUiScale();
   const scaleFont = useFontScaler();
   const monoSize = scaleFont(MONO_SIZE, scale);
-  const heights = useMemo(() => [
-    Math.round(scaleFont(LINE.title, scale)),
-    Math.round(scaleFont(LINE.mono, scale)),
-    Math.round(scaleFont(LINE.mono, scale)),
-  ] as const, [scale, scaleFont]);
+  const heights = useWeekLineHeights();
   const [titleHeight, monoHeight] = heights;
   const [lines, measure] = useTextLines(heights);
-  // Время: целиком, двумя строками (начало / конец) или никак — значки стоят перед первой строкой
+  // Значки стоят перед первой строкой времени.
   const marks = [props.kind && props.kind !== 'task', props.repeat].filter(Boolean).length;
   const marksW = marks ? marks * MARK + (marks - 1) * MARK_GAP + MARK_GAP : 0;
   const options = useMemo(() => timeOptions(time, textWidth, marksW, monoSize, MONO_TRACKING), [time, textWidth, marksW, monoSize]);
   const room = textRoom(bands, textInsetTop, COLUMN.STRIP);
-  // Место под фактическое время обязательно, даже когда наложение сдвинуло карточку.
-  const titleLimit = (timeN: number) => Math.max(1, Math.floor((room - timeN * monoHeight) / titleHeight));
+  // Резервируем место под время вместе с отступом между строками.
+  const titleLimit = (timeN: number) => Math.max(1, Math.floor((room - timeN * monoHeight - (timeN ? GAP : 0)) / titleHeight));
   const segs = (timeN: number) => [
     { lineHeight: titleHeight, lines: Math.min(lines[0] ?? 1, titleLimit(timeN)) },
     { lineHeight: monoHeight, lines: timeN, gapBefore: GAP },
     { lineHeight: monoHeight, lines: who ? (lines[2] ?? 1) : 0, gapBefore: GAP },
   ];
-  // Первый вариант строк времени, что влезает по высоте целиком; ни один — время не показываем, а не обрезаем
+  // Сначала пробуем весь интервал. В короткой карточке оставляем хотя бы начало.
   let rows: TimeRow[] = [];
   let fit = fitTextLines(room, segs(0));
   for (const opt of options) {
@@ -127,6 +132,14 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
       rows = opt;
       fit = f;
       break;
+    }
+  }
+  if (!rows.some((r) => r.text)) {
+    const start = options.find((opt) => opt.length > 1 && opt[0]?.text && opt[1]?.text)?.[0];
+    const one = fitTextLines(room, segs(1));
+    if (start && one.lines[1]) {
+      rows = [start];
+      fit = one;
     }
   }
   /** Текст рисуется в каждой широкой полосе; меряется только в первой */
@@ -227,11 +240,11 @@ const styles = StyleSheet.create({
   shift: { position: 'absolute' },
   /** Окно текста высотой в целые строки: что ниже — не видно */
   text: { overflow: 'hidden', gap: GAP },
-  title: { fontFamily: fonts.sans500, fontSize: TITLE_SIZE, lineHeight: LINE.title, letterSpacing: TITLE_TRACKING },
+  title: { fontFamily: fonts.sans600, fontSize: TITLE_SIZE, lineHeight: LINE.title, letterSpacing: TITLE_TRACKING },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: CHECK_GAP },
   check: { height: LINE.title, justifyContent: 'center', flexShrink: 0 },
   timeRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', gap: MARK_GAP },
   /** Время не шире колонки: при нехватке — многоточие, а не наезд */
-  time: { flexShrink: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: MONO_SIZE, lineHeight: LINE.mono, letterSpacing: MONO_TRACKING, fontVariant: ['tabular-nums'] },
-  mono: { flexShrink: 0, fontFamily: fonts.sans500, fontSize: MONO_SIZE, lineHeight: LINE.mono, letterSpacing: MONO_TRACKING },
+  time: { flexShrink: 1, minWidth: 0, fontFamily: fonts.mono400, fontSize: MONO_SIZE, lineHeight: LINE.mono, letterSpacing: MONO_TRACKING, fontVariant: ['tabular-nums'] },
+  mono: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: MONO_SIZE, lineHeight: LINE.mono, letterSpacing: MONO_TRACKING },
 });

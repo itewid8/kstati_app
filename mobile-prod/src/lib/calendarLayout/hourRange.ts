@@ -34,3 +34,14 @@ export function hourRange(events: readonly { readonly start: DayMinute; readonly
     hEnd: Math.min(24, Math.max(...ends) + 1),
   };
 }
+
+/** Уменьшаем шаг уже вписанной сетки, иначе короткое расписание растянется обратно.
+ * Дополнительные часы распределяем по обе стороны, не выходя за границы суток. */
+export function fitHourGrid(range: HourRange, availablePx: number, baseHourPx: number, scale: number) {
+  const hours = Math.max(1, range.hEnd - range.h0);
+  const fullSize = Math.max(baseHourPx, availablePx / hours);
+  const hourPx = Math.max(availablePx / 24, fullSize * Math.min(100, scale) / 100);
+  const count = Math.min(24, Math.max(hours, Math.ceil(availablePx / hourPx - 1e-6)));
+  const h0 = Math.min(24 - count, Math.max(0, range.h0 - Math.floor((count - hours) / 2)));
+  return { h0, hEnd: h0 + count, hourPx };
+}

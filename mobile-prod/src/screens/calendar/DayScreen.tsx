@@ -3,13 +3,14 @@
  *
  * Сверху полоса недели (WeekStrip, top 136, 48px), под ней с 184 — расписание в одном вертикальном ScrollView:
  * ночные дела (через полночь, rangeLabel) своими рядами 26/32, затем полосы на весь день 22/26, волосяная линия и сетка.
- * Час не ниже 58px (у дел подряд — выше, чтобы блоки по 44px не налезали); не влезает — прокрутка, влезает — сетка до низа.
+ * До уменьшения масштаба час не ниже 58px (у дел подряд — выше, чтобы блоки по 44px не налезали); не влезает — прокрутка, влезает — сетка до низа.
  * Координаты внутри ScrollView свои; для захвата (arm) экранный y = верх окна − scrollY.
  */
 import { useDensity } from '@/ui/density';
 import { memo, useCallback, useContext, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
+  fitHourGrid,
   hourRange,
   layoutDayLanes,
   layoutPhoneColumn,
@@ -81,7 +82,7 @@ const D = {
   gridGap: 4,
   /** Короткое дело всё равно читается: не ниже 44px */
   minBlock: 44,
-  /** Час не ниже 58px; у дел подряд — до 96px */
+  /** До уменьшения масштаба час не ниже 58px; у дел подряд — до 96px */
   minHour: 58,
   maxHour: 96,
 } as const;
@@ -285,8 +286,7 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
   const scrollTop = top + D.scroll;
   const viewH = Math.max(0, screen.height - scrollTop - insets.bottom - density.bottom - WIN.bottom);
 
-  const range = useMemo(() => hourRange([...events, ...phone], nowShown), [events, phone, nowShown]);
-  const hours = Math.max(1, range.hEnd - range.h0);
+  const schedule = useMemo(() => hourRange([...events, ...phone], nowShown), [events, phone, nowShown]);
   // Дела подряд (следующее не раньше конца предыдущего): шаг начал, чтобы блоки по 44px не налезали
   const tight = useMemo(() => {
     let g = Infinity;
@@ -297,9 +297,12 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
     }
     return g;
   }, [events]);
-  const minBlock = density.hit(D.minBlock);
-  const minHour = Math.min(D.maxHour, Math.max(density.px(D.minHour), ((minBlock + 4) * 60) / tight));
-  const hourPx = Math.max(minHour, (viewH - gridY) / hours);
+  const minBlock = density.px(D.minBlock);
+  const baseHour = Math.min(D.maxHour, Math.max(D.minHour, ((D.minBlock + 4) * 60) / tight));
+  const available = viewH - gridY;
+  const range = useMemo(() => fitHourGrid(schedule, available, baseHour, density.scale), [schedule, available, baseHour, density]);
+  const { hourPx } = range;
+  const hours = range.hEnd - range.h0;
   const lanes = useMemo(
     () => layoutDayLanes(events, { width: gw, hourPx, h0: range.h0, hEnd: range.hEnd, minHeight: minBlock }),
     [events, gw, hourPx, range, minBlock],

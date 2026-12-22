@@ -19,7 +19,7 @@
  */
 export { COLUMN, layoutDayColumn, layoutWeekColumn, minuteToY, type Band, type ColumnBlock, type ColumnOptions } from './dayColumn';
 export { layoutDayLanes, type LaneBlock, type LaneOptions } from './dayLanes';
-export { EMPTY_RANGE, hourRange, type HourRange } from './hourRange';
+export { EMPTY_RANGE, fitHourGrid, hourRange, type HourRange } from './hourRange';
 export { packAllDayBars, type BarRows, type PlacedBar } from './allDayBars';
 export {
   FREE_DEFAULTS,

@@ -14,5 +14,5 @@ export function metrics(scale: UiScale) {
   // Панель форматирования добавляет к основной строке две строки инструментов.
   const noteTool = hit(44);
   const notePanel = 2 * (noteTool + px(4));
-  return { px, hit, noteTool, notePanel, nav, navButton, tab, titleTop, tabsTop, contentTop, bottom: nav + px(size.contentBottom - size.navHeight) };
+  return { scale, px, hit, noteTool, notePanel, nav, navButton, tab, titleTop, tabsTop, contentTop, bottom: nav + px(size.contentBottom - size.navHeight) };
 }

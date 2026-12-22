@@ -4,6 +4,7 @@ import { useDensity } from '@/ui/density';
 import { memo, useCallback, useContext, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
+  fitHourGrid,
   hourRange,
   layoutWeekColumn,
   layoutPhoneColumn,
@@ -26,7 +27,7 @@ import { PersonTabs } from './components/PersonTabs';
 import { useLongPressId } from './components/longPress';
 import { CalendarTouch, useDragMove } from './components/useDragMove';
 import { PhoneBlock, WEEK_PHONE } from './components/PhoneBlock';
-import { WeekEventBlock } from './components/WeekEventBlock';
+import { useWeekLineHeights, WeekEventBlock } from './components/WeekEventBlock';
 import { MONTHS_SHORT, addDays, namesOf, pad2, parts, peopleOf, timeRange } from './format';
 import type { CalendarBar, CalendarChromeProps, CalendarPerson, PersonFilterProps, PhoneLayerProps, PhoneSlot, TimedEvent } from './types';
 
@@ -250,15 +251,19 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
   const gridY = barsBottom + W.gridGap;
   const scrollTop = top + W.scroll;
   const viewH = Math.max(0, screen.height - scrollTop - insets.bottom - density.bottom - WIN.bottom);
-  const range = useMemo(
+  const schedule = useMemo(
     () => hourRange([...days.flatMap((d) => events[d] ?? NO_EVENTS), ...days.flatMap((d) => phone[d] ?? NO_PHONE)], nowShown),
     [days, events, phone, nowShown],
   );
-  const hours = Math.max(1, range.hEnd - range.h0);
-  const hourPx = Math.max(density.px(52), (viewH - gridY) / hours);
+  const baseHour = 52;
+  const available = viewH - gridY;
+  const range = useMemo(() => fitHourGrid(schedule, available, baseHour, density.scale), [schedule, available, baseHour, density]);
+  const { hourPx } = range;
+  const hours = range.hEnd - range.h0;
+  const [titleHeight] = useWeekLineHeights();
   const columns = useMemo(
-    () => days.map((d) => layoutWeekColumn(events[d] ?? NO_EVENTS, { colWidth: col, hourPx, h0: range.h0, hEnd: range.hEnd })),
-    [days, events, col, hourPx, range],
+    () => days.map((d) => layoutWeekColumn(events[d] ?? NO_EVENTS, { ...range, colWidth: col, minHeight: density.px(50), titleHeight })),
+    [days, events, col, range, density, titleHeight],
   );
   const phoneColumns = useMemo(
     () => days.map((d) => layoutPhoneColumn(phone[d] ?? NO_PHONE, events[d] ?? NO_EVENTS, { colWidth: col, hourPx, h0: range.h0, hEnd: range.hEnd })),

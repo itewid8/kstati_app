@@ -1,6 +1,6 @@
 /**
  * Полоса над сеткой (на весь день, многодневное, план): скругление 4, мягкая заливка цветом людей, кромка 3px слева,
- * название и приглушённая подпись (Geist Medium) в одну строку; не влезает — бегущая строка (Marquee).
+ * название и приглушённая подпись (Geist SemiBold) в одну строку; не влезает — бегущая строка (Marquee).
  * С rangeLabel — плашка 26px: название с многоточием слева, отдельная надпись диапазона справа.
  * Строка рисуется, только если полоса вмещает её по высоте целиком (fitTextLines).
  */
@@ -22,10 +22,10 @@ export type AllDayBarSize = {
   lineHeight?: number;
 };
 
-/** C-Week: 20px, Geist Medium 9.5/11 */
-export const WEEK_BAR: AllDayBarSize = { height: 20, fontSize: 9.5, letterSpacing: -0.1, paddingLeft: 6, lineHeight: 11 };
-/** C-Day: 22px, Geist Medium 12/15 */
-export const DAY_BAR: AllDayBarSize = { height: 22, fontSize: 12, paddingLeft: 8, lineHeight: 15 };
+/** C-Week: 20px, Geist SemiBold 8/11 */
+export const WEEK_BAR: AllDayBarSize = { height: 20, fontSize: 8, letterSpacing: -0.08, paddingLeft: 6, lineHeight: 11 };
+/** C-Day: 22px, Geist SemiBold 11/15 */
+export const DAY_BAR: AllDayBarSize = { height: 22, fontSize: 11, paddingLeft: 8, lineHeight: 15 };
 
 const TIP = 3;
 const RADIUS = 4;
@@ -143,7 +143,7 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
 const styles = StyleSheet.create({
   bar: { position: 'absolute', overflow: 'hidden', borderRadius: RADIUS, paddingRight: PAD_RIGHT },
   phone: { borderWidth: 1, borderStyle: 'dashed' },
-  title: { fontFamily: fonts.sans500 },
+  title: { fontFamily: fonts.sans600 },
   row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 3 },
   flex: { flex: 1, minWidth: 0 },
   /** Надпись диапазона справа: не сжимается до нечитаемого, но оставляет место названию */

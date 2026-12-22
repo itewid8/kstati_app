@@ -1,6 +1,6 @@
 /**
  * Дело в дне (C-Day): прямоугольник дорожки из layoutDayLanes, скругление 5, мягкая заливка цветом людей, кромка 3px слева.
- * Вся типографика — Geist Medium 12/15; название у верхнего края; сделано — галочка c.success, текст приглушён.
+ * Название у верхнего края; сделано — галочка c.success, текст приглушён.
  * Строки: название + время справа, описание, кто (заглавными). Рисуются только строки, которые влезают
  * в блок целиком (fitTextLines): у короткого дела нет обрезанного по высоте текста.
  */
@@ -18,9 +18,8 @@ const TIP = 3;
 const RADIUS = 5;
 const PAD_TOP = 3;
 const GAP = 1;
-/** Одна типографика карточки: Geist Medium 12/15 — шапка (название и время), описание, кто */
-const FONT = 12;
-const LINE = { head: 15, note: 15, who: 15 } as const;
+const TIME_SIZE = 9.5;
+const LINE = { head: 14, note: 13, who: 11 } as const;
 /** Галочка «сделано» */
 const CHECK = 11;
 /** Меньше места названию рядом со временем — время уходит строкой под название */
@@ -55,7 +54,7 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
   const a11y = [title, time, note, who, done ? 'сделано' : '', props.hidden ? 'скрыто от группы' : ''].filter(Boolean).join(', ');
   const scale = useUiScale();
   const scaleFont = useFontScaler();
-  const stack = width - TIP - 8 - time.length * scaleFont(FONT, scale) * 0.6 < scaleFont(MIN_TITLE, scale);
+  const stack = width - TIP - 8 - time.length * scaleFont(TIME_SIZE, scale) * 0.6 < scaleFont(MIN_TITLE, scale);
   const lift = useLift(onLongPress, 'block', () => <DayEventBlock {...props} x={0} y={0} onPress={undefined} onLongPress={undefined} />);
   const heights = useMemo(() => [
     Math.round(scaleFont(LINE.head, scale)),
@@ -129,8 +128,8 @@ const styles = StyleSheet.create({
   titleStack: { flexDirection: 'row', alignItems: 'flex-start', gap: 3 },
   timeRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 3 },
   check: { height: LINE.head, justifyContent: 'center', flexShrink: 0 },
-  title: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: FONT, lineHeight: LINE.head },
-  time: { flexShrink: 0, fontFamily: fonts.sans500, fontSize: FONT, lineHeight: LINE.head, fontVariant: ['tabular-nums'] },
-  note: { flexShrink: 0, fontFamily: fonts.sans500, fontSize: FONT, lineHeight: LINE.note },
-  who: { flexShrink: 0, fontFamily: fonts.sans500, fontSize: FONT, lineHeight: LINE.who },
+  title: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 12, lineHeight: LINE.head },
+  time: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: TIME_SIZE, lineHeight: LINE.head, fontVariant: ['tabular-nums'] },
+  note: { flexShrink: 0, fontFamily: fonts.sans400, fontSize: 10.5, lineHeight: LINE.note },
+  who: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.36, lineHeight: LINE.who },
 });

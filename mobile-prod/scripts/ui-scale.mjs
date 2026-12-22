@@ -48,12 +48,13 @@ async function check(browser, width, scale) {
     await page.getByRole('tab', { name: 'Дела', exact: true }).tap();
     // Измеряем саму надпись в сетке. Крупный заголовок периода менялся и до исправления.
     const title = page.getByText('Йога', { exact: true }).first();
-    for (const [view, base] of [['Неделя', 9.5], ['День', 12], ['Месяц', 6.5], ['Неделя', 9.5]]) {
+    for (const [view, base] of [['Неделя', 8], ['День', 12], ['Месяц', 6.5], ['Неделя', 8]]) {
       const tab = page.getByRole('tab', { name: view, exact: true });
       if (await tab.getAttribute('aria-selected') !== 'true') await tab.tap();
       await tab.and(page.locator('[aria-selected="true"]')).waitFor();
       await title.waitFor();
-      const font = await title.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+      const [font, family] = await title.evaluate(el => [parseFloat(getComputedStyle(el).fontSize), getComputedStyle(el).fontFamily]);
+      assert.match(family, /Geist_600SemiBold/);
       assert.equal(font, Math.round(base * scale / 10) / 10, view + ' ' + scale + '%');
     }
     // При запуске редактора скрытая вкладка календаря получает размер 0 × 0.
