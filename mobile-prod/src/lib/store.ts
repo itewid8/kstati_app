@@ -69,7 +69,7 @@ const code = () => {
 };
 
 /** Сообщение внизу экрана: с отменой (после удаления) или просто текст (restore нет) */
-export type Undo = { label: string; restore?: () => void; watchId?: ID; at: number };
+export type Undo = { label: string; restore?: () => void; watchId?: ID; filmEdit?: boolean; at: number };
 
 /** Сколько висит «ВЕРНУТЬ». Пока висит, правка не уходит на сервер (sync.ts ждёт): вернули — серверу нечего отменять */
 export const UNDO_MS = 5000;
@@ -500,7 +500,7 @@ export const useStore = create<State & Actions>()(
    */
   // Удаление вместе со связанным — одна отмена на всё: внутренние удаления отмену не ставят
   let muteUndo = false;
-  const withUndo = (label: string, before: Partial<UndoLists>, made?: { id: ID; ov: TaskReminderOverride }) => {
+  const withUndo = (label: string, before: Partial<UndoLists>, made?: { id: ID; ov: TaskReminderOverride }, filmEdit = false) => {
     if (muteUndo) return;
     const after = get();
     const plan: { [K in keyof UndoLists]?: ListUndo<UndoLists[K][number]> } = {};
@@ -531,7 +531,7 @@ export const useStore = create<State & Actions>()(
     // Что исчезло из списков — в «Недавно удалённые»
     const now = new Date().toISOString();
     const removed = removedEntries(before, after, now, newUid());
-    set({ undo: { label, at: Date.now(), restore }, ...(removed.length && { trash: addToTrash(get().trash, removed) }) });
+    set({ undo: { label, at: Date.now(), restore, filmEdit }, ...(removed.length && { trash: addToTrash(get().trash, removed) }) });
   };
 
   /** Профиль на экране: и me, и запись в users */
@@ -1017,6 +1017,9 @@ export const useStore = create<State & Actions>()(
         linkedTaskIds: taskIdsInLinks(get().links),
       });
       set(res.lists);
+      if (items.length === 1 && items[0]?.type === 'watch' && items[0].id && res.ids.length) {
+        withUndo('Изменения сохранены', { watch }, undefined, true);
+      }
       return res.ids;
     },
 

@@ -15,18 +15,19 @@ export type UndoToastViewProps = {
   onUndo?: () => void;
   /** Подпись кнопки, по умолчанию «Вернуть» */
   actionLabel?: string;
+  film?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-export const UndoToastView = memo(function UndoToastView({ label, onUndo, actionLabel = 'Вернуть', style }: UndoToastViewProps) {
+export const UndoToastView = memo(function UndoToastView({ label, onUndo, actionLabel = 'Вернуть', style, film }: UndoToastViewProps) {
   const styles = useStyles();
   const { c } = useTheme();
   return (
-    <View accessibilityRole="alert" style={[styles.toast, { borderColor: c.hair, backgroundColor: c.panel }, style]}>
-      <Marquee style={[styles.label, { color: c.text }]}>{label}</Marquee>
+    <View accessibilityRole="alert" style={[styles.toast, film ? [styles.film, { backgroundColor: c.text }] : { borderColor: c.hair, backgroundColor: c.panel }, style]}>
+      <Marquee style={[styles.label, { color: film ? c.bg : c.text }, film && styles.filmText]}>{label}</Marquee>
       {onUndo ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={actionLabel} onPress={onUndo} style={styles.button}>
-          <Text style={[styles.buttonLabel, { color: c.accent }]}>{actionLabel}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={actionLabel} onPress={onUndo} style={[styles.button, film && styles.filmAction]}>
+          <Text style={[styles.buttonLabel, film ? [styles.filmText, { color: c.bg, fontFamily: fonts.sans600 }] : { color: c.accent }]}>{actionLabel}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -45,6 +46,9 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
     gap: px(10),
   },
   label: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14 },
+  film: { minHeight: hit(52), borderWidth: 0, borderRadius: 7, paddingRight: px(12), gap: px(8) },
+  filmText: { lineHeight: 18 },
+  filmAction: { paddingHorizontal: 0 },
   button: { height: hit(44), paddingHorizontal: px(10), alignItems: 'center', justifyContent: 'center' },
   buttonLabel: { fontFamily: fonts.sans500, fontSize: 14 },
 }));

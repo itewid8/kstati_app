@@ -483,6 +483,11 @@ export function pendingScopes(outbox: readonly Op[], meId: string | undefined) {
     }
     if (o.op === 'task.put') groups.add(o.task.groupId);
     else if (o.op === 'watch.put') groups.add(o.watch.groupId);
+    else if (o.op === 'watch.move') {
+      groups.add(o.base.groupId);
+      groups.add(o.watch.groupId);
+      ideas = true;
+    }
     else if (o.op === 'item.delete') groups.add(o.groupId);
     else if (o.op === 'wish.put' || o.op === 'wish.delete') {
       if (meId) owners.add(meId);

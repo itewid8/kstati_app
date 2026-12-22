@@ -15,6 +15,7 @@
  * после ошибки — с растущей паузой, и при включении / выключении VPN (Android).
  */
 import { AppState, Platform } from 'react-native';
+import { pendingMove, watchFields } from './film';
 import { isVpnActive } from '../../modules/kstati-net';
 import { failCode, failKind, opsResults } from './http';
 import { ApiError, NetError, request, type Op } from './net';
@@ -77,10 +78,10 @@ const taskOp = (t: Task): TaskPut => ({
       }),
   },
 });
-const watchOp = (w: WatchItem): Op => ({
-  op: 'watch.put',
-  watch: { id: w.id, groupId: w.groupId, title: w.title, kind: w.kind, genres: w.genres, origin: w.origin, year: w.year, watchedAt: w.watchedAt },
-});
+const watchOp = (w: WatchItem, outbox: readonly Op[]): Op => {
+  const afterMove = pendingMove(outbox, w.id);
+  return { op: 'watch.put', watch: watchFields(w), ...(afterMove && { afterMove }) };
+};
 const wishOp = (w: Wish): Op => ({ op: 'wish.put', wish: { id: w.id, title: w.title, note: w.note, link: w.link, receivedAt: w.receivedAt } });
 // archivedAt уходит, только если его трогали: чужие правки его не стирают
 const topicOp = (t: Topic): Op => ({
@@ -152,7 +153,10 @@ useStore.subscribe((s, p) => {
         };
       },
     ).sort((a, b) => taskOrder(a) - taskOrder(b)),
-    ...diff(p.watch, s.watch, watchOp, (w) => ({ op: 'item.delete', groupId: w.groupId, id: w.id })),
+    ...diff(p.watch, s.watch, (w) => watchOp(w, outbox), (w) => {
+      const afterMove = pendingMove(outbox, w.id);
+      return { op: 'item.delete', groupId: w.groupId, id: w.id, ...(afterMove && { afterMove }) };
+    }),
     ...diff(
       p.wishes.filter((w) => w.ownerId === meId),
       s.wishes.filter((w) => w.ownerId === meId),

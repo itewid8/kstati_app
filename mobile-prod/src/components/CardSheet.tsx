@@ -19,9 +19,12 @@ import { useClock } from '@/containers/common/useClock';
 import { usePersonColors } from '@/containers/common/usePersonColors';
 import { pickSnapshot } from '@/containers/common/useSnapshot';
 import { track } from '@/lib/analytics';
+import { withFilmTitle } from '@/lib/edits';
+import { makeWatchMove, moveFilmLinks, undoFilmLinks } from '@/lib/film';
 import { uid } from '@/lib/ids';
-import { useStore, type Card } from '@/lib/store';
-import { INBOX, type ChangeDraft, type DraftItem, type ItemType, type TaskDraft } from '@/lib/types';
+import { flushStorage } from '@/lib/storage';
+import { applyRemote, undoHoldLeft, useStore, type Card } from '@/lib/store';
+import { INBOX, type ChangeDraft, type DraftItem, type ItemType, type TaskDraft, type WatchItem } from '@/lib/types';
 import { TAB_FOR, handleTranscript } from '@/lib/voice';
 import { ChangeBlock, Phrase, SheetButtons, type DraftDuplicate, type SheetButton } from '@/screens/sheets';
 import { CardTaskEditor } from './CardTaskEditor';
@@ -83,6 +86,67 @@ export const CardSheet = () => {
 
 /* ---------- Записи ---------- */
 
+type FilmData = Extract<DraftItem, { type: 'watch' }>['data'];
+
+/** Запись на месте, и я состою и в её группе, и в выбранной */
+const canPlace = (s: Pick<Snapshot, 'me' | 'groups'>, old: WatchItem | undefined, groupId: string | null): boolean =>
+  !!old && [old.groupId, groupId].every((id) => s.groups.some((g) => g.id === id && g.memberIds.includes(s.me.id)));
+
+/** Перенос фильма в другую группу одной операцией, с «Вернуть»; отдаёт id записи */
+const moveFilm = (old: WatchItem, data: FilmData, groupId: string): string => {
+  const st = useStore.getState();
+  const title = data.title.trim();
+  const { year, kind, origin, genres } = data;
+  const next: WatchItem = { ...withFilmTitle(old, title, year), title, year, kind, origin, genres, groupId };
+  const op = makeWatchMove(old, next, uid(), st.outbox);
+  const links = moveFilmLinks(st.links, old, next, st.groups);
+  const hidden = !matches(next, st.watchFilters, new Date().getFullYear());
+
+  const restore = (): void => {
+    const cur = useStore.getState();
+    if (cur.undo?.restore !== restore || undoHoldLeft(cur.undo) <= 0) return;
+    if (cur.session !== st.session || cur.me?.id !== st.me?.id) return;
+    const safe =
+      cur.groups.some((g) => g.id === old.groupId && cur.me && g.memberIds.includes(cur.me.id)) &&
+      cur.watch.includes(next) &&
+      (!cur.session || cur.outbox.includes(op)) &&
+      // Новые связи с фильмом, появившиеся после переноса, откатом не ломаем
+      !cur.links.some((l) => !links.includes(l) && [l.a, l.b].some((r) => r.type === 'watch' && r.id === next.id && r.owner === groupId));
+    if (!safe) {
+      cur.notice('Уже нельзя вернуть');
+      return;
+    }
+    const back = cur.currentGroupId === groupId && cur.groups.some((g) => g.id === st.currentGroupId);
+    applyRemote(() =>
+      useStore.setState({
+        watch: cur.watch.map((x) => (x === next ? old : x)),
+        links: undoFilmLinks(cur.links, st.links, links),
+        ...(back ? { currentGroupId: st.currentGroupId } : {}),
+      }),
+    );
+    cur.outboxSent([op]);
+    cur.clearUndo();
+    void flushStorage();
+  };
+
+  applyRemote(() =>
+    useStore.setState({
+      watch: st.watch.map((x) => (x.id === old.id ? next : x)),
+      links,
+      currentGroupId: groupId,
+      undo: {
+        label: hidden ? 'Сохранено вне фильтра' : 'Изменения сохранены',
+        filmEdit: true,
+        at: Date.now(),
+        restore,
+        ...(hidden ? { watchId: next.id } : {}),
+      },
+    }),
+  );
+  st.queue([op]);
+  return next.id;
+};
+
 type ItemsProps = {
   visible: boolean;
   card: ItemsCard;
@@ -100,10 +164,16 @@ const ItemsSheet = ({ visible, card, snapshot, taskKey, onTask }: ItemsProps) =>
   const single = card.items.length === 1 ? card.items[0] : undefined;
   const film = !desktop && card.editing && (card.source === 'manual' || card.source === 'edit') && single?.type === 'watch' ? single : null;
   const existing = film?.id ? snapshot.watch.find((x) => x.id === film.id) : undefined;
-  // Выбор группы привязан к ключу записи: для новой записи он сбрасывается сам
+  // Выбор группы привязан к ключу записи; ключ может повториться, поэтому при закрытии сбрасываем
   const [picked, setPicked] = useState<{ key: string; groupId: string } | null>(null);
-  const wanted = film && picked?.key === film.key ? picked.groupId : snapshot.currentGroupId;
-  const groupId = film?.id ? existing?.groupId ?? null : snapshot.groups.find((g) => g.id === wanted)?.id ?? null;
+  const [yearError, setYearError] = useState(false);
+  useEffect(() => {
+    if (!visible) setPicked(null);
+  }, [visible]);
+  useEffect(() => setYearError(false), [visible, film?.data.year, film?.key]);
+  const wanted = film && picked?.key === film.key ? picked.groupId : (existing?.groupId ?? snapshot.currentGroupId);
+  const groupId = snapshot.groups.find((g) => g.id === wanted)?.id ?? null;
+  const blocked = !!film && (!groupId || (!!film.id && !canPlace(snapshot, existing, groupId)));
   const dups = useMemo(
     () => duplicates(card.items, film ? { ...snapshot, currentGroupId: groupId } : snapshot),
     [card.items, snapshot, film, groupId],
@@ -112,7 +182,30 @@ const ItemsSheet = ({ visible, card, snapshot, taskKey, onTask }: ItemsProps) =>
   const many = card.items.length > 1;
 
   const save = useCallback(() => {
-    if (film && !film.id) {
+    let moved: string | null = null;
+    const year = film?.data.year;
+    if (year != null && (!Number.isInteger(year) || year < 1880 || year > 2100)) {
+      setYearError(true);
+      return;
+    }
+    if (film?.id) {
+      const st = useStore.getState();
+      const fresh = pickSnapshot(st);
+      const old = st.watch.find((x) => x.id === film.id);
+      // Запись или группу могли изменить, пока окно открыто: черновик не теряем
+      if (!old || !groupId || old.groupId !== existing?.groupId || !canPlace(fresh, old, groupId)) {
+        st.notice('Запись или группа недоступна');
+        return;
+      }
+      if (groupId !== old.groupId) {
+        const now = savable(card.items, duplicates(card.items, { ...fresh, currentGroupId: groupId }));
+        if (!now.ok || now.save.length === 0) {
+          st.notice(now.save.length === 0 ? 'Уже есть' : 'Проверьте запись');
+          return;
+        }
+        moved = moveFilm(old, film.data, groupId);
+      }
+    } else if (film) {
       const st = useStore.getState();
       const fresh = pickSnapshot(st);
       // Группу могли удалить, пока окно открыто: черновик не теряем
@@ -122,7 +215,7 @@ const ItemsSheet = ({ visible, card, snapshot, taskKey, onTask }: ItemsProps) =>
       }
       if (groupId !== fresh.currentGroupId) st.selectGroup(groupId);
     }
-    const created = useStore.getState().saveItems(toSave.map((i): DraftItem => trimmed(i)));
+    const created = moved ? [moved] : useStore.getState().saveItems(toSave.map((i): DraftItem => trimmed(i)));
     setCard(null);
     // saveItems возвращает id каждой сохранённой записи. Новые дела и «Смотреть» без группы не сохраняются — не молчим и никуда не уводим
     const missed = created.length < toSave.length;
@@ -132,7 +225,8 @@ const ItemsSheet = ({ visible, card, snapshot, taskKey, onTask }: ItemsProps) =>
     if (card.source === 'voice' && created.length > 1) useStore.getState().linkSaved([...created].flatMap(refById));
     for (const i of toSave) track('save', { type: i.type, source: card.source });
     success();
-    if (film) {
+    // У переноса своё сообщение с отменой.
+    if (film && !moved) {
       const st = useStore.getState();
       const w = st.watch.find((x) => x.id === created[0]);
       if (w && !matches(w, st.watchFilters, new Date().getFullYear())) {
@@ -146,7 +240,7 @@ const ItemsSheet = ({ visible, card, snapshot, taskKey, onTask }: ItemsProps) =>
     // Подзадача — в её план
     else if (first.type === 'task' && first.data.parentId) toPlanGrid(first.data.parentId);
     else toTabRoute(TAB_FOR[first.type]);
-  }, [toSave, card.source, setCard, film, groupId]);
+  }, [toSave, card.items, card.source, setCard, film, existing, groupId]);
 
   const buttons = useMemo<SheetButton[]>(
     () => [
@@ -198,7 +292,7 @@ const ItemsSheet = ({ visible, card, snapshot, taskKey, onTask }: ItemsProps) =>
       locked={!!task}
       footer={
         film ? (
-          <FilmFooter label={toSave.length === 0 ? 'Уже есть' : 'Сохранить'} disabled={!ok || !groupId} onPress={save} />
+          <FilmFooter label={toSave.length === 0 ? 'Уже есть' : 'Сохранить'} disabled={!ok || blocked} onPress={save} />
         ) : (
           <SheetButtons buttons={buttons} />
         )
@@ -226,7 +320,8 @@ const ItemsSheet = ({ visible, card, snapshot, taskKey, onTask }: ItemsProps) =>
                 ? {
                     groups: snapshot.groups,
                     groupId,
-                    onGroup: film.id ? undefined : (id: string) => setPicked({ key: film.key, groupId: id }),
+                    yearError,
+                    onGroup: (id: string) => setPicked({ key: film.key, groupId: id }),
                   }
                 : undefined
             }
@@ -272,11 +367,11 @@ const FilmHeader = ({ title, removeId }: { title: string; removeId?: string | un
           }}
           style={filmStyles.icon}
         >
-          <Icon name="trash" size={20} color={c.red} />
+          <Icon name="filmTrash" size={22} color={c.red} />
         </Pressable>
       ) : null}
       <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={close} style={filmStyles.icon}>
-        <Icon name="close" size={22} color={c.text} />
+        <Icon name="close" size={22} strokeWidth={1.6} color={c.text} />
       </Pressable>
     </View>
   );
@@ -286,25 +381,28 @@ const FilmHeader = ({ title, removeId }: { title: string; removeId?: string | un
 const FilmFooter = ({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) => {
   const { c } = useTheme();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={[filmStyles.save, { backgroundColor: c.text, opacity: disabled ? 0.4 : 1 }]}
-    >
-      <Text style={[filmStyles.saveLabel, { color: c.bg }]}>{label}</Text>
-    </Pressable>
+    <View style={[filmStyles.footer, { borderTopColor: c.hair }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        style={[filmStyles.save, { backgroundColor: c.text, opacity: disabled ? 0.4 : 1 }]}
+      >
+        <Text style={[filmStyles.saveLabel, { color: c.bg }]}>{label}</Text>
+      </Pressable>
+    </View>
   );
 };
 
 const filmStyles = StyleSheet.create({
-  header: { minHeight: 44, marginRight: -8, flexDirection: 'row', alignItems: 'center' },
-  title: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
+  header: { minHeight: 44, marginLeft: 1, marginRight: -8, marginTop: 1, marginBottom: 6, gap: 2, flexDirection: 'row', alignItems: 'center' },
+  title: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 18, letterSpacing: -0.38, lineHeight: 22 },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   save: { minHeight: 46, borderRadius: 7, marginBottom: 10, alignItems: 'center', justifyContent: 'center' },
-  saveLabel: { fontFamily: fonts.sans500, fontSize: 14 },
+  footer: { borderTopWidth: 1, paddingTop: 9, marginHorizontal: 1 },
+  saveLabel: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 18 },
 });
 
 /** Название без пробелов по краям */

@@ -31,7 +31,7 @@ export type TaskOp = {
   /** Выделенный раз серии: id серии и исходная дата (только своё дело); null — снять; нет поля — как было */
   seriesOrigin?: SeriesOrigin | null;
 };
-type WatchOp = {
+export type WatchOp = {
   id: string;
   groupId: string;
   title: string;
@@ -47,9 +47,12 @@ type WishOp = { id: string; title: string; note: string; link: string; receivedA
 export type Op =
   /** base: снимок дела до правки (объект — обновление), null — создание, нет поля — только старая очередь (legacy) */
   | { op: 'task.put'; task: TaskOp; base?: TaskOp | null }
-  | { op: 'watch.put'; watch: WatchOp }
+  /** afterMove: moveId переноса, после которого сделана правка, — не заменяет операции до него */
+  | { op: 'watch.put'; watch: WatchOp; afterMove?: string }
+  /** Перенос фильма между группами: base — до переноса, watch — после; afterMove — предыдущий перенос в очереди */
+  | { op: 'watch.move'; moveId: string; base: WatchOp; watch: WatchOp; afterMove?: string }
   /** base (только для дел): снимок дела на сервере (объект — проверить неизменность), null — создание не ушло; нет поля — legacy или «Смотреть» */
-  | { op: 'item.delete'; groupId: string; id: string; ownerId?: string; base?: TaskOp | null }
+  | { op: 'item.delete'; groupId: string; id: string; ownerId?: string; base?: TaskOp | null; afterMove?: string }
   | { op: 'wish.put'; wish: WishOp }
   | { op: 'wish.delete'; id: string }
   /** Подарок чужой хотелки: снять может только подаривший */
@@ -90,9 +93,11 @@ export function opKey(o: Op): string | null {
     case 'task.put':
       return `item:${o.task.id}`;
     case 'watch.put':
-      return `item:${o.watch.id}`;
+      return o.afterMove ? `after:${o.afterMove}/${o.watch.id}` : `item:${o.watch.id}`;
+    case 'watch.move':
+      return `move:${o.moveId}`;
     case 'item.delete':
-      return `item:${o.id}`;
+      return o.afterMove ? `after:${o.afterMove}/${o.id}` : `item:${o.id}`;
     case 'wish.put':
       return `wish:${o.wish.id}`;
     case 'wish.delete':

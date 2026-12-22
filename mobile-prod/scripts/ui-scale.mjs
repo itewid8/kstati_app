@@ -7,7 +7,7 @@ const dir = path.resolve(process.argv[2] || 'dist-web');
 const origin = 'https://layout.test';
 
 async function fixture(browser, width, scale, theme, solo = false, film = false) {
-  const height = width === 320 ? 640 : 844;
+  const height = width === 320 ? 640 : film ? 720 : 844;
   const page = await browser.newPage({
     viewport: { width, height }, isMobile: true, hasTouch: true,
     colorScheme: theme, serviceWorkers: 'block',
@@ -54,7 +54,7 @@ async function fixture(browser, width, scale, theme, solo = false, film = false)
       watch: location.pathname === '/watch' ? watch : [], tasks, tasksView: 'week', calendarDate: date, ideas, uiScale, compactLists: true };
     if (film) {
       group.name = 'Книжный клуб';
-      state.groups.push({ ...group, id: 'g2', name: 'Друзья' });
+      state.groups.unshift({ ...group, id: 'g2', name: 'Друзья' });
       Object.assign(watch[1], {
         kpId: 5283168, kpIsSeries: false, poster: 'https://image.openmoviedb.com/cover.svg',
         description: 'Хираяма убирает общественные туалеты в Токио. По дороге на работу он слушает старые кассеты, а в обед фотографирует свет в кронах деревьев. Однажды к нему без предупреждения приезжает племянница.',
@@ -487,6 +487,13 @@ async function checkFilm(browser, width, theme) {
     await tap('Читать полностью');
     await button('Свернуть').waitFor();
     await tap('Свернуть');
+    await field('Год').fill('197');
+    await tap('Сохранить');
+    await page.getByText('Введите четыре цифры года или очистите поле.', { exact: true }).waitFor();
+    assert.equal(await field('Год').evaluate(e => e === document.activeElement), true);
+    await field('Год').fill('2101');
+    await tap('Сохранить');
+    await page.getByText('Укажите год от 1880 до 2100 или очистите поле.', { exact: true }).waitFor();
     await field('Год').fill('1972');
     await link.waitFor({ state: 'hidden' });
     assert.equal(await page.getByText('7,8', { exact: true }).count(), 0);
@@ -543,6 +550,36 @@ async function checkFilm(browser, width, theme) {
     await button(/^Друзья/).waitFor();
     await button(/^Фильм второй группы/).waitFor();
     assert.equal(await button(/^Идеальные дни/).count(), 0);
+    const move = async () => {
+      await tap(/^Фильм второй группы/);
+      await tap('Изменить');
+      assert.equal(await button('Группа: Друзья').getAttribute('aria-selected'), 'true');
+      await tap('Группа: Книжный клуб');
+      await tap('Сохранить');
+      await button(/^Книжный клуб/).waitFor();
+      await button('Отменить').waitFor();
+    };
+    const saved = () => page.evaluate(() => {
+      const { watch, outbox } = JSON.parse(localStorage.getItem('kstati:kstati-state')).state;
+      const films = watch.filter(w => w.title === 'Фильм второй группы');
+      const ops = outbox.filter(o => o.watch?.id === films[0]?.id);
+      return { groups: films.map(w => w.groupId), ops: ops.map(o => o.op), after: !!ops[1]?.moveId && ops.at(-1)?.afterMove === ops[1].moveId };
+    });
+    await move();
+    await snap('move');
+    assert.deepEqual(await saved(), { groups: ['g'], ops: ['watch.put', 'watch.move'], after: false });
+    await tap('Отменить');
+    await button(/^Друзья/).waitFor();
+    assert.deepEqual(await saved(), { groups: ['g2'], ops: ['watch.put'], after: false });
+    await move();
+    await tap(/^Фильм второй группы/);
+    await tap('Изменить');
+    await field('Название').fill('Правка после переноса');
+    await tap('Сохранить');
+    await button(/^Правка после переноса/).waitFor();
+    await tap('Отменить');
+    await button(/^Фильм второй группы/).waitFor();
+    assert.deepEqual(await saved(), { groups: ['g'], ops: ['watch.put', 'watch.move', 'watch.put'], after: true });
     assert.deepEqual(errors, []);
     console.log('PASS film', width, theme);
   } catch (e) {

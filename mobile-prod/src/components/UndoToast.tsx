@@ -46,6 +46,7 @@ export function UndoToast() {
   if (!undo) return null;
   // «Сохранено вне фильтра»: кнопка открывает запись, а не отменяет действие
   const watchId = undo.watchId;
+  const film = !!watchId || !!undo.filmEdit;
   const open = watchId
     ? () => {
         clearUndo();
@@ -60,7 +61,8 @@ export function UndoToast() {
       style={[
         styles.toast,
         {
-          bottom: watchId ? bottom + 46 : bottom,
+          bottom: film ? bottom + 42 : bottom,
+          ...(film && { left: 12, right: 12 }),
           transform: [{ translateX: x }],
           opacity: x.interpolate({ inputRange: [-width, 0, width], outputRange: [0, 1, 0] }),
         },
@@ -68,7 +70,7 @@ export function UndoToast() {
     >
       {/* Каждое новое сообщение проявляется заново (key) */}
       <Reanimated.View key={undo.at} entering={FadeIn.duration(180)}>
-        <UndoToastView label={undo.label} onUndo={open ?? undo.restore} actionLabel={open ? 'Открыть' : 'Вернуть'} />
+        <UndoToastView film={film} label={undo.label} onUndo={open ?? undo.restore} actionLabel={open ? 'Открыть' : film ? 'Отменить' : 'Вернуть'} />
       </Reanimated.View>
     </Animated.View>
   );

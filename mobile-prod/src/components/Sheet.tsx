@@ -190,7 +190,7 @@ export function Sheet({ visible, onClose, children, header, footer, inset = fals
             compact && (Platform.OS === 'web' ? ({ boxShadow: `0 -5px 22px ${dark ? '#0006' : '#0002'}` } as object) : styles.compactShadow),
           ]}
         >
-          <View style={[styles.grabber, { backgroundColor: compact ? c.border : c.hair }, compact && styles.compactGrabber]} />
+          {compact && header ? null : <View style={[styles.grabber, { backgroundColor: compact ? c.border : c.hair }, compact && styles.compactGrabber]} />}
           {header ? <View style={inset ? styles.footerInset : undefined}>{header}</View> : null}
           <ScrollView
             bounces={false}

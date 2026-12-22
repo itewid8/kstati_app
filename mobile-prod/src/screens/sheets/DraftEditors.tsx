@@ -2,10 +2,10 @@
  * Правка записи в окне (хотелка, «Смотреть», идея, тема — без макета, из src/ui и блоков C-Voice / C-Quick*):
  * карточка с полем названия вверху, ниже — таблица полей и плитки выбора. Дело правится в полном окне дела.
  */
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { addWishLink, editWishNote, isSeparateLink, LINK_EXISTS, removeWishLink, safeLink, wishLinks } from '@/adapters/lists/wishes';
 import { FilmPreview, LinkCards } from '../quick/components/LinkCards';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { fonts, Icon, useTheme } from '@/ui';
 import { Text, TextInput } from '@/ui/ScaledText';
 import { GENRE_LABEL, KIND_LABEL, ORIGIN_LABEL, type Genre, type IdeaDraft, type Kind, type Origin, type PersonColor, type TopicDraft, type WatchDraft, type WatchItem, type WishDraft } from '@/lib/types';
@@ -181,6 +181,8 @@ export type WatchOptions = {
   groups: readonly { id: string; name: string }[];
   groupId: string | null;
   onGroup?: (id: string) => void;
+  /** Попытка сохранить неверный год: фокус и подсказка под полем */
+  yearError?: boolean;
 };
 
 type WatchChoice<K extends string> = { key: K; label: string; selected: boolean; disabled?: boolean };
@@ -188,16 +190,24 @@ type WatchChoice<K extends string> = { key: K; label: string; selected: boolean;
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Секция мобильной правки: тонкая линия, заголовок, кнопки рядами. stretch — неполный ряд тянется на всю ширину */
-function WatchSection<K extends string>({ label, items, columns, stretch, onPress }: {
+function WatchSection<K extends string>({ label, items, columns, stretch, fluidPadding, onPress }: {
   label: string;
   items: readonly WatchChoice<K>[];
-  columns: number;
+  /** Кнопок в ряду; массив — по рядам, последнее число повторяется */
+  columns: number | readonly number[];
   stretch?: boolean;
+  /** Ширина кнопок по длине подписи, с этим боковым отступом */
+  fluidPadding?: number;
   onPress?: (key: K) => void;
 }) {
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
+  const sizes = typeof columns === 'number' ? [columns] : columns;
   const rows: WatchChoice<K>[][] = [];
-  for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
+  for (let i = 0; i < items.length; ) {
+    const size = sizes[Math.min(rows.length, sizes.length - 1)]!;
+    rows.push(items.slice(i, i + size));
+    i += size;
+  }
   return (
     <View style={[watchStyles.section, { borderTopColor: c.hair }]}>
       <Text style={[watchStyles.label, { color: c.muted }]}>{label}</Text>
@@ -215,13 +225,18 @@ function WatchSection<K extends string>({ label, items, columns, stretch, onPres
                     aria-selected={item.selected}
                   disabled={disabled}
                   onPress={() => onPress?.(item.key)}
-                  style={[watchStyles.button, { backgroundColor: item.selected ? c.text : c.alt }, item.disabled ? watchStyles.dimmed : null]}
+                  style={[
+                    watchStyles.button,
+                    fluidPadding === undefined ? watchStyles.equal : [watchStyles.fluid, { paddingHorizontal: fluidPadding }],
+                    { backgroundColor: item.selected ? c.text : dark ? '#2C2E2E' : '#E7E7E0' },
+                    item.disabled ? watchStyles.dimmed : null,
+                  ]}
                 >
                   <Text style={[watchStyles.buttonText, { color: item.selected ? c.bg : c.text }]}>{item.label}</Text>
                 </Pressable>
               );
             })}
-            {stretch ? null : Array.from({ length: columns - row.length }, (_, i) => <View key={`empty-${i}`} style={watchStyles.spacer} />)}
+            {stretch ? null : Array.from({ length: sizes[0]! - row.length }, (_, i) => <View key={`empty-${i}`} style={watchStyles.spacer} />)}
           </View>
         ))}
       </View>
@@ -230,25 +245,36 @@ function WatchSection<K extends string>({ label, items, columns, stretch, onPres
 }
 
 const watchStyles = StyleSheet.create({
-  title: { minHeight: 44, paddingHorizontal: 0, paddingVertical: 8, fontFamily: fonts.sans500, fontSize: 21, lineHeight: 25, letterSpacing: -0.45 },
+  title: { minHeight: 44, paddingHorizontal: 0, paddingTop: 5, paddingBottom: 11, fontFamily: fonts.sans500, fontSize: 21, lineHeight: 25, letterSpacing: -0.45 },
   suggestion: { minHeight: 44, justifyContent: 'center' },
-  preview: { paddingTop: 5, paddingBottom: 6 },
-  section: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 10, gap: 10 },
-  label: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
+  suggestionText: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
+  preview: { paddingTop: 5, paddingBottom: 4 },
+  section: { borderTopWidth: 1, paddingTop: 10, paddingBottom: 11, gap: 8 },
+  label: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
   rows: { gap: 5 },
   row: { flexDirection: 'row', gap: 5 },
-  button: { flex: 1, minWidth: 0, minHeight: 44, borderRadius: 6, paddingHorizontal: 4, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  button: { minWidth: 0, minHeight: 44, borderRadius: 6, paddingHorizontal: 4, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
+  equal: { flex: 1 },
+  fluid: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
+  buttonText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16, letterSpacing: -0.08, textAlign: 'center' },
   dimmed: { opacity: 0.4 },
   spacer: { flex: 1, minWidth: 0 },
+  yearSection: { paddingTop: 1, paddingBottom: 11, gap: 4 },
   yearRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  year: { width: 100, height: 46, borderWidth: 1, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 0, textAlign: 'center', fontFamily: fonts.sans500, fontSize: 16 },
+  year: { width: 96, height: 47, borderWidth: 1, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 0, textAlign: 'center', fontFamily: fonts.sans400, fontSize: 16, lineHeight: 21 },
+  yearError: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16, textAlign: 'right' },
 });
 
 type WatchProps = EditorProps<WatchDraft> & { film?: WatchFilm; watchOptions?: WatchOptions };
 
 export const WatchDraftEditor = memo(function WatchDraftEditor({ head, value, film, watchOptions, onChange }: WatchProps) {
   const { c } = useTheme();
+  const { width } = useWindowDimensions();
+  const yearRef = useRef<TextInput>(null);
+  const yearError = !!watchOptions?.yearError;
+  useEffect(() => {
+    if (yearError) yearRef.current?.focus();
+  }, [yearError]);
   const set = useCallback((p: Partial<WatchDraft>) => onChange({ ...value, ...p }), [value, onChange]);
   const kinds = useMemo<ChipItem<Kind>[]>(
     () => KINDS.map((k) => ({ key: k, label: KIND_LABEL[k], state: value.kind === k ? 'selected' : 'normal' })),
@@ -297,7 +323,7 @@ export const WatchDraftEditor = memo(function WatchDraftEditor({ head, value, fi
         />
         {suggestion ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`Исправить на «${suggestion.title}»`} onPress={applySuggestion} style={watchStyles.suggestion}>
-            <Text style={[watchStyles.label, { color: c.muted }]}>{`Возможно: ${suggestionText}`}</Text>
+            <Text style={[watchStyles.suggestionText, { color: c.muted }]}>{`Возможно: ${suggestionText}`}</Text>
           </Pressable>
         ) : null}
         {film ? (
@@ -317,24 +343,39 @@ export const WatchDraftEditor = memo(function WatchDraftEditor({ head, value, fi
             label="Группа"
             columns={2}
             stretch
+            fluidPadding={10}
             items={shownGroups.map((g) => ({ key: g.id, label: g.name, selected: g.id === groupId }))}
             onPress={onGroup}
           />
         ) : null}
-        <View style={[watchStyles.section, watchStyles.yearRow, { borderTopColor: c.hair }]}>
-          <Text style={[watchStyles.label, { color: c.muted }]}>Год</Text>
-          <TextInput
-            value={value.year ? String(value.year) : ''}
-            onChangeText={(t) => set({ year: Number(t.replace(/\D/g, '').slice(0, 4)) || null })}
-            accessibilityLabel="Год"
-            keyboardType="number-pad"
-            maxLength={4}
-            style={[watchStyles.year, { color: c.text, borderColor: c.hair }]}
-          />
+        <View style={watchStyles.yearSection}>
+          <View style={watchStyles.yearRow}>
+            <Text style={[watchStyles.label, { color: c.muted }]}>Год</Text>
+            <TextInput
+              ref={yearRef}
+              value={value.year ? String(value.year) : ''}
+              onChangeText={(t) => set({ year: Number(t.replace(/\D/g, '').slice(0, 4)) || null })}
+              accessibilityLabel="Год"
+              placeholder="—"
+              placeholderTextColor={c.muted}
+              keyboardType="number-pad"
+              maxLength={4}
+              style={[watchStyles.year, { color: c.text, backgroundColor: c.panel, borderColor: yearError ? c.red : c.border }]}
+            />
+          </View>
+          {yearError ? (
+            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[watchStyles.yearError, { color: c.red }]}>
+              {String(value.year ?? '').length === 4
+                ? 'Укажите год от 1880 до 2100 или очистите поле.'
+                : 'Введите четыре цифры года или очистите поле.'}
+            </Text>
+          ) : null}
         </View>
         <WatchSection
           label="Жанры · до трёх"
-          columns={3}
+          columns={width > 350 ? [3, 3, 2, 2] : 2}
+          stretch
+          fluidPadding={4}
           items={GENRES.map((g) => {
             const selected = value.genres.includes(g);
             return { key: g, label: capitalize(GENRE_LABEL[g]), selected, disabled: full && !selected };

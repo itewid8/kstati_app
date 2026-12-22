@@ -17,6 +17,7 @@ import { createHash, randomInt } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { HttpError, meView, requireUser } from './auth.js';
+import { moveWatch } from './watchMove.js';
 import { lookupFilm, type FilmDeps, type FilmLookup } from './films.js';
 import { giftrev, grev, irev, migrated, PERSON_COLORS, publicUser, TASK_KINDS, trev, urev, type Activity, type Group, type Idea, type Item, type Note, type Store, type Task, type Topic, type User, type WatchItem, type Wish, LINK_TYPES, type Link, type LinkRef } from './store/index.js';
 import { CATEGORIES } from './types.js';
@@ -208,9 +209,10 @@ const LINK_KEEP_SEC = 100 * 365 * 24 * 3600;
 
 const Op = z.discriminatedUnion('op', [
   z.object({ op: z.literal('task.put'), task: TaskIn, base: TaskIn.nullable().optional() }),
-  z.object({ op: z.literal('watch.put'), watch: WatchIn }),
+  z.object({ op: z.literal('watch.put'), watch: WatchIn, afterMove: Id.optional() }),
+  z.object({ op: z.literal('watch.move'), moveId: Id, base: WatchIn, watch: WatchIn, afterMove: Id.optional() }),
   // base — каким телефон видел дело перед удалением (null — несинхронизированное создание); нет — как раньше
-  z.object({ op: z.literal('item.delete'), groupId: Id, id: Id, ownerId: Id.optional(), base: TaskIn.nullable().optional() }),
+  z.object({ op: z.literal('item.delete'), groupId: Id, id: Id, ownerId: Id.optional(), base: TaskIn.nullable().optional(), afterMove: Id.optional() }),
   z.object({ op: z.literal('wish.put'), wish: WishIn }),
   z.object({ op: z.literal('wish.delete'), id: Id }),
   // S1: отметить чужую хотелку подаренной (или снять свою отметку). Владельцу не видно до его «получил»
@@ -277,6 +279,10 @@ export function wishView(w: Wish, viewerId: string): Wish {
   const { giftedBy: _by, giftedAt: _at, ...rest } = w;
   if (w.ownerId === viewerId) return w.receivedAt ? w : rest;
   return w;
+}
+
+function watchView({ moveId: _id, moveOrigin: _origin, ...watch }: WatchItem): WatchItem {
+  return watch;
 }
 
 /** Поля фильма из ПоискКино поверх записи: пустые год, жанры, вид и страна заполняются, свои — остаются */
@@ -572,7 +578,7 @@ export class Data {
     await this.ensureMigrated(mine);
     const [watch, tasks] = await Promise.all([this.store.listItems(groupId), this.visibleTasks(user, mine)]);
     return [
-      ...watch.filter((w) => w.type === 'watch'),
+      ...watch.filter((w): w is WatchItem => w.type === 'watch').map(watchView),
       ...tasks.filter((x) => x.in.includes(groupId) || x.task.createdBy === user.id).map(({ task: { seriesOrigin, ...t } }) => ({ ...t, groupId, ...(seriesOrigin && t.createdBy === user.id && { seriesOrigin }) })),
     ];
   }
@@ -711,24 +717,31 @@ export class Data {
         else await this.logTaskChanges(user, old, task, to, priv);
         return {};
       }
+      case 'watch.move':
       case 'watch.put': {
+        const prepare = async (prev: WatchItem | null, w: z.infer<typeof WatchIn>): Promise<WatchItem> => {
+          const fresh = !prev || prev.title !== w.title || prev.year !== w.year;
+          const found = fresh ? await lookupFilm(s, w.title, w.year, this.films) : null;
+          return {
+            type: 'watch',
+            ...w,
+            ...(found ? withFilm(w, found, now) : fresh ? { rating: null, kpId: null, description: '', suggestion: null } : prev ? keepFilm(prev) : {}),
+            ...(prev?.moveId && { moveId: prev.moveId, moveOrigin: prev.moveOrigin }),
+            addedBy: prev?.addedBy ?? user.id,
+            createdAt: prev?.createdAt ?? now,
+            updatedAt: now,
+          };
+        };
+        if (op.op === 'watch.move') {
+          await moveWatch(s, user.id, op, prepare);
+          return {};
+        }
         await this.memberGroup(user, op.watch.groupId);
         const old = await s.getItem(op.watch.groupId, op.watch.id);
         if (old && old.type !== 'watch') throw new HttpError(409, 'conflict');
-        // Фильм определяют название и год, включая смену года у ремейков.
-        const prev = old?.type === 'watch' ? old : null;
-        const fresh = !prev || prev.title !== op.watch.title || prev.year !== op.watch.year;
-        const found = fresh ? await lookupFilm(s, op.watch.title, op.watch.year, this.films) : null;
-        const item: Item = {
-          type: 'watch',
-          ...op.watch,
-          // Если поиск не состоялся, запись дополнится позже (/watch/enrich).
-          ...(found ? withFilm(op.watch, found, now) : fresh ? { rating: null, kpId: null, description: '', suggestion: null } : prev ? keepFilm(prev) : {}),
-          addedBy: old?.type === 'watch' ? old.addedBy : user.id,
-          createdAt: old?.createdAt ?? now,
-          updatedAt: now,
-        };
-        await s.putItem(item);
+        if (op.afterMove && old?.moveId !== op.afterMove) throw new HttpError(409, 'watch_conflict');
+        const item = await prepare(old, op.watch);
+        if (!(await s.comparePutItem(item, old))) throw new HttpError(409, 'watch_conflict');
         await s.incr(grev(op.watch.groupId));
         const base = { scope: item.groupId, groupId: item.groupId, itemId: item.id, title: item.title };
         if (!old) await this.log(user, { ...base, kind: 'watch.add' });
@@ -739,9 +752,10 @@ export class Data {
         // «Смотреть» лежит в разделе группы
         // С base удаляется только дело: «Смотреть» так не стереть
         const watch = op.groupId !== PERSONAL && op.base === undefined ? await s.getItem(op.groupId, op.id) : null;
+        if (op.afterMove && (watch?.type !== 'watch' || watch.moveId !== op.afterMove)) throw new HttpError(409, 'watch_conflict');
         if (watch?.type === 'watch') {
           await this.memberGroup(user, op.groupId);
-          await s.deleteItem(op.groupId, op.id);
+          if (!(await s.compareDeleteItem(watch))) throw new HttpError(409, 'watch_conflict');
           await s.incr(grev(op.groupId));
           await this.log(user, { scope: op.groupId, groupId: op.groupId, itemId: op.id, title: watch.title, kind: 'watch.delete' });
           return {};
@@ -1106,8 +1120,7 @@ export class Data {
       const found = await lookupFilm(s, w.title, w.year, this.films);
       if (!found) break;
       const now = new Date().toISOString();
-      await s.putItem({ ...w, ...withFilm(w, found, now), updatedAt: now });
-      updated++;
+      if (await s.comparePutItem({ ...w, ...withFilm(w, found, now), updatedAt: now }, w)) updated++;
     }
     if (updated) await s.incr(grev(groupId));
     return { updated, left: todo.length - updated };
@@ -1169,7 +1182,7 @@ export class Data {
       groups: mine.map((g) => groupView(g, user.id)),
       users: users.map(publicUser),
       revs,
-      items: Object.fromEntries(changedGroups.map((g, i) => [g.id, itemLists[i]])),
+      items: Object.fromEntries(changedGroups.map((g, i) => [g.id, itemLists[i]?.map(watchView)])),
       ...(tasksChanged && this.tasksPayload(user, visible, mine, known, now)),
       wishes: Object.fromEntries(changedOwners.map((id, i) => [id, wishLists[i].map((w) => wishView(w, user.id))])),
       // Личные напоминания — всегда целиком (их немного); null — телефон ещё ни разу не присылал

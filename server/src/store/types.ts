@@ -114,6 +114,9 @@ export type WatchItem = {
   /** id фильма на Кинопоиске */
   kpId?: number | null;
   kpIsSeries?: boolean;
+  /** Метка завершения переноса и привязка повтора к участнику и маршруту. */
+  moveId?: string;
+  moveOrigin?: string;
   /** Короткое описание с Кинопоиска */
   description?: string;
   poster?: string;

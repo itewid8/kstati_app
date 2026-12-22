@@ -13,7 +13,7 @@ import { daysBetween, hhmm, normalizeEnd, peopleOf, shiftIso, toMin } from './sp
 import type { ChangeDraft, ChangePatch, DraftItem, ID, Idea, Task, TaskReminderOverride, Topic, WatchItem, Wish } from './types';
 
 /** При изменении названия или года очищаем данные предыдущего совпадения до повторного поиска. */
-function withFilmTitle(item: WatchItem, title: string, year = item.year): WatchItem {
+export function withFilmTitle(item: WatchItem, title: string, year = item.year): WatchItem {
   if (title === item.title && year === item.year) return item;
   const next = { ...item, title };
   delete next.kpId;
