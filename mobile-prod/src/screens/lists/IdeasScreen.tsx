@@ -101,6 +101,8 @@ export type IdeasScreenProps = {
   onArchiveSelected?: () => void;
   onToggleSection?: (section: IdeasSection) => void;
   onAddTopic?: () => void;
+  /** Кнопка «＋ Тема» создаёт тему сразу. Общее меню «+» позволяет также импорт. */
+  onCreateTopic?: () => void;
   groupLabel?: string;
   onPickGroup?: () => void;
   onOpenFeed?: () => void;
@@ -121,6 +123,9 @@ type TopicRowProps = {
   onOpenTopic?: (id: ID) => void;
 };
 
+/** Системная дата без капса: «СЕГОДНЯ» → «Сегодня», «3 ДНЯ НАЗАД» → «3 дня назад» */
+const formatUpdated = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
+
 const TopicRow = memo(function TopicRow({ topic, selected, onLongPress, onToggleSelect, onToggleArchive, onOpenTopic }: TopicRowProps) {
   const { c, person } = useTheme();
   if (selected !== undefined) {
@@ -128,7 +133,7 @@ const TopicRow = memo(function TopicRow({ topic, selected, onLongPress, onToggle
     return (
       <AccessoryListRow
         title={topic.title}
-        meta={`${topic.updated} · ${topic.last}`}
+        meta={`${formatUpdated(topic.updated)} · ${topic.last}`}
         strip={topic.ownerColor ? person(topic.ownerColor) : c.hairStrong}
         checked={selected}
         checkLabel="Выбрать"
@@ -141,7 +146,7 @@ const TopicRow = memo(function TopicRow({ topic, selected, onLongPress, onToggle
   return (
     <AccessoryListRow
       title={topic.title}
-      meta={`${topic.updated} · ${topic.last}`}
+      meta={`${formatUpdated(topic.updated)} · ${topic.last}`}
       strip={topic.ownerColor ? person(topic.ownerColor) : c.hairStrong}
       titleIcon={topic.shared ? 'people' : undefined}
       titleIconLabel="Общая тема"
@@ -226,6 +231,10 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
           count={String(topics.length)}
           collapsed={!topicsOpen}
           onToggle={selecting ? undefined : toggleTopics}
+          reserveToggle={selecting}
+          secondaryAction={onAddTopic
+            ? { label: '＋ Тема', accessibilityLabel: 'Новая тема', onPress: props.onCreateTopic ?? onAddTopic, hidden: selecting }
+            : undefined}
           action={selecting
             ? { label: `Отмена · ${picked.size}`, onPress: props.onCancelSelect ?? (() => {}) }
             : props.onStartSelect && topics.length && topicsOpen ? { label: 'Выбрать', onPress: props.onStartSelect } : undefined}

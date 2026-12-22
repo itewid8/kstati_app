@@ -2,7 +2,7 @@
  * Цвет и символ: квадрат-превью, цвет («Авто», семь цветов палитры, свой — полосой спектра), символ на квадрате.
  * Ничего не сохраняется, пока не нажата СОХРАНИТЬ. Презентационный экран: черновик — пропсами.
  */
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -10,7 +10,6 @@ import { hexHue, hueHex } from '@/lib/personColors';
 import { PERSON_COLORS, type Gender, type PaletteKey, type PersonColor } from '@/lib/types';
 import { Icon, SectionBox, fonts, size as S, useTheme } from '@/ui';
 import { AccountPage, type PageInsets } from './components/AccountPage';
-import { accountText, gridColumn } from './components/accountTheme';
 import { ErrorLine } from './components/ErrorLine';
 import { Field } from './components/Field';
 import { OptionGrid, type Option } from './components/OptionGrid';
@@ -65,10 +64,10 @@ const COLOR_NAME: Record<PaletteKey, string> = {
 const NICK_STATE: Record<NickState, string | undefined> = {
   same: undefined,
   empty: undefined,
-  checking: 'ПРОВЕРКА…',
+  checking: 'Проверка…',
   free: 'Свободен',
   taken: 'Занят',
-  invalid: 'НЕ ПОДХОДИТ',
+  invalid: 'Не подходит',
 };
 
 type GenderKey = Gender | 'none';
@@ -79,12 +78,43 @@ const GENDERS: Option<GenderKey>[] = [
   { key: 'none', label: 'Не указан' },
 ];
 
-const STRIP = 32;
+const THUMB = 22;
 const HUES = [0, 60, 120, 180, 240, 300, 360];
-const CELL = gridColumn(PERSON_COLORS.length + 1);
+/** «Авто» (null) и семь цветов: два ряда по четыре */
+const SWATCHES: (PaletteKey | null)[] = [null, ...PERSON_COLORS];
+const SWATCH_ROWS = [SWATCHES.slice(0, 4), SWATCHES.slice(4)];
 
 const upper = (s: string) => s.toLocaleUpperCase('ru-RU');
 const firstLetter = (name: string) => upper(Array.from(name.trim())[0] ?? '?');
+
+/* ---------- Группа формы: заголовок, подсказка справа, содержимое ---------- */
+
+type GroupProps = {
+  title: string;
+  hint?: string;
+  /** Скруглить поле ввода внутри */
+  boxed?: boolean;
+  footer?: ReactNode;
+  children: ReactNode;
+};
+
+function Group({ title, hint, boxed = false, footer, children }: GroupProps) {
+  const { c } = useTheme();
+  return (
+    <View style={styles.group}>
+      <View style={styles.groupHead}>
+        <Text style={[styles.groupTitle, { color: c.text }]}>{title}</Text>
+        {hint ? (
+          <Text numberOfLines={1} style={[styles.groupHint, { color: c.text }]}>
+            {hint}
+          </Text>
+        ) : null}
+      </View>
+      {boxed ? <View style={styles.fieldBox}>{children}</View> : children}
+      {footer}
+    </View>
+  );
+}
 
 /* ---------- Полоса спектра: провести пальцем — свой цвет ---------- */
 
@@ -97,7 +127,6 @@ type SpectrumProps = {
 };
 
 const Spectrum = memo(function Spectrum({ hue, onDrag, onPick }: SpectrumProps) {
-  const { c } = useTheme();
   const [width, setWidth] = useState(0);
   const gesture = useMemo(() => {
     const hueAt = (x: number) => Math.max(0, Math.min(359, (x / Math.max(1, width)) * 360));
@@ -121,20 +150,31 @@ const Spectrum = memo(function Spectrum({ hue, onDrag, onPick }: SpectrumProps) 
         accessibilityRole="adjustable"
         accessibilityLabel="Свой цвет"
         onLayout={onLayout}
-        style={[styles.strip, { borderColor: c.border }]}
+        style={styles.stripZone}
       >
-        <Svg width="100%" height="100%">
-          <Defs>
-            <LinearGradient id="kstatiSpectrum" x1="0" y1="0" x2="1" y2="0">
-              {HUES.map((h) => (
-                <Stop key={h} offset={h / 360} stopColor={hueHex(h % 360)} />
-              ))}
-            </LinearGradient>
-          </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill="url(#kstatiSpectrum)" />
-        </Svg>
-        {hue !== null && width > 0 ? (
-          <View pointerEvents="none" style={[styles.thumb, { left: (hue / 360) * width - 3, backgroundColor: c.text, borderColor: c.bg }]} />
+        <View pointerEvents="none" style={styles.strip}>
+          <Svg width="100%" height="100%">
+            <Defs>
+              <LinearGradient id="kstatiSpectrum" x1="0" y1="0" x2="1" y2="0">
+                {HUES.map((h) => (
+                  <Stop key={h} offset={h / 360} stopColor={hueHex(h % 360)} />
+                ))}
+              </LinearGradient>
+            </Defs>
+            <Rect x="0" y="0" width="100%" height="100%" fill="url(#kstatiSpectrum)" />
+          </Svg>
+        </View>
+        {width > 0 ? (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.thumb,
+              {
+                left: Math.max(0, Math.min(width - THUMB, ((hue ?? 0) / 360) * width - THUMB / 2)),
+                backgroundColor: hueHex(hue ?? 0),
+              },
+            ]}
+          />
         ) : null}
       </View>
     </GestureDetector>
@@ -160,20 +200,23 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
     onCancel,
     onSave,
   } = props;
-  const { c, person, personInk } = useTheme();
+  const { c, person } = useTheme();
   const [dragHue, setDragHue] = useState<number | null>(null);
   const custom = color?.startsWith('#') ? color : null;
   const shown: PersonColor = dragHue !== null ? hueHex(dragHue) : (color ?? autoColor);
   const letter = symbol.trim() ? upper(symbol.trim()) : firstLetter(name);
   const pick = busy ? undefined : onPickColor;
+  const colorLabel =
+    dragHue !== null || custom ? 'Свой оттенок' : color === null ? 'Авто' : COLOR_NAME[color as PaletteKey];
 
   const square = (
     <View
       accessible
       accessibilityLabel={`Иконка: ${letter}`}
-      style={[styles.preview, personal && styles.previewSmall, { borderColor: c.border, backgroundColor: person(shown) }]}
+      style={[styles.preview, personal && styles.previewSmall]}
     >
-      <Text numberOfLines={1} style={[styles.letter, personal && styles.letterSmall, { color: personInk(shown) }]}>
+      <View style={[StyleSheet.absoluteFill, styles.tint, { backgroundColor: person(shown) }]} />
+      <Text numberOfLines={1} style={[styles.letter, personal && styles.letterSmall, { color: c.text }]}>
         {letter}
       </Text>
     </View>
@@ -181,7 +224,7 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
 
   const page = (
     <AccountPage
-      caption="ПРОФИЛЬ"
+      caption={personal ? 'Профиль' : 'ПРОФИЛЬ'}
       title={personal ? 'Личные данные' : 'Иконка'}
       insets={insets}
       pinned={personal ? (<View style={[styles.pinned, { borderColor: c.border }]}>
@@ -205,9 +248,9 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
     >
       {personal ? (
         <>
-          <SectionBox title="Имя">
+          <Group title="Имя" boxed>
             <Field
-              framed={false}
+              framed
               value={name}
               onChangeText={personal.onChangeName}
               placeholder="Имя"
@@ -218,10 +261,15 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
               editable={!busy}
               returnKeyType="done"
             />
-          </SectionBox>
-          <SectionBox title="Никнейм" count={NICK_STATE[personal.nickState]}>
+          </Group>
+          <Group
+            title="Никнейм"
+            hint={NICK_STATE[personal.nickState] ?? 'Необязательно'}
+            boxed
+            footer={<ErrorLine text={personal.nickError} />}
+          >
             <Field
-              framed={false}
+              framed
               value={personal.nick}
               onChangeText={personal.onChangeNick}
               prefix="@"
@@ -236,8 +284,7 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
               invalid={personal.nickState === 'taken' || personal.nickState === 'invalid'}
               returnKeyType="done"
             />
-          </SectionBox>
-          <ErrorLine text={personal.nickError} />
+          </Group>
           <SectionBox title="Пол">
             <OptionGrid
               options={GENDERS}
@@ -245,6 +292,10 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
               onChange={busy ? undefined : (key: GenderKey) => personal.onChangeGender(key === 'none' ? null : key)}
             />
           </SectionBox>
+          <View style={[styles.divider, { backgroundColor: c.border }]} />
+          <Text accessibilityRole="header" style={[styles.avatarTitle, { color: c.text }]}>
+            Аватар
+          </Text>
         </>
       ) : (
         <View style={styles.identity}>
@@ -253,56 +304,58 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
         </View>
       )}
 
-      <SectionBox title="Цвет">
-        <View style={[styles.panel, { backgroundColor: c.panel }]}>
-          <View accessibilityRole="radiogroup" style={styles.cells}>
-            <View style={styles.cell}>
-              <Pressable
-                accessibilityRole="radio"
-                accessibilityLabel="Авто"
-                accessibilityState={{ selected: color === null }}
-                onPress={pick ? () => pick(null) : undefined}
-                style={[styles.swatch, { borderColor: c.border, backgroundColor: color === null ? c.text : c.panel }]}
-              >
-                <Text style={[color === null ? accountText.optionActive : accountText.option, { color: color === null ? c.bg : c.text }]}>
-                  Авто
-                </Text>
-              </Pressable>
-            </View>
-            {PERSON_COLORS.map((key) => {
-              const on = color === key;
-              return (
-                <View key={key} style={styles.cell}>
-                  <Pressable
-                    accessibilityRole="radio"
-                    accessibilityLabel={COLOR_NAME[key]}
-                    accessibilityState={{ selected: on }}
-                    onPress={pick ? () => pick(key) : undefined}
-                    style={[styles.swatch, { borderColor: c.border, backgroundColor: person(key) }]}
-                  >
-                    {on ? <Icon name="check" size={14} color={personInk(key)} strokeWidth={3} /> : null}
-                  </Pressable>
-                </View>
-              );
-            })}
-          </View>
-          <Spectrum hue={dragHue ?? (custom ? hexHue(custom) : null)} onDrag={setDragHue} onPick={pick} />
-        </View>
-      </SectionBox>
-
-      <SectionBox title="Символ">
+      <Group title="Символ" hint="Инициалы или эмодзи" boxed>
         <Field
-          framed={false}
+          framed
           value={symbol}
           onChangeText={onChangeSymbol}
-          placeholder={firstLetter(name)}
+          placeholder="Первая буква имени"
           accessibilityLabel="Символ"
           maxLength={16}
           autoCorrect={false}
           editable={!busy}
           returnKeyType="done"
         />
-      </SectionBox>
+      </Group>
+
+      <Group title="Цвет" hint={colorLabel}>
+        <View accessibilityRole="radiogroup" style={styles.swatches}>
+          {SWATCH_ROWS.map((row, index) => (
+            <View key={index} style={styles.swatchRow}>
+              {row.map((key) => {
+                const on = color === key;
+                return (
+                  <Pressable
+                    key={key ?? 'auto'}
+                    accessibilityRole="radio"
+                    accessibilityLabel={key === null ? 'Авто' : COLOR_NAME[key]}
+                    accessibilityState={{ selected: on, checked: on }} aria-checked={on}
+                    onPress={pick ? () => pick(key) : undefined}
+                    style={styles.swatch}
+                  >
+                    <View style={[StyleSheet.absoluteFill, styles.tint, { backgroundColor: person(key ?? autoColor) }]} />
+                    {on ? <Icon name="check" size={14} color={c.text} strokeWidth={3} /> : null}
+                    {key === null ? (
+                      <Text numberOfLines={1} style={[styles.autoText, { color: c.text }]}>
+                        Авто
+                      </Text>
+                    ) : on ? null : (
+                      <View style={[styles.dot, { backgroundColor: person(key) }]} />
+                    )}
+                    {on ? (
+                      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ring, { borderColor: c.text }]} />
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
+        </View>
+        <View style={styles.hueRow}>
+          <Text style={[styles.hueLabel, { color: c.text }]}>Свой оттенок</Text>
+          <Spectrum hue={dragHue ?? hexHue(person(shown))} onDrag={setDragHue} onPick={pick} />
+        </View>
+      </Group>
 
       {personal ? null : <ErrorLine text={error} />}
     </AccountPage>
@@ -318,17 +371,48 @@ const styles = StyleSheet.create({
   pinnedText: { flex: 1, minWidth: 0 },
   pinnedName: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 22, letterSpacing: -0.6 },
   pinnedNick: { fontFamily: fonts.sans600, fontSize: 12, lineHeight: 16, opacity: 0.7 },
-  previewSmall: { width: 44, height: 44 },
-  letterSmall: { fontSize: 20, letterSpacing: -0.8 },
+  previewSmall: { width: 60, height: 60 },
+  letterSmall: { fontSize: 26, letterSpacing: -1 },
+  tint: { opacity: 0.22 },
+  group: { marginBottom: 12 },
+  groupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 },
+  groupTitle: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18 },
+  groupHint: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 12, lineHeight: 16, opacity: 0.6, textAlign: 'right' },
+  fieldBox: { borderRadius: 8, overflow: 'hidden' },
+  divider: { height: S.border, marginTop: 12, marginBottom: 12 },
+  avatarTitle: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 22, letterSpacing: -0.6, marginBottom: 8 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
-  preview: { width: 64, height: 64, borderWidth: S.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  preview: { width: 64, height: 64, borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   letter: { fontFamily: fonts.sans600, fontSize: 30, letterSpacing: -1.2 },
   name: { flex: 1, fontFamily: fonts.sans600, fontSize: 32, lineHeight: 34, letterSpacing: -1.6 },
-  panel: { padding: 6, gap: 6 },
-  /** Восемь равных колонок с зазором 6: у ячейки поле справа, у ряда — компенсация */
-  cells: { flexDirection: 'row', marginRight: -6 },
-  cell: { width: CELL, paddingRight: 6 },
-  swatch: { height: 32, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  strip: { height: STRIP, borderWidth: S.border, overflow: 'hidden' },
-  thumb: { position: 'absolute', top: 0, bottom: 0, width: 6, borderLeftWidth: S.border, borderRightWidth: S.border },
+  swatches: { gap: 8 },
+  swatchRow: { flexDirection: 'row', gap: 8 },
+  swatch: {
+    flex: 1,
+    minWidth: 0,
+    height: 44,
+    borderRadius: 8,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  autoText: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 18 },
+  dot: { width: 16, height: 16, borderRadius: 8 },
+  ring: { borderWidth: 2, borderRadius: 8 },
+  hueRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
+  hueLabel: { flexShrink: 0, fontFamily: fonts.sans600, fontSize: 13, lineHeight: 18 },
+  /** Зона касания 44, сама полоска тонкая */
+  stripZone: { flex: 1, minWidth: 0, height: 44, justifyContent: 'center' },
+  strip: { height: 10, borderRadius: 5, overflow: 'hidden' },
+  thumb: {
+    position: 'absolute',
+    top: (44 - THUMB) / 2,
+    width: THUMB,
+    height: THUMB,
+    borderRadius: THUMB / 2,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
 });

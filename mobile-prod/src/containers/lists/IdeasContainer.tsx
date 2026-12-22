@@ -123,6 +123,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
       selectActions={selectActions}
       onToggleSection={toggleSection}
       onAddTopic={addTopic}
+      onCreateTopic={newTopic}
       groupLabel={groupLabel} onPickGroup={onPickGroup} onOpenFeed={onOpenFeed}
       onOpenSettings={onOpenSettings}
       onNavigate={onNavigate}

@@ -20,6 +20,10 @@ type Props = {
   onToggle?: () => void;
   /** Текстовая кнопка в шапке справа («ВЫБРАТЬ», «ВЫБРАТЬ ВСЕ») */
   action?: { label: string; onPress: () => void };
+  /** Второе действие, слева от action; hidden — не видно и не нажимается, но место сохраняется */
+  secondaryAction?: { label: string; accessibilityLabel?: string; onPress: () => void; hidden?: boolean };
+  /** Без onToggle сохранить место шеврона, чтобы шапка не сдвигалась */
+  reserveToggle?: boolean;
   /** Тело прокручивается внутри рамки, шапка остаётся на месте (секции во flex-колонке) */
   scrollable?: boolean;
   /** Зимой (веб) — сугроб на верхней рамке; число — зерно рисунка */
@@ -38,6 +42,8 @@ export const SectionBox = memo(function SectionBox({
   collapsed = false,
   onToggle,
   action,
+  secondaryAction,
+  reserveToggle = false,
   scrollable = false,
   snow,
   decor,
@@ -47,17 +53,59 @@ export const SectionBox = memo(function SectionBox({
   const { c } = useTheme();
   const inverted = variant === 'inverted';
   const ink = inverted ? c.text : c.muted;
-  const header = (
+  const heading = (
     <>
       <Marquee ellipsis={false} style={[T.section, styles.title, { color: ink }]}>{title}</Marquee>
+      {count != null ? <Text style={[T.section, { color: c.muted, fontSize: 12 }]}>{count}</Text> : null}
+      {onToggle ? (
+        <Icon name={collapsed ? 'chevronDown' : 'chevronUp'} size={16} color={ink} />
+      ) : reserveToggle ? <View style={styles.togglePlace} /> : null}
+    </>
+  );
+  const header = (
+    <>
+      {onToggle ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={title}
+          accessibilityState={{ expanded: !collapsed }} aria-expanded={!collapsed}
+          onPress={onToggle}
+          style={styles.toggle}
+        >
+          {heading}
+        </Pressable>
+      ) : (
+        <View style={[styles.toggle, !reserveToggle && !action && !secondaryAction && styles.spread]}>{heading}</View>
+      )}
       <View style={styles.right}>
         {action ? (
           <Pressable accessibilityRole="button" accessibilityLabel={action.label} hitSlop={{ top: 10, bottom: 10, left: 8, right: 4 }} onPress={action.onPress} style={[styles.action, { borderColor: ink }]}>
             <Text style={[T.section, { color: c.accent, fontSize: 13 }]}>{action.label}</Text>
           </Pressable>
         ) : null}
-        {count != null ? <Text style={[T.section, { color: c.muted, fontSize: 12 }]}>{count}</Text> : null}
-        {onToggle ? <Icon name={collapsed ? 'chevronDown' : 'chevronUp'} size={16} color={ink} /> : null}
+        {secondaryAction ? (
+          secondaryAction.hidden ? (
+            <View
+              pointerEvents="none"
+              aria-hidden
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={[styles.action, styles.hidden]}
+            >
+              <Text style={[T.section, { color: c.accent, fontSize: 13 }]}>{secondaryAction.label}</Text>
+            </View>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={secondaryAction.accessibilityLabel ?? secondaryAction.label}
+              hitSlop={{ top: 10, bottom: 10, left: 8, right: 0 }}
+              onPress={secondaryAction.onPress}
+              style={[styles.action, { borderColor: ink }]}
+            >
+              <Text style={[T.section, { color: c.accent, fontSize: 13 }]}>{secondaryAction.label}</Text>
+            </Pressable>
+          )
+        ) : null}
       </View>
     </>
   );
@@ -70,19 +118,7 @@ export const SectionBox = memo(function SectionBox({
         style,
       ]}
     >
-      {onToggle ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={title}
-          accessibilityState={{ expanded: !collapsed }} aria-expanded={!collapsed}
-          onPress={onToggle}
-          style={headerStyle}
-        >
-          {header}
-        </Pressable>
-      ) : (
-        <View style={headerStyle}>{header}</View>
-      )}
+      <View style={headerStyle}>{header}</View>
       {collapsed ? null : scrollable ? (
         <ScrollView
           // Непрозрачный фон: на web прозрачный слой прокрутки выключает субпиксельное сглаживание текста
@@ -114,7 +150,12 @@ const styles = StyleSheet.create({
   },
   /** Длинное название сжимается до счётчика и едет */
   title: { flexShrink: 1 },
+  toggle: { flex: 1, minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  spread: { justifyContent: 'space-between' },
   right: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   action: { paddingHorizontal: 6, height: 34, justifyContent: 'center', marginRight: 2 },
+  hidden: { opacity: 0 },
+  /** Место шеврона (16) */
+  togglePlace: { width: 16, height: 16 },
   scroll: { flexGrow: 0, flexShrink: 1 },
 });

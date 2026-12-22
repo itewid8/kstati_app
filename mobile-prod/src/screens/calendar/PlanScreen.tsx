@@ -12,7 +12,7 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { dayNo, hourRange, layoutDayLanes, type DayMinute, type IsoDate, type LaneBlock } from '@/lib/calendarLayout';
 import type { ID, PersonColor } from '@/lib/types';
-import { BottomNav, IconButton, WIN, LONG_PRESS_MS, Marquee, fonts, size as S, space, tint, useLift, useTheme, type LiftTarget, type NavTab } from '@/ui';
+import { BottomNav, Icon, IconButton, WIN, LONG_PRESS_MS, Marquee, fonts, size as S, space, tint, useLift, useTheme, type LiftTarget, type NavTab } from '@/ui';
 import { NO_INSETS, useScreenSize } from './components/CalendarScaffold';
 import { HourLines } from './components/HourLines';
 import { useLongPressId } from './components/longPress';
@@ -91,6 +91,15 @@ const P = {
   toggleHit: 44,
   /** Галочка видна, если блок не уже */
   checkMinW: 64,
+  /** Прямой чекбокс в карточке: зона нажатия (она же минимальная высота блока) */
+  checkHit: 32,
+  /** Ниже этой высоты карточка с чекбоксом набрана плотнее */
+  roomyH: 40,
+  /** Описание под временем в две строки помещается, если блок не ниже */
+  roomyNoteMinH: 52,
+  /** Иконки в табах рядом с «+ Подзадача» — на экране не уже */
+  tabIconsMinW: 360,
+  tabIcon: 14,
   /** Описание видно, если блок не ниже */
   noteMinH: 40,
   /** Дней на странице сетки — не больше, колонка — не уже */
@@ -116,11 +125,17 @@ function groupOf(item: PlanItem, start: IsoDate, end: IsoDate): GroupKey | null 
   return item.time ? null : 'noTime';
 }
 
+/** «Ср» */
+function weekdayLabel(d: IsoDate): string {
+  const name = `${WEEKDAYS[weekday(d)]}`;
+  return name.slice(0, 1).toUpperCase() + name.slice(1).toLowerCase();
+}
+
 /** «07.10» */
 const shortDate = (d: IsoDate) => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
 
 function itemMeta(item: PlanItem): string {
-  const date = item.date ? `${WEEKDAYS[weekday(item.date)]} `.toLowerCase() + shortDate(item.date) : 'Без даты';
+  const date = item.date ? `${weekdayLabel(item.date)} ${shortDate(item.date)}` : 'Без даты';
   if (item.time) return `${date} · ${item.time}`;
   return item.date ? `${date} · без времени` : date;
 }
@@ -139,7 +154,7 @@ const PlanRow = memo(function PlanRow({ item, onOpenStep, onToggleStep }: PlanRo
       <Pressable
         accessibilityRole="checkbox"
         accessibilityLabel={`Выполнено: ${item.title}`}
-        accessibilityState={{ checked: item.done, disabled: !onToggleStep }}
+        accessibilityState={{ checked: item.done, disabled: !onToggleStep }} aria-checked={item.done}
         disabled={!onToggleStep}
         onPress={() => onToggleStep?.(item.id)}
         style={styles.rowCheck}
@@ -168,47 +183,89 @@ type StepProps = {
   x: number;
   y: number;
   color: string;
+  /** Копия при подъёме: чекбокс нарисован, но не нажимается */
+  preview?: boolean;
+  onToggleStep?: (id: ID) => void;
   onOpenStep?: (id: ID) => void;
   onLongPressStep?: (id: ID, lift: LiftTarget) => void;
 };
 
 const PlanStepBlock = memo(function PlanStepBlock(props: StepProps) {
-  const { step, lane, x, y, color, onOpenStep, onLongPressStep } = props;
+  const { step, lane, x, y, color, preview, onToggleStep, onOpenStep, onLongPressStep } = props;
   const { c } = useTheme();
   const open = useCallback(() => onOpenStep?.(step.id), [onOpenStep, step.id]);
   const hold = useLongPressId(step.id, onLongPressStep);
   // Копия — в начале координат рамки
-  const lift = useLift(hold, 'block', () => <PlanStepBlock {...props} x={-lane.x} y={-lane.y} onOpenStep={undefined} onLongPressStep={undefined} />);
+  const lift = useLift(hold, 'block', () => <PlanStepBlock {...props} preview x={-lane.x} y={-lane.y} onOpenStep={undefined} onLongPressStep={undefined} />);
   const time = timeRange(step);
   const hasCheckSlot = lane.w >= P.checkMinW;
+  // Прямой чекбокс: есть право отмечать и в блок целиком помещается зона нажатия
+  const hasCheckbox = !!onToggleStep && hasCheckSlot && lane.h >= P.checkHit;
+  const dense = hasCheckbox && lane.h < P.roomyH;
+  const showNote = !!step.note && lane.h >= (hasCheckbox ? P.roomyNoteMinH : P.noteMinH);
+  // Под названием остаётся место на две строки времени (и описание)
+  const titleLines = hasCheckbox ? Math.max(1, Math.floor((lane.h - 27 - (showNote ? 12 : 0)) / 13)) : undefined;
   return (
-    <Pressable
-      ref={lift.ref}
-      accessibilityRole="button"
-      accessibilityLabel={`${step.title}, ${time}`}
-      accessibilityState={{ checked: !!step.done }}
-      onPress={onOpenStep ? open : undefined}
-      onLongPress={lift.onLongPress}
-      {...lift.menu}
-      delayLongPress={LONG_PRESS_MS}
-      style={[
-        styles.step,
-        {
-          left: x + lane.x,
-          top: y + lane.y,
-          width: lane.w,
-          height: lane.h,
-          paddingRight: hasCheckSlot ? 18 : 4,
-          backgroundColor: tint(color, step.done ? c.tintAlpha * DONE_FACTOR : c.tintAlpha),
-        },
-      ]}
-    >
-      <View style={[styles.tip, { backgroundColor: color }]} />
-      {step.done && hasCheckSlot ? <Text style={[styles.check, { color: c.text }]}>✓</Text> : null}
-      <Text style={[styles.stepTitle, { color: step.done ? c.muted : c.text }]}>{step.title}</Text>
-      <Text style={[styles.stepTime, { color: c.text }]}>{time}</Text>
-      {step.note && lane.h >= P.noteMinH ? <Text style={[styles.stepNote, { color: c.muted }]}>{step.note}</Text> : null}
-    </Pressable>
+    <>
+      <Pressable
+        ref={lift.ref}
+        accessibilityRole="button"
+        accessibilityLabel={`${step.title}, ${time}`}
+        accessibilityState={{ checked: !!step.done }}
+        onPress={onOpenStep ? open : undefined}
+        onLongPress={lift.onLongPress}
+        {...lift.menu}
+        delayLongPress={LONG_PRESS_MS}
+        style={[
+          styles.step,
+          dense && styles.stepDense,
+          {
+            left: x + lane.x,
+            top: y + lane.y,
+            width: lane.w,
+            height: lane.h,
+            paddingRight: hasCheckSlot && !hasCheckbox ? 18 : 4,
+            backgroundColor: tint(color, step.done ? c.tintAlpha * DONE_FACTOR : c.tintAlpha),
+          },
+        ]}
+      >
+        <View style={[styles.tip, { backgroundColor: color }]} />
+        {step.done && hasCheckSlot && !hasCheckbox ? <Text style={[styles.check, { color: c.text }]}>✓</Text> : null}
+        <Text
+          numberOfLines={titleLines}
+          style={[styles.stepTitle, dense && styles.stepTitleDense, { color: step.done ? c.muted : c.text }]}
+        >
+          {step.title}
+        </Text>
+        <Text style={[styles.stepTime, hasCheckbox && styles.besideBox, dense && styles.stepTimeDense, { color: c.text }]}>
+          {hasCheckbox ? time.replace(/\s*([–—-])\s*/, '$1\n') : time}
+        </Text>
+        {showNote ? (
+          <Text style={[styles.stepNote, hasCheckbox && styles.besideBox, { color: c.muted }]}>{step.note}</Text>
+        ) : null}
+        {hasCheckbox ? (
+          <View
+            pointerEvents="none"
+            style={[styles.stepBox, { borderColor: step.done ? c.text : c.muted }, step.done && { backgroundColor: c.text }]}
+          >
+            {step.done ? <Text style={[styles.stepBoxMark, { color: c.bg }]}>✓</Text> : null}
+          </View>
+        ) : null}
+      </Pressable>
+      {/* Зона нажатия — сосед карточки, а не вложенная кнопка; сам чекбокс нарисован в карточке */}
+      {hasCheckbox && !preview ? (
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityLabel={`Выполнено: ${step.title}`}
+          accessibilityState={{ checked: !!step.done }} aria-checked={!!step.done}
+          onPress={() => onToggleStep?.(step.id)}
+          style={[
+            styles.stepCheckHit,
+            { left: x + lane.x + lane.w - P.checkHit, top: y + lane.y + lane.h - P.checkHit },
+          ]}
+        />
+      ) : null}
+    </>
   );
 });
 
@@ -246,6 +303,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
   const [group, setGroup] = useState<GroupKey | null>(null);
   const [firstDay, setFirstDay] = useState(0);
   const grid = mode === 'grid';
+  const tabIcons = !onAddStep || screen.width >= P.tabIconsMinW;
   const show = (next: PlanMode, nextGroup: GroupKey | null) => {
     setMode(next);
     setGroup(nextGroup);
@@ -316,7 +374,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
             numberOfLines={1}
             style={[styles.abs, styles.dayLabel, { left: gx + i * col, width: col, top: colTop + P.labelTop, color: c.text }]}
           >
-            <Text style={[styles.weekday, { color: c.muted }]}>{`${WEEKDAYS[weekday(d)]} `.toLowerCase()}</Text>
+            <Text style={[styles.weekday, { color: c.muted }]}>{`${weekdayLabel(d)} `}</Text>
             {pad2(parts(d).d)}
           </Text>
         </View>
@@ -348,6 +406,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
               color={fill}
               onOpenStep={onOpenStep}
               onLongPressStep={onLongPressStep}
+              onToggleStep={onToggleStep}
             />
           ) : null;
         }),
@@ -401,6 +460,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
               style={styles.mode}
             >
               <View style={[styles.modePill, !grid && { backgroundColor: c.text }]}>
+                {tabIcons ? <Icon name="list" size={P.tabIcon} color={grid ? c.muted : c.bg} /> : null}
                 <Text style={[styles.modeText, { color: grid ? c.muted : c.bg }]}>Список</Text>
               </View>
             </Pressable>
@@ -411,6 +471,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
               style={styles.mode}
             >
               <View style={[styles.modePill, grid && { backgroundColor: c.text }]}>
+                {tabIcons ? <Icon name="plan" size={P.tabIcon} color={grid ? c.bg : c.muted} /> : null}
                 <Text style={[styles.modeText, { color: grid ? c.bg : c.muted }]}>Сетка</Text>
               </View>
             </Pressable>
@@ -521,7 +582,7 @@ const styles = StyleSheet.create({
   rowMeta: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
   empty: { paddingVertical: 16, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
   mode: { height: P.toggleHit, justifyContent: 'center' },
-  modePill: { height: P.toggle, paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center' },
+  modePill: { height: P.toggle, paddingHorizontal: 12, borderRadius: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   modeText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
   dayLabel: { paddingLeft: 4, fontFamily: fonts.sans600, fontSize: 12, lineHeight: 15 },
   weekday: { fontFamily: fonts.sans500, fontSize: 9.5 },
@@ -532,4 +593,12 @@ const styles = StyleSheet.create({
   stepTitle: { fontFamily: fonts.sans600, fontSize: 11, lineHeight: 13 },
   stepTime: { fontFamily: fonts.sans500, fontSize: 9.5, lineHeight: 11 },
   stepNote: { fontFamily: fonts.sans400, fontSize: 9.5, lineHeight: 11 },
+  stepDense: { paddingTop: 0, gap: 0 },
+  stepTitleDense: { lineHeight: 12 },
+  stepTimeDense: { lineHeight: 10 },
+  /** Место под чекбокс справа от времени и описания */
+  besideBox: { marginRight: 19 },
+  stepBox: { position: 'absolute', right: 3, bottom: 2, width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  stepBoxMark: { fontFamily: fonts.sans600, fontSize: 11, lineHeight: 13 },
+  stepCheckHit: { position: 'absolute', width: P.checkHit, height: P.checkHit },
 });

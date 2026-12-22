@@ -40,7 +40,6 @@ export const PlanContainer = signedInOnly(function Plan({ id }: PlanContainerPro
 
   const startDate = data?.startDate;
   const onAddStep = useCallback(() => router.push(nav.taskEditor({ parentId: id, date: startDate })), [id, startDate]);
-  const onAdd = useCallback(() => router.push(nav.taskEditor({ date: startDate })), [startDate]);
   const onMore = useCallback(() => router.push(nav.planEditor(id)), [id]);
 
   if (!data) return null;
@@ -50,7 +49,7 @@ export const PlanContainer = signedInOnly(function Plan({ id }: PlanContainerPro
       insets={insets}
       onBack={goBack}
       onAddStep={onAddStep}
-      onAdd={onAdd}
+      onAdd={onAddStep}
       onMore={onMore}
       onToggleStep={toggleStep}
       onOpenStep={openStep}
