@@ -74,14 +74,26 @@ export function wishAction(w: Wish, meId: ID): string {
 /** Когда подарено: отметка владельца или дарителя */
 const giftedAt = (w: Wish) => w.receivedAt ?? w.giftedAt ?? '';
 
-/** Строка «Хочу»: заметка, домен ссылки, полоса владельца (без сведений о подарке) */
-export function wishRow(w: Wish, colors: ColorMap, meId?: ID): WishRow {
+/** Кто обещал подарить чужое желание. Владельцу бронь не раскрываем никогда */
+export function giftStatus(w: Wish, s: Pick<Snapshot, 'me' | 'users'>): string {
+  if (w.ownerId === s.me.id || w.receivedAt || !w.giftedBy) return '';
+  if (w.giftedBy === s.me.id) return 'Подарю я';
+  const giver = userOf(s, w.giftedBy);
+  return giver ? `Подарит ${giver.name}` : 'Уже дарят';
+}
+
+/** Строка «Хочу»: статус чужой брони (если передан s), иначе описание без URL, иначе домен */
+export function wishRow(w: Wish, colors: ColorMap, meId?: ID, s?: Pick<Snapshot, 'me' | 'users'>): WishRow {
   const link = safeLink(w.link);
+  const links = wishLinks(w.link, w.note);
+  const about = w.note.replace(/(?:https?:\/\/|www\.)\S+/gi, '').replace(/\s+/g, ' ').trim();
   return {
     id: wishKey(w),
     title: w.title,
-    note: [w.note.trim(), link ? linkDomain(link) : ''].filter(Boolean).join(' · '),
+    note: (s ? giftStatus(w, s) : '') || about || (links[0] ? linkDomain(links[0]) : ''),
     link,
+    links,
+    own: meId ? w.ownerId === meId : undefined,
     ownerColor: colorOf(colors, w.ownerId),
     action: meId ? wishAction(w, meId) : undefined,
   };
@@ -142,13 +154,14 @@ export function wishesProps(s: WishesSnapshot, colors: ColorMap, ui: WishesUi): 
     .map(({ w }) => w);
 
   const wishes: WishRow[] = mine
-    .filter((w) => isOpenWish(w, meId))
-    .map((w) => wishRow(w, colors, meId));
+    // Обещание — ещё не получение: до receivedAt запись остаётся в списке
+    .filter((w) => !w.receivedAt)
+    .map((w) => wishRow(w, colors, meId, s));
 
   const gifted: GiftedRow[] = mine
-    .filter((w) => !isOpenWish(w, meId))
+    .filter((w) => !!w.receivedAt)
     .sort((a, b) => giftedAt(b).localeCompare(giftedAt(a)))
-    .map((w) => ({ id: wishKey(w), title: w.title, from: giftedFrom(w, s), action: wishAction(w, meId) }));
+    .map((w) => ({ id: wishKey(w), title: w.title, from: giftedFrom(w, s), action: wishAction(w, meId), own: w.ownerId === meId }));
 
   const n = people.length;
   return {

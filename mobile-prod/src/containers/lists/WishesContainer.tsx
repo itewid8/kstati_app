@@ -4,9 +4,9 @@ import { Linking } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { useSelection } from '../common/useSelection';
 import type { SelectAction } from '@/ui';
-import { giftMany, setReceivedMany, wishStates } from './bulk';
+import { setReceivedMany, wishStates } from './bulk';
 import { emptyDraft } from '@/components/CardSheet';
-import { ALL_PEOPLE, WISH_SECTIONS, parseWishKey, pinSections, safeLink, wishKey, wishRow, wishesProps, giftedFrom, wishAction, type Pinned, type WishesSnapshot } from '@/adapters/lists/wishes';
+import { ALL_PEOPLE, WISH_SECTIONS, parseWishKey, pinSections, linkDomain, wishKey, wishRow, wishesProps, giftedFrom, wishAction, type Pinned, type WishesSnapshot } from '@/adapters/lists/wishes';
 import { useStore } from '@/lib/store';
 import type { ID } from '@/lib/types';
 import { WishesScreen, type WishRow, type WishSection } from '@/screens/WishesScreen';
@@ -14,29 +14,26 @@ import { NO_ME, signedInOnly, useChrome, useInsets, usePersonColors, type StoreS
 import { holdWish } from '../quick/quickStore';
 
 /**
- * Отметка в строке. Своя: «получил» (receivedAt). Чужая: «подарю» — сразу на сервер (отказ надо показать);
- * снять чужой подарок может только подаривший, остальное — без действия
+ * Отметка в строке — только своя: «получил» (receivedAt). Бронь чужой меняется внутри карточки
  */
 function toggleGift(key: string, gifted: boolean) {
   const ref = parseWishKey(key);
   const st = useStore.getState();
   const meId = st.me?.id;
   if (!ref || !meId) return;
-  if (ref.ownerId === meId) return st.setReceived(ref.id, gifted);
-  const w = st.wishes.find((x) => x.ownerId === ref.ownerId && x.id === ref.id);
-  if (!w) return;
-  if (w.receivedAt) return st.notice('Желание уже получено');
-  if (w.giftedBy && w.giftedBy !== meId) return st.notice('Уже дарит другой человек. Отменить может только он');
-  if (gifted === !!w.giftedBy) return;
-  void st.giftWish(ref.ownerId, ref.id, gifted).then((err) => {
-    if (err) useStore.getState().notice(err);
-  });
+  if (ref.ownerId === meId) st.setReceived(ref.id, gifted);
 }
 
-/** Ссылка чужой хотелки может быть любой строкой — открываем только http(s) */
+/** links уже проверены адаптером (только http(s)); если их несколько — выбор в меню */
 function openLink(wish: WishRow) {
-  const url = safeLink(wish.link);
-  if (url) Linking.openURL(url).catch(() => {});
+  const links = wish.links ?? [];
+  const open = (url: string) => void Linking.openURL(url).catch(() => {});
+  if (links.length > 1) {
+    useStore.getState().setMenu({
+      title: 'Ссылки',
+      actions: links.map((url, i) => ({ label: `${i + 1}. ${linkDomain(url)}`, onPress: () => open(url) })),
+    });
+  } else if (links[0]) open(links[0]);
 }
 
 /** Своя хотелка — старая карточка правки; чужую не меняем (и из быстрых действий — ИЗМЕНИТЬ) */
@@ -101,8 +98,8 @@ export const WishesContainer = signedInOnly(function Wishes() {
   const selected = data.selectedPersonId;
   // Вкладка другого человека: открывать его хотелки нельзя
   const other = selected !== meId && selected !== ALL_PEOPLE;
-  // Отметки не двигают строки до нового фокуса, смены пользователя или человека
-  const pin = usePin(`${meId}|${selected}`, data.wishes, data.gifted);
+  // Отметки не двигают строки до нового фокуса, смены человека или открытия/сворачивания «Подарено»
+  const pin = usePin(`${meId}|${selected}|${data.giftedOpen}`, data.wishes, data.gifted);
   const layout = useMemo(() => {
     const find = (key: ID) => s.wishes.find((w) => wishKey(w) === key);
     return pinSections(
@@ -119,15 +116,16 @@ export const WishesContainer = signedInOnly(function Wishes() {
       (key) => {
         const w = find(key);
         // Возвращённая остаётся внизу без подписи: «от кого» своей хотелки не раскрываем
-        return w && { id: key, title: w.title, from: '', action: wishAction(w, meId) };
+        const own = w?.ownerId === meId;
+        return w && { id: key, title: w.title, from: '', own, action: own ? wishAction(w, meId) : 'Ещё не получено' };
       },
     );
   }, [data.wishes, data.gifted, pin, s, meId, colors]);
 
-  // Выбор: свои — получено / удалить; чужие — подарю (если сервер умеет); из «Подарено» — вернуть
+  // Выбор только своих: получено / вернуть / удалить
   const pickable = useMemo(
-    () => [...data.wishes.map((w) => w.id).filter((k) => !!parseWishKey(k)), ...data.gifted.map((g) => g.id)],
-    [data.wishes, data.gifted],
+    () => [...data.wishes, ...data.gifted].map((r) => r.id).filter((k) => parseWishKey(k)?.ownerId === meId),
+    [data.wishes, data.gifted, meId],
   );
   const sel = useSelection(pickable);
   const deleteSelected = useCallback(() => {
@@ -142,23 +140,17 @@ export const WishesContainer = signedInOnly(function Wishes() {
   const wst = wishStates(picked);
   const own = picked.filter((k) => parseWishKey(k)?.ownerId === meId);
   const ownClosed = wst.closed.filter((k) => parseWishKey(k)?.ownerId === meId);
-  // Из чужих возвращаем только свою бронь
-  const otherClosed = wst.closed.filter((k) =>
-    s.wishes.some((w) => wishKey(w) === k && w.ownerId !== meId && w.giftedBy === meId && !w.receivedAt),
-  );
   const selectActions: SelectAction[] = [
     ...(wst.mineOpen.length || (!wst.othersOpen.length && !wst.closed.length)
       ? [{ label: 'Получено', n: wst.mineOpen.length, onPress: () => (setReceivedMany(wst.mineOpen, true), sel.cancel()) }]
       : []),
-    ...(wst.othersOpen.length ? [{ label: 'Подарю', n: wst.othersOpen.length, onPress: () => (void giftMany(wst.othersOpen, true), sel.cancel()) }] : []),
     ...(wst.closed.length
       ? [
           {
             label: 'Вернуть',
-            n: ownClosed.length + otherClosed.length,
+            n: ownClosed.length,
             onPress: () => {
               if (ownClosed.length) setReceivedMany(ownClosed, false);
-              if (otherClosed.length) void giftMany(otherClosed, false);
               sel.cancel();
             },
           },

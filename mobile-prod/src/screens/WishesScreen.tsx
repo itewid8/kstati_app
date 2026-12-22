@@ -8,12 +8,13 @@ import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
+import { Icon } from '@/ui/Icon';
 import type { ID, PersonColor } from '@/lib/types';
 import {
   BottomNav,
   DoneRow,
   ListRow,
-  RowLinkButton,
+  fonts,
   ListMotion,
   RowMotion,
   SectionBox,
@@ -54,9 +55,15 @@ export type WishRow = {
   checked?: boolean;
   /** Подпись действия: «Уже у меня», «Я подарю», «Отменить» */
   action?: string;
+  /** Безопасные ссылки, не больше трёх */
+  links?: string[];
+  /** Своя запись: галочка; чужая (false): шеврон */
+  own?: boolean;
 };
 
 export type GiftedRow = {
+  /** Вернуть в список можно только свою */
+  own?: boolean;
   /** Подпись действия для галочки */
   action?: string;
   id: ID;
@@ -117,6 +124,8 @@ const NO_INSETS = { top: 0, bottom: 0 };
 const HIDDEN: ViewStyle = Platform.OS === 'web' ? ({ visibility: 'hidden' } as unknown as ViewStyle) : { opacity: 0 };
 
 type WishItemProps = {
+  /** Имя владельца — только на вкладке «Все» */
+  owner?: string;
   wish: WishRow;
   onToggleGift?: (id: ID, gifted: boolean) => void;
   onOpenLink?: (wish: WishRow) => void;
@@ -124,14 +133,28 @@ type WishItemProps = {
   onLongPressWish?: (id: ID, lift?: LiftTarget) => void;
 };
 
-const WishItem = memo(function WishItem({ wish, onToggleGift, onOpenLink, onOpenWish, onLongPressWish, selected, canSelect, onToggleSelect }: WishItemProps & {
+const WishItem = memo(function WishItem({ wish, owner, onToggleGift, onOpenLink, onOpenWish, onLongPressWish, selected, canSelect, onToggleSelect }: WishItemProps & {
   selected?: boolean;
   canSelect?: boolean;
   onToggleSelect?: (id: ID) => void;
 }) {
   const styles = useStyles();
-  const { c } = useTheme();
+  const { c, person } = useTheme();
   const selecting = selected !== undefined;
+  const links = wish.links?.length ?? 0;
+  const steady = {
+    rowSize: 56,
+    rightInset: 0,
+    titleStyle: styles.title,
+    label: [wish.title, owner, wish.note].filter(Boolean).join(', '),
+    metaContent: owner || wish.note ? (
+      <View style={styles.metaRow}>
+        {owner ? <Text numberOfLines={1} style={[styles.meta, styles.owner, { color: person(wish.ownerColor) }]}>{owner}</Text> : null}
+        {wish.note ? <Text numberOfLines={1} style={[styles.meta, styles.note, { color: c.muted }]}>{owner ? `· ${wish.note}` : wish.note}</Text> : null}
+      </View>
+    ) : undefined,
+    end: wish.own === false ? <View style={styles.end}><Icon name="chevronRight" size={20} color={c.muted} /></View> : undefined,
+  };
   // При выборе кнопки не видны и не нажимаются, но место держат: текст не перестраивается
   const right = (
     <View
@@ -141,11 +164,15 @@ const WishItem = memo(function WishItem({ wish, onToggleGift, onOpenLink, onOpen
       accessibilityElementsHidden={selecting}
       importantForAccessibility={selecting ? 'no-hide-descendants' : 'auto'}
     >
-      {wish.link ? <RowLinkButton onPress={onOpenLink ? () => onOpenLink(wish) : undefined} /> : null}
-      {wish.action && onToggleGift ? (
-        // Для скринридера то же действие уже есть у галочки
-        <Pressable accessible={false} focusable={false} onPress={() => onToggleGift(wish.id, !wish.checked)} style={styles.action}>
-          <Text numberOfLines={1} style={{ color: c.text, fontSize: 12 }}>{wish.action}</Text>
+      {links ? (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={links > 1 ? `Выбрать ссылку, всего ${links}` : 'Открыть ссылку'}
+          onPress={onOpenLink ? () => onOpenLink(wish) : undefined}
+          style={styles.link}
+        >
+          <Icon name="link" size={18} color={c.muted} />
+          <Text style={[styles.meta, { color: c.muted }]}>{links}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -155,30 +182,29 @@ const WishItem = memo(function WishItem({ wish, onToggleGift, onOpenLink, onOpen
     return (
       <ListRow
         title={wish.title}
-        meta={wish.note}
+        {...steady}
         checkAtEnd
         checked={selected}
         checkLabel="Выбрать"
         onToggle={toggle}
         onPress={toggle}
-        rightInset={6}
         right={right}
-        style={!canSelect && styles.off}
+        style={[styles.row, !canSelect && styles.off]}
       />
     );
   }
   return (
     <ListRow
       title={wish.title}
-      meta={wish.note}
+      {...steady}
       checkAtEnd
       checked={!!wish.checked}
       checkLabel={wish.action ?? (wish.checked ? 'Вернуть в список' : 'Подарено')}
       onToggle={onToggleGift ? () => onToggleGift(wish.id, !wish.checked) : undefined}
       onPress={onOpenWish ? () => onOpenWish(wish.id) : undefined}
       onLongPress={onLongPressWish ? (lift) => onLongPressWish(wish.id, lift) : undefined}
-      rightInset={6}
       right={right}
+      style={styles.row}
     />
   );
 });
@@ -266,9 +292,8 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
           {wishes.map((w) => (
             <RowMotion key={w.id}>
               <WishItem
-                wish={selectedPersonId === ALL_PEOPLE ? {
-                  ...w, note: [names.get(w.id.split('/')[0] ?? ''), w.note].filter(Boolean).join(' · ')
-                } : w}
+                wish={w}
+                owner={selectedPersonId === ALL_PEOPLE ? names.get(w.id.split('/')[0] ?? '') : undefined}
                 onToggleGift={onToggleGift}
                 onOpenLink={onOpenLink}
                 onOpenWish={onOpenWish}
@@ -310,7 +335,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
                 onPress={() => onOpenWish?.(g.id)}
                 onLongPress={onLongPressWish ? () => onLongPressWish(g.id) : undefined}
                 checkLabel={g.action ?? (g.checked === false ? 'Подарено' : 'Вернуть в список')}
-                onToggle={onToggleGift ? () => onToggleGift(g.id, g.checked === false) : undefined}
+                onToggle={onToggleGift && g.own !== false ? () => onToggleGift(g.id, g.checked === false) : undefined}
               />
               )}
             </RowMotion>
@@ -332,7 +357,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
   );
 });
 
-const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   screen: { flex: 1 },
   top: { position: 'absolute', left: px(space.side), right: px(space.side) },
   tabs: { position: 'absolute', left: px(space.side), right: px(space.side) },
@@ -345,5 +370,14 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   nav: { position: 'absolute', left: px(space.side), right: px(space.side) },
   off: { opacity: 0.4 },
   right: { flexDirection: 'row', alignItems: 'center' },
-  action: { paddingVertical: 10, paddingHorizontal: 4 },
+  /** Текст начинается у левого края разделителя */
+  row: { paddingLeft: 0 },
+  title: { fontFamily: fonts.sans400, fontWeight: '400', fontSize: 16, lineHeight: 22 },
+  meta: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  owner: { flexShrink: 0, maxWidth: '50%' },
+  note: { flex: 1, minWidth: 0 },
+  link: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, minWidth: hit(S.rowAction), height: hit(S.row) },
+  /** Та же зона, что у галочки */
+  end: { width: hit(S.rowAction), marginRight: -3, alignItems: 'center', justifyContent: 'center' },
 }));
