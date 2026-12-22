@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { useForcedScheme } from './forcedScheme';
 import { useColorScheme } from 'react-native';
 import type { PersonColor } from '@/lib/types';
@@ -12,6 +13,9 @@ export type Theme = {
   /** Текст поверх цвета человека */
   personInk: (color: PersonColor) => string;
 };
+
+/** Локальное превью в настройках не меняет тему остальных экранов. */
+export const SchemePreview = createContext<Scheme | 'system' | undefined>(undefined);
 
 const themes: Record<Scheme, Theme> = {
   light: {
@@ -50,5 +54,7 @@ export function feedAvatar(color: PersonColor, theme: Theme) {
 export function useTheme(): Theme {
   const system = useColorScheme();
   const forced = useForcedScheme();
-  return themes[(forced ?? system) === 'dark' ? 'dark' : 'light'];
+  const preview = useContext(SchemePreview);
+  const scheme = preview === 'system' ? system : preview ?? forced ?? system;
+  return themes[scheme === 'dark' ? 'dark' : 'light'];
 }

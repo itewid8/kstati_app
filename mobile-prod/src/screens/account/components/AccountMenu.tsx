@@ -1,11 +1,17 @@
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { useRowHeight, Text } from '@/ui/ScaledText';
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { useWindowDimensions, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { fonts, Icon, useTheme } from '@/ui';
 
+const SettingsMenu = createContext(false);
+
 const glyphs = {
+  people: 'M15 21v-2a6 6 0 0 0-12 0v2M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 4a4 4 0 0 1 0 8M18 14q4 1 4 6v1',
+  phone: 'M8 2.5h8q2 0 2 2v15q0 2-2 2H8q-2 0-2-2v-15q0-2 2-2Zm3 16h2',
+  wifi: 'M2 8a16 16 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0M12 19v.5',
+  inbox: 'M5 5h14l3 9v5H2v-5ZM2 14h6l2 2h4l2-2h6',
   waves: 'M3 10v4m4.5-8v12M12 3v18m4.5-14v10m4.5-7v4',
   filter: 'M4 6h3m5 0h8M4 12h9m5 0h2M4 18h3m5 0h8M7 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M7 18a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',
   lock: 'M7 10V7a5 5 0 0 1 10 0v3M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM12 14v3',
@@ -21,11 +27,11 @@ const glyphs = {
   cloud: 'M7 18H6a4.5 4.5 0 0 1-.3-9A6.5 6.5 0 0 1 18.2 10 4 4 0 0 1 18 18h-1M8.5 14l2.5 2.5 5-5',
   queued: 'M7 18H6a4.5 4.5 0 0 1-.3-9A6.5 6.5 0 0 1 18.2 10 4 4 0 0 1 18 18h-1M12 20V11M8.5 14.5 12 11l3.5 3.5',
   offline: 'M3 3l18 18M5.8 9a4.5 4.5 0 0 0 .2 9h9M9 5q6-3 9 5a4 4 0 0 1 3 6',
-  feedback: 'M3 4h18v13H9l-6 4zM8 9h8m-8 4h5',
+  feedback: 'M5 4h14q2 0 2 2v10q0 2-2 2h-9l-5 3v-3q-2 0-2-2V6q0-2 2-2ZM7 9h10M7 13h6',
   mail: 'M2 5h20v14H2zM3 6l9 7 9-7',
 };
 type Glyph = keyof typeof glyphs | 'bell' | 'calendar' | 'note' | 'bug' | 'help';
-function Mark({ name, color, size = 21, strokeWidth }: { name: Glyph; color: string; size?: number; strokeWidth?: number }) {
+export function Mark({ name, color, size = 21, strokeWidth }: { name: Glyph; color: string; size?: number; strokeWidth?: number }) {
   const { px } = useDensity();
   if (!(name in glyphs)) return <Icon name={name as Exclude<Glyph, keyof typeof glyphs>} color={color} size={size} strokeWidth={strokeWidth ?? 1.75} />;
   return (
@@ -39,6 +45,7 @@ function useNarrow() {
 }
 type PageProps = {
   title: string;
+  settingsMenu?: boolean;
   insets?: { top: number; bottom: number };
   onBack?: () => void;
   status?: string;
@@ -48,7 +55,7 @@ type PageProps = {
   children: ReactNode;
 };
 
-export function AccountPage({ title, insets, onBack, status, onSync, pinned, footer, children }: PageProps) {
+export function AccountPage({ title, settingsMenu = false, insets, onBack, status, onSync, pinned, footer, children }: PageProps) {
   const { px } = useDensity();
   const s = useStyles();
   const { c } = useTheme();
@@ -88,18 +95,19 @@ export function AccountPage({ title, insets, onBack, status, onSync, pinned, foo
         }}
         showsVerticalScrollIndicator={false}
       >
-        {children}
+        <SettingsMenu.Provider value={settingsMenu}>{children}</SettingsMenu.Provider>
       </ScrollView>
       {footer}
     </View>
   );
 }
-export function MenuSection({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+export function MenuSection({ title, count, children, first }: { first?: boolean; title: string; count?: number; children: ReactNode }) {
   const s = useStyles();
   const { c } = useTheme();
+  const options = useContext(SettingsMenu);
   return (
-    <View style={s.section}>
-      <View style={[s.line, s.sectionHead, count != null && s.sectionHeadCount]}>
+    <View style={[s.section, options && s.optionsSection, first && s.first]}>
+      <View style={[s.line, s.sectionHead, options && s.optionsHeading, count != null && s.sectionHeadCount]}>
         <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
           {title}
         </Text>
@@ -112,7 +120,8 @@ export function MenuSection({ title, count, children }: { title: string; count?:
 export function MenuCard({ children }: { children: ReactNode }) {
   const s = useStyles();
   const { c } = useTheme();
-  return <View style={[s.card, { backgroundColor: c.panel, borderColor: c.hair }]}>{children}</View>;
+  const options = useContext(SettingsMenu);
+  return <View style={[s.card, options && s.optionsCard, { backgroundColor: c.panel, borderColor: c.hair }]}>{children}</View>;
 }
 type RowProps = {
   label: string;
@@ -128,7 +137,8 @@ type RowProps = {
 };
 export function MenuRow({ label, icon, meta, value, onPress, right, arrow = !!onPress, danger, first, kind }: RowProps) {
   const narrow = useNarrow();
-  const height = kind === 'group' ? (narrow ? 52 : 60) : kind === 'settings' ? (narrow ? 56 : 62) : narrow ? 48 : 55;
+  const options = useContext(SettingsMenu);
+  const height = options ? (narrow ? 47 : 51) : kind === 'group' ? (narrow ? 52 : 60) : kind === 'settings' ? (narrow ? 56 : 62) : narrow ? 48 : 55;
   const minHeight = useRowHeight(height);
   const s = useStyles();
   const { c } = useTheme();
@@ -137,7 +147,7 @@ export function MenuRow({ label, icon, meta, value, onPress, right, arrow = !!on
     <>
       {icon && (
         <View style={s.slot}>
-          <Mark name={icon} color={color} />
+          <Mark name={icon} color={options ? c.muted : color} />
         </View>
       )}
       <View style={s.copy}>
@@ -177,6 +187,7 @@ export function MenuSwitch({
 }) {
   const { px } = useDensity();
   const s = useStyles();
+  const options = useContext(SettingsMenu);
   const { c } = useTheme();
   return (
     <Pressable
@@ -186,7 +197,7 @@ export function MenuSwitch({
       accessibilityState={{ checked: value }}
       onPress={() => onChange?.(!value)}
       disabled={!onChange}
-      style={[s.line, s.row, { borderTopWidth: 1, borderColor: c.hair }]}
+      style={[s.line, s.row, options && s.optionsSwitch, { borderTopWidth: 1, borderColor: c.hair }]}
     >
       {icon && (
         <View style={s.slot}>
@@ -232,7 +243,7 @@ export function QuotaCard({
       accessibilityHint={quota ? 'Использовано ' + quota.used + ' из ' + quota.limit + ', осталось ' + left : 'Лимит пока неизвестен'}
       onPress={onPress}
       disabled={!onPress}
-      style={({ pressed }) => [s.quota, { opacity: pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [s.quota, history && s.historyQuota, { opacity: pressed ? 0.6 : 1 }]}
     >
       <View style={s.slot}>
         <Mark name="waves" color={c.accent} strokeWidth={2.15} />
@@ -251,7 +262,7 @@ export function QuotaCard({
         </View>
         {quota ? (
           <>
-            <View style={[s.meter, { backgroundColor: dark ? '#404542' : '#e1e3df' }]}>
+            <View style={[s.meter, history && { height: px(7) }, { backgroundColor: dark ? '#404542' : '#e1e3df' }]}>
               <View style={{ width: `${progress * 100}%`, height: '100%', borderRadius: 99, backgroundColor: bar }} />
             </View>
             <View style={s.quotaNotes}>
@@ -264,7 +275,7 @@ export function QuotaCard({
         ) : (
           <Text style={[s.note, { marginTop: px(8), color: c.muted }]}>Нет данных о лимите</Text>
         )}
-        {history && <Text style={[s.note, { marginTop: px(6), color: c.accent }]}>Статистика и история</Text>}
+        {history && <Text style={[s.note, { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 17.16, marginTop: px(7), color: c.accent }]}>Статистика и история</Text>}
       </View>
     </Pressable>
   );
@@ -293,6 +304,12 @@ const createStyles = (narrow: boolean) => {
     },
     sync: { flexDirection: 'row', gap: px(5), alignItems: 'center', minHeight: hit(44), maxWidth: '43%' },
     line: { flexDirection: 'row', alignItems: 'center' },
+    first: { marginTop: px(6) },
+    optionsSection: { marginTop: px(pick(19, 14)) },
+    optionsSwitch: { minHeight: hit(pick(55, 48)) },
+    optionsHeading: { marginBottom: px(4) },
+    optionsCard: { marginTop: px(4), paddingHorizontal: px(pick(14, 10)) },
+    historyQuota: { paddingVertical: px(pick(14, 10)), gap: px(11) },
     section: { marginTop: px(pick(24, 17)) },
     sectionHead: { gap: px(7), marginBottom: px(pick(10, 6)) },
     sectionHeadCount: { marginBottom: px(2) },

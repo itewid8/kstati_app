@@ -51,10 +51,16 @@ test('День команд меняется по Москве и не зави�
 test('Списание берётся из лимита, а не из цены, старые записи не получают выдуманный статус', () => {
   const sample = {ts: '2026-12-20T21:01:00Z',src:'voice' as const,calls:1,sttSec:2,text:'тест',tokens:75,kop:7,result:'items'};
   const v = usageView({days:[day('2026-12-20',10,3),day('2026-12-21',10,2,{charged:1,missed:1})],recent:[
-    {...sample,charged:false,result:'unknown'}, {...sample,charged:true,tokens:0,kop:0}, sample,
+    {...sample,charged:false,result:'unknown'}, {...sample,charged:true,tokens:0,kop:0,result:'queryPlans',path:'rules',calls:0}, sample,
     {...sample,ts:'2026-12-19T00:00:00Z'},
   ]},'2026-12-21',{used:2});
   assert.deepEqual(v.days.map(d=>d.charged),[null,2]);
   assert.deepEqual(v.entries.map(r=>r.charged),[false,true,null]);
   assert.equal(v.entries[0]?.time, '00:01');
+  assert.equal(v.entries[0]?.label, 'Сегодня · 21 декабря');
+  assert.equal(v.entries[0]?.meta, 'Голос · Не распознано');
+  assert.equal(v.entries[1]?.method, 'По правилам');
+  assert.equal(v.entries[1]?.calls, 0);
+  assert.match(v.entries[1]?.meta ?? '', /расписание/);
+  assert.equal(v.entries[2]?.method, 'Нет данных');
 });

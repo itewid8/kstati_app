@@ -20,7 +20,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { FeedbackScreen } from '@/screens/account/FeedbackScreen';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { appendText, useDictation } from '@/containers/account/useDictation';
 import { DEVICE } from '@/containers/account/FeedbackContainer';
 import { sendFeedback, type FeedbackKind } from '@/lib/api';
@@ -143,7 +144,9 @@ function infoRows(ctx: Record<string, unknown>, crash: BugReportDraft['crash']):
 /** Состояние снимка для «отменить / вернуть»: сам снимок (после обрезки — новый файл) и рамка на нём */
 type Snap = { shot: string | null; frame: Rect | null };
 
-export function FeedbackEditor({ draft, close }: { draft: BugReportDraft; close: () => void }) {
+export function FeedbackEditor({ draft, close, modalBack }: { draft: BugReportDraft; close: () => void; modalBack?: { current: (() => void) | null } }) {
+  const insets = useSafeAreaInsets();
+  const offline = useStore((state) => state.net === 'offline');
   const { c } = useTheme();
   const ic = useInputColors();
   const { width: screenW, height: screenH } = useWindowDimensions();
@@ -173,7 +176,7 @@ export function FeedbackEditor({ draft, close }: { draft: BugReportDraft; close:
     if (next.length > MAX_TEXT) setError(`Поместилось не всё — предел ${MAX_TEXT} знаков`);
   }, setError);
   const rows = useMemo<[string, string][]>(
-    () => (fromSettings ? [['Устройство', String(DEVICE)]] : infoRows(collectContext(draft.route, appState()), draft.crash)),
+    () => (fromSettings ? [] : infoRows(collectContext(draft.route, appState()), draft.crash)),
     [draft, fromSettings],
   );
 
@@ -315,6 +318,29 @@ export function FeedbackEditor({ draft, close }: { draft: BugReportDraft; close:
     // Форму могли закрыть и открыть заново, пока шла отправка
     if (mounted.current) close();
   }, [busy, idle, text, shot, frame, img, draft, kind, close, bugMode, fromSettings, session]);
+
+  if (fromSettings) {
+    return (
+      <FeedbackScreen
+        insets={insets}
+        modalBack={modalBack}
+        onBack={close}
+        kind={kind}
+        onChangeKind={setKind}
+        text={text}
+        onChangeText={(value) => { setError(null); setText(value); }}
+        device={DEVICE}
+        dictate={dictation.state}
+        onDictate={dictation.toggle}
+        busy={busy}
+        error={error}
+        offline={offline}
+        onCancelDictation={dictation.cancel}
+        onDiscardDraft={() => { if (currentSession() === session) clearBugText(bugMode, text); }}
+        onSend={send}
+      />
+    );
+  }
 
   const rectStyle = (r: Rect, color: string, dashed?: boolean) => ({
     left: r.x,
@@ -495,9 +521,7 @@ export function FeedbackEditor({ draft, close }: { draft: BugReportDraft; close:
               : null}
           </Box>
           <Text style={[styles.note, { color: c.muted }]}>
-            {fromSettings
-              ? 'Отправим тип отзыва, текст и данные устройства. Снимок, журнал и состояние приложения не передаются.'
-              : `Отправим тип отзыва, текст${shot ? ', снимок' : ''}${draft.crash ? ', данные о падении' : ''} и всё, что перечислено в «Что получит поддержка».`}
+            {`Отправим тип отзыва, текст${shot ? ', снимок' : ''}${draft.crash ? ', данные о падении' : ''} и всё, что перечислено в «Что получит поддержка».`}
           </Text>
           {error ? <Text style={[styles.error, { color: c.red }]}>{error}</Text> : null}
         </ScrollView>
@@ -526,13 +550,14 @@ export function FeedbackEditor({ draft, close }: { draft: BugReportDraft; close:
 
 /** Окно отчёта — открыто, пока в useBug есть черновик */
 export function BugReport() {
+  const modalBack = useRef<(() => void) | null>(null);
   const draft = useBug((s) => s.report);
   const session = useStore((s) => s.session);
   useEffect(() => dropForeignBugTexts(session), [session]);
   const close = useBug((s) => s.close);
   return (
-    <Modal visible={!!draft} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
-      {draft ? <FeedbackEditor close={close} key={`${draft.crash ? 'crash' : 'normal'}:${draft.route}:${draft.shot ?? ''}`} draft={draft} /> : null}
+    <Modal visible={!!draft} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => modalBack.current ? modalBack.current() : close()}>
+      {draft ? <FeedbackEditor modalBack={modalBack} close={close} key={`${draft.crash ? 'crash' : 'normal'}:${draft.route}:${draft.shot ?? ''}`} draft={draft} /> : null}
     </Modal>
   );
 }

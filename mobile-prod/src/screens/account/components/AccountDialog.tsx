@@ -8,7 +8,7 @@ type Props = {
   onStay: () => void;
 } & (
   | { mode: 'changes'; canSave: boolean; onSave: () => void; onDiscard: () => void }
-  | { mode: 'confirm'; title: string; message: string; label: string; onConfirm: () => void }
+  | { mode: 'confirm'; danger?: boolean; info?: boolean; title: string; message: string; label: string; onConfirm: () => void }
 );
 
 export function AccountDialog(props: Props) {
@@ -49,13 +49,13 @@ export function AccountDialog(props: Props) {
           <Text style={[styles.sheetText, { color: c.muted }, confirm && { marginBottom: 0 }]}>
             {confirm ? props.message : props.canSave ? 'Если выйти без сохранения, правки пропадут.' : 'Проверьте поля перед сохранением.'}
           </Text>
-          {confirm ? button(props.label, props.onConfirm, c.bg, danger) : (
+          {confirm ? button(props.label, props.onConfirm, c.bg, props.danger === false ? c.text : danger) : (
             <>
               {props.canSave ? button('Сохранить', props.onSave, c.bg, c.text) : null}
               {button('Выйти без сохранения', props.onDiscard, danger, dark ? '#2c2e2e' : '#e7e7e0')}
             </>
           )}
-          {button(confirm ? 'Отмена' : 'Продолжить редактирование', onStay, c.text)}
+          {(!confirm || !props.info) && button(confirm ? 'Отмена' : 'Продолжить редактирование', onStay, c.text)}
         </ScrollView>
       </View>
     </Modal>

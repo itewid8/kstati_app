@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
-import { router, useFocusEffect, type Href } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { router, useFocusEffect, useNavigation, type Href } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { settingsProps, voiceLangOf } from '@/adapters/account/settings';
@@ -19,7 +19,9 @@ import { SettingsScreen, type RecognitionLang, type SyncStatus } from '@/screens
 import { useVpnActive } from '../../../modules/kstati-net';
 import { nav, useClock, useInsets } from '../common';
 import { backToProfile } from './back';
-import { useBug } from '@/lib/bugReport';
+import { SchemePreview } from '@/ui/useTheme';
+import { AccountDialog } from '@/screens/account/components/AccountDialog';
+import { readBugText, useBug } from '@/lib/bugReport';
 import { phoneRoutes } from '../calendar/usePhone';
 
 
@@ -41,7 +43,6 @@ const openFeedback = () => useBug.getState().open({ route: '/settings/feedback',
 const openPhoneCalendars = () => router.push(phoneRoutes.calendars());
 const openNoteImport = () => router.push('/settings/phone-import');
 const openTrash = () => router.push('/settings/trash');
-const toggleBug = (on: boolean) => useStore.getState().setBugButton(on);
 
 /** Очередь по записям: правки одной записи (supersedeKey) — одна; retrying уже стоит в очереди — не удваиваем */
 function syncCounts(outbox: readonly Op[], quarantine: readonly Quarantined[]): SyncStatus {
@@ -183,6 +184,9 @@ export function SettingsContainer({ section = 'options' }: { section?: Section |
   const savedScale = useStore((s) => s.uiScale);
   const uiScale = draft.uiScale ?? savedScale;
   const bugButton = useStore((s) => s.bugButton);
+  const toggleBugButton = useStore((s) => s.setBugButton);
+  const session = useStore((s) => s.session);
+  const reporting = useBug((s) => !!s.report);
   const trashCount = useStore((s) => s.trash.length);
   const outbox = useStore((s) => s.outbox);
   const quarantine = useStore((s) => s.quarantine);
@@ -196,12 +200,35 @@ export function SettingsContainer({ section = 'options' }: { section?: Section |
   const quota = useAccountQuota(section === 'options');
   const back = section === 'options' ? backToProfile : backToSettings;
 
+  const navigation = useNavigation();
+  const [pendingExit, setPendingExit] = useState<(() => void) | null>(null);
+  const [phoneInfo, setPhoneInfo] = useState(false);
+  const leaving = useRef(false);
+  const exit = (go: () => void) => {
+    if (leaving.current) return;
+    leaving.current = true;
+    setPendingExit(null);
+    go();
+  };
+  useEffect(() => {
+    if (!canSave) return;
+    navigation.setOptions({ gestureEnabled: false });
+    const unsubscribe = navigation.addListener('beforeRemove', (event) => {
+      if (leaving.current || !useStore.getState().me) return;
+      event.preventDefault();
+      setPendingExit(() => () => navigation.dispatch(event.data.action));
+    });
+    return () => {
+      unsubscribe();
+      navigation.setOptions({ gestureEnabled: true });
+    };
+  }, [navigation, canSave]);
   const onChangeTheme = useCallback((theme: ThemePref) => setDraft((d) => ({ ...d, theme })), []);
   const onChangeUiScale = useCallback((next: UiScale) => setDraft((d) => ({ ...d, uiScale: next })), []);
   const onChangeMicMode = useCallback((micMode: MicMode) => setDraft((d) => ({ ...d, micMode })), []);
   const onChangeLanguage = useCallback((language: RecognitionLang) => setDraft((d) => ({ ...d, language })), []);
   const onToggleReminders = useCallback((remindersOn: boolean) => setDraft((d) => ({ ...d, remindersOn })), []);
-  const onSave = useCallback(() => {
+  const save = (go: () => void) => {
     const store = useStore.getState();
     if (data.theme !== saved.theme) store.setTheme(data.theme);
     if (data.micMode !== saved.micMode) store.setMicMode(data.micMode);
@@ -209,46 +236,61 @@ export function SettingsContainer({ section = 'options' }: { section?: Section |
     if (data.remindersOn !== saved.remindersOn) store.setReminders({ enabled: data.remindersOn });
     if (uiScale !== savedScale) store.setUiScale(uiScale);
     setDraft({});
-    back();
-  }, [data, saved, uiScale, savedScale, back]);
+    exit(go);
+  };
 
   return (
-    <SettingsScreen
-      {...data}
-      uiScale={uiScale}
-      insets={insets}
-      onContactSupport={contactSupport}
-      onOpenPrivacy={openPrivacy}
-      onUsage={() => router.push('/settings/usage')}
-      onOpenSpend={openSpend}
-      onOpenPractice={openPractice}
-      canSave={canSave}
-      section={section}
-      onSection={openSection}
-      status={accountStatus(st.net === 'ok', syncStatus.pending + syncStatus.rejected)}
-      onSync={openSync}
-      quota={quota}
-      onBack={back}
-      onChangeTheme={onChangeTheme}
-      onChangeUiScale={onChangeUiScale}
-      onChangeMicMode={onChangeMicMode}
-      onChangeLanguage={onChangeLanguage}
-      onToggleReminders={onToggleReminders}
-      onEditTimedReminders={editTimedReminders}
-      onEditAllDayReminders={editAllDayReminders}
-      onOpenWidget={OPEN_WIDGET}
-      onOpenPhoneCalendars={Platform.OS === 'web' ? undefined : openPhoneCalendars}
-      onOpenNoteImport={Platform.OS === 'web' ? undefined : openNoteImport}
-      trashCount={trashCount}
-      onOpenTrash={openTrash}
-      onOpenFeedback={openFeedback}
-      syncStatus={syncStatus}
-      onOpenSync={openSync}
-      bugButton={bugButton}
-      onToggleBugButton={toggleBug}
-      onCancel={back}
-      onSave={onSave}
-    />
+    <SchemePreview.Provider value={section === 'theme' ? data.theme : undefined}>
+      <SettingsScreen
+        {...data}
+        uiScale={uiScale}
+        insets={insets}
+        onContactSupport={contactSupport}
+        onOpenPrivacy={openPrivacy}
+        onUsage={() => router.push('/settings/usage')}
+        onOpenSpend={openSpend}
+        onOpenPractice={openPractice}
+        canSave={canSave}
+        section={section}
+        onSection={(next) => {
+          if (Platform.OS === 'web' && next === 'reminders') setPhoneInfo(true);
+          else openSection(next);
+        }}
+        status={accountStatus(st.net === 'ok', syncStatus.pending + syncStatus.rejected)}
+        onSync={openSync}
+        quota={quota}
+        onBack={() => canSave ? setPendingExit(() => back) : exit(back)}
+        onChangeTheme={onChangeTheme}
+        onChangeUiScale={onChangeUiScale}
+        onChangeMicMode={onChangeMicMode}
+        onChangeLanguage={onChangeLanguage}
+        onToggleReminders={onToggleReminders}
+        onEditTimedReminders={editTimedReminders}
+        onEditAllDayReminders={editAllDayReminders}
+        onOpenWidget={OPEN_WIDGET}
+        onOpenPhoneCalendars={Platform.OS === 'web' ? undefined : openPhoneCalendars}
+        onOpenNoteImport={Platform.OS === 'web' ? undefined : openNoteImport}
+        trashCount={trashCount}
+        onOpenTrash={openTrash}
+        onOpenFeedback={openFeedback}
+        bugButton={bugButton}
+        onToggleBugButton={toggleBugButton}
+        feedbackDraft={!reporting && !!readBugText('normal', session)?.text.trim()}
+        syncStatus={syncStatus}
+        onOpenSync={openSync}
+        onCancel={() => exit(back)}
+        onSave={() => save(back)}
+      />
+      {pendingExit && (
+        <AccountDialog mode="changes" bottom={insets.bottom} canSave={canSave}
+          onStay={() => setPendingExit(null)} onSave={() => save(pendingExit)} onDiscard={() => exit(pendingExit)} />
+      )}
+      {phoneInfo && (
+        <AccountDialog mode="confirm" bottom={insets.bottom} info danger={false} title="Напоминания на телефоне"
+          message="Браузер не присылает напоминания о делах. В приложении на iOS или Android зайдите в настройки, выберите «Напоминания» и разрешите уведомления."
+          label="Закрыть" onConfirm={() => setPhoneInfo(false)} onStay={() => setPhoneInfo(false)} />
+      )}
+    </SchemePreview.Provider>
   );
 }
 

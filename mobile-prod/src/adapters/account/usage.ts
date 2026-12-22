@@ -46,7 +46,9 @@ export function usageView(data: SpendData, today: string, quota: { used: number 
         calls: item.calls,
         method: pick(methods, item.path) || 'Нет данных',
         charged: item.charged ?? (outcome ? false : null),
-        meta: [sources[item.src], outcome, item.calls > 1 ? 'Повторный разбор' : ''].filter(Boolean).join(' · '),
+        meta: item.result === 'queryPlans' && item.charged === true && item.src === 'voice'
+          ? 'Приложение поняло запрос и показало расписание. Просмотр по голосовой команде входит в лимит.'
+          : [sources[item.src], outcome, item.calls > 1 ? 'Повторный разбор' : ''].filter(Boolean).join(' · '),
       },
     ];
   });
