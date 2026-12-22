@@ -72,7 +72,7 @@ describe('ideasProps (C-Ideas)', () => {
     const karina = ideasProps(s, colors, CLOCK, { personId: 'k', collapsed: [] });
     assert.deepEqual(karina.topics.map((t) => t.id), ['i5']);
     assert.deepEqual(karina.archive, []);
-    assert.equal(karina.caption, 'БЛОКНОТ · 31 ЗАПИСЬ');
+    assert.equal(karina.caption, 'Блокнот · 31 запись');
     // Человека больше нет во вкладках — снова ВСЕ
     assert.equal(ideasProps(s, colors, CLOCK, { personId: 'o', collapsed: [] }).selectedPersonId, ALL_IDEAS);
   });
@@ -82,8 +82,8 @@ describe('ideasProps (C-Ideas)', () => {
       personId: ALL_IDEAS,
       collapsed: [],
     });
-    assert.deepEqual(got.topics.map((t) => [t.id, t.updated, t.last, t.count]), [['e', 'ВЧЕРА', '—', '00']]);
-    assert.equal(got.caption, 'БЛОКНОТ · 0 ЗАПИСЕЙ');
+    assert.deepEqual(got.topics.map((t) => [t.id, t.updated, t.last, t.count]), [['e', 'Вчера', '—', '00']]);
+    assert.equal(got.caption, 'Блокнот · 0 записей');
     assert.deepEqual(got.people.map((p) => p.label), ['Я']);
   });
 

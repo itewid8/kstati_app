@@ -10,7 +10,6 @@ import type { ID, PersonColor, ReminderSpec, Repeat, Task } from '@/lib/types';
 import { MONTHS_SHORT, parts } from '@/screens/calendar/format';
 import type { Snapshot } from '../snapshot';
 import { colorOf, peopleIds, userOf, type ColorMap } from '../common/people';
-import { upper } from '../common/ru';
 import { dayShort, timeSpan } from '../common/when';
 
 /** «ПН 05 ОКТ» — в голосовых окнах число всегда двузначное (как в макетах) */
@@ -20,7 +19,7 @@ export function dayLabel(iso: IsoDate): string {
 
 /** «ПН 05 ОКТ · 09:30»; без даты — «БЕЗ ДАТЫ» */
 export function whenText(date: IsoDate | null, time: string | null): string {
-  if (!date) return time ?? 'БЕЗ ДАТЫ';
+  if (!date) return time ?? 'Без даты';
   return time ? `${dayLabel(date)} · ${time}` : dayLabel(date);
 }
 
@@ -28,7 +27,7 @@ type Timing = Pick<Task, 'date' | 'time' | 'endDate' | 'endTime'>;
 
 /** «СБ 10 ОКТ · 10:00–11:30»; многодневное — «СР 07 ОКТ 07:00 → ПТ 09 ОКТ 15:00» */
 export function periodText(t: Timing): string {
-  if (!t.date) return 'БЕЗ ДАТЫ';
+  if (!t.date) return 'Без даты';
   if (!isMulti(t) || !t.endDate) {
     const time = timeSpan(t.time, t.endTime);
     return time ? `${dayLabel(t.date)} · ${time}` : dayLabel(t.date);
@@ -56,7 +55,7 @@ export function orderPeople(s: Pick<Snapshot, 'me' | 'groups'>, ids: readonly ID
 /** «САНЯ, КАРИНА» */
 export function namesText(s: Pick<Snapshot, 'me' | 'users' | 'groups'>, ids: readonly ID[]): string {
   return orderPeople(s, ids)
-    .map((id) => upper(userOf(s, id)?.name ?? '—'))
+    .map((id) => userOf(s, id)?.name ?? '—')
     .join(', ');
 }
 
@@ -67,7 +66,7 @@ export const colorsOf = (s: Pick<Snapshot, 'me' | 'groups'>, colors: ColorMap, i
 export function repeatTag(repeat: Repeat | null | undefined, start: IsoDate | null): string | undefined {
   if (!repeat) return undefined;
   const [head = ''] = repeatLabel(repeat, start).split(/[:,]/);
-  return upper(head.trim());
+  return head.trim();
 }
 
 /** Обрезать длинный текст многоточием */
@@ -79,13 +78,13 @@ export function clip(text: string, max: number): string {
 /** Одно напоминание коротко: «ЗА 2 Ч», «В НАЧАЛЕ», «НАКАНУНЕ 20:00», «ЗА 2 ДНЯ 18:00» */
 export function remindShort(spec: ReminderSpec): string {
   const p = parse(spec);
-  if (!p) return upper(spec);
-  if (p.kind === 'm') return p.min === 0 ? 'В НАЧАЛЕ' : `ЗА ${upper(duration(p.min))}`;
-  return `${upper(presetChip(spec))} ${p.at}`;
+  if (!p) return spec;
+  if (p.kind === 'm') return p.min === 0 ? 'В начале' : `За ${duration(p.min)}`;
+  return `${presetChip(spec)} ${p.at}`;
 }
 
 /** Напоминания одной строкой; «за N минут» у дела без времени не срабатывает и не показывается. Нет — «НЕТ» */
 export function remindText(specs: readonly ReminderSpec[], time: string | null): string {
   const live = sortSpecs([...specs]).filter((spec) => time || parse(spec)?.kind !== 'm');
-  return live.length ? live.map(remindShort).join(' · ') : 'НЕТ';
+  return live.length ? live.map(remindShort).join(' · ') : 'Нет';
 }

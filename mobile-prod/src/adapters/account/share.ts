@@ -5,7 +5,6 @@ import type { Group, ID } from '@/lib/types';
 import { selectsOnly, visibleCount, visibleIn } from '@/lib/visibility';
 import type { ShareAsk, ShareScreenProps, ShareTask } from '@/screens/account/ShareScreen';
 import { colorOf, type ColorMap } from '../common/people';
-import { upper } from '../common/ru';
 import { whenLabel } from '../common/when';
 import type { DataOf, Snapshot } from '../snapshot';
 
@@ -52,7 +51,7 @@ export function shareProps(
   const tasks = shareTasks(s, colors, group);
   return {
     variant,
-    caption: variant === 'join' ? `ВЫ В ГРУППЕ · ${upper(group.name)}` : `ГРУППА · ${upper(group.name)}`,
+    caption: variant === 'join' ? `Вы в группе · ${group.name}` : `Группа · ${group.name}`,
     title: variant === 'join' ? 'Мои дела' : 'Мои дела в группе',
     selectOnly: selectsOnly(group, s.me.id),
     visible,

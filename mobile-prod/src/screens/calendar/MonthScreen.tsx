@@ -6,7 +6,7 @@
  */
 import { createDensityStyles } from '@/ui/density';
 import { useDensity } from '@/ui/density';
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useContext, useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import { GRID, MONTH_GRID, dayNo, fitRows, monthCellItems, monthLayout, type IsoDate } from '@/lib/calendarLayout';
@@ -14,6 +14,8 @@ import type { ID, PersonColor } from '@/lib/types';
 import { Hatch, Icon, LONG_PRESS_MS, Marquee, fonts, size as S, space, tint, useLift, useTheme, type LiftTarget } from '@/ui';
 import { CalendarScaffold, NO_INSETS, frameOf, useScreenSize } from './components/CalendarScaffold';
 import { PeopleFill, PeopleTip, usePeopleColors, usePeopleMap } from './components/PeopleColor';
+import { immediatePress, CalendarTouch, CalendarDragging, type PressStart } from './components/useDragMove';
+import { EmptySlot } from './components/EmptySlot';
 import { useLongPressId } from './components/longPress';
 import { PeriodArrows, PeriodTitle, TodayButton, WeekStrip } from './components/PeriodBar';
 import {
@@ -107,7 +109,7 @@ type CellData = {
 type CellItemProps = {
   item: MonthItem;
   byId: ReadonlyMap<ID, CalendarPerson>;
-  /** Нажатие — как по ячейке (выбрать день); удерживаемое дело перехватывает касание у ячейки */
+  date?: string;
   onPress?: () => void;
   onLongPressEvent?: (id: ID, lift: LiftTarget) => void;
 };
@@ -117,20 +119,31 @@ function useItemHeight() {
   return Math.round(scaleFont(CELL_ITEMS.row, useUiScale()));
 }
 
-const CellItem = memo(function CellItem({ item, byId, onPress, onLongPressEvent }: CellItemProps) {
+function useMonthPress(key: string, title: string, date?: string) {
+  const touch = useContext(CalendarTouch);
+  const start: PressStart = ({ nativeEvent: e }) => {
+    if (date) touch?.press(e, {
+      key, title, date, x: e.pageX - 20, y: e.pageY - 10, w: 40, h: 20, hourPx: 0, dayIdx: 0, bar: true,
+    });
+  };
+  return { start, allowed: () => !touch || touch.canTap() };
+}
+
+const CellItem = memo(function CellItem({ item, byId, onPress, onLongPressEvent, date }: CellItemProps) {
   const styles = useStyles();
   const { c } = useTheme();
   const height = useItemHeight();
   const colors = usePeopleColors(item.people, byId);
   const hold = useLongPressId(item.id, onLongPressEvent);
   const lift = useLift(hold, 'block', () => <CellItem item={item} byId={byId} />);
+  const press = useMonthPress(item.id, item.title, date);
   if (item.phone) {
     return (
-      <View style={[styles.item, styles.phoneItem, { height, borderColor: c.muted }]}>
+      <Pressable onPress={onPress} style={[styles.item, styles.phoneItem, { height, borderColor: c.muted }]}>
         <Marquee ellipsis={false} style={[styles.itemText, { color: c.muted }]}>
           {item.title}
         </Marquee>
-      </View>
+      </Pressable>
     );
   }
   const body = (
@@ -143,14 +156,15 @@ const CellItem = memo(function CellItem({ item, byId, onPress, onLongPressEvent 
       </Marquee>
     </>
   );
-  // Без удержания — простой блок, как в макете
-  if (!lift.onLongPress) return <View style={[styles.item, { height }]}>{body}</View>;
+  if (!onPress && !lift.onLongPress) return <View style={[styles.item, { height }]}>{body}</View>;
   return (
     <Pressable
       ref={lift.ref}
       accessibilityRole="button"
       accessibilityLabel={item.title}
-      onPress={onPress}
+      {...immediatePress}
+      onPressIn={press.start}
+      onPress={() => { if (press.allowed()) onPress?.(); }}
       onLongPress={lift.onLongPress}
       {...lift.menu}
       delayLongPress={LONG_PRESS_MS}
@@ -162,6 +176,10 @@ const CellItem = memo(function CellItem({ item, byId, onPress, onLongPressEvent 
 });
 
 type CellProps = {
+  onAddAt?: CalendarChromeProps['onAddAt'];
+  onOpenEvent?: (id: ID) => void;
+  onOpenPhone?: (id: ID) => void;
+  width: number;
   cell: CellData;
   height: number;
   items: readonly MonthItem[];
@@ -173,7 +191,7 @@ type CellProps = {
   onLongPressEvent?: (id: ID, lift: LiftTarget) => void;
 };
 
-const MonthCell = memo(function MonthCell({ cell, height, items, plan, today, selected, byId, onSelectDate, onLongPressEvent }: CellProps) {
+const MonthCell = memo(function MonthCell({ cell, onOpenEvent, onOpenPhone, width, onAddAt, height, items, plan, today, selected, byId, onSelectDate, onLongPressEvent }: CellProps) {
   const styles = useStyles();
   const { c } = useTheme();
   const cap = fitRows(height - CELL_ITEMS.top - CELL_ITEMS.border, useItemHeight(), CELL_ITEMS.gap, CELL_ITEMS.max);
@@ -181,12 +199,7 @@ const MonthCell = memo(function MonthCell({ cell, height, items, plan, today, se
   const { m } = parts(cell.date);
   const select = useCallback(() => onSelectDate?.(cell.date), [onSelectDate, cell.date]);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      aria-selected={selected}
-      accessibilityLabel={`${cell.n} ${MONTHS_GEN[m - 1]}`}
-      onPress={onSelectDate ? select : undefined}
+    <View
       style={[
         styles.cell,
         { height, borderColor: c.hair },
@@ -194,27 +207,36 @@ const MonthCell = memo(function MonthCell({ cell, height, items, plan, today, se
       ]}
     >
       {plan ? <View pointerEvents="none" style={[styles.planBar, { backgroundColor: plan }]} /> : null}
-      <View style={[styles.number, selected && { backgroundColor: c.text }]}>
+      <EmptySlot date={cell.date} left={0} width={width} top={0} height={height} onAdd={onAddAt} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        aria-selected={selected}
+        accessibilityLabel={`${cell.n} ${MONTHS_GEN[m - 1]}`}
+        onPress={onSelectDate ? select : undefined}
+        style={[styles.number, selected && { backgroundColor: c.text }]}>
         <Text style={[styles.numberText, { color: selected ? c.bg : today ? c.accent : cell.inMonth ? c.text : c.muted }]}>{cell.n}</Text>
-      </View>
+      </Pressable>
       {cap < 1 && items.length ? <View style={[styles.dot, { backgroundColor: c.accent }]} /> : null}
-      <View style={styles.items}>
+      <View style={styles.items} pointerEvents="box-none">
         {shown.map((it) => (
           <CellItem
             key={it.id}
             item={it}
             byId={byId}
-            onPress={onSelectDate ? select : undefined}
+            date={cell.date}
+            onPress={() => (it.phone ? onOpenPhone : onOpenEvent)?.(it.id)}
             onLongPressEvent={onLongPressEvent}
           />
         ))}
-        {more ? <Text style={[styles.more, { color: c.muted }]}>{`+${more}`}</Text> : null}
+        {more ? <Text onPress={select} style={[styles.more, { color: c.muted }]}>{`+${more}`}</Text> : null}
       </View>
-    </Pressable>
+    </View>
   );
 });
 
 const AgendaItem = memo(function AgendaItem({
+  date,
   row,
   onToggle,
   byId,
@@ -223,6 +245,7 @@ const AgendaItem = memo(function AgendaItem({
   onOpenPhone,
 }: {
   onOpenPhone?: (key: ID) => void;
+  date?: string;
   row: AgendaRow;
   onToggle?: (id: ID) => void;
   byId: ReadonlyMap<ID, CalendarPerson>;
@@ -235,6 +258,7 @@ const AgendaItem = memo(function AgendaItem({
   const open = useCallback(() => (row.phone ? onOpenPhone : onOpenEvent)?.(row.id), [onOpenEvent, onOpenPhone, row.id, row.phone]);
   const hold = useLongPressId(row.id, row.phone ? undefined : onLongPressEvent);
   const lift = useLift(hold, 'row', () => <AgendaItem row={row} byId={byId} />);
+  const press = useMonthPress(row.id, row.title, date);
   if (row.phone) {
     return (
       <Pressable
@@ -255,7 +279,9 @@ const AgendaItem = memo(function AgendaItem({
         ref={lift.ref}
         accessibilityRole="button"
         accessibilityLabel={`${row.time} ${row.title}`}
-        onPress={onOpenEvent ? open : undefined}
+        {...immediatePress}
+        onPressIn={press.start}
+        onPress={() => { if (press.allowed()) open(); }}
         onLongPress={lift.onLongPress}
         {...lift.menu}
         delayLongPress={LONG_PRESS_MS}
@@ -299,8 +325,10 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
     onOpenYear,
     onOpenPhone,
     insets = NO_INSETS,
+    onAddAt,
     ...chrome
   } = props;
+  const dragging = useContext(CalendarDragging);
   const { c, person } = useTheme();
   const density = useDensity();
   const [screen, onLayout] = useScreenSize();
@@ -325,7 +353,7 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
   const rowH = layout.rowH;
   const [expandedDate, setExpandedDate] = useState<string | null>(null);
   if (expandedDate && expandedDate !== selectedDate) setExpandedDate(null);
-  const expanded = !!selectedDate && expandedDate === selectedDate;
+  const expanded = !dragging && !!selectedDate && expandedDate === selectedDate;
   const panelTop = expanded ? layout.gridTop : layout.panelTop;
 
   /** Дата → цвет плана (первый план, который её покрывает) */
@@ -365,6 +393,10 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
               <MonthCell
                 key={cell.date}
                 cell={cell}
+                width={(screen.width - GRID.left - GRID.right) / 7}
+                onAddAt={onAddAt}
+                onOpenEvent={onOpenEvent}
+                onOpenPhone={onOpenPhone}
                 height={rowH}
                 items={cell.inMonth ? (items[cell.date] ?? NO_ITEMS) : NO_ITEMS}
                 plan={cell.inMonth ? planColor.get(cell.date) : undefined}
@@ -390,9 +422,9 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
               <Icon name={expanded ? 'chevronDown' : 'chevronUp'} size={14} color={c.muted} />
             </View>
           </Pressable>
-          <ScrollView key={selectedDate} style={{ flex: 1 }} nestedScrollEnabled>
+          <ScrollView scrollEnabled={!dragging} key={selectedDate} style={{ flex: 1 }} nestedScrollEnabled>
             {agenda.map((r) => (
-              <AgendaItem key={r.id} row={r} byId={byId} onOpenEvent={onOpenEvent} onLongPressEvent={onLongPressEvent}
+              <AgendaItem date={selectedDate} key={r.id} row={r} byId={byId} onOpenEvent={onOpenEvent} onLongPressEvent={onLongPressEvent}
                 onToggle={onToggleEvent} onOpenPhone={onOpenPhone} />
             ))}
             {!agenda.length ? <Text style={{ color: c.muted, fontFamily: fonts.sans400, fontSize: 13 }}>На этот день дел нет</Text> : null}

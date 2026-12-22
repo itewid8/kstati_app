@@ -70,8 +70,8 @@ export type SheetBase = { levels: readonly number[]; ms: number; bottomInset: nu
 /* ---------- Запись и разбор ---------- */
 
 const BUTTON: Record<RecButton, SheetAction> = {
-  cancel: { key: 'cancel', label: 'ОТМЕНА', onPress: cancelVoice },
-  done: { key: 'done', label: 'ГОТОВО', tone: 'primary', onPress: finishRecording },
+  cancel: { key: 'cancel', label: 'Отмена', onPress: cancelVoice },
+  done: { key: 'done', label: 'Готово', tone: 'primary', onPress: finishRecording },
 };
 
 type LiveProps = SheetBase & { live: boolean; mode: RecMode };
@@ -97,8 +97,8 @@ export const LiveSheet = memo(function LiveSheet({ levels, ms, bottomInset, live
 
 const ARM_HEADER = sheetHeader([], 0);
 const ARM_ACTIONS: SheetAction[] = [
-  { key: 'cancel', label: 'ОТМЕНА', onPress: disarmRecording },
-  { key: 'rec', label: 'ЗАПИСАТЬ', tone: 'primary', onPress: () => void beginRecording() },
+  { key: 'cancel', label: 'Отмена', onPress: disarmRecording },
+  { key: 'rec', label: 'Записать', tone: 'primary', onPress: () => void beginRecording() },
 ];
 
 export const ArmSheet = memo(function ArmSheet({ bottomInset }: { bottomInset: number }) {
@@ -152,7 +152,7 @@ export const DeleteSheet = memo(function DeleteSheet({ change, transcript, s, cl
   const [scope, setScope] = useState<DeleteScope>(data?.scope ?? 'all');
   const occ = data?.occ ?? null;
   const onDelete = useCallback(() => applyDelete(change, scope, occ), [change, scope, occ]);
-  const header = useAnswerHeader(levels, ms, 'УДАЛИТЬ');
+  const header = useAnswerHeader(levels, ms, 'Удалить');
   if (!data) return null;
   return (
     <AskDeleteSheet
@@ -212,7 +212,7 @@ export const AgendaSheet = memo(function AgendaSheet({ answer, transcript, s, cl
   const mayFree = answer.who?.length === 1 && dayNo(answer.to) - dayNo(answer.from) <= 2;
   const maxHeight = height - insets.top - insets.bottom - TOP_GAP - AGENDA_CHROME - (mayFree ? FREE_BOX : 0);
   const data = useMemo(() => agendaSheetProps(answer, s, clock, { maxHeight }), [answer, s, clock, maxHeight]);
-  const header = useAnswerHeader(levels, ms, 'ПОКАЗАТЬ');
+  const header = useAnswerHeader(levels, ms, 'Показать');
   const groupId = data.groupId;
   const view = data.view;
   const onOpen = useCallback(() => openAgenda(answer, { groupId, view }), [answer, groupId, view]);

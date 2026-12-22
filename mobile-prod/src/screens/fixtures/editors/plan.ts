@@ -5,26 +5,26 @@
 import type { PlanEditorScreenProps } from '../../editors/PlanEditorScreen';
 import type { PeriodPanelProps } from '../../editors/panels/PeriodPanel';
 
-const karina = { id: 'karina', name: 'КАРИНА', color: 'pink' } as const;
+const karina = { id: 'karina', name: 'Карина', color: 'pink' } as const;
 
 const trip: PlanEditorScreenProps = {
-  caption: 'ПЛАН · МЫ С КАРИНОЙ',
+  caption: 'План · Мы с Кариной',
   title: 'Командировка в Казань',
   colors: ['pink'],
   color: 'pink',
-  period: 'СР 7 ОКТ → ПТ 9 ОКТ',
+  period: 'Ср 7 окт → Пт 9 окт',
   repeat: null,
   people: [karina],
-  visible: 'МЫ С КАРИНОЙ',
-  remind: 'НАКАНУНЕ В 20:00',
+  visible: 'Мы с Кариной',
+  remind: 'Накануне в 20:00',
   saveDisabled: false,
   expanded: null,
 };
 
 const period = (view: 'month' | 'year'): PeriodPanelProps => ({
   edge: 'start',
-  startLabel: 'СР 7 ОКТ · 07:00',
-  endLabel: 'ПТ 9 ОКТ · 15:00',
+  startLabel: 'Ср 7 окт · 07:00',
+  endLabel: 'Пт 9 окт · 15:00',
   view,
   year: 2026,
   month: 9,
@@ -37,14 +37,14 @@ const period = (view: 'month' | 'year'): PeriodPanelProps => ({
 export function editPlanFixture(): PlanEditorScreenProps {
   return {
     ...trip,
-    period: 'СР 7 ОКТ 07:00 → ПТ 9 ОКТ 15:00',
+    period: 'Ср 7 окт 07:00 → Пт 9 окт 15:00',
     note: 'Переговоры с заказчиком. Отель на Баумана, 12',
     subtasks: [
-      { id: 's1', title: 'Поезд в Казань', meta: 'СР 7 ОКТ · 07:00–09:00', done: true },
-      { id: 's2', title: 'Встреча с заказчиком', meta: 'ЧТ 8 ОКТ · 09:00–15:00', done: false },
-      { id: 's3', title: 'Ужин с командой', meta: 'ЧТ 8 ОКТ · 19:00', done: false },
-      { id: 's4', title: 'Поезд домой', meta: 'ПТ 9 ОКТ · 13:00–15:00', done: false },
-      { id: 's5', title: 'Сувениры маме', meta: 'СБ 10 ОКТ · ВНЕ ДАТ ПЛАНА', done: false, outside: true },
+      { id: 's1', title: 'Поезд в Казань', meta: 'Ср 7 окт · 07:00–09:00', done: true },
+      { id: 's2', title: 'Встреча с заказчиком', meta: 'Чт 8 окт · 09:00–15:00', done: false },
+      { id: 's3', title: 'Ужин с командой', meta: 'Чт 8 окт · 19:00', done: false },
+      { id: 's4', title: 'Поезд домой', meta: 'Пт 9 окт · 13:00–15:00', done: false },
+      { id: 's5', title: 'Сувениры маме', meta: 'Сб 10 окт · вне дат плана', done: false, outside: true },
     ],
   };
 }
@@ -54,8 +54,8 @@ export function editPeriodFixture(): PlanEditorScreenProps {
     ...trip,
     expanded: 'period',
     periodPanel: period('month'),
-    subtaskSummary: '05 · 1 СДЕЛАНО',
-    notice: { label: 'ВНЕ ПЕРИОДА', text: '«Сувениры маме» · сб 10 окт', tone: 'warn' },
+    subtaskSummary: '05 · 1 сделано',
+    notice: { label: 'Вне периода', text: '«Сувениры маме» · сб 10 окт', tone: 'warn' },
   };
 }
 

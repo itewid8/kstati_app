@@ -9,16 +9,16 @@ import { useInsets } from '../common';
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/settings/app'));
 const FILTERS: { key: 'all' | TrashKind | 'notes'; label: string }[] = [
-  { key: 'all', label: 'ВСЕ' },
-  { key: 'task', label: 'ДЕЛА' },
-  { key: 'wish', label: 'ХОЧУ' },
-  { key: 'watch', label: 'СМОТРЕТЬ' },
-  { key: 'notes', label: 'ЗАМЕТКИ' },
+  { key: 'all', label: 'Все' },
+  { key: 'task', label: 'Дела' },
+  { key: 'wish', label: 'Хочу' },
+  { key: 'watch', label: 'Смотреть' },
+  { key: 'notes', label: 'Заметки' },
 ];
 type FilterKey = (typeof FILTERS)[number]['key'];
 const inFilter = (e: { kind: TrashKind }, f: FilterKey) => f === 'all' || (f === 'notes' ? e.kind === 'topic' || e.kind === 'idea' : e.kind === f);
 const pad = (n: number) => String(n).padStart(2, '0');
-const word = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'ЗАПИСЬ' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'ЗАПИСИ' : 'ЗАПИСЕЙ');
+const word = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'Запись' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'Записи' : 'Записей');
 
 /** Недавно удалённые: вернуть или удалить навсегда — всё или выбранное */
 export function TrashContainer() {
@@ -57,14 +57,14 @@ export function TrashContainer() {
     for (const e of shown) {
       const d = new Date(e.deletedAt);
       const k = dayKey(d);
-      const title = k === dayKey(today) ? 'СЕГОДНЯ' : k === dayKey(yest) ? 'ВЧЕРА' : `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
+      const title = k === dayKey(today) ? 'Сегодня' : k === dayKey(yest) ? 'Вчера' : `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
       if (!map.has(k)) map.set(k, { key: k, title, rows: [] });
       const left = daysLeft(e);
       map.get(k)!.rows.push({
         key: trashKey(e),
         type: TRASH_LABEL[e.kind],
         title: titleOf(e),
-        meta: `${pad(d.getHours())}:${pad(d.getMinutes())} · ${left ? `ОСТАЛОСЬ ${left} ДН.` : 'УДАЛИТСЯ СЕГОДНЯ'}${allowed(e) ? '' : ' · НЕТ ДОСТУПА'}`,
+        meta: `${pad(d.getHours())}:${pad(d.getMinutes())} · ${left ? `Осталось ${left} дн.` : 'Удалится сегодня'}${allowed(e) ? '' : ' · нет доступа'}`,
         checked: selected.has(trashKey(e)),
       });
     }
@@ -98,7 +98,7 @@ export function TrashContainer() {
     const rest = n > 3 ? ` и ещё ${n - 3}` : '';
     openConfirm({
       title: `Удалить навсегда ${n} ${word(n).toLowerCase()}: ${names}${rest}? Вернуть будет нельзя`,
-      action: 'УДАЛИТЬ НАВСЕГДА',
+      action: 'Удалить навсегда',
       onConfirm: () => {
         // только те же удаления (тот же batch и deletedAt): вернули и удалили заново, пока открыт диалог, — не трогаем
         const same = useStore

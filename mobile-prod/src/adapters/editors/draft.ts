@@ -313,6 +313,7 @@ export type DraftAction =
   | { type: 'day'; date: IsoDate }
   /** «Без даты»: вместе с датой уходят время, конец и повтор */
   | { type: 'clearDate' }
+  | { type: 'laterHour' }
   | { type: 'time'; time: string }
   | { type: 'noTime' }
   /** Конец: день, время, «без времени», очистить, конец по умолчанию (если его нет) */
@@ -391,6 +392,11 @@ export function reduceDraft(d: EditorDraft, a: DraftAction): EditorDraft {
       return moveStartTo(d, { date: a.date, time: d.date ? d.time : null });
     case 'clearDate':
       return d.date ? clean({ ...d, date: null, lastTime: d.time ?? d.lastTime }) : d;
+    case 'laterHour': {
+      if (!d.date || !d.time) return d;
+      const next = toMin(d.time) + 60;
+      return moveStartTo(d, { date: next >= 1440 ? shiftDay(d.date, 1) : d.date, time: hhmm(next % 1440) });
+    }
     case 'time':
       if (!d.date) return d;
       return moveStartTo(d, { date: d.date, time: a.time });
@@ -573,7 +579,7 @@ export function reduceEditor(state: EditorState, a: EditorAction): EditorState {
   if (draft === state.draft) return state;
   let ui = state.ui;
   const before = state.draft;
-  if (a.type === 'day') ui = follow(ui, before.date, draft.date);
+  if (a.type === 'day' || a.type === 'laterHour') ui = follow(ui, before.date, draft.date);
   if (a.type === 'periodDay') ui = follow(ui, a.edge === 'end' ? (before.endDate ?? before.date) : before.date, a.date);
   // Начало плана сдвинуло конец — «КОНЕЦ» коротко подсвечивается
   const endMoved = (draft.endDate ?? draft.date) !== (before.endDate ?? before.date) || draft.endTime !== before.endTime;

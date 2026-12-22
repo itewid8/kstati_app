@@ -8,8 +8,8 @@ export const taskSections: TaskSection[] = [
   { id: 'past', label: 'ПРОШЛО', date: '02', collapsed: true, items: [] },
   {
     id: 'today',
-    label: 'СЕГОДНЯ',
-    date: 'ПН 05',
+    label: 'Сегодня',
+    date: 'Пн 05',
     items: [
       { kind: 'task', id: 't1', title: 'Стоматолог', time: '09:30', owners: ['blue'], done: true },
       { kind: 'task', id: 't2', title: 'Забрать посылку', time: '—', owners: ['pink'], done: true },
@@ -19,8 +19,8 @@ export const taskSections: TaskSection[] = [
   },
   {
     id: 'tomorrow',
-    label: 'ЗАВТРА',
-    date: 'ВТ 06',
+    label: 'Завтра',
+    date: 'Вт 06',
     items: [
       { kind: 'task', id: 't5', title: 'Оплатить коммуналку', time: '—', owners: ['blue'], done: false },
       { kind: 'task', id: 't6', title: 'Ужин с Леной', time: '19:00', owners: ['blue', 'pink'], done: false },
@@ -28,7 +28,7 @@ export const taskSections: TaskSection[] = [
   },
   {
     id: 'week',
-    label: 'НЕДЕЛЯ',
+    label: 'Неделя',
     date: '07—11',
     items: [
       {
@@ -48,12 +48,12 @@ export const taskSections: TaskSection[] = [
       { kind: 'task', id: 't8', title: 'Закупка на неделю', time: 'ВС 12', owners: ['blue', 'pink'], done: false },
     ],
   },
-  { id: 'done', label: 'СДЕЛАНО', date: '05', collapsed: true, items: [] },
+  { id: 'done', label: 'Сделано', date: '05', collapsed: true, items: [] },
 ];
 
 export function tasksListFixture(): TasksListScreenProps {
   return {
-    groupLabel: 'МЫ С КАРИНОЙ',
+    groupLabel: 'Мы с Кариной',
     me: { letter: 'С', color: 'blue' },
     sections: taskSections,
     onToggleSection: () => {},

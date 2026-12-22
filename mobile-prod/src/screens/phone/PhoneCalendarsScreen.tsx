@@ -50,18 +50,18 @@ export const PhoneCalendarsScreen = memo(function PhoneCalendarsScreen(props: Ph
         contentContainerStyle={[styles.content, { paddingTop: insets.top + S.topBarTop, paddingBottom: insets.bottom + 100 }]}
         showsVerticalScrollIndicator={false}
       >
-        <AccountHeader caption="НАСТРОЙКИ" title="Календари телефона" onBack={props.onBack} />
+        <AccountHeader caption="Настройки" title="Календари телефона" onBack={props.onBack} />
         <View style={styles.sections}>
           {notice ?? (
             <>
-              <SectionBox title="СЛОЙ">
+              <SectionBox title="Слой">
                 <View style={[styles.switchRow, { backgroundColor: c.panel }]}>
                   <Text style={[accountText.rowLabel, { color: c.text }]}>Показывать в календаре</Text>
                   <Toggle value={show} onChange={props.onToggleShow} accessibilityLabel="Показывать в календаре" />
                 </View>
               </SectionBox>
 
-              <SectionBox title="КАЛЕНДАРИ" count={`${on} ИЗ ${cals.length}`}>
+              <SectionBox title="Календари" count={`${on} из ${cals.length}`}>
                 <View style={!show && styles.faded}>
                   {cals.map((cal, i) => (
                     <View key={cal.id} style={[styles.cal, { backgroundColor: c.panel }, i > 0 && { borderTopWidth: S.hairline, borderTopColor: c.hair }]}>
@@ -93,7 +93,7 @@ export const PhoneCalendarsScreen = memo(function PhoneCalendarsScreen(props: Ph
               </SectionBox>
 
               {imported ? (
-                <SectionBox title="ПЕРЕНЕСЕНО" count={String(imported)}>
+                <SectionBox title="Перенесено" count={String(imported)}>
                   <AccountRow label="Удалить все перенесённые" danger onPress={props.onDropAll} chevron={false} />
                 </SectionBox>
               ) : null}
@@ -104,7 +104,7 @@ export const PhoneCalendarsScreen = memo(function PhoneCalendarsScreen(props: Ph
       {notice ? null : (
         <View style={[styles.bottom, { paddingBottom: insets.bottom + 16, borderTopColor: c.hair, backgroundColor: c.bg }]}>
           <Pressable accessibilityRole="button" onPress={props.onImport} style={[styles.button, { borderColor: c.text, backgroundColor: c.text }]}>
-            <Text style={[styles.buttonText, { color: c.bg }]}>ПЕРЕНЕСТИ СПИСКОМ</Text>
+            <Text style={[styles.buttonText, { color: c.bg }]}>Перенести списком</Text>
           </Pressable>
         </View>
       )}

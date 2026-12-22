@@ -37,7 +37,7 @@ export const SubtaskBox = memo(function SubtaskBox({ items, color, onToggle, onO
   return (
     <View style={[styles.box, { borderColor: c.border }]}>
       <View style={[styles.header, { backgroundColor: c.text }]}>
-        <Text style={[T.section, { color: c.bg }]}>ПОДЗАДАЧИ</Text>
+        <Text style={[T.section, { color: c.bg }]}>Подзадачи</Text>
         <Text style={[T.section, { color: c.bg }]}>{`${done}/${items.length}`}</Text>
       </View>
       <View style={[styles.progress, { backgroundColor: c.panel }]}>
@@ -53,7 +53,7 @@ export const SubtaskBox = memo(function SubtaskBox({ items, color, onToggle, onO
         onPress={onAdd}
         style={[styles.add, { backgroundColor: c.panel, borderTopColor: c.hair }]}
       >
-        <Text style={[ET.blockAction, { color: c.text }]}>+ ПОДЗАДАЧА</Text>
+        <Text style={[ET.blockAction, { color: c.text }]}>+ Подзадача</Text>
       </Pressable>
     </View>
   );

@@ -10,7 +10,6 @@ import { canEditTask } from '@/lib/visibility';
 import type { QuickSheetData, QuickTile } from '@/screens/quick/types';
 import { isDone, shiftDay } from '../calendar/events';
 import { kidsOf } from '../common/tasks';
-import { upper } from '../common/ru';
 import type { ColorMap } from '../common/people';
 import { colorsOf, namesText, periodText, repeatTag } from '../voice/labels';
 import { off, type MoveKey, type QuickEnv, type QuickSnapshot } from './types';
@@ -100,9 +99,9 @@ export const quickTaskView = (s: QuickSnapshot, colors: ColorMap, env: QuickEnv,
   const tag = series
     ? repeatTag(task.repeat, task.date)
     : kids.length
-      ? `ПЛАН · ${kids.filter((k) => k.doneAt).length}/${kids.length}`
+      ? `План · ${kids.filter((k) => k.doneAt).length}/${kids.length}`
       : parent
-        ? upper(parent.title)
+        ? parent.title
         : undefined;
 
   const done = isDone(shown);
@@ -120,21 +119,21 @@ export const quickTaskView = (s: QuickSnapshot, colors: ColorMap, env: QuickEnv,
       sheet: {
         card,
         tiles: [
-          { key: 'done', label: done ? 'ВЕРНУТЬ' : 'ГОТОВО', primary: true },
-          { key: 'remind', label: 'НАПОМНИТЬ' },
-          { key: 'copy', label: 'СКОПИРОВАТЬ' },
+          { key: 'done', label: done ? 'Вернуть' : 'Готово', primary: true },
+          { key: 'remind', label: 'Напомнить' },
+          { key: 'copy', label: 'Скопировать' },
         ],
         deletable: false,
       },
     };
   }
   const tiles: QuickTile[] = [
-    { key: 'done', label: done ? 'ВЕРНУТЬ' : 'ГОТОВО', primary: true },
-    { key: 'edit', label: 'ИЗМЕНИТЬ' },
+    { key: 'done', label: done ? 'Вернуть' : 'Готово', primary: true },
+    { key: 'edit', label: 'Изменить' },
     // Серию планом не сделать (как «Сделать планом» в окне дела)
-    planId ? { key: 'openPlan', label: 'ОТКРЫТЬ ПЛАН' } : { key: 'plan', label: 'В ПЛАН', ...off(!!task.repeat) },
+    planId ? { key: 'openPlan', label: 'Открыть план' } : { key: 'plan', label: 'В план', ...off(!!task.repeat) },
     // Текст в буфер обмена (у плана — с подзадачами)
-    { key: 'copy', label: 'СКОПИРОВАТЬ' },
+    { key: 'copy', label: 'Скопировать' },
   ];
 
   return {
@@ -148,12 +147,12 @@ export const quickTaskView = (s: QuickSnapshot, colors: ColorMap, env: QuickEnv,
       card,
       tiles,
       section: {
-        label: 'ПЕРЕНЕСТИ',
+        label: 'Перенести',
         segments: [
-          { key: 'tomorrow', label: 'ЗАВТРА', ...off(!moves.tomorrow) },
-          { key: 'hour', label: '+1 ЧАС', ...off(!moves.hour) },
-          { key: 'weekend', label: 'ВЫХОДНЫЕ', ...off(!moves.weekend) },
-          { key: 'date', label: 'ДАТА…' },
+          { key: 'tomorrow', label: 'Завтра', ...off(!moves.tomorrow) },
+          { key: 'hour', label: '+1 Час', ...off(!moves.hour) },
+          { key: 'weekend', label: 'Выходные', ...off(!moves.weekend) },
+          { key: 'date', label: 'Дата…' },
         ],
       },
       deletable: true,

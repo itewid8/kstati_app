@@ -28,7 +28,7 @@ const NO_INSETS: PageInsets = { top: 0, bottom: 0 };
 const OPTIONS: Option<GroupCategory>[] = CATEGORIES.map((key) => ({ key, label: CATEGORY_SHORT[key] }));
 
 export const CreateGroupScreen = memo(function CreateGroupScreen(props: CreateGroupScreenProps) {
-  const { name, category, caption = 'ГРУППЫ', insets = NO_INSETS, onBack, onChangeName, onChangeCategory, onCancel, onCreate } = props;
+  const { name, category, caption = 'Группы', insets = NO_INSETS, onBack, onChangeName, onChangeCategory, onCancel, onCreate } = props;
   const ready = name.trim().length > 0;
   return (
     <AccountPage
@@ -36,7 +36,7 @@ export const CreateGroupScreen = memo(function CreateGroupScreen(props: CreateGr
       title="Новая группа"
       insets={insets}
       onBack={onBack}
-      save={{ canSave: ready, label: 'СОЗДАТЬ', onCancel, onSave: onCreate }}
+      save={{ canSave: ready, label: 'Создать', onCancel, onSave: onCreate }}
     >
       <SectionBox title="Название">
         <Field

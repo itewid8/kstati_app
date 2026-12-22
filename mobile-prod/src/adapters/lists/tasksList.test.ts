@@ -82,12 +82,12 @@ describe('tasksListProps (C-List)', () => {
       fxPlan.steps.map((x) => [x.title, x.done]),
     );
     // В макете дни шагов и дел недели не совпадают с датами (СР 06 при плане 7—9, СБ 15 при неделе 07—11) — проверяем правило
-    assert.deepEqual(plan.steps.map((x) => x.when), ['СР 07', 'ЧТ 08', 'ПТ 09']);
+    assert.deepEqual(plan.steps.map((x) => x.when), ['Ср 07', 'Чт 08', 'Пт 09']);
     assert.deepEqual(
       week.slice(1).map((t) => (t.kind === 'task' ? [t.title, t.time, t.owners] : [])),
       [
-        ['Баня', 'СБ 10', ['blue', 'pink']],
-        ['Закупка на неделю', 'ВС 11', ['blue', 'pink']],
+        ['Баня', 'Сб 10', ['blue', 'pink']],
+        ['Закупка на неделю', 'Вс 11', ['blue', 'pink']],
       ],
     );
   });
@@ -131,10 +131,10 @@ describe('разделы списка', () => {
     assert.deepEqual(
       secs.map((x) => [x.id, x.date, x.items.map((i) => [i.id, i.kind === 'task' ? i.time : ''])]),
       [
-        ['past', '01', [['late', '1 ОКТ']]],
+        ['past', '01', [['late', '1 окт']]],
         ['none', '02', [['n2', '—'], ['n1', '—']]],
-        ['later', '01', [['later', '20 ОКТ']]],
-        ['done', '03', [['justDone', '2 ОКТ'], ['oldDone', '1 ОКТ'], ['ancient', '20 СЕН']]],
+        ['later', '01', [['later', '20 окт']]],
+        ['done', '03', [['justDone', '2 окт'], ['oldDone', '1 окт'], ['ancient', '20 сен']]],
       ],
     );
   });

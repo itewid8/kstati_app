@@ -9,9 +9,9 @@ import { useClock, useInsets } from '../common';
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/settings/app'));
 const PERIODS = [
-  { key: 7, label: '7 ДНЕЙ' },
-  { key: 30, label: '30 ДНЕЙ' },
-  { key: 90, label: '90 ДНЕЙ' },
+  { key: 7, label: '7 дней' },
+  { key: 30, label: '30 дней' },
+  { key: 90, label: '90 дней' },
 ];
 
 /** Расходы на ИИ: мои команды, токены и рубли по дням (сервер, GET /stats/spend) */
@@ -75,8 +75,8 @@ export function SpendContainer() {
         value=""
         multiline
         maxLength={500}
-        title="ЧТО ДОЛЖНО БЫЛО ПОЛУЧИТЬСЯ"
-        submitLabel="ОТПРАВИТЬ"
+        title="Что должно было получиться"
+        submitLabel="Отправить"
         bottomInset={insets.bottom}
         onSubmit={onWish}
         onClose={closeWish}

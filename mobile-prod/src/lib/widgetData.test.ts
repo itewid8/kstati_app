@@ -96,19 +96,19 @@ describe('подписи', () => {
     const today = '2026-10-05';
     assert.deepEqual(whenParts('2026-10-05', '19:00', today), { day: null, time: '19:00' });
     assert.deepEqual(whenParts('2026-10-05', null, today), { day: null, time: '—' });
-    assert.deepEqual(whenParts('2026-10-06', '10:00', today), { day: 'ЗАВТРА', time: '10:00' });
-    assert.deepEqual(whenParts('2026-10-06', null, today), { day: null, time: 'ЗАВТРА' });
-    assert.deepEqual(whenParts('2026-10-07', '07:00', today), { day: 'СР 07', time: '07:00' });
-    assert.deepEqual(whenParts('2026-10-11', null, today), { day: null, time: 'ВС 11' });
-    assert.deepEqual(whenParts('2026-10-17', '12:00', today), { day: '17 ОКТ', time: '12:00' });
+    assert.deepEqual(whenParts('2026-10-06', '10:00', today), { day: 'Завтра', time: '10:00' });
+    assert.deepEqual(whenParts('2026-10-06', null, today), { day: null, time: 'Завтра' });
+    assert.deepEqual(whenParts('2026-10-07', '07:00', today), { day: 'Ср 07', time: '07:00' });
+    assert.deepEqual(whenParts('2026-10-11', null, today), { day: null, time: 'Вс 11' });
+    assert.deepEqual(whenParts('2026-10-17', '12:00', today), { day: '17 окт', time: '12:00' });
   });
 
   test('шапка', () => {
     const groups = [{ id: 'g1', name: 'Мы с Кариной' }];
-    assert.deepEqual(widgetHeader(groups, ['g1'], '2026-10-05'), { label: 'МЫ С КАРИНОЙ', weekday: 'ПН', day: '05' });
-    assert.deepEqual(widgetHeader(groups, [], '2026-10-11'), { label: 'ВСЕ ГРУППЫ', weekday: 'ВС', day: '11' });
-    assert.equal(widgetHeader(groups, ['gone'], '2026-10-05').label, 'ВСЕ ГРУППЫ');
-    assert.equal(widgetHeader([...groups, { id: 'g2', name: 'Семья' }], ['g1', 'g2'], '2026-10-05').label, 'МЫ С КАРИНОЙ · СЕМЬЯ');
+    assert.deepEqual(widgetHeader(groups, ['g1'], '2026-10-05'), { label: 'Мы с Кариной', weekday: 'Пн', day: '05' });
+    assert.deepEqual(widgetHeader(groups, [], '2026-10-11'), { label: 'Все группы', weekday: 'Вс', day: '11' });
+    assert.equal(widgetHeader(groups, ['gone'], '2026-10-05').label, 'Все группы');
+    assert.equal(widgetHeader([...groups, { id: 'g2', name: 'Семья' }], ['g1', 'g2'], '2026-10-05').label, 'Мы с Кариной · Семья');
   });
 });
 
@@ -170,16 +170,16 @@ describe('настройки', () => {
 describe('подписи раскладок (C-Widget*)', () => {
   const today = '2026-10-24';
   test('день', () => {
-    assert.equal(faceDayLabel('2026-10-24', today), 'СБ 24 · СЕГОДНЯ');
-    assert.equal(faceDayLabel('2026-10-25', today), 'ВС 25 · ЗАВТРА');
-    assert.equal(faceDayLabel('2026-10-28', today), 'СР 28');
-    assert.equal(faceDayLabel('2026-11-01', today), 'ВС 1 НОЯ');
-    assert.equal(faceDayLabel('2026-11-04', today), 'СР 4 НОЯ');
+    assert.equal(faceDayLabel('2026-10-24', today), 'Сб 24 · сегодня');
+    assert.equal(faceDayLabel('2026-10-25', today), 'Вс 25 · завтра');
+    assert.equal(faceDayLabel('2026-10-28', today), 'Ср 28');
+    assert.equal(faceDayLabel('2026-11-01', today), 'Вс 1 ноя');
+    assert.equal(faceDayLabel('2026-11-04', today), 'Ср 4 ноя');
   });
   test('когда', () => {
-    assert.equal(faceWhen('2026-10-25', null, today), 'ЗАВТРА');
-    assert.equal(faceWhen('2026-10-28', '18:00', today), 'СР 28 · 18:00');
-    assert.equal(faceWhen('2026-11-01', null, today), '1 НОЯ');
+    assert.equal(faceWhen('2026-10-25', null, today), 'Завтра');
+    assert.equal(faceWhen('2026-10-28', '18:00', today), 'Ср 28 · 18:00');
+    assert.equal(faceWhen('2026-11-01', null, today), '1 ноя');
     assert.equal(faceWhen('2026-10-24', '19:00', today), '19:00');
   });
   test('цвета по умолчанию — как в макете', () => {

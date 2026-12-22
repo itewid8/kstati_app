@@ -7,7 +7,6 @@ import { lastDay, minutesOn, peopleOf } from '@/lib/span';
 import type { ID, Task } from '@/lib/types';
 import type { PlanScreenProps, PlanStepEvent } from '@/screens/calendar/PlanScreen';
 import { colorOf, userOf, type ColorMap } from '../common/people';
-import { upper } from '../common/ru';
 import { kidsOf } from '../common/tasks';
 import { periodLabel } from '../common/when';
 import type { Clock, DataOf } from '../snapshot';
@@ -45,10 +44,10 @@ export function planGridProps(s: CalendarSnapshot, clock: Pick<Clock, 'today'>, 
   const who = peopleOf(plan);
   const names = who.flatMap((id) => {
     const u = userOf(s, id);
-    return u ? [upper(u.name)] : [];
+    return u ? [u.name] : [];
   });
   return {
-    caption: group ? `ПЛАН · ${upper(group.name)}` : 'ПЛАН',
+    caption: group ? `План · ${group.name}` : 'План',
     title: plan.title,
     color: colorOf(colors, who[0] ?? plan.createdBy),
     rangeLabel: periodLabel(plan),

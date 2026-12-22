@@ -57,6 +57,22 @@ async function check(browser, width, scale) {
       assert.match(family, /Geist_600SemiBold/);
       assert.equal(font, Math.round(base * scale / 10) / 10, view + ' ' + scale + '%');
     }
+    // Из сетки сразу открывается полный редактор. Быстрый перенос меняет
+    // черновик, оставляет его открытым и сдвигает конец на тот же интервал.
+    await page.locator('[aria-label^="Йога"]').first().tap();
+    await page.waitForURL('**/edit/task/t');
+    await button('Выполнить').waitFor();
+    await button('Завтра').tap();
+    await button('+1 час').tap();
+    await page.getByText('11:00', { exact: true }).last().waitFor();
+    assert.equal(new URL(page.url()).pathname, '/edit/task/t');
+    await button('Сохранить').tap();
+    await page.waitForFunction(() => {
+      const task = JSON.parse(localStorage.getItem('kstati:kstati-state')).state.tasks.find(t => t.id === 't');
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      return task.date === tomorrow.toLocaleDateString('sv-SE') && task.time === '10:00' && task.endTime === '11:00';
+    });
     // При запуске редактора скрытая вкладка календаря получает размер 0 × 0.
     await page.getByRole('tab', { name: 'Заметки', exact: true }).tap();
     await button('Новая заметка').tap();

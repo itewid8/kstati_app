@@ -10,8 +10,8 @@ export const KIND_ICON: Record<TaskKind, IconName> = {
 };
 
 export const KIND_LABEL: Record<TaskKind, string> = {
-  task: 'ДЕЛО',
-  birthday: 'ДЕНЬ РОЖДЕНИЯ',
-  important: 'ВАЖНЫЙ ДЕНЬ',
-  trip: 'ПУТЕШЕСТВИЕ',
+  task: 'Дело',
+  birthday: 'День рождения',
+  important: 'Важный день',
+  trip: 'Путешествие',
 };

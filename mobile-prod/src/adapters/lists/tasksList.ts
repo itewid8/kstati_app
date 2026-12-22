@@ -12,7 +12,6 @@ import { pad2, weekday } from '@/screens/calendar/format';
 import type { Owners, PlanItem, PlanStep, TaskItem, TaskListEntry, TaskSection, TasksListScreenProps } from '@/screens/lists/TasksListScreen';
 import { colorOf, meBadge, type ColorMap } from '../common/people';
 import { visibleFor } from '../calendar/events';
-import { upper } from '../common/ru';
 import { kidsOf, parseKey, planIds } from '../common/tasks';
 import { dayMonthShort, dayShort, rangeDays } from '../common/when';
 import type { Clock, DataOf, Snapshot } from '../snapshot';
@@ -25,13 +24,13 @@ export const LIST_SECTIONS: readonly ListSection[] = ['past', 'today', 'none', '
 export const COLLAPSED_BY_DEFAULT: readonly ListSection[] = ['past', 'done'];
 
 const LABEL: Record<ListSection, string> = {
-  past: 'ПРОШЛО',
-  today: 'СЕГОДНЯ',
-  none: 'БЕЗ ДАТЫ',
-  tomorrow: 'ЗАВТРА',
-  week: 'НЕДЕЛЯ',
-  later: 'ПОЗЖЕ',
-  done: 'СДЕЛАНО',
+  past: 'Прошло',
+  today: 'Сегодня',
+  none: 'Без даты',
+  tomorrow: 'Завтра',
+  week: 'Неделя',
+  later: 'Позже',
+  done: 'Сделано',
 };
 
 type Span = Pick<Task, 'date' | 'time' | 'endDate' | 'endTime'>;
@@ -255,7 +254,7 @@ export function tasksListProps(
 ): DataOf<TasksListScreenProps> {
   const group = s.groups.find((g) => g.id === s.currentGroupId);
   return {
-    groupLabel: upper(s.currentGroupId === PERSONAL ? PERSONAL_NAME : (group?.name ?? '')),
+    groupLabel: s.currentGroupId === PERSONAL ? PERSONAL_NAME : (group?.name ?? ''),
     me: meBadge(s, colors),
     hasNews: (s.activity[0]?.id ?? '') > s.activitySeen,
     sections: tasksListSections(s, colors, clock, s.collapsedSections, anchor, hidden, names),

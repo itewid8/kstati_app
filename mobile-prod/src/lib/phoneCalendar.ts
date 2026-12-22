@@ -119,22 +119,22 @@ export function repeatOf(rule: PhoneRule | null | undefined): Repeat | null {
   return r;
 }
 
-const WD = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'];
+const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
 /** «КАЖДЫЙ ПН», «КАЖДЫЕ 2 НЕДЕЛИ · ПН, СР», «КАЖДЫЙ ГОД» — подпись серии в списке переноса */
 export function ruleText(r: Repeat, date: string): string {
   const every = r.every > 1;
   switch (r.freq) {
     case 'day':
-      return every ? `КАЖДЫЕ ${r.every} ДН.` : 'КАЖДЫЙ ДЕНЬ';
+      return every ? `Каждые ${r.every} дн.` : 'Каждый день';
     case 'week': {
       const days = (r.weekdays?.length ? r.weekdays : [((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7) + 1]).map((d) => WD[d - 1]).join(', ');
-      return every ? `КАЖДЫЕ ${r.every} НЕД. · ${days}` : `КАЖДЫЙ ${days}`;
+      return every ? `Каждые ${r.every} нед. · ${days}` : `Каждый ${days}`;
     }
     case 'month':
-      return every ? `КАЖДЫЕ ${r.every} МЕС.` : `КАЖДЫЙ МЕСЯЦ · ${r.monthDays?.length ? r.monthDays.map((d) => (d === -1 ? 'ПОСЛ.' : d)).join(', ') : Number(date.slice(8))}-ГО`;
+      return every ? `Каждые ${r.every} мес.` : `Каждый месяц · ${r.monthDays?.length ? r.monthDays.map((d) => (d === -1 ? 'Посл.' : d)).join(', ') : Number(date.slice(8))}-го`;
     default:
-      return every ? `КАЖДЫЕ ${r.every} Г.` : 'КАЖДЫЙ ГОД';
+      return every ? `Каждые ${r.every} г.` : 'Каждый год';
   }
 }
 

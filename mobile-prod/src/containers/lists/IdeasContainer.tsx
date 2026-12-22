@@ -128,14 +128,14 @@ export const IdeasContainer = signedInOnly(function Ideas() {
   const active = (selected ?? []).filter((id) => !archivedIds.has(id));
   const archived = (selected ?? []).filter((id) => archivedIds.has(id));
   const selectActions: SelectAction[] = selectingNotes && selected ? [
-    ...(movable.length ? [{ label: 'В ТЕМУ', n: selected.length, onPress: move }] : []),
-    { label: 'КОПИРОВАТЬ', n: selected.length, onPress: () => { copyIdeasMany(selected); setSelected(null); } },
-    { label: 'УДАЛИТЬ', n: selected.length, danger: true, onPress: deleteSelected },
+    ...(movable.length ? [{ label: 'В тему', n: selected.length, onPress: move }] : []),
+    { label: 'Копировать', n: selected.length, onPress: () => { copyIdeasMany(selected); setSelected(null); } },
+    { label: 'Удалить', n: selected.length, danger: true, onPress: deleteSelected },
   ] : [
     active.length || !archived.length
-      ? { label: 'В АРХИВ', n: active.length, onPress: () => (archiveTopicsMany(active, true), setSelected(null)) }
-      : { label: 'ИЗ АРХИВА', n: archived.length, onPress: () => (archiveTopicsMany(archived, false), setSelected(null)) },
-    { label: 'УДАЛИТЬ', n: selected?.length ?? 0, danger: true, onPress: deleteSelected },
+      ? { label: 'В архив', n: active.length, onPress: () => (archiveTopicsMany(active, true), setSelected(null)) }
+      : { label: 'Из архива', n: archived.length, onPress: () => (archiveTopicsMany(archived, false), setSelected(null)) },
+    { label: 'Удалить', n: selected?.length ?? 0, danger: true, onPress: deleteSelected },
   ];
 
   return (

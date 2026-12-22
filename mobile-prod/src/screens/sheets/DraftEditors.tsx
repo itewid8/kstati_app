@@ -27,7 +27,6 @@ const NOTE_MAX = 2000;
 /** Жанров не больше трёх */
 export const GENRES_MAX = 3;
 
-const upper = (s: string) => s.toLocaleUpperCase('ru-RU');
 const keysOf = <K extends string>(labels: Record<K, string>): K[] => Object.keys(labels).filter((k): k is K => k in labels);
 
 type EditorProps<D> = { head: DraftHead; value: D; onChange: (value: D) => void };
@@ -46,10 +45,10 @@ export const WishDraftEditor = memo(function WishDraftEditor({ head, value, onCh
       />
       <FieldBox>
         {/* Заметка и ссылка — на всю ширину и в несколько строк: длинные адреса видны целиком */}
-        <FieldBlock label="ОПИСАНИЕ" first>
+        <FieldBlock label="Описание" first>
           <FieldInput value={value.note} onChangeText={(note) => set({ note })} accessibilityLabel="Описание" maxLength={NOTE_MAX} multiline />
         </FieldBlock>
-        <FieldBlock label="ССЫЛКА">
+        <FieldBlock label="Ссылка">
           <FieldInput value={value.link} onChangeText={(link) => set({ link: link.replace(/\n/g, '') })} accessibilityLabel="Ссылка" keyboardType="url" mono multiline />
         </FieldBlock>
       </FieldBox>
@@ -68,7 +67,7 @@ export type WatchFilm = { rating: number | null; description: string; suggestion
 export const WatchDraftEditor = memo(function WatchDraftEditor({ head, value, film, onChange }: EditorProps<WatchDraft> & { film?: WatchFilm }) {
   const set = useCallback((p: Partial<WatchDraft>) => onChange({ ...value, ...p }), [value, onChange]);
   const kinds = useMemo<ChipItem<Kind>[]>(
-    () => KINDS.map((k) => ({ key: k, label: upper(KIND_LABEL[k]), state: value.kind === k ? 'selected' : 'normal' })),
+    () => KINDS.map((k) => ({ key: k, label: KIND_LABEL[k], state: value.kind === k ? 'selected' : 'normal' })),
     [value.kind],
   );
   const full = value.genres.length >= GENRES_MAX;
@@ -76,12 +75,12 @@ export const WatchDraftEditor = memo(function WatchDraftEditor({ head, value, fi
     () =>
       GENRES.map((g) => {
         const on = value.genres.includes(g);
-        return { key: g, label: upper(GENRE_LABEL[g]), state: on ? 'selected' : full ? 'used' : 'normal' };
+        return { key: g, label: GENRE_LABEL[g], state: on ? 'selected' : full ? 'used' : 'normal' };
       }),
     [value.genres, full],
   );
   const origins = useMemo<ChipItem<Origin>[]>(
-    () => ORIGINS.map((o) => ({ key: o, label: upper(ORIGIN_LABEL[o]), state: value.origin === o ? 'selected' : 'normal' })),
+    () => ORIGINS.map((o) => ({ key: o, label: ORIGIN_LABEL[o], state: value.origin === o ? 'selected' : 'normal' })),
     [value.origin],
   );
   const toggleGenre = useCallback(
@@ -109,28 +108,28 @@ export const WatchDraftEditor = memo(function WatchDraftEditor({ head, value, fi
               accessibilityLabel={`Исправить на «${film.suggestion.title}»`}
               onPress={() => set({ title: film.suggestion!.title, year: film.suggestion!.year ?? value.year })}
             >
-              <FieldLine label="ВОЗМОЖНО" first>
-                <FieldText text={`«${film.suggestion.title}»${film.suggestion.year ? `, ${film.suggestion.year}` : ''} · ИСПРАВИТЬ`} />
+              <FieldLine label="Возможно" first>
+                <FieldText text={`«${film.suggestion.title}»${film.suggestion.year ? `, ${film.suggestion.year}` : ''} · исправить`} />
               </FieldLine>
             </Pressable>
           ) : null}
           {film.rating ? (
-            <FieldLine label="РЕЙТИНГ" first={!film.suggestion}>
-              <FieldText text={`КИНОПОИСК ${film.rating.toFixed(1)}`} />
+            <FieldLine label="Рейтинг" first={!film.suggestion}>
+              <FieldText text={`Кинопоиск ${film.rating.toFixed(1)}`} />
             </FieldLine>
           ) : null}
           {film.description ? (
-            <FieldLine label="ОПИСАНИЕ" first={!film.suggestion && !film.rating}>
+            <FieldLine label="Описание" first={!film.suggestion && !film.rating}>
               <FieldText text={film.description} plain />
             </FieldLine>
           ) : null}
         </FieldBox>
       ) : null}
-      <ChoiceSection label="ВИД" items={kinds} onPress={(k) => set({ kind: value.kind === k ? null : k })} />
-      <ChoiceSection label="ЖАНРЫ" items={genres} onPress={toggleGenre} />
-      <ChoiceSection label="СТРАНА" items={origins} columns={2} onPress={(o) => set({ origin: value.origin === o ? null : o })} />
+      <ChoiceSection label="Вид" items={kinds} onPress={(k) => set({ kind: value.kind === k ? null : k })} />
+      <ChoiceSection label="Жанры" items={genres} onPress={toggleGenre} />
+      <ChoiceSection label="Страна" items={origins} columns={2} onPress={(o) => set({ origin: value.origin === o ? null : o })} />
       <FieldBox>
-        <FieldLine label="ГОД" first>
+        <FieldLine label="Год" first>
           <FieldInput
             value={value.year ? String(value.year) : ''}
             onChangeText={(t) => set({ year: t ? Number(t.replace(/\D/g, '')) || null : null })}
@@ -159,9 +158,9 @@ export const IdeaDraftEditor = memo(function IdeaDraftEditor({ head, value, topi
   const creating = value.newTopic !== null;
   const items = useMemo<ChipItem<string>[]>(
     () => [
-      { key: NO_TOPIC, label: 'БЕЗ ТЕМЫ', state: !creating && !value.topicId ? 'selected' : 'normal' },
-      ...topics.map((t): ChipItem<string> => ({ key: t.id, label: upper(t.title), state: !creating && value.topicId === t.id ? 'selected' : 'normal' })),
-      { key: NEW_TOPIC, label: '+ НОВАЯ', state: creating ? 'selected' : 'normal' },
+      { key: NO_TOPIC, label: 'Без темы', state: !creating && !value.topicId ? 'selected' : 'normal' },
+      ...topics.map((t): ChipItem<string> => ({ key: t.id, label: t.title, state: !creating && value.topicId === t.id ? 'selected' : 'normal' })),
+      { key: NEW_TOPIC, label: '+ Новая', state: creating ? 'selected' : 'normal' },
     ],
     [topics, creating, value.topicId],
   );
@@ -190,10 +189,10 @@ export const IdeaDraftEditor = memo(function IdeaDraftEditor({ head, value, topi
           maxLength: NOTE_MAX,
         }}
       />
-      <ChoiceSection label="ТЕМА" items={items} columns={2} onPress={pick} />
+      <ChoiceSection label="Тема" items={items} columns={2} onPress={pick} />
       {creating ? (
         <FieldBox>
-          <FieldLine label="НОВАЯ ТЕМА" first>
+          <FieldLine label="Новая тема" first>
             <FieldInput
               value={value.newTopic ?? ''}
               onChangeText={(newTopic) => set({ newTopic })}

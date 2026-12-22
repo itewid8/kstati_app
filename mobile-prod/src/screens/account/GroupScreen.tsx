@@ -84,13 +84,13 @@ function listSummary({ key, count }: SharedListSummary): string {
   const n = String(count);
   switch (key) {
     case 'tasks':
-      return `${n} ${plural(count, 'ОТКРЫТОЕ', 'ОТКРЫТЫХ', 'ОТКРЫТЫХ')}`;
+      return `${n} ${plural(count, 'открытое', 'открытых', 'открытых')}`;
     case 'wishes':
-      return `${n} ${plural(count, 'ЖЕЛАНИЕ', 'ЖЕЛАНИЯ', 'ЖЕЛАНИЙ')}`;
+      return `${n} ${plural(count, 'желание', 'желания', 'желаний')}`;
     case 'watch':
-      return `${n} В ОЧЕРЕДИ`;
+      return `${n} в очереди`;
     case 'ideas':
-      return `${n} ${plural(count, 'ЗАМЕТКА', 'ЗАМЕТКИ', 'ЗАМЕТОК')}`;
+      return `${n} ${plural(count, 'заметка', 'заметки', 'заметок')}`;
   }
 }
 
@@ -299,7 +299,7 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
               <MemberRow
                 key={m.id}
                 name={m.isMe ? `${m.name} (вы)` : m.name}
-                nick={m.nick ? `@${upper(m.nick)}` : undefined}
+                nick={m.nick ? `@${m.nick}` : undefined}
                 color={m.color}
                 symbol={m.avatar || upper(m.name.slice(0, 1))}
                 role={m.role === 'member' ? undefined : ROLE_LABEL[m.role]}

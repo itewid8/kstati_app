@@ -29,7 +29,7 @@ type Props = {
  * Окно ввода текста поверх экрана: поле Geist 15 в рамке 1.5px и кнопки ОТМЕНА / СОХРАНИТЬ.
  * Для названия дела, описания, переименования группы. Отдельное окно (Modal) — клавиатура поднимает его целиком
  */
-export const InputSheet = memo(function InputSheet({ visible, value, multiline = false, maxLength, title, submitLabel = 'СОХРАНИТЬ', bottomInset = 0, onSubmit, onClose }: Props) {
+export const InputSheet = memo(function InputSheet({ visible, value, multiline = false, maxLength, title, submitLabel = 'Сохранить', bottomInset = 0, onSubmit, onClose }: Props) {
   const styles = useStyles();
   const { c } = useTheme();
   const ic = useInputColors();
@@ -72,7 +72,7 @@ export const InputSheet = memo(function InputSheet({ visible, value, multiline =
               onPress={onClose}
               style={[styles.button, { borderColor: c.border, backgroundColor: c.panel }]}
             >
-              <Text style={[T.action, { color: c.text }]}>ОТМЕНА</Text>
+              <Text style={[T.action, { color: c.text }]}>Отмена</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"

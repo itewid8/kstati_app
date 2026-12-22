@@ -19,24 +19,23 @@ export type FilterSheetViewProps = {
   onDone?: () => void;
 };
 
-const upper = (s: string) => s.toLocaleUpperCase('ru-RU');
 
 export const FilterSheetView = memo(function FilterSheetView({ title, options, onToggle, onClear, onDone }: FilterSheetViewProps) {
   const chosen = options.filter((o) => o.selected).length;
   const items = useMemo<ChipItem<string>[]>(
-    () => options.map((o) => ({ key: o.key, label: upper(o.label), state: o.selected ? 'selected' : 'normal' })),
+    () => options.map((o) => ({ key: o.key, label: o.label, state: o.selected ? 'selected' : 'normal' })),
     [options],
   );
   const buttons = useMemo<SheetButton[]>(
     () => [
-      { key: 'clear', label: 'ОЧИСТИТЬ', disabled: chosen === 0, onPress: onClear },
-      { key: 'done', label: 'ГОТОВО', tone: 'primary', onPress: onDone },
+      { key: 'clear', label: 'Очистить', disabled: chosen === 0, onPress: onClear },
+      { key: 'done', label: 'Готово', tone: 'primary', onPress: onDone },
     ],
     [chosen, onClear, onDone],
   );
   return (
     <>
-      <SheetCard title={title} tag={`ВЫБРАНО ${pad2(chosen)}`} />
+      <SheetCard title={title} tag={`Выбрано ${pad2(chosen)}`} />
       <ChipGrid items={items} columns={options.length <= 4 ? 2 : 3} onPress={onToggle} />
       <SheetButtons buttons={buttons} />
     </>

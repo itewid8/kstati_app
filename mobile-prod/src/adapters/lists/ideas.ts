@@ -8,7 +8,7 @@ import { INBOX, type ID, type Idea, type Topic } from '@/lib/types';
 import type { ALL_IDEAS as SCREEN_ALL, ArchivedTopic, IdeaTopic, IdeasPerson, IdeasScreenProps } from '@/screens/lists/IdeasScreen';
 import { MONTHS_SHORT, pad2, parts } from '@/screens/calendar/format';
 import { colorOf, meBadge, peopleIds, userOf, type ColorMap } from '../common/people';
-import { plural, relativeDay, upper } from '../common/ru';
+import { plural, relativeDay } from '../common/ru';
 import { dateOfStamp } from '../common/when';
 import type { Clock, DataOf, Snapshot } from '../snapshot';
 
@@ -47,7 +47,7 @@ export function ideasProps(s: IdeasSnapshot, colors: ColorMap, clock: Pick<Clock
   const people: IdeasPerson[] = order.flatMap((id) => {
     if (id !== meId && !owners.has(id)) return [];
     const u = userOf(s, id);
-    return u ? [{ id, label: id === meId ? 'Я' : upper(u.name), color: colorOf(colors, id) }] : [];
+    return u ? [{ id, label: id === meId ? 'Я' : u.name, color: colorOf(colors, id) }] : [];
   });
   const selectedPersonId = ui.personId === ALL_IDEAS || people.some((p) => p.id === ui.personId) ? ui.personId : ALL_IDEAS;
   const shown = (ownerId: ID) => selectedPersonId === ALL_IDEAS || selectedPersonId === ownerId;
@@ -97,7 +97,7 @@ export function ideasProps(s: IdeasSnapshot, colors: ColorMap, clock: Pick<Clock
   // Записей в блокноте — во всех темах не в архиве и без темы (не зависит от вкладки)
   const total = live.reduce((n, r) => n + r.list.length, 0) + inbox.length;
   return {
-    caption: `БЛОКНОТ · ${total} ${plural(total, 'ЗАПИСЬ', 'ЗАПИСИ', 'ЗАПИСЕЙ')}`,
+    caption: `Блокнот · ${total} ${plural(total, 'запись', 'записи', 'записей')}`,
     me: meBadge(s, colors),
     hasNews: (s.activity[0]?.id ?? '') > s.activitySeen,
     people,

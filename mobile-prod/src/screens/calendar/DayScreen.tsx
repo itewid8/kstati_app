@@ -27,9 +27,10 @@ import { CAL, CalendarScaffold, NO_INSETS, useScreenSize } from './components/Ca
 import { DayEventBlock } from './components/DayEventBlock';
 import { DAY_PHONE, PhoneBlock } from './components/PhoneBlock';
 import { useScheduleScroll } from './components/useScheduleScroll';
+import { EmptySlot } from './components/EmptySlot';
 import { HourLines } from './components/HourLines';
 import { useLongPressId } from './components/longPress';
-import { CalendarTouch, useDragMove } from './components/useDragMove';
+import { CalendarDragging, CalendarTouch, type PressStart, useDragMove } from './components/useDragMove';
 import { NowMarker } from './components/NowMarker';
 import { usePeopleColors, usePeopleMap } from './components/PeopleColor';
 import { PeriodArrows, PeriodNote, PeriodTitle, TodayButton, WeekStrip } from './components/PeriodBar';
@@ -96,7 +97,7 @@ function barMeta(bar: CalendarBar, names: string): string {
   const b = parts(bar.endDate);
   const span =
     bar.startDate === bar.endDate
-      ? 'ВЕСЬ ДЕНЬ'
+      ? 'Весь день'
       : a.m === b.m
         ? `${a.d}–${b.d} ${MONTHS_SHORT[a.m - 1]}`
         : `${a.d} ${MONTHS_SHORT[a.m - 1]} – ${b.d} ${MONTHS_SHORT[b.m - 1]}`;
@@ -140,9 +141,9 @@ const DayEvent = memo(function DayEvent({
   );
   const drag = useDragMove(desktop && !!onMoveEvent, drop);
   const arm = useContext(CalendarTouch);
-  const tap = useCallback(
-    () =>
-      arm?.({ key: String(event.id), title: event.title, x: gridX + lane.x, y: originY() + gridY + lane.y, w: lane.w, h: lane.h, hourPx, dayIdx: 0, bar: false }),
+  const press = useCallback<PressStart>(
+    ({ nativeEvent }) =>
+      arm?.press(nativeEvent, { key: String(event.id), title: event.title, x: gridX + lane.x, y: originY() + gridY + lane.y, w: lane.w, h: lane.h, hourPx, dayIdx: 0, bar: false }),
     [arm, event.id, event.title, gridX, gridY, lane, hourPx, originY],
   );
   const who = namesOf(peopleOf(event.people, byId)) + (event.parentTitle ? ` · ${event.parentTitle}` : '');
@@ -166,8 +167,9 @@ const DayEvent = memo(function DayEvent({
       hidden={event.hidden}
       kind={event.kind}
       colors={colors}
-      onPress={arm ? tap : onOpenEvent ? open : undefined}
-      onLongPress={arm ? (onOpenEvent ? open : undefined) : hold}
+      onPressIn={arm ? press : undefined}
+      onPress={arm ? () => { if (arm.canTap()) open(); } : onOpenEvent ? open : undefined}
+      onLongPress={arm ? undefined : hold}
     />
     </View>
   );
@@ -201,8 +203,8 @@ const DayBar = memo(function DayBar({
   const hold = useLongPressId(bar.id, bar.phone ? undefined : onLongPressBar);
   const ctxArm = useContext(CalendarTouch);
   const arm = bar.phone ? null : ctxArm;
-  const tap = useCallback(
-    () => arm?.({ key: String(bar.id), title: bar.title, x, y: originY() + y, w: width, h: size.height, hourPx: 0, dayIdx: 0, bar: true }),
+  const press = useCallback<PressStart>(
+    ({ nativeEvent }) => arm?.press(nativeEvent, { key: String(bar.id), title: bar.title, x, y: originY() + y, w: width, h: size.height, hourPx: 0, dayIdx: 0, bar: true }),
     [arm, bar.id, bar.title, x, y, width, size.height, originY],
   );
   const names = namesOf(peopleOf(bar.people, byId));
@@ -222,8 +224,9 @@ const DayBar = memo(function DayBar({
       done={bar.done}
       plan={bar.plan}
       repeat={bar.repeat}
-      onPress={arm ? tap : onOpenBar || onOpenPhone ? open : undefined}
-      onLongPress={arm ? (onOpenBar ? open : undefined) : hold}
+      onPressIn={arm ? press : undefined}
+      onPress={arm ? () => { if (arm.canTap()) open(); } : onOpenBar || onOpenPhone ? open : undefined}
+      onLongPress={arm ? undefined : hold}
     />
   );
 });
@@ -250,8 +253,10 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
     phone = NO_PHONE,
     onOpenPhone,
     insets = NO_INSETS,
+    onAddAt,
     ...chrome
   } = props;
+  const dragging = useContext(CalendarDragging);
   const { c } = useTheme();
   const density = useDensity();
   const [screen, onLayout] = useScreenSize();
@@ -341,7 +346,7 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
       <ScrollView
         ref={scrollRef}
         style={[styles.scroll, { top: scrollTop, height: viewH }]}
-        scrollEnabled={scrolls}
+        scrollEnabled={!dragging && scrolls}
         showsVerticalScrollIndicator={scrolls}
         alwaysBounceVertical={false}
         overScrollMode="never"
@@ -394,6 +399,8 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
         lineRight={CAL.gridRight}
         labelLeft={CAL.hourLabelLeft}
       />
+      <EmptySlot date={date} top={gridY} left={gx} width={gw} height={hours * hourPx}
+        hourPx={hourPx} h0={range.h0} onAdd={onAddAt} />
 
       {lanes.map((lane) => {
         const ev = evById.get(lane.id);

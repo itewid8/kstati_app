@@ -117,9 +117,9 @@ const ItemsSheet = ({ visible, card, snapshot, taskKey, onTask }: ItemsProps) =>
 
   const buttons = useMemo<SheetButton[]>(
     () => [
-      { key: 'cancel', label: 'ОТМЕНА', onPress: close },
-      ...(card.editing ? [] : [{ key: 'edit', label: 'ИЗМЕНИТЬ', onPress: () => setCard({ ...card, editing: true }) }]),
-      { key: 'save', label: toSave.length === 0 ? 'УЖЕ ЕСТЬ' : 'СОХРАНИТЬ', tone: 'primary', disabled: !ok, onPress: save },
+      { key: 'cancel', label: 'Отмена', onPress: close },
+      ...(card.editing ? [] : [{ key: 'edit', label: 'Изменить', onPress: () => setCard({ ...card, editing: true }) }]),
+      { key: 'save', label: toSave.length === 0 ? 'Уже есть' : 'Сохранить', tone: 'primary', disabled: !ok, onPress: save },
     ],
     [card, toSave.length, ok, save, setCard],
   );
@@ -217,7 +217,7 @@ const ChangesSheet = ({ visible, card, snapshot }: { visible: boolean; card: Cha
 
   const buttons = useMemo<SheetButton[]>(
     () => [
-      { key: 'cancel', label: 'ОТМЕНА', onPress: close },
+      { key: 'cancel', label: 'Отмена', onPress: close },
       { key: 'apply', label: confirm.label, tone: confirm.danger ? 'danger' : 'primary', disabled: card.changes.length === 0, onPress: apply },
     ],
     [confirm.label, confirm.danger, card.changes.length, apply],

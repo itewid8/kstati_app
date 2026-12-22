@@ -61,7 +61,7 @@ describe('C-QuickTask', () => {
   });
   test('отмеченный раз — ВЕРНУТЬ', () => {
     const done = quickView(snapshot({ tasks: [task('yoga', '2026-09-07', '19:00', 'Йога', ['k'], { repeat: { freq: 'week', every: 1 }, doneDates: ['2026-10-05'] })] }), colors, ENV, { kind: 'task', id: 'yoga', occ: '2026-10-05' });
-    assert.equal(done?.sheet.tiles[0]?.label, 'ВЕРНУТЬ');
+    assert.equal(done?.sheet.tiles[0]?.label, 'Вернуть');
   });
   test('серия без раза — ближайший несделанный', () => {
     const next = view({ kind: 'task', id: 'yoga' });
@@ -72,19 +72,19 @@ describe('C-QuickTask', () => {
     const step = view({ kind: 'task', id: 'meet' });
     assert.ok(step && step.kind === 'task');
     assert.equal(step.planId, 'trip');
-    assert.equal(step.sheet.card.tag, 'КОМАНДИРОВКА В КАЗАНЬ');
-    assert.deepEqual(labels(step.sheet.tiles), ['ГОТОВО', 'ИЗМЕНИТЬ', 'ОТКРЫТЬ ПЛАН', 'СКОПИРОВАТЬ']);
+    assert.equal(step.sheet.card.tag, 'Командировка в Казань');
+    assert.deepEqual(labels(step.sheet.tiles), ['Готово', 'Изменить', 'Открыть план', 'Скопировать']);
     const plan = view({ kind: 'task', id: 'trip' });
     assert.ok(plan && plan.kind === 'task');
     assert.equal(plan.planId, 'trip');
-    assert.equal(plan.sheet.card.tag, 'ПЛАН · 1/2');
+    assert.equal(plan.sheet.card.tag, 'План · 1/2');
     assert.equal(plan.sheet.tiles.find((t) => t.key === 'copy')?.disabled, undefined);
   });
   test('без времени +1 ЧАС выключен; без даты — «БЕЗ ДАТЫ»', () => {
     const gift = view({ kind: 'task', id: 'gift' });
     assert.equal(gift?.sheet.section?.segments.find((x) => x.key === 'hour')?.disabled, true);
     const none = view({ kind: 'task', id: 'none' });
-    assert.equal(none?.sheet.card.meta, 'БЕЗ ДАТЫ · САНЯ');
+    assert.equal(none?.sheet.card.meta, 'Без даты · Саня');
     assert.equal(none?.sheet.section?.segments.find((x) => x.key === 'hour')?.disabled, true);
   });
   test('дела нет — null', () => assert.equal(view({ kind: 'task', id: 'gone' }), null));
@@ -155,11 +155,11 @@ describe('C-QuickWish', () => {
   test('своя — ПОЛУЧИЛ / ИЗМЕНИТЬ / ССЫЛКА и УДАЛИТЬ; подарок не виден; ссылка не http — выключена', () => {
     const v = view({ kind: 'wish', ownerId: 's', id: 'w2' });
     assert.ok(v && v.kind === 'wish');
-    assert.deepEqual(labels(v.sheet.tiles), ['ПОЛУЧИЛ', 'ИЗМЕНИТЬ', 'ССЫЛКА']);
+    assert.deepEqual(labels(v.sheet.tiles), ['Получил', 'Изменить', 'Ссылка']);
     assert.equal(v.sheet.tiles[0]?.disabled, undefined);
     assert.equal(v.sheet.tiles[2]?.disabled, true);
     assert.equal(v.sheet.deletable, true);
-    assert.equal(v.sheet.card.meta, 'САНЯ · ДОБАВЛЕНО 1 ОКТ');
+    assert.equal(v.sheet.card.meta, 'Саня · добавлено 1 окт');
     assert.equal(/КАРИН|ПОДАР/.test(JSON.stringify(v.sheet)), false);
   });
   test('дело из хотелки', () => assert.equal(giftTaskTitle(' Плед '), 'Купить подарок: Плед'));
@@ -172,7 +172,7 @@ describe('C-QuickWatch', () => {
     assert.deepEqual(v.sheet.tiles, quickWatchFixture.sheet.tiles);
     assert.equal(v.sheet.deletable, true);
     // В макете ещё сезон «S2» и двое — у записи «Смотреть» нет сезонов, добавил один человек
-    assert.deepEqual(v.sheet.card, { title: 'Разделение', tag: 'СЕРИАЛ', meta: 'САНЯ · ТРИЛЛЕР', colors: ['blue'], description: undefined, poster: undefined, links: ['https://www.kinopoisk.ru/index.php?kp_query=' + encodeURIComponent('Разделение')] });
+    assert.deepEqual(v.sheet.card, { title: 'Разделение', tag: 'сериал', meta: 'Саня · триллер', colors: ['blue'], description: undefined, poster: undefined, links: ['https://www.kinopoisk.ru/index.php?kp_query=' + encodeURIComponent('Разделение')] });
   });
 });
 
@@ -182,7 +182,7 @@ describe('C-QuickIdea', () => {
     assert.ok(v && v.kind === 'idea');
     assert.deepEqual(v.sheet.tiles, quickIdeaFixture.sheet.tiles);
     assert.deepEqual(v.sheet.section, quickIdeaFixture.sheet.section);
-    assert.deepEqual(v.sheet.card, { ...quickIdeaFixture.sheet.card, meta: 'САНЯ · 12 ОКТ', colors: ['blue'] });
+    assert.deepEqual(v.sheet.card, { ...quickIdeaFixture.sheet.card, meta: 'Саня · 12 окт', colors: ['blue'] });
   });
   test('«В ТЕМУ»: без текущей и архивных, свежие первыми; все темы списком', () => {
     assert.deepEqual(
@@ -201,7 +201,7 @@ describe('C-QuickIdea', () => {
     assert.equal(v.sheet.section, undefined);
     assert.equal(v.sheet.deletable, false);
     assert.equal(v.sheet.card.title, 'Билеты в театр');
-    assert.equal(v.sheet.card.tag, 'КАРИНА');
+    assert.equal(v.sheet.card.tag, 'Карина');
   });
   test('идея → дело: первая фраза в название', () => {
     assert.deepEqual(splitIdea('Билеты в театр. На субботу'), { title: 'Билеты в театр', note: 'Билеты в театр. На субботу' });

@@ -45,8 +45,8 @@ export function PhoneImportContainer({ tabs, onBack = back }: { tabs?: ReactNode
   const sections = useMemo(() => importSections(items, selected, calMap), [items, selected, calMap]);
   const free = useMemo(() => items.filter((i) => i.state === 'new').map((i) => i.key), [items]);
   const chosen = free.filter((k) => selected.has(k));
-  const dests = useMemo(() => [{ key: BY_CAL, label: 'ПО КАЛЕНДАРЯМ' }, ...destsOf(st.groups)], [st.groups]);
-  const destLabel = dests.find((d) => d.key === dest)?.label ?? 'ПО КАЛЕНДАРЯМ';
+  const dests = useMemo(() => [{ key: BY_CAL, label: 'По календарям' }, ...destsOf(st.groups)], [st.groups]);
+  const destLabel = dests.find((d) => d.key === dest)?.label ?? 'По календарям';
 
   const toggle = useCallback((keys: readonly string[]) => {
     setSelected((cur) => {
@@ -99,7 +99,7 @@ export function PhoneImportContainer({ tabs, onBack = back }: { tabs?: ReactNode
       access={access}
       loading={loading}
       period={period}
-      chips={onCals.map((c) => ({ id: c.id, label: c.title.toUpperCase(), on: !hidden.has(c.id) }))}
+      chips={onCals.map((c) => ({ id: c.id, label: c.title, on: !hidden.has(c.id) }))}
       sections={sections}
       destLabel={destLabel}
       selected={chosen.length}

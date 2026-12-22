@@ -30,7 +30,7 @@ export function PhoneEventSheet() {
   }, [sheet, dests]);
   if (!sheet) return null;
   const { ev, cal } = sheet;
-  const destLabel = dests.find((d) => d.key === dest)?.label ?? 'ТОЛЬКО МНЕ';
+  const destLabel = dests.find((d) => d.key === dest)?.label ?? 'Только мне';
   const note = [ev.notes?.trim(), ev.location?.trim()].filter(Boolean).join('\n');
 
   const transfer = () => {
@@ -45,10 +45,10 @@ export function PhoneEventSheet() {
   const footer = (
     <View style={styles.buttons}>
       <Pressable accessibilityRole="button" onPress={close} style={[styles.button, { borderColor: c.border, backgroundColor: c.panel }]}>
-        <Text style={[styles.buttonText, { color: c.text }]}>ЗАКРЫТЬ</Text>
+        <Text style={[styles.buttonText, { color: c.text }]}>Закрыть</Text>
       </Pressable>
       <Pressable accessibilityRole="button" onPress={transfer} style={[styles.button, styles.main, { borderColor: c.text, backgroundColor: c.text }]}>
-        <Text numberOfLines={1} style={[styles.buttonText, { color: c.bg }]}>{`ПЕРЕНЕСТИ · ${destLabel}`}</Text>
+        <Text numberOfLines={1} style={[styles.buttonText, { color: c.bg }]}>{`Перенести · ${destLabel}`}</Text>
       </Pressable>
     </View>
   );
@@ -58,19 +58,19 @@ export function PhoneEventSheet() {
       <View style={styles.head}>
         <View style={styles.capRow}>
           <Icon name="phone" size={10} color={c.muted} />
-          <Text numberOfLines={1} style={[styles.cap, { color: c.muted }]}>{`ИЗ ТЕЛЕФОНА · ${cal.account} · ${cal.title.toUpperCase()}`}</Text>
+          <Text numberOfLines={1} style={[styles.cap, { color: c.muted }]}>{`Из телефона · ${cal.account} · ${cal.title}`}</Text>
         </View>
         <Text style={[styles.title, { color: c.text }]}>{ev.title || 'Без названия'}</Text>
       </View>
 
       <View style={[styles.box, { borderColor: c.border, backgroundColor: c.panel }]}>
-        <Row label="КОГДА" value={whenText(ev)} />
-        <Row label="ПОВТОР" value={repeatLabel(ev)} line />
-        {note ? <Row label="ОПИСАНИЕ" value={note} line text /> : null}
+        <Row label="Когда" value={whenText(ev)} />
+        <Row label="Повтор" value={repeatLabel(ev)} line />
+        {note ? <Row label="Описание" value={note} line text /> : null}
       </View>
 
       <View style={styles.dest}>
-        <Text style={[styles.cap, { color: c.muted }]}>КУДА</Text>
+        <Text style={[styles.cap, { color: c.muted }]}>Куда</Text>
         <View style={[styles.box, { borderColor: c.border }]}>
           <OptionGrid options={dests} value={dest} onChange={setDest} />
         </View>

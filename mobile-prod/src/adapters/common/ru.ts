@@ -38,13 +38,15 @@ function genitiveWord(word: string, gender?: Gender | null): string {
  */
 export function genitive(name: string, gender?: Gender | null): string {
   const [first = '', ...rest] = name.trim().split(/\s+/);
-  return upper([genitiveWord(first, gender), ...rest].join(' '));
+  const inflected = genitiveWord(first, gender);
+  const word = inflected === first.toLocaleLowerCase('ru-RU') ? first : first.slice(0, 1) + inflected.slice(1);
+  return [word, ...rest].join(' ');
 }
 
 /** «КАРИНА ЗАНЯТА», «САНЯ ЗАНЯТ»; пол не указан — «ЗАНЯТ(А)» */
 export function busyLabel(user: Pick<User, 'name' | 'gender'>): string {
-  const word = user.gender === 'f' ? 'ЗАНЯТА' : user.gender === 'm' ? 'ЗАНЯТ' : 'ЗАНЯТ(А)';
-  return `${upper(user.name.trim())} ${word}`;
+  const word = user.gender === 'f' ? 'занята' : user.gender === 'm' ? 'занят' : 'занят(а)';
+  return `${user.name.trim()} ${word}`;
 }
 
 /**
@@ -53,9 +55,9 @@ export function busyLabel(user: Pick<User, 'name' | 'gender'>): string {
  */
 export function relativeDay(iso: IsoDate, today: IsoDate): string {
   const diff = dayNo(today) - dayNo(iso);
-  if (diff === 0) return 'СЕГОДНЯ';
-  if (diff === 1) return 'ВЧЕРА';
-  if (diff >= 2 && diff <= 6) return `${diff} ${plural(diff, 'ДЕНЬ', 'ДНЯ', 'ДНЕЙ')} НАЗАД`;
-  if (diff >= 7 && diff <= 13) return 'НЕДЕЛЮ НАЗАД';
+  if (diff === 0) return 'Сегодня';
+  if (diff === 1) return 'Вчера';
+  if (diff >= 2 && diff <= 6) return `${diff} ${plural(diff, 'день', 'дня', 'дней')} назад`;
+  if (diff >= 7 && diff <= 13) return 'Неделю назад';
   return dayMonthShort(iso);
 }

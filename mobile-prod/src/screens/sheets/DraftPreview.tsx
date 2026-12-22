@@ -26,10 +26,10 @@ export type DraftPreviewProps = {
 export const DupNotice = memo(function DupNotice({ dup }: { dup: DraftDuplicate }) {
   return (
     <Notice
-      label={dup.forced ? 'ДОБАВИТСЯ ЕЩЁ РАЗ' : 'УЖЕ ЕСТЬ'}
+      label={dup.forced ? 'Добавится ещё раз' : 'Уже есть'}
       text={dup.forced ? '' : dup.text}
       tone={dup.forced ? 'muted' : 'red'}
-      action={dup.onToggle ? { label: dup.forced ? 'НЕ ДОБАВЛЯТЬ' : 'ВСЁ РАВНО', onPress: dup.onToggle } : undefined}
+      action={dup.onToggle ? { label: dup.forced ? 'Не добавлять' : 'Всё равно', onPress: dup.onToggle } : undefined}
     />
   );
 });

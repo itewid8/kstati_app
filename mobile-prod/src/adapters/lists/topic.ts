@@ -7,7 +7,6 @@ import { INBOX, type ID } from '@/lib/types';
 import type { TopicScreenProps } from '@/screens/sheets/TopicScreen';
 import type { DataOf, Snapshot } from '../snapshot';
 import { colorOf, userOf, type ColorMap } from '../common/people';
-import { upper } from '../common/ru';
 import { dateOfStamp, dayMonthShort } from '../common/when';
 
 export type TopicData = Omit<DataOf<TopicScreenProps>, 'Scroll' | 'body' | 'focusTitle'> & {
@@ -30,7 +29,7 @@ export function topicProps(s: TopicSnapshot, colors: ColorMap, id: ID): TopicDat
     .slice()
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const owner = topic && !own ? userOf(s, topic.ownerId) : undefined;
-  const caption = inbox ? 'ЗАМЕТКИ' : !topic ? 'ТЕМЫ НЕТ' : owner ? `ТЕМА · ${upper(owner.name)}` : 'ТЕМА';
+  const caption = inbox ? 'Заметки' : !topic ? 'Темы нет' : owner ? `Тема · ${owner.name}` : 'Тема';
   return {
     caption,
     title: inbox ? 'Без темы' : (topic?.title ?? 'Тема'),

@@ -108,7 +108,7 @@ export const PlanEditorScreen = memo(function PlanEditorScreen(props: PlanEditor
       onSave={props.onSave}
     >
       <FieldTable>
-        <FieldRow label="ПЕРИОД" first expanded={expanded === 'period'} onPress={tap('period')}>
+        <FieldRow label="Период" first expanded={expanded === 'period'} onPress={tap('period')}>
           <FieldValue text={props.period} />
         </FieldRow>
         {expanded === 'period' && props.periodPanel ? (
@@ -117,8 +117,8 @@ export const PlanEditorScreen = memo(function PlanEditorScreen(props: PlanEditor
           </ExpandedPanel>
         ) : null}
 
-        <FieldRow label="ПОВТОР" expanded={expanded === 'repeat'} onPress={tap('repeat')}>
-          <FieldValue text={props.repeat ?? 'НЕ ПОВТОРЯЕТСЯ'} muted={!props.repeat} />
+        <FieldRow label="Повтор" expanded={expanded === 'repeat'} onPress={tap('repeat')}>
+          <FieldValue text={props.repeat ?? 'Не повторяется'} muted={!props.repeat} />
         </FieldRow>
         {expanded === 'repeat' && props.repeatPanel ? (
           <ExpandedPanel>
@@ -126,7 +126,7 @@ export const PlanEditorScreen = memo(function PlanEditorScreen(props: PlanEditor
           </ExpandedPanel>
         ) : null}
 
-        <FieldRow label="КТО" expanded={expanded === 'who'} onPress={tap('who')}>
+        <FieldRow label="Кто" expanded={expanded === 'who'} onPress={tap('who')}>
           <FieldPeople people={tags} />
         </FieldRow>
         {expanded === 'who' && props.whoPanel ? (
@@ -136,8 +136,8 @@ export const PlanEditorScreen = memo(function PlanEditorScreen(props: PlanEditor
         ) : null}
 
         {props.visible !== undefined ? (
-          <FieldRow label="ВИДНО" expanded={expanded === 'visible'} onPress={tap('visible')}>
-            <FieldValue text={props.visible ?? 'ТОЛЬКО Я'} muted={props.visible === null} />
+          <FieldRow label="Видно" expanded={expanded === 'visible'} onPress={tap('visible')}>
+            <FieldValue text={props.visible ?? 'Только я'} muted={props.visible === null} />
           </FieldRow>
         ) : null}
         {expanded === 'visible' && props.visiblePanel ? (
@@ -146,8 +146,8 @@ export const PlanEditorScreen = memo(function PlanEditorScreen(props: PlanEditor
           </ExpandedPanel>
         ) : null}
 
-        <FieldRow label="НАПОМНИТЬ" expanded={expanded === 'remind'} onPress={tap('remind')}>
-          <FieldValue text={props.remind ?? 'НЕ НАПОМИНАТЬ'} muted={!props.remind} />
+        <FieldRow label="Напомнить" expanded={expanded === 'remind'} onPress={tap('remind')}>
+          <FieldValue text={props.remind ?? 'Не напоминать'} muted={!props.remind} />
         </FieldRow>
         {expanded === 'remind' && props.remindPanel ? (
           <ExpandedPanel>
@@ -157,21 +157,21 @@ export const PlanEditorScreen = memo(function PlanEditorScreen(props: PlanEditor
 
         {props.note !== undefined && props.onChangeNote ? (
           <FieldInputRow
-            label="ОПИСАНИЕ"
+            label="Описание"
             value={props.note}
-            empty="+ ОПИСАНИЕ"
+            empty="+ Описание"
             maxLength={NOTE_MAX}
             inputRef={props.noteRef}
             onChangeText={props.onChangeNote}
           />
         ) : props.note !== undefined ? (
-          <FieldRow label="ОПИСАНИЕ" onPress={tap('note')}>
-            {props.note ? <FieldDescription text={props.note} /> : <FieldValue text="+ ОПИСАНИЕ" muted />}
+          <FieldRow label="Описание" onPress={tap('note')}>
+            {props.note ? <FieldDescription text={props.note} /> : <FieldValue text="+ Описание" muted />}
           </FieldRow>
         ) : null}
 
         {props.subtaskSummary !== undefined ? (
-          <FieldRow label="ПОДЗАДАЧИ" onPress={tap('subtasks')}>
+          <FieldRow label="Подзадачи" onPress={tap('subtasks')}>
             <FieldValue text={props.subtaskSummary} />
           </FieldRow>
         ) : null}
@@ -186,7 +186,7 @@ export const PlanEditorScreen = memo(function PlanEditorScreen(props: PlanEditor
             onOpen={props.onOpenSubtask}
             onAdd={props.onAddSubtask}
           />
-          <LinkButton label="ПЛАН СЕТКОЙ" variant="action" onPress={props.onOpenGrid} />
+          <LinkButton label="План сеткой" variant="action" onPress={props.onOpenGrid} />
         </>
       ) : null}
       {props.links}

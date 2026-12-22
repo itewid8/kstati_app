@@ -44,18 +44,18 @@ const TITLE: Record<EditableField, string> = { name: 'Имя', nick: 'Никне
 const NICK_STATE: Record<NickState, string | undefined> = {
   same: undefined,
   empty: undefined,
-  checking: 'ПРОВЕРКА…',
-  free: 'СВОБОДЕН',
-  taken: 'ЗАНЯТ',
-  invalid: 'НЕ ПОДХОДИТ',
+  checking: 'Проверка…',
+  free: 'Свободен',
+  taken: 'Занят',
+  invalid: 'Не подходит',
 };
 
 type GenderKey = Gender | 'none';
 
 const GENDERS: Option<GenderKey>[] = [
-  { key: 'm', label: 'МУЖСКОЙ' },
-  { key: 'f', label: 'ЖЕНСКИЙ' },
-  { key: 'none', label: 'НЕ УКАЗАН' },
+  { key: 'm', label: 'Мужской' },
+  { key: 'f', label: 'Женский' },
+  { key: 'none', label: 'Не указан' },
 ];
 
 export const EditFieldScreen = memo(function EditFieldScreen(props: EditFieldScreenProps) {
@@ -81,14 +81,14 @@ export const EditFieldScreen = memo(function EditFieldScreen(props: EditFieldScr
 
   return (
     <AccountPage
-      caption="ПРОФИЛЬ"
+      caption="Профиль"
       title={TITLE[field]}
       insets={insets}
       onBack={onBack}
       save={{ canSave, busy, onCancel, onSave }}
     >
       {field === 'name' ? (
-        <SectionBox title="ИМЯ">
+        <SectionBox title="Имя">
           <Field
             framed={false}
             value={name}
@@ -106,7 +106,7 @@ export const EditFieldScreen = memo(function EditFieldScreen(props: EditFieldScr
       ) : null}
 
       {field === 'nick' ? (
-        <SectionBox title="НИКНЕЙМ" count={NICK_STATE[nickState]}>
+        <SectionBox title="Никнейм" count={NICK_STATE[nickState]}>
           <Field
             framed={false}
             value={nick}
@@ -129,7 +129,7 @@ export const EditFieldScreen = memo(function EditFieldScreen(props: EditFieldScr
       ) : null}
 
       {field === 'gender' ? (
-        <SectionBox title="ПОЛ">
+        <SectionBox title="Пол">
           <OptionGrid options={GENDERS} value={gender ?? 'none'} onChange={busy ? undefined : pickGender} />
         </SectionBox>
       ) : null}

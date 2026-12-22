@@ -28,11 +28,11 @@ export type TopicShareViewProps = {
 export const TopicShareView = memo(function TopicShareView({ title, meta, color, groups, onToggle, onClose }: TopicShareViewProps) {
   const options = useMemo<OptionItem[]>(() => groups.map((g) => ({ key: g.id, label: g.name, meta: g.meta, selected: g.shared })), [groups]);
   const colors = useMemo(() => (color ? [color] : []), [color]);
-  const buttons = useMemo<SheetButton[]>(() => [{ key: 'done', label: 'ГОТОВО', tone: 'primary', onPress: onClose }], [onClose]);
+  const buttons = useMemo<SheetButton[]>(() => [{ key: 'done', label: 'Готово', tone: 'primary', onPress: onClose }], [onClose]);
   return (
     <>
-      <SheetCard title={title} tag="ГРУППЫ" meta={meta} colors={colors} />
-      {groups.length ? <OptionList variant="check" options={options} onPress={onToggle} /> : <OptionEmpty text="ГРУПП НЕТ" />}
+      <SheetCard title={title} tag="Группы" meta={meta} colors={colors} />
+      {groups.length ? <OptionList variant="check" options={options} onPress={onToggle} /> : <OptionEmpty text="Групп нет" />}
       <SheetButtons buttons={buttons} />
     </>
   );

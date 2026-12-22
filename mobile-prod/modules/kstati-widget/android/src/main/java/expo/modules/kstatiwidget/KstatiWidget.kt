@@ -156,8 +156,8 @@ object KstatiWidget {
   private const val ROW_H = 20f
   private const val STACK_GAP = 4f
 
-  private val WD = arrayOf("ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "ВС")
-  private val MON = arrayOf("ЯНВ", "ФЕВ", "МАР", "АПР", "МАЙ", "ИЮН", "ИЮЛ", "АВГ", "СЕН", "ОКТ", "НОЯ", "ДЕК")
+  private val WD = arrayOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+  private val MON = arrayOf("янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек")
 
   fun updateAll(context: Context) {
     val manager = AppWidgetManager.getInstance(context)
@@ -309,7 +309,7 @@ object KstatiWidget {
     v.setOnClickPendingIntent(R.id.kstati_rec, open(context, "$SCHEME://record", REQ_REC))
   }
 
-  /** Шапка: группы (или «ВСЕ ГРУППЫ»), день недели, число в красном квадрате, кружок REC справа */
+  /** Шапка: группы (или «Все группы»), день недели, число в красном квадрате, кружок REC справа */
   private fun header(
     context: Context,
     v: RemoteViews,
@@ -327,7 +327,7 @@ object KstatiWidget {
     } else {
       v.setViewVisibility(R.id.kstati_header_bg, View.GONE)
     }
-    val label = if (chosen.isEmpty()) "ВСЕ ГРУППЫ" else chosen.mapNotNull { groups[it] }.joinToString(" · ").uppercase(Locale("ru", "RU"))
+    val label = if (chosen.isEmpty()) "Все группы" else chosen.mapNotNull { groups[it] }.joinToString(" · ")
     v.setTextViewText(R.id.kstati_header_label, label)
     v.ink(R.id.kstati_header_label, "setTextColor", c.headInk, night)
     v.setTextViewText(R.id.kstati_header_weekday, WD[weekdayIndex(today)])
@@ -553,44 +553,44 @@ object KstatiWidget {
 
   /**
    * Подпись дня (приглушённая, может не быть) и время справа:
-   * сегодня — «19:00» / «—»; завтра — «ЗАВТРА» + время или просто «ЗАВТРА»; до 6 дней — «СБ 10»; дальше — «17 ОКТ»
+   * сегодня — «19:00» / «—»; завтра — «Завтра» + время или просто «Завтра»; до 6 дней — «СБ 10»; дальше — «17 ОКТ»
    */
   private fun whenParts(date: String, time: String?, today: String): Pair<String?, String> {
     val diff = dayNo(date) - dayNo(today)
     if (diff <= 0L) return Pair(null, time ?: "—")
     val day = when {
-      diff == 1L -> "ЗАВТРА"
+      diff == 1L -> "Завтра"
       diff <= 6L -> "${WD[weekdayIndex(date)]} ${date.substring(8, 10)}"
       else -> "${date.substring(8, 10).toInt()} ${MON[(date.substring(5, 7).toInt() - 1).coerceIn(0, 11)]}"
     }
     return if (time != null) Pair(day, time) else Pair(null, day)
   }
 
-  /** Подпись под названием (2×2, 2×1) — как faceWhen в widgetData.ts: «18:00», «ЗАВТРА · 10:00», «СР 28 · 18:00», «1 НОЯ» */
+  /** Подпись под названием (2×2, 2×1) — как faceWhen в widgetData.ts: «18:00», «Завтра · 10:00», «СР 28 · 18:00», «1 НОЯ» */
   private fun faceWhen(date: String, time: String?, today: String, short: Boolean = false): String {
     val diff = dayNo(date) - dayNo(today)
     val d = date.substring(8, 10).toInt()
     val m = date.substring(5, 7).toInt()
     val day = when {
       diff <= 0L -> null
-      diff == 1L -> "ЗАВТРА"
+      diff == 1L -> "Завтра"
       diff <= 6L -> "${WD[weekdayIndex(date)]} ${"%02d".format(d)}"
       else -> "$d ${MON[m - 1]}"
     }
-    if (day == null) return time ?: "СЕГОДНЯ"
+    if (day == null) return time ?: "Сегодня"
     // short — строка 2×2: на другие дни только день
     return if (time != null && !short) "$day · $time" else day
   }
 
-  /** Подпись дня (4×2, 4×4) — как faceDayLabel: «СБ 24 · СЕГОДНЯ», «ВС 25 · ЗАВТРА», «СР 28», «ВС 1 НОЯ» */
+  /** Подпись дня (4×2, 4×4) — как faceDayLabel: «СБ 24 · Сегодня», «ВС 25 · Завтра», «СР 28», «ВС 1 НОЯ» */
   private fun faceDayLabel(date: String, today: String): String {
     val diff = dayNo(date) - dayNo(today)
     val wd = WD[weekdayIndex(date)]
     val d = date.substring(8, 10).toInt()
     val m = date.substring(5, 7).toInt()
     return when {
-      diff == 0L -> "$wd ${"%02d".format(d)} · СЕГОДНЯ"
-      diff == 1L -> "$wd ${"%02d".format(d)} · ЗАВТРА"
+      diff == 0L -> "$wd ${"%02d".format(d)} · сегодня"
+      diff == 1L -> "$wd ${"%02d".format(d)} · завтра"
       diff in 2L..6L -> "$wd ${"%02d".format(d)}"
       else -> "$wd $d ${MON[m - 1]}"
     }

@@ -58,7 +58,7 @@ function ChipGridInner<K extends string>({ items, columns = 3, weight = 'regular
                     { color: used ? c.faint : c.text },
                   ]}
                 >
-                  {label === label.toUpperCase() ? label.charAt(0) + label.slice(1).toLowerCase() : label}
+                  {label}
                 </Text>
               </Pressable>
             );

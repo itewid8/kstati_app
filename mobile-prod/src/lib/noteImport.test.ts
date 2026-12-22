@@ -56,7 +56,7 @@ describe('заметки из других приложений', () => {
 
   test('название для списка и источник', () => {
     assert.equal(displayTitle({ title: '', body: '- [ ] Позвонить в автосервис' }), 'Позвонить в автосервис');
-    assert.equal(sourceLabel('com.google.android.keep'), 'GOOGLE KEEP');
+    assert.equal(sourceLabel('com.google.android.keep'), 'Google Keep');
     assert.equal(sourceLabel('com.unknown'), null);
   });
 });

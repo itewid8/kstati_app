@@ -6,7 +6,7 @@ const tasks = (list: ReadonlyArray<readonly [string, string, boolean, boolean?]>
   list.map(([title, meta, visible, onlyMe = false], i) => ({ key: `t${i}`, title, meta, colors: ['blue'], visible, onlyMe }));
 
 const MINE = tasks([
-  ['Футбол', 'СР 28 ОКТ · 18:00', true],
+  ['Футбол', 'Ср 28 окт · 18:00', true],
   ['Стоматолог', 'ЧТ 29 ОКТ · 09:30', true],
   ['Подарок Карине', 'СБ 31 ОКТ', false],
   ['Поезд в Казань', 'ПН 2 НОЯ · 07:00', true],
@@ -15,11 +15,11 @@ const MINE = tasks([
 ]);
 
 export function shareJoinFixture(): ShareScreenProps {
-  return { variant: 'join', caption: 'ВЫ В ГРУППЕ · ДРУЗЬЯ', title: 'Мои дела', selectOnly: false, visible: 40, total: 42, tasks: MINE, all: 'some' };
+  return { variant: 'join', caption: 'Вы в группе · Друзья', title: 'Мои дела', selectOnly: false, visible: 40, total: 42, tasks: MINE, all: 'some' };
 }
 
 export function shareMineFixture(): ShareScreenProps {
-  return { variant: 'group', caption: 'ГРУППА · МЫ С КАРИНОЙ', title: 'Мои дела в группе', selectOnly: false, visible: 40, total: 42, tasks: MINE, all: 'some' };
+  return { variant: 'group', caption: 'Группа · Мы с Кариной', title: 'Мои дела в группе', selectOnly: false, visible: 40, total: 42, tasks: MINE, all: 'some' };
 }
 
 export function shareAskFixture(): ShareScreenProps {
@@ -28,7 +28,7 @@ export function shareAskFixture(): ShareScreenProps {
     selectOnly: true,
     visible: 5,
     tasks: tasks([
-      ['Футбол', 'СР 28 ОКТ · 18:00', true],
+      ['Футбол', 'Ср 28 окт · 18:00', true],
       ['Стоматолог', 'ЧТ 29 ОКТ · 09:30', false],
       ['Подарок Карине', 'СБ 31 ОКТ', false],
       ['Поезд в Казань', 'ПН 2 НОЯ · 07:00', true],

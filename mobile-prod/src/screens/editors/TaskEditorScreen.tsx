@@ -7,9 +7,11 @@
  * не передаёт у повторяющегося дела (subtasks undefined) — у серии нет плана.
  */
 import { memo, useCallback, useMemo, type ReactNode, type RefObject } from 'react';
-import type { TextInput } from 'react-native';
+import { Pressable, StyleSheet, View, type TextInput } from 'react-native';
+import { Text } from '@/ui/ScaledText';
+import { createDensityStyles } from '@/ui/density';
 import type { PersonColor, TaskKind } from '@/lib/types';
-import { useTheme } from '@/ui';
+import { fonts, useTheme } from '@/ui';
 import { EditorScaffold, Notice, type EditorInsets, type EditorNotice } from './components/EditorScaffold';
 import {
   ExpandedPanel,
@@ -101,6 +103,8 @@ export type TaskEditorScreenProps = {
   onCelebrantPick?: (id: string, name: string) => void;
   /** Новая запись: вместо «Удалить» — «Отмена» (onBack) */
   creating?: boolean;
+  onQuickMove?: (target: 'today' | 'tomorrow' | 'hour') => void;
+  canMoveHour?: boolean;
   /** Дело выполнено */
   done?: boolean;
   /** Отметка выполнения; окно не закрывает и не сохраняет */
@@ -113,7 +117,8 @@ export type TaskEditorScreenProps = {
 
 export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditorScreenProps) {
   const { expanded, onField, people, colors } = props;
-  const { person } = useTheme();
+  const { person, c } = useTheme();
+  const styles = useStyles();
   const tap = useCallback((field: TaskField) => (onField ? () => onField(field) : undefined), [onField]);
   const stripColors = useMemo(() => colors.map(person), [colors, person]);
   const tags = useMemo<EditorPerson[]>(() => people.map((p) => ({ id: p.id, name: p.name, color: person(p.color) })), [people, person]);
@@ -140,7 +145,7 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
         {props.celebrant ? (
           <CelebrantRow {...props.celebrant} first onChangeName={props.onCelebrantName} onPick={props.onCelebrantPick} />
         ) : null}
-        <FieldRow label="КОГДА" first={!props.celebrant} expanded={expanded === 'when'} onPress={tap('when')}>
+        <FieldRow label="Когда" first={!props.celebrant} expanded={expanded === 'when'} onPress={tap('when')}>
           <FieldValue text={props.when} />
         </FieldRow>
         {expanded === 'when' && props.whenPanel ? (
@@ -150,17 +155,32 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
         ) : null}
 
         <FieldRow
-          label="КОНЕЦ"
+          label="Конец"
           expanded={expanded === 'end'}
           trailing={props.end ? 'clear' : 'none'}
           onClear={props.onClearEnd}
           onPress={tap('end')}
         >
-          <FieldValue text={props.end ?? '+ КОНЕЦ'} muted={!props.end} />
+          <FieldValue text={props.end ?? '+ Конец'} muted={!props.end} />
         </FieldRow>
 
-        <FieldRow label="ПОВТОР" expanded={expanded === 'repeat'} onPress={tap('repeat')}>
-          <FieldValue text={props.repeat ?? 'НЕ ПОВТОРЯЕТСЯ'} muted={!props.repeat} />
+        {props.onQuickMove ? (
+          <View style={styles.moves}>
+            {MOVES.map(([target, label]) => {
+              const disabled = target === 'hour' && !props.canMoveHour;
+              return (
+                <Pressable key={target} accessibilityRole="button" disabled={disabled}
+                  accessibilityState={{ disabled }} onPress={() => props.onQuickMove?.(target)}
+                  style={({ pressed }) => [styles.move, { backgroundColor: c.panel, opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}>
+                  <Text style={[styles.label, { color: disabled ? c.muted : c.accent }]}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+
+        <FieldRow label="Повтор" expanded={expanded === 'repeat'} onPress={tap('repeat')}>
+          <FieldValue text={props.repeat ?? 'Не повторяется'} muted={!props.repeat} />
         </FieldRow>
         {expanded === 'repeat' && props.repeatPanel ? (
           <ExpandedPanel>
@@ -168,7 +188,7 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
           </ExpandedPanel>
         ) : null}
 
-        <FieldRow label="КТО" expanded={expanded === 'who'} onPress={tap('who')}>
+        <FieldRow label="Кто" expanded={expanded === 'who'} onPress={tap('who')}>
           <FieldPeople people={tags} />
         </FieldRow>
         {expanded === 'who' && props.whoPanel ? (
@@ -178,8 +198,8 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
         ) : null}
 
         {props.visible !== undefined ? (
-          <FieldRow label="ВИДНО" expanded={expanded === 'visible'} onPress={tap('visible')}>
-            <FieldValue text={props.visible ?? 'ТОЛЬКО Я'} muted={props.visible === null} />
+          <FieldRow label="Видно" expanded={expanded === 'visible'} onPress={tap('visible')}>
+            <FieldValue text={props.visible ?? 'Только я'} muted={props.visible === null} />
           </FieldRow>
         ) : null}
         {expanded === 'visible' && props.visiblePanel ? (
@@ -188,8 +208,8 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
           </ExpandedPanel>
         ) : null}
 
-        <FieldRow label="НАПОМНИТЬ" expanded={expanded === 'remind'} onPress={tap('remind')}>
-          <FieldValue text={props.remind ?? 'НЕ НАПОМИНАТЬ'} muted={!props.remind} />
+        <FieldRow label="Напомнить" expanded={expanded === 'remind'} onPress={tap('remind')}>
+          <FieldValue text={props.remind ?? 'Не напоминать'} muted={!props.remind} />
         </FieldRow>
         {expanded === 'remind' && props.remindPanel ? (
           <ExpandedPanel>
@@ -199,22 +219,22 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
 
         {props.onChangeNote ? (
           <FieldInputRow
-            label="ОПИСАНИЕ"
+            label="Описание"
             value={props.note}
-            empty="+ ОПИСАНИЕ"
+            empty="+ Описание"
             maxLength={NOTE_MAX}
             inputRef={props.noteRef}
             onChangeText={props.onChangeNote}
           />
         ) : (
-          <FieldRow label="ОПИСАНИЕ" onPress={tap('note')}>
-            {props.note ? <FieldDescription text={props.note} /> : <FieldValue text="+ ОПИСАНИЕ" muted />}
+          <FieldRow label="Описание" onPress={tap('note')}>
+            {props.note ? <FieldDescription text={props.note} /> : <FieldValue text="+ Описание" muted />}
           </FieldRow>
         )}
 
         {props.subtasks !== undefined ? (
-          <FieldRow label="ПОДЗАДАЧИ" onPress={tap('subtasks')}>
-            <FieldValue text={props.subtasks ?? '+ ПЛАН'} muted={props.subtasks === null} />
+          <FieldRow label="Подзадачи" onPress={tap('subtasks')}>
+            <FieldValue text={props.subtasks ?? '+ План'} muted={props.subtasks === null} />
           </FieldRow>
         ) : null}
       </FieldTable>
@@ -223,3 +243,10 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
     </EditorScaffold>
   );
 });
+
+const MOVES = [['today', 'Сегодня'], ['tomorrow', 'Завтра'], ['hour', '+1 час']] as const;
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  moves: { flexDirection: 'row', gap: px(6), paddingBottom: px(8) },
+  move: { flex: 1, minHeight: hit(40), alignItems: 'center', justifyContent: 'center', borderRadius: 7 },
+  label: { fontFamily: fonts.sans500, fontSize: 13 },
+}));

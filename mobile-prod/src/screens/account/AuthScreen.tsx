@@ -55,7 +55,7 @@ const TITLE: Record<AuthMode, string> = { login: 'Вход', register: 'Реги
 
 function submitLabel(mode: AuthMode, step: AuthStep): string {
   if (mode === 'login') return 'Войти';
-  if (step === 'email') return 'ПОЛУЧИТЬ КОД';
+  if (step === 'email') return 'Получить код';
   return mode === 'register' ? 'Зарегистрироваться' : 'Сохранить и войти';
 }
 

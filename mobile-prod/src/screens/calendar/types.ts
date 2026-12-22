@@ -96,6 +96,7 @@ export type CalendarChromeProps = {
   onOpenGroup?: () => void;
   onOpenList?: () => void;
   onAdd?: () => void;
+  onAddAt?: (date: string, time: string) => void;
   onOpenFeed?: () => void;
   onOpenSettings?: () => void;
   onChangeView?: (view: CalendarView) => void;

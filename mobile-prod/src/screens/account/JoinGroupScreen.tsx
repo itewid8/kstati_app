@@ -32,14 +32,14 @@ const NO_INSETS: PageInsets = { top: 0, bottom: 0 };
 
 export const JoinGroupScreen = memo(function JoinGroupScreen(props: JoinGroupScreenProps) {
   const styles = useStyles();
-  const { code, error = false, errorText, busy = false, caption = 'ГРУППЫ', autoFocus = true, insets = NO_INSETS, onBack, onChangeCode, onCancel, onJoin } = props;
+  const { code, error = false, errorText, busy = false, caption = 'Группы', autoFocus = true, insets = NO_INSETS, onBack, onChangeCode, onCancel, onJoin } = props;
   return (
     <AccountPage
       caption={caption}
       title="Вступить"
       insets={insets}
       onBack={onBack}
-      save={{ canSave: code.length === GROUP_CODE_LENGTH, busy, label: 'ВСТУПИТЬ', onCancel, onSave: onJoin }}
+      save={{ canSave: code.length === GROUP_CODE_LENGTH, busy, label: 'Вступить', onCancel, onSave: onJoin }}
     >
       <View style={styles.code}>
         <CodeCells

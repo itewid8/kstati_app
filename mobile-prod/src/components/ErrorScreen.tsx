@@ -31,10 +31,10 @@ export function ErrorScreen({ error, retry }: { error: Error; retry: () => void 
           {error.message}
         </Text>
         <Pressable accessibilityRole="button" onPress={report} style={[styles.button, { backgroundColor: c.text, borderColor: c.text }]}>
-          <Text style={[styles.buttonText, { color: c.bg }]}>ОТПРАВИТЬ ОТЧЁТ</Text>
+          <Text style={[styles.buttonText, { color: c.bg }]}>Отправить отчёт</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={() => void retry()} style={[styles.button, { borderColor: c.border, backgroundColor: c.panel }]}>
-          <Text style={[styles.buttonText, { color: c.text }]}>ПОПРОБОВАТЬ СНОВА</Text>
+          <Text style={[styles.buttonText, { color: c.text }]}>Попробовать снова</Text>
         </Pressable>
         <BugReport />
       </View>

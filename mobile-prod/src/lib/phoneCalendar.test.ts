@@ -62,10 +62,10 @@ describe('phoneCalendar', () => {
   });
 
   test('подпись серии', () => {
-    assert.equal(ruleText({ freq: 'week', every: 1 }, '2026-11-02'), 'КАЖДЫЙ ПН');
-    assert.equal(ruleText({ freq: 'week', every: 2, weekdays: [1, 3] }, '2026-11-02'), 'КАЖДЫЕ 2 НЕД. · ПН, СР');
-    assert.equal(ruleText({ freq: 'year', every: 1 }, '2026-11-02'), 'КАЖДЫЙ ГОД');
-    assert.equal(ruleText({ freq: 'month', every: 1 }, '2026-11-15'), 'КАЖДЫЙ МЕСЯЦ · 15-ГО');
+    assert.equal(ruleText({ freq: 'week', every: 1 }, '2026-11-02'), 'Каждый Пн');
+    assert.equal(ruleText({ freq: 'week', every: 2, weekdays: [1, 3] }, '2026-11-02'), 'Каждые 2 нед. · Пн, Ср');
+    assert.equal(ruleText({ freq: 'year', every: 1 }, '2026-11-02'), 'Каждый год');
+    assert.equal(ruleText({ freq: 'month', every: 1 }, '2026-11-15'), 'Каждый месяц · 15-го');
   });
 
   test('дни рождения: тип, каждый год, именинник', () => {

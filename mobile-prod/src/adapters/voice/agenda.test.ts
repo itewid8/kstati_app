@@ -36,7 +36,7 @@ describe('agendaSheetProps — C-AskWeek «Что у нас на этой нед
   test('шапка «05—11 ОКТ · МЫ С КАРИНОЙ», «16 ДЕЛ»: план заметкой не считается, многодневное — считается', () => {
     assert.equal(week.title, askWeekFixture.title);
     assert.equal(week.count, askWeekFixture.count);
-    assert.equal(week.openLabel, 'ОТКРЫТЬ НЕДЕЛЮ');
+    assert.equal(week.openLabel, 'Открыть неделю');
     assert.equal(week.view, 'week');
     assert.equal(week.free, undefined);
     assert.equal(week.groupId, null);
@@ -49,12 +49,12 @@ describe('agendaSheetProps — C-AskWeek «Что у нас на этой нед
     assert.deepEqual(
       cut.days.map((d) => [d.label, d.items.length]),
       [
-        ['ПН 05 · СЕГОДНЯ', 2],
-        ['ВТ 06', 2],
-        ['ЕЩЁ 11', 0],
+        ['Пн 05 · сегодня', 2],
+        ['Вт 06', 2],
+        ['Ещё 11', 0],
       ],
     );
-    assert.equal(cut.count, '16 ДЕЛ');
+    assert.equal(cut.count, '16 дел');
   });
 });
 
@@ -66,13 +66,13 @@ describe('agendaSheetProps — C-AskWeekend «Что я делаю на выхо
     assert.deepEqual(shape(weekend.days), shape(askWeekendFixture.days));
     assert.equal(weekend.title, askWeekendFixture.title);
     assert.equal(weekend.count, askWeekendFixture.count);
-    assert.equal(weekend.openLabel, 'ОТКРЫТЬ ДЕНЬ');
+    assert.equal(weekend.openLabel, 'Открыть день');
     assert.equal(weekend.view, 'day');
   });
 
   test('«Свободно»: окна от 1 ч в 09:00–22:00 (правило DECISIONS, не строка макета)', () => {
     // Занят: сб 09:00–09:30 (нет конца — 30 мин), сб 17:00–17:30, вс 11:00–11:30. Дача и Мама в гостях — весь день, не занимают
-    assert.equal(weekend.free, 'СБ 09:30–17:00 · СБ 17:30 → · ВС ДО 11:00 · ВС 11:30 →');
+    assert.equal(weekend.free, 'Сб 09:30–17:00 · Сб 17:30 → · Вс до 11:00 · Вс 11:30 →');
   });
 
   test('окно короче часа не показывается, ровно час — показывается', () => {
@@ -87,14 +87,14 @@ describe('agendaSheetProps — C-AskWeekend «Что я делаю на выхо
     });
     const r = agendaSheetProps(answer(q, tight), tight, CLOCK);
     // сб 12:00–12:59 — 59 мин, сб 20:00–21:00 — ровно час; вс 10:00–11:00 — час, вс 21:30–22:00 — полчаса
-    assert.equal(r.free, 'СБ 20:00–21:00 · ВС 10:00–11:00');
+    assert.equal(r.free, 'Сб 20:00–21:00 · Вс 10:00–11:00');
   });
 
   test('сегодня — только окна после «сейчас»; не один человек или дольше 3 дней — без «Свободно»', () => {
     const today = agendaSheetProps(answer({ ...q, from: '2026-10-05', to: '2026-10-05' }), s, CLOCK);
     // 17:52, дальше в 19:00 Йога у Карины — у Сани свободно до конца дня
-    assert.equal(today.free, 'ПН 17:52 →');
-    assert.equal(today.title, 'ПН 05 ОКТ · САНЯ');
+    assert.equal(today.free, 'Пн 17:52 →');
+    assert.equal(today.title, 'Пн 05 окт · Саня');
     const both = agendaSheetProps(answer({ scope: { kind: 'us' }, from: '2026-10-10', to: '2026-10-11', query: '' }), s, CLOCK);
     assert.equal(both.free, undefined);
     const long = agendaSheetProps(answer({ ...q, from: '2026-10-05', to: '2026-10-08' }), s, CLOCK);
@@ -105,19 +105,19 @@ describe('agendaSheetProps — C-AskWeekend «Что я делаю на выхо
 describe('agendaSheetProps — прочее', () => {
   test('многодневное, начатое до периода, попадает в ответ: заметкой первого дня периода', () => {
     const r = agendaSheetProps(answer({ scope: { kind: 'us' }, from: '2026-10-09', to: '2026-10-11', query: '' }), s, CLOCK);
-    assert.equal(r.days[0]?.note, 'КОМАНДИРОВКА · МАМА В ГОСТЯХ → СБ');
-    assert.equal(r.days[1]?.note, 'ДАЧА');
+    assert.equal(r.days[0]?.note, 'Командировка · Мама в гостях → Сб');
+    assert.equal(r.days[1]?.note, 'Дача');
   });
 
   test('поиск по названию: шапка «ДАЧА», дела без даты — днём «БЕЗ ДАТЫ»', () => {
     const st = snapshot({ tasks: [...WEEK_TASKS, task('seed', null, null, 'Семена для дачи', ['s'])] });
     const r = agendaSheetProps(answer({ scope: { kind: 'us' }, from: '2026-10-01', to: '2026-10-31', query: 'дача' }, st), st, CLOCK);
-    assert.ok(r.title.startsWith('ДАЧА · '));
+    assert.ok(r.title.startsWith('дача · '));
     assert.deepEqual(
       r.days.map((d) => [d.label, d.note ?? '', d.items.map((i) => i.title)]),
       [
-        ['СБ 10', 'ДАЧА', []],
-        ['БЕЗ ДАТЫ', '', ['Семена для дачи']],
+        ['Сб 10', 'Дача', []],
+        ['Без даты', '', ['Семена для дачи']],
       ],
     );
   });
@@ -126,7 +126,7 @@ describe('agendaSheetProps — прочее', () => {
     const st = snapshot({ tasks: [task('ball', '2026-10-06', '20:00', 'Футбол', ['d'], { groupId: 'g2' })] });
     const r = agendaSheetProps(answer({ scope: { kind: 'groups', names: ['Друзья'] }, from: '2026-10-05', to: '2026-10-11', query: '' }, st), st, CLOCK);
     assert.equal(r.groupId, 'g2');
-    assert.equal(r.title, '05—11 ОКТ · ДРУЗЬЯ');
-    assert.equal(r.count, '1 ДЕЛО');
+    assert.equal(r.title, '05—11 окт · Друзья');
+    assert.equal(r.count, '1 дело');
   });
 });

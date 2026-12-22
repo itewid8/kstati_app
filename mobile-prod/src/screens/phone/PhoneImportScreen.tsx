@@ -68,10 +68,10 @@ export type PhoneImportScreenProps = {
 };
 
 const PERIODS: Option<ImportPeriod>[] = [
-  { key: 'week', label: 'НЕДЕЛЯ' },
-  { key: 'month', label: '30 ДНЕЙ' },
-  { key: 'quarter', label: '3 МЕС.' },
-  { key: 'all', label: 'ВСЁ' },
+  { key: 'week', label: 'Неделя' },
+  { key: 'month', label: '30 дней' },
+  { key: 'quarter', label: '3 мес.' },
+  { key: 'all', label: 'Всё' },
 ];
 const NO_INSETS = { top: 0, bottom: 0 };
 const noop = () => {};
@@ -98,10 +98,10 @@ const Row = memo(function Row({ row, onToggle, onUpdate }: { row: ImportRow; onT
       </View>
       {row.state === 'changed' ? (
         <Pressable accessibilityRole="button" onPress={onUpdate ? () => onUpdate(row.key) : undefined} style={[styles.update, { borderColor: c.text }]}>
-          <Text style={[styles.updateText, { color: c.text }]}>ОБНОВИТЬ</Text>
+          <Text style={[styles.updateText, { color: c.text }]}>Обновить</Text>
         </Pressable>
       ) : (
-        <Text numberOfLines={1} style={[styles.cal, { color: c.muted }]}>{row.state === 'done' ? 'ПЕРЕНЕСЕНО' : row.cal}</Text>
+        <Text numberOfLines={1} style={[styles.cal, { color: c.muted }]}>{row.state === 'done' ? 'Перенесено' : row.cal}</Text>
       )}
     </Pressable>
   );
@@ -152,12 +152,12 @@ export const PhoneImportScreen = memo(function PhoneImportScreen(props: PhoneImp
                   style={[styles.box, styles.pastRow, { borderColor: c.border, backgroundColor: c.panel }]}
                 >
                   <Text style={[styles.title, styles.titleWrap, { color: c.text }]}>Прошедшие события</Text>
-                  <Text style={[styles.cal, { color: c.muted }]}>{`ЗА ГОД · ${props.past.count}`}</Text>
+                  <Text style={[styles.cal, { color: c.muted }]}>{`За год · ${props.past.count}`}</Text>
                   <Tick on={props.past.on} />
                 </Pressable>
               ) : null}
               {props.noCalendars ? (
-                <PhoneNotice text="Календари не выбраны" action="КАЛЕНДАРИ" onAction={props.onOpenCalendars} />
+                <PhoneNotice text="Календари не выбраны" action="Календари" onAction={props.onOpenCalendars} />
               ) : loading && !sections.length ? (
                 <Loading />
               ) : !sections.length ? (
@@ -199,7 +199,7 @@ export const PhoneImportScreen = memo(function PhoneImportScreen(props: PhoneImp
             onPress={props.onPickDest}
             style={[styles.destRow, { borderColor: c.border, backgroundColor: c.panel }]}
           >
-            <Text style={[styles.destLabel, { color: c.muted }]}>КУДА</Text>
+            <Text style={[styles.destLabel, { color: c.muted }]}>Куда</Text>
             <Text numberOfLines={1} style={[styles.destValue, { color: c.text }]}>{destLabel}</Text>
             <Icon name="chevronDown" size={10} color={c.text} />
           </Pressable>

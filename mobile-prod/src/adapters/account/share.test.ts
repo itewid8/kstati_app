@@ -22,13 +22,13 @@ describe('shareProps (C-ShareMine, C-ShareJoin)', () => {
       ['c', false, true],
       ['d', true, false],
     ]);
-    assert.equal(p.tasks[0]?.meta, 'СР 28 ОКТ · 18:00');
+    assert.equal(p.tasks[0]?.meta, 'Ср 28 окт · 18:00');
     assert.deepEqual([p.visible, p.total], [2, 4]);
-    assert.equal(p.caption, 'ГРУППА · МЫ С КАРИНОЙ');
+    assert.equal(p.caption, 'Группа · Мы с Кариной');
   });
   test('при вступлении — другая подпись и заголовок', () => {
     const p = shareProps(s, colorMap(s), 'g2', 'join');
-    assert.equal(p?.caption, 'ВЫ В ГРУППЕ · ДРУЗЬЯ');
+    assert.equal(p?.caption, 'Вы в группе · Друзья');
     assert.equal(p?.title, 'Мои дела');
   });
   test('подтверждение «Все»: сколько видно сейчас и станет', () => {

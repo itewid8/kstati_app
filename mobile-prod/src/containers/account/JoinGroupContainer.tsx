@@ -39,7 +39,7 @@ export const JoinGroupContainer = signedInOnly(function JoinGroup({ from }: { fr
       error={!!error}
       errorText={error}
       busy={busy}
-      caption={from === 'onboarding' ? 'ПЕРВАЯ ГРУППА' : 'ГРУППЫ'}
+      caption={from === 'onboarding' ? 'Первая группа' : 'Группы'}
       insets={insets}
       onBack={backToProfile}
       onChangeCode={onChangeCode}

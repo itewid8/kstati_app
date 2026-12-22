@@ -25,8 +25,8 @@ export const PeriodPanel = memo(function PeriodPanel({ edge, startLabel, endLabe
   const { person } = useTheme();
   const items = useMemo<SegmentItem<PeriodEdge>[]>(
     () => [
-      { key: 'start', caption: 'НАЧАЛО', label: startLabel },
-      { key: 'end', caption: 'КОНЕЦ', label: endLabel },
+      { key: 'start', caption: 'Начало', label: startLabel },
+      { key: 'end', caption: 'Конец', label: endLabel },
     ],
     [startLabel, endLabel],
   );

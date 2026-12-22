@@ -50,7 +50,7 @@ export const Phrase = memo(function Phrase({ text, onReparse }: Props) {
           onPress={() => onReparse(draft.trim())}
           style={[styles.button, { borderColor: c.border, backgroundColor: c.text }]}
         >
-          <Text style={[T.action, { color: c.bg }]}>РАЗОБРАТЬ ЗАНОВО</Text>
+          <Text style={[T.action, { color: c.bg }]}>Разобрать заново</Text>
         </Pressable>
       ) : null}
     </View>

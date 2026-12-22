@@ -37,7 +37,7 @@ describe('deleteSheetProps — C-AskDelete «Удали йогу в суббот
     assert.ok(r);
     assert.equal(r.scope, 'all');
     assert.equal(r.occ, '2026-10-10');
-    assert.equal(r.onceLabel, 'ТОЛЬКО 10 ОКТ');
+    assert.equal(r.onceLabel, 'Только 10 окт');
   });
 
   test('обычное дело: occ из фразы не используется, выбора нет', () => {
@@ -45,8 +45,8 @@ describe('deleteSheetProps — C-AskDelete «Удали йогу в суббот
     assert.ok(r);
     assert.equal(r.onceLabel, undefined);
     assert.equal(r.occ, null);
-    assert.equal(r.task.meta, 'ПН 05 ОКТ · 09:30–10:30 · САНЯ');
-    assert.equal(r.task.tag, 'КЛИНИКА НА МИРА');
+    assert.equal(r.task.meta, 'Пн 05 окт · 09:30–10:30 · Саня');
+    assert.equal(r.task.tag, 'Клиника на Мира');
   });
 
   test('записи нет — null', () => {
@@ -72,27 +72,27 @@ describe('moveSheetProps — C-AskMove «Перенеси стоматолога
       r.conflicts.map((c) => [c.who, c.what]),
       (askMoveFixture.conflicts ?? []).map((c) => [c.who, c.what]),
     );
-    assert.equal(r.confirmLabel, 'ПЕРЕНЕСТИ');
-    assert.equal(r.badge, 'ПЕРЕНЕСТИ');
+    assert.equal(r.confirmLabel, 'Перенести');
+    assert.equal(r.badge, 'Перенести');
   });
 
   test('раз серии: «было» — этот раз, повтор не трогается', () => {
     const r = moveSheetProps(change({ chosen: 'yoga', occ: '2026-10-12', patch: { time: '20:00', repeat: null } }), s, CLOCK);
     assert.ok(r);
-    assert.deepEqual(r.changes, [{ key: 'when', label: 'КОГДА', was: 'ПН 12 ОКТ · 19:00', now: 'ПН 12 ОКТ · 20:00' }]);
-    assert.equal(r.task.tag, 'КАЖДУЮ НЕДЕЛЮ');
-    assert.equal(r.task.meta, 'ПН 12 ОКТ · 19:00–20:00 · КАРИНА');
+    assert.deepEqual(r.changes, [{ key: 'when', label: 'Когда', was: 'Пн 12 окт · 19:00', now: 'Пн 12 окт · 20:00' }]);
+    assert.equal(r.task.tag, 'Каждую неделю');
+    assert.equal(r.task.meta, 'Пн 12 окт · 19:00–20:00 · Карина');
   });
 
   test('отметка: СТАТУС, «ОТМЕТИТЬ»; переименование — «СОХРАНИТЬ»', () => {
     const mark = moveSheetProps(change({ action: 'mark', chosen: 'gift' }), s, CLOCK);
     assert.ok(mark);
-    assert.deepEqual(mark.changes, [{ key: 'status', label: 'СТАТУС', was: 'НЕ СДЕЛАНО', now: 'СДЕЛАНО' }]);
-    assert.equal(mark.confirmLabel, 'ОТМЕТИТЬ');
+    assert.deepEqual(mark.changes, [{ key: 'status', label: 'Статус', was: 'Не сделано', now: 'Сделано' }]);
+    assert.equal(mark.confirmLabel, 'Отметить');
     const rename = moveSheetProps(change({ chosen: 'gift', patch: { title: 'Подарок Лене на ДР' } }), s, CLOCK);
     assert.ok(rename);
-    assert.deepEqual(rename.changes, [{ key: 'title', label: 'НАЗВАНИЕ', was: 'Подарок Лене', now: 'Подарок Лене на ДР' }]);
-    assert.equal(rename.confirmLabel, 'СОХРАНИТЬ');
+    assert.deepEqual(rename.changes, [{ key: 'title', label: 'Название', was: 'Подарок Лене', now: 'Подарок Лене на ДР' }]);
+    assert.equal(rename.confirmLabel, 'Сохранить');
     assert.deepEqual(rename.conflicts, []);
   });
 

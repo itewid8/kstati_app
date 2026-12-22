@@ -48,7 +48,7 @@ export const AskAgendaSheet = memo(function AskAgendaSheet({
   const { c } = useTheme();
   const actions = useMemo<SheetAction[]>(
     () => [
-      { key: 'close', label: 'ЗАКРЫТЬ', onPress: onClose },
+      { key: 'close', label: 'Закрыть', onPress: onClose },
       { key: 'open', label: openLabel, tone: 'primary', onPress: onOpen },
     ],
     [onClose, onOpen, openLabel],
@@ -58,7 +58,7 @@ export const AskAgendaSheet = memo(function AskAgendaSheet({
       <AgendaList title={title} count={count} days={days} />
       {free ? (
         <View style={[styles.free, { borderColor: c.hairStrong }]}>
-          <Text style={[styles.freeLabel, { color: c.muted }]}>СВОБОДНО</Text>
+          <Text style={[styles.freeLabel, { color: c.muted }]}>Свободно</Text>
           <Text style={[styles.freeText, { color: c.text }]}>{free}</Text>
         </View>
       ) : null}

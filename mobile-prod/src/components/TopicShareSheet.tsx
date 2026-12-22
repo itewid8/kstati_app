@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { colorOf } from '@/adapters/common/people';
-import { upper } from '@/adapters/common/ru';
 import { usePersonColors } from '@/containers/common/usePersonColors';
 import { NO_ME } from '@/containers/common/useSnapshot';
 import { plural } from '@/lib/plans';
@@ -9,7 +8,7 @@ import type { ID } from '@/lib/types';
 import { TopicShareView, type ShareGroup } from '@/screens/sheets';
 import { Sheet } from './Sheet';
 
-const sharedMeta = (n: number) => (n ? `ОТКРЫТА ${n} ${plural(n, 'ГРУППЕ', 'ГРУППАМ', 'ГРУППАМ')}` : 'ТОЛЬКО ВЫ');
+const sharedMeta = (n: number) => (n ? `Открыта ${n} ${plural(n, 'группе', 'группам', 'группам')}` : 'Только вы');
 
 /** Каким группам открыта тема идей: участники видят её, но менять не могут */
 export const TopicShareSheet = ({ topicId, onClose }: { topicId: ID | null; onClose: () => void }) => {
@@ -29,7 +28,7 @@ export const TopicShareSheet = ({ topicId, onClose }: { topicId: ID | null; onCl
     () =>
       groups.map((g) => {
         const n = g.memberIds.length;
-        return { id: g.id, name: g.name, meta: `${n} ${upper(plural(n, 'участник', 'участника', 'участников'))}`, shared: !!topic?.groupIds.includes(g.id) };
+        return { id: g.id, name: g.name, meta: `${n} ${plural(n, 'участник', 'участника', 'участников')}`, shared: !!topic?.groupIds.includes(g.id) };
       }),
     [groups, topic],
   );

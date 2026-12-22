@@ -39,7 +39,7 @@ export function importSections(
       key: it.key,
       time,
       title: it.ev.title || 'Без названия',
-      cal: (cal?.title ?? '').toUpperCase(),
+      cal: (cal?.title ?? ''),
       ...(it.series && { repeat: true }),
       ...(cal?.birthdays && { birthday: true }),
       state: it.state,
@@ -56,7 +56,7 @@ export function importSections(
   if (series.length) {
     out.push({
       key: 'series',
-      title: 'ПОВТОРЯЮТСЯ',
+      title: 'Повторяются',
       rows: series.map((i) => ({ ...row(i, hm(i.ev)), title: `${i.ev.title || 'Без названия'} · ${ruleText(repeatOf(i.ev.rule)!, eventDays(i.ev).date)}` })),
     });
   }

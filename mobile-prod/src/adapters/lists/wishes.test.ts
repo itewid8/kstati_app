@@ -83,10 +83,10 @@ describe('wishesProps (C-Wishes)', () => {
     assert.deepEqual(before.gifted, []);
     // Отметил «получил» — сервер прислал от кого
     const got = snapshot({ users: USERS, groups: [US, FRIENDS], wishes: [wish('x', 's', 'Плед', { receivedAt: '2026-10-05T10:00:00.000Z', giftedBy: 'k' })] });
-    assert.deepEqual(wishesProps(got, colors, { personId: null, collapsed: [] }).gifted.map((w) => w.from), ['ОТ КАРИНЫ']);
+    assert.deepEqual(wishesProps(got, colors, { personId: null, collapsed: [] }).gifted.map((w) => w.from), ['От Карины']);
     // Получил без дарителя
     const self = snapshot({ users: USERS, groups: [US, FRIENDS], wishes: [wish('x', 's', 'Плед', { receivedAt: '2026-10-05T10:00:00.000Z' })] });
-    assert.deepEqual(wishesProps(self, colors, { personId: null, collapsed: [] }).gifted.map((w) => w.from), ['ПОЛУЧЕНО']);
+    assert.deepEqual(wishesProps(self, colors, { personId: null, collapsed: [] }).gifted.map((w) => w.from), ['Получено']);
   });
 
   test('чужая подаренная — в «Подарено» (от меня или от другого), неподаренная — в «Хочу»', () => {
@@ -99,7 +99,7 @@ describe('wishesProps (C-Wishes)', () => {
     const got = wishesProps(snapshot({ users: USERS, groups: [US, FRIENDS], wishes: list }), colors, { personId: 'k', collapsed: [] });
     assert.equal(got.selectedPersonId, 'k');
     assert.deepEqual(got.wishes.map((w) => [w.id, w.ownerColor]), [['k/a', 'pink']]);
-    assert.deepEqual(got.gifted.map((w) => [w.id, w.from]), [['k/b', 'ОТ МЕНЯ'], ['k/c', 'ОТ ДИМЫ'], ['k/d', 'ПОЛУЧЕНО']]);
+    assert.deepEqual(got.gifted.map((w) => [w.id, w.from]), [['k/b', 'От меня'], ['k/c', 'От Димы'], ['k/d', 'Получено']]);
   });
 
   test('ВСЕ: хотелки всех людей по порядку вкладок; неизвестный человек — снова я', () => {
@@ -146,7 +146,7 @@ describe('ссылки хотелок (F13)', () => {
   });
 
   test('домен для подписи', () => {
-    assert.equal(linkDomain('https://www.ozon.ru/product/1'), 'OZON.RU');
-    assert.equal(linkDomain('https://user@market.yandex.ru:443/x'), 'MARKET.YANDEX.RU');
+    assert.equal(linkDomain('https://www.ozon.ru/product/1'), 'ozon.ru');
+    assert.equal(linkDomain('https://user@market.yandex.ru:443/x'), 'market.yandex.ru');
   });
 });

@@ -2,7 +2,6 @@
 import { duration, parse, sortSpecs, specLabel } from '@/lib/remind';
 import type { MicMode, ReminderSettings, ReminderSpec, ThemePref, VoiceLang } from '@/lib/types';
 import type { RecognitionLang, SettingsScreenProps } from '@/screens/account/SettingsScreen';
-import { upper } from '../common/ru';
 import type { DataOf } from '../snapshot';
 
 /** Дневной лимит удачных голосовых команд, пока сервер не ответил (VOICE_DAILY_LIMIT на сервере) */
@@ -29,13 +28,13 @@ export const voiceLangOf = (lang: RecognitionLang): VoiceLang => VOICE_LANG[lang
 /** «ЗА 2 Ч», «НАКАНУНЕ В 20:00» */
 function specShort(spec: ReminderSpec): string {
   const p = parse(spec);
-  if (p?.kind === 'm') return p.min === 0 ? 'В МОМЕНТ НАЧАЛА' : `ЗА ${upper(duration(p.min))}`;
-  return upper(specLabel(spec));
+  if (p?.kind === 'm') return p.min === 0 ? 'В момент начала' : `За ${duration(p.min)}`;
+  return specLabel(spec);
 }
 
 /** Сводка правил: ближайшее к началу — первым, «ЗА 2 Ч · НАКАНУНЕ В 20:00»; пусто — «НЕ НАПОМИНАТЬ» */
 export function remindersSummary(specs: readonly ReminderSpec[]): string {
-  if (!specs.length) return 'НЕ НАПОМИНАТЬ';
+  if (!specs.length) return 'Не напоминать';
   return sortSpecs([...specs]).reverse().map(specShort).join(' · ');
 }
 

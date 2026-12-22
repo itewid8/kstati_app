@@ -20,8 +20,8 @@ export const voiceLevels = [
   40, 30, 18, 12, 8, 6, 6, 6, 6, 6,
 ] as const;
 
-const sanya: VoicePerson = { id: 'sanya', name: 'САНЯ', color: 'blue' };
-const karina: VoicePerson = { id: 'karina', name: 'КАРИНА', color: 'pink' };
+const sanya: VoicePerson = { id: 'sanya', name: 'Саня', color: 'blue' };
+const karina: VoicePerson = { id: 'karina', name: 'Карина', color: 'pink' };
 
 /** C-Voice: идёт запись 4 секунды, записано 34 столбика из 40 */
 export const voiceCreateFixture: VoiceCreateSheetProps = {
@@ -30,36 +30,36 @@ export const voiceCreateFixture: VoiceCreateSheetProps = {
   recording: true,
   phrase: 'В субботу в семь ужин у родителей',
   fields: [
-    { key: 'type', label: 'ТИП', kind: 'tag', value: 'ДЕЛО' },
-    { key: 'title', label: 'ЧТО', kind: 'title', value: 'Ужин у родителей' },
-    { key: 'when', label: 'КОГДА', kind: 'text', value: 'СБ 10 ОКТ · 19:00' },
-    { key: 'who', label: 'КТО', kind: 'people', people: [sanya, karina] },
-    { key: 'group', label: 'ГРУППА', kind: 'text', value: 'МЫ С КАРИНОЙ' },
-    { key: 'remind', label: 'НАПОМНИТЬ', kind: 'text', value: 'ЗА 2 Ч' },
+    { key: 'type', label: 'Тип', kind: 'tag', value: 'Дело' },
+    { key: 'title', label: 'Что', kind: 'title', value: 'Ужин у родителей' },
+    { key: 'when', label: 'Когда', kind: 'text', value: 'Сб 10 окт · 19:00' },
+    { key: 'who', label: 'Кто', kind: 'people', people: [sanya, karina] },
+    { key: 'group', label: 'Группа', kind: 'text', value: 'Мы с Кариной' },
+    { key: 'remind', label: 'Напомнить', kind: 'text', value: 'За 2 ч' },
   ],
 };
 
 const done = (badge: string): VoiceSheetHeader => ({ duration: '00:03', levels: voiceLevels, badge });
 
 export const askDeleteFixture: AskDeleteSheetProps = {
-  header: done('УДАЛИТЬ'),
+  header: done('Удалить'),
   phrase: 'Удали йогу в субботу',
-  task: { id: 'yoga', title: 'Йога', tag: 'КАЖДУЮ НЕДЕЛЮ', meta: 'СБ 10 ОКТ · 10:00–11:30 · КАРИНА', colors: ['pink'] },
-  onceLabel: 'ТОЛЬКО 10 ОКТ',
+  task: { id: 'yoga', title: 'Йога', tag: 'Каждую неделю', meta: 'Сб 10 окт · 10:00–11:30 · Карина', colors: ['pink'] },
+  onceLabel: 'Только 10 окт',
   scope: 'one',
 };
 
 export const askMoveFixture: AskMoveSheetProps = {
-  header: done('ПЕРЕНЕСТИ'),
+  header: done('Перенести'),
   phrase: 'Перенеси стоматолога на пятницу на два и добавь Карину',
-  task: { id: 'dentist', title: 'Стоматолог', tag: 'КЛИНИКА НА МИРА', meta: 'ПН 05 ОКТ · 09:30–10:30 · САНЯ', colors: ['blue'] },
+  task: { id: 'dentist', title: 'Стоматолог', tag: 'Клиника на Мира', meta: 'Пн 05 окт · 09:30–10:30 · Саня', colors: ['blue'] },
   changes: [
-    { key: 'when', label: 'КОГДА', was: 'ПН 05 ОКТ · 09:30', now: 'ПТ 09 ОКТ · 14:00' },
-    { key: 'who', label: 'КТО', was: 'САНЯ', now: 'САНЯ, КАРИНА' },
+    { key: 'when', label: 'Когда', was: 'Пн 05 окт · 09:30', now: 'Пт 09 окт · 14:00' },
+    { key: 'who', label: 'Кто', was: 'Саня', now: 'Саня, Карина' },
   ],
   conflicts: [
-    { key: 'sanya', who: 'САНЯ ЗАНЯТ', what: 'Обед с Олегом · 14:00–16:30' },
-    { key: 'karina', who: 'КАРИНА ЗАНЯТА', what: 'Поезд домой · 13:00–15:00' },
+    { key: 'sanya', who: 'Саня занят', what: 'Обед с Олегом · 14:00–16:30' },
+    { key: 'karina', who: 'Карина занята', what: 'Поезд домой · 13:00–15:00' },
   ],
 };
 
@@ -70,7 +70,7 @@ type RowSpec = [time: string, title: string, who: Who, done?: boolean, multiDay?
 type DaySpec = [label: string, note: string, rows: RowSpec[], today?: boolean];
 
 const COLORS: Record<Who, PersonColor[]> = { s: ['blue'], k: ['pink'], sk: ['blue', 'pink'] };
-const NAMES: Record<Who, string> = { s: 'САНЯ', k: 'КАРИНА', sk: 'САНЯ, КАРИНА' };
+const NAMES: Record<Who, string> = { s: 'Саня', k: 'Карина', sk: 'Саня, Карина' };
 
 const days = (specs: DaySpec[]): AgendaDay[] =>
   specs.map(([label, note, rows, today], d) => ({
@@ -92,39 +92,39 @@ const days = (specs: DaySpec[]): AgendaDay[] =>
 export const askWeekFixture: AskAgendaSheetProps = {
   header: done('ПОКАЗАТЬ'),
   phrase: 'Что у нас на этой неделе?',
-  title: '05—11 ОКТ · МЫ С КАРИНОЙ',
-  count: '16 ДЕЛ',
+  title: '05—11 окт · Мы с Кариной',
+  count: '16 дел',
   openLabel: 'ОТКРЫТЬ НЕДЕЛЮ',
   days: days([
-    ['ПН 05 · СЕГОДНЯ', '', [['09:30', 'Стоматолог', 's'], ['19:00', 'Йога', 'k']], true],
-    ['ВТ 06', '', [['16:00', 'МФЦ', 's'], ['19:00', 'Ужин с Леной', 'sk']]],
-    ['СР 07', 'КОМАНДИРОВКА → ПТ', [['07:00', 'Поезд в Казань', 'k'], ['18:00', 'Футбол', 's', true]]],
-    ['ЧТ 08', 'МАМА В ГОСТЯХ → СБ', [['09:00', 'Встреча с заказчиком', 'k'], ['10:15', 'Тренировка', 's']]],
-    ['ПТ 09', '', [['13:00', 'Поезд домой', 'k'], ['14:00', 'Обед с Олегом', 's'], ['19:30', 'Кино', 'sk']]],
-    ['СБ 10', 'ДАЧА', [['09:00', 'Полить грядки', 's'], ['13:00', 'Шашлыки', 'k'], ['17:00', 'Звонок маме', 's']]],
-    ['ВС 11', '', [['11:00', 'Бранч у Ани', 'sk']]],
+    ['Пн 05 · сегодня', '', [['09:30', 'Стоматолог', 's'], ['19:00', 'Йога', 'k']], true],
+    ['Вт 06', '', [['16:00', 'МФЦ', 's'], ['19:00', 'Ужин с Леной', 'sk']]],
+    ['Ср 07', 'Командировка → Пт', [['07:00', 'Поезд в Казань', 'k'], ['18:00', 'Футбол', 's', true]]],
+    ['Чт 08', 'Мама в гостях → Сб', [['09:00', 'Встреча с заказчиком', 'k'], ['10:15', 'Тренировка', 's']]],
+    ['Пт 09', '', [['13:00', 'Поезд домой', 'k'], ['14:00', 'Обед с Олегом', 's'], ['19:30', 'Кино', 'sk']]],
+    ['Сб 10', 'Дача', [['09:00', 'Полить грядки', 's'], ['13:00', 'Шашлыки', 'k'], ['17:00', 'Звонок маме', 's']]],
+    ['Вс 11', '', [['11:00', 'Бранч у Ани', 'sk']]],
   ]),
 };
 
 export const askWeekendFixture: AskAgendaSheetProps = {
   header: done('ПОКАЗАТЬ'),
   phrase: 'Что я делаю на выходных?',
-  title: 'СБ 10 — ВС 11 ОКТ · САНЯ',
-  count: '5 ДЕЛ',
+  title: 'Сб 10 — Вс 11 окт · Саня',
+  count: '5 дел',
   openLabel: 'ОТКРЫТЬ ДЕНЬ',
   free: 'СБ 18:30 → · ВС ДО 11:00 · ВС 13:00 →',
   days: days([
     [
-      'СБ 10',
+      'Сб 10',
       '',
       [
-        ['ВЕСЬ', 'Дача', 'sk', false, true],
-        ['ВЕСЬ', 'Мама в гостях', 'sk', false, true],
+        ['Весь', 'Дача', 'sk', false, true],
+        ['Весь', 'Мама в гостях', 'sk', false, true],
         ['09:00', 'Полить грядки', 's'],
         ['17:00', 'Звонок маме', 's'],
       ],
     ],
-    ['ВС 11', '', [['11:00', 'Бранч у Ани', 'sk']]],
+    ['Вс 11', '', [['11:00', 'Бранч у Ани', 'sk']]],
   ]),
 };
 
@@ -143,7 +143,7 @@ export const recordTapFixture: RecordingSheetProps = {
   mode: 'tap',
   actions: [
     { key: 'cancel', label: 'ОТМЕНА' },
-    { key: 'done', label: 'ГОТОВО', tone: 'primary' },
+    { key: 'done', label: 'Готово', tone: 'primary' },
   ],
 };
 

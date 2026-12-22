@@ -39,6 +39,7 @@ export function openTaskKey(key: string): void {
 
 const openList = () => useStore.getState().setTasksView('list');
 const changeView = (view: CalendarView) => useStore.getState().setTasksView(view);
+const addAt = (date: string, time: string) => router.push(nav.taskEditor({ date, time }));
 const addTask = () => router.push(nav.taskEditor({ date: useStore.getState().calendarDate }));
 export const togglePerson = (id: ID) => useStore.getState().toggleCalendarPerson(id);
 const toggleLayer = () => void togglePhoneLayer();
@@ -47,7 +48,7 @@ const toggleLayer = () => void togglePhoneLayer();
 export type CalendarChrome = Required<Pick<CalendarChromeProps, 'groupLabel' | 'me' | 'hasNews' | 'insets' | 'phoneOn'>> &
   Pick<CalendarChromeProps, 'onTogglePhone'> &
   Required<
-    Pick<CalendarChromeProps, 'onOpenGroup' | 'onOpenList' | 'onAdd' | 'onOpenFeed' | 'onOpenSettings' | 'onChangeView' | 'onNavigate' | 'onRec'>
+    Pick<CalendarChromeProps, 'onOpenGroup' | 'onOpenList' | 'onAdd' | 'onAddAt' | 'onOpenFeed' | 'onOpenSettings' | 'onChangeView' | 'onNavigate' | 'onRec'>
   >;
 
 export function useCalendarChrome(): CalendarChrome {
@@ -68,6 +69,7 @@ export function useCalendarChrome(): CalendarChrome {
       onOpenGroup,
       onOpenList: openList,
       onAdd: addTask,
+      onAddAt: addAt,
       onOpenFeed,
       onOpenSettings,
       onChangeView: changeView,

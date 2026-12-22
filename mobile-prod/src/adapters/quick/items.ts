@@ -6,7 +6,6 @@
 import { GENRE_LABEL, KIND_LABEL, ORIGIN_LABEL, type ID, type Idea, type Topic, type WatchItem, type Wish } from '@/lib/types';
 import type { QuickSegment, QuickSheetData, QuickTile } from '@/screens/quick/types';
 import { colorOf, userOf, type ColorMap } from '../common/people';
-import { upper } from '../common/ru';
 import { dateOfStamp, dayMonthShort } from '../common/when';
 import { linkDomain, safeLink, wishLinks } from '../lists/wishes';
 import { splitIdea } from './convert';
@@ -15,7 +14,7 @@ import { off, type QuickEnv, type QuickSnapshot } from './types';
 /** Ключ «Без темы» в ряду «В ТЕМУ» */
 export const NO_TOPIC = 'inbox';
 
-const nameOf = (s: QuickSnapshot, id: ID) => upper(userOf(s, id)?.name ?? '—');
+const nameOf = (s: QuickSnapshot, id: ID) => userOf(s, id)?.name ?? '—';
 const added = (stamp: string) => dayMonthShort(dateOfStamp(stamp));
 
 export type QuickWishView = { kind: 'wish'; sheet: QuickSheetData; wish: Wish; own: boolean; link: string | null };
@@ -27,15 +26,15 @@ export const quickWishView = (s: QuickSnapshot, colors: ColorMap, env: QuickEnv,
   const link = safeLink(wish.link);
   const tiles: QuickTile[] = own
     ? [
-        { key: 'received', label: 'ПОЛУЧИЛ', primary: true, ...off(!!wish.receivedAt) },
-        { key: 'edit', label: 'ИЗМЕНИТЬ' },
-        { key: 'link', label: 'ССЫЛКА', ...off(!link) },
+        { key: 'received', label: 'Получил', primary: true, ...off(!!wish.receivedAt) },
+        { key: 'edit', label: 'Изменить' },
+        { key: 'link', label: 'Ссылка', ...off(!link) },
       ]
     : [
         // Подарить можно, пока никто не подарил и владелец не получил
-        { key: 'gift', label: 'ПОДАРЮ', primary: true, ...off(!!wish.giftedBy || !!wish.receivedAt) },
-        { key: 'link', label: 'ССЫЛКА', ...off(!link) },
-        { key: 'toTask', label: 'В ДЕЛА' },
+        { key: 'gift', label: 'Подарю', primary: true, ...off(!!wish.giftedBy || !!wish.receivedAt) },
+        { key: 'link', label: 'Ссылка', ...off(!link) },
+        { key: 'toTask', label: 'В дела' },
       ];
   return {
     kind: 'wish',
@@ -48,7 +47,7 @@ export const quickWishView = (s: QuickSnapshot, colors: ColorMap, env: QuickEnv,
         description: wish.note.trim(),
         links: wishLinks(link, wish.note),
         tag: link ? linkDomain(link) : undefined,
-        meta: `${nameOf(s, wish.ownerId)} · ДОБАВЛЕНО ${added(wish.createdAt)}`,
+        meta: `${nameOf(s, wish.ownerId)} · добавлено ${added(wish.createdAt)}`,
         colors: [colorOf(colors, wish.ownerId)],
       },
       tiles,
@@ -62,9 +61,9 @@ export type QuickWatchView = { kind: 'watch'; sheet: QuickSheetData; item: Watch
 export const quickWatchView = (s: QuickSnapshot, colors: ColorMap, target: { id: ID }): QuickWatchView | null => {
   const item = s.watch.find((w) => w.id === target.id);
   if (!item) return null;
-  const tag = [item.kind ? upper(KIND_LABEL[item.kind]) : '', item.year ? String(item.year) : ''].filter(Boolean).join(' · ');
-  const genres = item.genres.map((g) => upper(GENRE_LABEL[g])).join(', ');
-  const meta = [nameOf(s, item.addedBy), genres, item.origin ? upper(ORIGIN_LABEL[item.origin]) : ''].filter(Boolean).join(' · ');
+  const tag = [item.kind ? KIND_LABEL[item.kind] : '', item.year ? String(item.year) : ''].filter(Boolean).join(' · ');
+  const genres = item.genres.map((g) => GENRE_LABEL[g]).join(', ');
+  const meta = [nameOf(s, item.addedBy), genres, item.origin ? ORIGIN_LABEL[item.origin] : ''].filter(Boolean).join(' · ');
   return {
     kind: 'watch',
     item,
@@ -76,9 +75,9 @@ export const quickWatchView = (s: QuickSnapshot, colors: ColorMap, target: { id:
         links: [item.kpId ? `https://www.kinopoisk.ru/film/${item.kpId}/` : `https://www.kinopoisk.ru/index.php?kp_query=${encodeURIComponent(item.title)}`],
       },
       tiles: [
-        { key: 'watched', label: item.watchedAt ? 'ВЕРНУТЬ' : 'ПОСМОТРЕЛИ', primary: true },
-        { key: 'edit', label: 'ИЗМЕНИТЬ' },
-        { key: 'toTask', label: 'В ДЕЛА' },
+        { key: 'watched', label: item.watchedAt ? 'Вернуть' : 'Посмотрели', primary: true },
+        { key: 'edit', label: 'Изменить' },
+        { key: 'toTask', label: 'В дела' },
       ],
       deletable: true,
     },
@@ -93,12 +92,12 @@ const lastActivity = (t: Topic, ideas: readonly Idea[]) =>
  * Список «В ТЕМУ»: все мои темы (не в архиве), кроме текущей, свежие первыми, и «БЕЗ ТЕМЫ», если идея в теме
  */
 export const topicSegments = (s: Pick<QuickSnapshot, 'me' | 'topics' | 'ideas'>, idea: Pick<Idea, 'topicId'>): QuickSegment[] => {
-  const inbox: QuickSegment[] = idea.topicId ? [{ key: NO_TOPIC, label: 'БЕЗ ТЕМЫ' }] : [];
+  const inbox: QuickSegment[] = idea.topicId ? [{ key: NO_TOPIC, label: 'Без темы' }] : [];
   const topics = s.topics
     .filter((t) => t.ownerId === s.me.id && !t.archivedAt && t.id !== idea.topicId)
     .map((t) => ({ t, at: lastActivity(t, s.ideas) }))
     .sort((a, b) => b.at.localeCompare(a.at))
-    .map(({ t }) => ({ key: t.id, label: upper(t.title) }));
+    .map(({ t }) => ({ key: t.id, label: t.title }));
   return [...topics, ...inbox];
 };
 
@@ -118,16 +117,16 @@ export const quickIdeaView = (s: QuickSnapshot, colors: ColorMap, target: { id: 
     sheet: {
       card: {
         title: splitIdea(idea.text).title,
-        tag: topic ? upper(topic.title) : 'БЕЗ ТЕМЫ',
+        tag: topic ? topic.title : 'Без темы',
         meta: `${nameOf(s, idea.ownerId)} · ${added(idea.createdAt)}`,
         colors: [colorOf(colors, idea.ownerId)],
       },
       tiles: [
-        { key: 'edit', label: 'ИЗМЕНИТЬ', ...off(!own) },
-        { key: 'toTask', label: 'В ДЕЛА', primary: true },
-        { key: 'copy', label: 'СКОПИРОВАТЬ' },
+        { key: 'edit', label: 'Изменить', ...off(!own) },
+        { key: 'toTask', label: 'В дела', primary: true },
+        { key: 'copy', label: 'Скопировать' },
       ],
-      ...(segments.length ? { section: { label: 'В ТЕМУ', segments, dropdown: { current: topic ? upper(topic.title) : 'БЕЗ ТЕМЫ' } } } : null),
+      ...(segments.length ? { section: { label: 'В тему', segments, dropdown: { current: topic ? topic.title : 'Без темы' } } } : null),
       deletable: own,
     },
   };

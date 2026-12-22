@@ -5,7 +5,6 @@
 import { GENRE_LABEL, KIND_LABEL, ORIGIN_LABEL, type Kind, type WatchFilters, type WatchItem as Item } from '@/lib/types';
 import type { WatchFilter, WatchItem, WatchScreenProps, WatchedItem } from '@/screens/lists/WatchScreen';
 import { colorOf, meBadge, type ColorMap } from '../common/people';
-import { upper } from '../common/ru';
 import { dateOfStamp, dayMonthShort } from '../common/when';
 import type { Clock, DataOf, Snapshot } from '../snapshot';
 
@@ -42,7 +41,7 @@ export const hasExtraFilters = (f: WatchFilters) =>
 export function watchMeta(w: Pick<Item, 'kind' | 'genres' | 'origin' | 'rating'>): string {
   const genres = w.genres.map((g) => GENRE_LABEL[g]).join(', ');
   const rating = w.rating ? `КП ${w.rating.toFixed(1)}` : '';
-  return upper([rating, w.kind ? KIND_LABEL[w.kind] : '', genres, w.origin ? ORIGIN_LABEL[w.origin] : ''].filter(Boolean).join(' · '));
+  return [rating, w.kind ? KIND_LABEL[w.kind] : '', genres, w.origin ? ORIGIN_LABEL[w.origin] : ''].filter(Boolean).join(' · ');
 }
 
 /** Строка очереди */
@@ -72,7 +71,7 @@ export function watchProps(s: WatchSnapshot, colors: ColorMap, clock: Pick<Clock
     .map(({ w, at }) => ({ id: w.id, title: w.title, date: dayMonthShort(dateOfStamp(at)) }));
 
   return {
-    groupLabel: upper(group?.name ?? ''),
+    groupLabel: group?.name ?? '',
     me: meBadge(s, colors),
     hasNews: (s.activity[0]?.id ?? '') > s.activitySeen,
     filter: segmentOf(ui.filters.kind),

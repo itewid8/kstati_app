@@ -17,9 +17,9 @@ export function freeLabel(w: FreeWindow): string {
   const wd = WEEKDAYS[weekday(w.date)] ?? '';
   const a = hhmm(w.start % DAY);
   const b = hhmm(w.end % DAY);
-  if (w.atDayStart && w.atDayEnd) return `${wd} ВЕСЬ ДЕНЬ`;
+  if (w.atDayStart && w.atDayEnd) return `${wd} весь день`;
   if (w.atDayEnd) return `${wd} ${a} →`;
-  if (w.atDayStart) return `${wd} ДО ${b}`;
+  if (w.atDayStart) return `${wd} до ${b}`;
   return `${wd} ${a}–${b}`;
 }
 

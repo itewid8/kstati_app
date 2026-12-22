@@ -31,7 +31,7 @@ export function useMyTopics() {
     const seenBy = (id: ID | null) => {
       const t = id ? st.topics.find((x) => x.id === id) : null;
       const names = (t?.groupIds ?? []).map((g) => st.groups.find((x) => x.id === g)?.name).filter(Boolean) as string[];
-      return names.length ? names.join(', ').toUpperCase() : 'ТОЛЬКО МНЕ';
+      return names.length ? names.join(', ') : 'Только мне';
     };
     return { mine, last: st.last, seenBy };
   }, [st]);
@@ -88,10 +88,10 @@ export function NoteShareSheet() {
   const footer = (
     <View style={styles.buttons}>
       <Pressable accessibilityRole="button" onPress={close} style={[styles.button, { borderColor: c.border, backgroundColor: c.panel }]}>
-        <Text style={[styles.buttonText, { color: c.text }]}>ОТМЕНА</Text>
+        <Text style={[styles.buttonText, { color: c.text }]}>Отмена</Text>
       </Pressable>
       <Pressable accessibilityRole="button" onPress={save} style={[styles.button, styles.main, { borderColor: c.text, backgroundColor: c.text }]}>
-        <Text style={[styles.buttonText, { color: c.bg }]}>СОХРАНИТЬ</Text>
+        <Text style={[styles.buttonText, { color: c.bg }]}>Сохранить</Text>
       </Pressable>
     </View>
   );
@@ -99,7 +99,7 @@ export function NoteShareSheet() {
   return (
     <Sheet visible onClose={close} footer={footer} inset>
       <View style={styles.gap4}>
-        <Text style={[styles.cap, { color: c.muted }]}>{`НОВАЯ ЗАМЕТКА · ИЗ ${inbox.from ?? 'ДРУГОГО ПРИЛОЖЕНИЯ'}`}</Text>
+        <Text style={[styles.cap, { color: c.muted }]}>{`Новая заметка · из ${inbox.from ?? 'Другого приложения'}`}</Text>
         <TextInput
           value={title}
           onChangeText={setTitle}
@@ -128,19 +128,19 @@ export function NoteShareSheet() {
             </View>
           ))}
           {lines.length > PREVIEW_LINES ? (
-            <Text style={[styles.cap, { color: c.muted }]}>{`+ ЕЩЁ ${lines.length - PREVIEW_LINES}`}</Text>
+            <Text style={[styles.cap, { color: c.muted }]}>{`+ Ещё ${lines.length - PREVIEW_LINES}`}</Text>
           ) : null}
         </View>
       ) : null}
-      {inbox.skipped ? <Text style={[styles.cap, { color: c.muted }]}>{`КАРТИНКИ И ФАЙЛЫ НЕ ПЕРЕНОСЯТСЯ · ${inbox.skipped}`}</Text> : null}
+      {inbox.skipped ? <Text style={[styles.cap, { color: c.muted }]}>{`Картинки и файлы не переносятся · ${inbox.skipped}`}</Text> : null}
 
       <View style={styles.gap6}>
-        <Text style={[styles.cap, { color: c.muted }]}>ТЕМА</Text>
+        <Text style={[styles.cap, { color: c.muted }]}>Тема</Text>
         <View style={styles.chips}>
-          {chip(NONE, 'БЕЗ ТЕМЫ', !newName && topic === NONE, () => (setNewName(null), setTopic(NONE)))}
-          {chips.map((t) => chip(t.id, t.title.toUpperCase(), !newName && topic === t.id, () => (setNewName(null), setTopic(t.id))))}
-          {mine.length > 4 ? chip('more', 'ЕЩЁ…', false, pickMore) : null}
-          {chip('new', '+ НОВАЯ', newName !== null, () => setNewName(newName === null ? '' : null), true)}
+          {chip(NONE, 'Без темы', !newName && topic === NONE, () => (setNewName(null), setTopic(NONE)))}
+          {chips.map((t) => chip(t.id, t.title, !newName && topic === t.id, () => (setNewName(null), setTopic(t.id))))}
+          {mine.length > 4 ? chip('more', 'Ещё…', false, pickMore) : null}
+          {chip('new', '+ Новая', newName !== null, () => setNewName(newName === null ? '' : null), true)}
         </View>
         {newName !== null ? (
           <TextInput
@@ -156,7 +156,7 @@ export function NoteShareSheet() {
             style={[styles.topicInput, { color: c.text, borderColor: c.border, backgroundColor: c.panel }]}
           />
         ) : null}
-        <Text style={[styles.cap, { color: c.muted }]}>{`ВИДНО: ${newName !== null ? 'ТОЛЬКО МНЕ' : seenBy(topic || null)}`}</Text>
+        <Text style={[styles.cap, { color: c.muted }]}>{`Видно: ${newName !== null ? 'Только мне' : seenBy(topic || null)}`}</Text>
       </View>
     </Sheet>
   );

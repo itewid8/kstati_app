@@ -4,6 +4,7 @@
  * Строки: название + время справа, описание, кто (заглавными). Рисуются только строки, которые влезают
  * в блок целиком (fitTextLines): у короткого дела нет обрезанного по высоте текста.
  */
+import { immediatePress, type PressStart } from './useDragMove';
 import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
@@ -43,6 +44,7 @@ type Props = {
   kind?: TaskKind;
   repeat?: boolean;
   onPress?: () => void;
+  onPressIn?: PressStart;
   /** Удержание: блок отдаёт своё место в окне и копию (быстрые действия) */
   onLongPress?: LiftHandler;
 };
@@ -73,6 +75,8 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
       ref={lift.ref}
       accessibilityRole="button"
       accessibilityLabel={a11y}
+      {...immediatePress}
+      onPressIn={props.onPressIn}
       onPress={onPress}
       onLongPress={lift.onLongPress}
       {...lift.menu}

@@ -1,5 +1,6 @@
 /** Дело недели. Время остаётся видимым при сокращении названия.
  * Контур задаётся раскладкой, полосы и заливка показывают участников. */
+import { immediatePress, type PressStart } from './useDragMove';
 import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
@@ -82,6 +83,7 @@ type Props = {
   /** Моё дело, скрытое от этой группы, — заштриховано */
   hidden?: boolean;
   onPress?: () => void;
+  onPressIn?: PressStart;
   /** Удержание: блок отдаёт своё место в окне и копию (быстрые действия) */
   onLongPress?: LiftHandler;
 };
@@ -218,6 +220,8 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
             accessible={i === 0}
             accessibilityRole="button"
             accessibilityLabel={i === 0 ? a11y : undefined}
+            {...immediatePress}
+            onPressIn={props.onPressIn}
             onPress={onPress}
             onLongPress={lift.onLongPress}
             {...lift.menu}

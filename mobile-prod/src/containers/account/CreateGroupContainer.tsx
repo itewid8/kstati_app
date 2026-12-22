@@ -27,7 +27,7 @@ export const CreateGroupContainer = signedInOnly(function CreateGroup({ from }: 
     <CreateGroupScreen
       name={name}
       category={category}
-      caption={from === 'onboarding' ? 'ПЕРВАЯ ГРУППА' : 'ГРУППЫ'}
+      caption={from === 'onboarding' ? 'Первая группа' : 'Группы'}
       insets={insets}
       onBack={backToProfile}
       onChangeName={setName}

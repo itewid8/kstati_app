@@ -162,7 +162,7 @@ function Sidebar({ active }: { active: NavTab | null }) {
           style={(st) => [styles.rec, WINTER && styles.recFlat, { borderColor: c.border, backgroundColor: hovered(st) ? c.hair : c.panel }]}
         >
           <View style={[styles.recDot, { backgroundColor: c.red }]} />
-          <Text style={[T.navActive, styles.flex, { color: c.text }]}>ЗАПИСАТЬ</Text>
+          <Text style={[T.navActive, styles.flex, { color: c.text }]}>Записать</Text>
           <Text style={[styles.hint, { color: c.muted }]}>R</Text>
           <SnowCap seed={2} inset={S.border} />
         </Pressable>

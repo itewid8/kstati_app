@@ -80,8 +80,8 @@ export function VoiceHost() {
         value=""
         multiline
         maxLength={500}
-        title="ЧТО ДОЛЖНО БЫЛО ПОЛУЧИТЬСЯ"
-        submitLabel="ОТПРАВИТЬ"
+        title="Что должно было получиться"
+        submitLabel="Отправить"
         bottomInset={insets.bottom}
         onSubmit={sendRateDown}
         onClose={closeRateDown}

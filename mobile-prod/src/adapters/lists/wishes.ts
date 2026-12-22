@@ -5,7 +5,7 @@
 import type { ID, Wish } from '@/lib/types';
 import type { ALL_PEOPLE as SCREEN_ALL, GiftedRow, WishPerson, WishRow, WishesScreenProps } from '@/screens/WishesScreen';
 import { colorOf, meBadge, peopleIds, userOf, type ColorMap } from '../common/people';
-import { genitive, plural, upper } from '../common/ru';
+import { genitive, plural } from '../common/ru';
 import type { DataOf, Snapshot } from '../snapshot';
 
 /** Вкладка «ВСЕ» — то же значение, что ALL_PEOPLE экрана (из экрана адаптеру можно брать только типы) */
@@ -52,15 +52,15 @@ export function wishLinks(primary: string | null | undefined, note: string): str
 /** «OZON.RU» из «https://www.ozon.ru/product/…» */
 export function linkDomain(link: string): string {
   const host = /^https?:\/\/(?:[^/?#@]*@)?([^/?#:]+)/i.exec(link)?.[1] ?? '';
-  return upper(host.replace(/^www\./i, ''));
+  return host.replace(/^www\./i, '');
 }
 
 /** «ОТ КАРИНЫ», «ОТ МЕНЯ»; получено без дарителя — «ПОЛУЧЕНО» */
 function giftedFrom(w: Wish, s: Pick<Snapshot, 'me' | 'users'>): string {
-  if (!w.giftedBy) return 'ПОЛУЧЕНО';
-  if (w.giftedBy === s.me.id) return 'ОТ МЕНЯ';
+  if (!w.giftedBy) return 'Получено';
+  if (w.giftedBy === s.me.id) return 'От меня';
   const giver = userOf(s, w.giftedBy);
-  return giver ? `ОТ ${genitive(giver.name, giver.gender)}` : 'ПОДАРЕНО';
+  return giver ? `От ${genitive(giver.name, giver.gender)}` : 'Подарено';
 }
 
 /** Когда подарено: отметка владельца или дарителя */
@@ -118,7 +118,7 @@ export function wishesProps(s: WishesSnapshot, colors: ColorMap, ui: WishesUi): 
   const ids = peopleIds(s);
   const people: WishPerson[] = ids.flatMap((id) => {
     const u = userOf(s, id);
-    return u ? [{ id, label: id === meId ? 'Я' : upper(u.name), color: colorOf(colors, id) }] : [];
+    return u ? [{ id, label: id === meId ? 'Я' : u.name, color: colorOf(colors, id) }] : [];
   });
   const known = new Set(people.map((p) => p.id));
   const picked = ui.personId;
@@ -143,7 +143,7 @@ export function wishesProps(s: WishesSnapshot, colors: ColorMap, ui: WishesUi): 
 
   const n = people.length;
   return {
-    caption: `ВИШЛИСТЫ · ${n} ${plural(n, 'ЧЕЛОВЕК', 'ЧЕЛОВЕКА', 'ЧЕЛОВЕК')}`,
+    caption: `Вишлисты · ${n} ${plural(n, 'человек', 'человека', 'человек')}`,
     me: meBadge(s, colors),
     hasNews: (s.activity[0]?.id ?? '') > s.activitySeen,
     people,

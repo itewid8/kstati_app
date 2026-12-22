@@ -134,13 +134,13 @@ export const WishesContainer = signedInOnly(function Wishes() {
   const otherClosed = wst.closed.filter((k) => parseWishKey(k)?.ownerId !== meId);
   const selectActions: SelectAction[] = [
     ...(wst.mineOpen.length || (!wst.othersOpen.length && !wst.closed.length)
-      ? [{ label: 'ПОЛУЧЕНО', n: wst.mineOpen.length, onPress: () => (setReceivedMany(wst.mineOpen, true), sel.cancel()) }]
+      ? [{ label: 'Получено', n: wst.mineOpen.length, onPress: () => (setReceivedMany(wst.mineOpen, true), sel.cancel()) }]
       : []),
-    ...(wst.othersOpen.length ? [{ label: 'ПОДАРЮ', n: wst.othersOpen.length, onPress: () => (void giftMany(wst.othersOpen, true), sel.cancel()) }] : []),
+    ...(wst.othersOpen.length ? [{ label: 'Подарю', n: wst.othersOpen.length, onPress: () => (void giftMany(wst.othersOpen, true), sel.cancel()) }] : []),
     ...(wst.closed.length
       ? [
           {
-            label: 'ВЕРНУТЬ',
+            label: 'Вернуть',
             n: wst.closed.length,
             onPress: () => {
               if (ownClosed.length) setReceivedMany(ownClosed, false);
@@ -150,7 +150,7 @@ export const WishesContainer = signedInOnly(function Wishes() {
           },
         ]
       : []),
-    { label: 'УДАЛИТЬ', n: own.length, danger: true, onPress: deleteSelected },
+    { label: 'Удалить', n: own.length, danger: true, onPress: deleteSelected },
   ];
   const onSelectPerson = useCallback((id: ID) => useStore.getState().setWishPerson(id === meId ? null : id), [meId]);
   const onAdd = useCallback(() => {

@@ -46,20 +46,20 @@ const colors = colorMap(s);
 describe('topicProps (тема идей)', () => {
   test('своя тема: идеи новыми сверху, открыта группе, цвет владельца', () => {
     const got = topicProps(s, colors, 't1');
-    assert.equal(got.caption, 'ТЕМА');
+    assert.equal(got.caption, 'Тема');
     assert.equal(got.title, 'Подарки');
     assert.equal(got.color, 'blue');
     assert.equal(got.shared, true);
     assert.equal(got.own, true);
     assert.deepEqual(got.ideas, [
-      { id: 'b', title: 'Шарф', line: '', checks: null, date: '2 ОКТ' },
-      { id: 'a', title: 'Сертификат на керамику', line: '', checks: null, date: '28 СЕН' },
+      { id: 'b', title: 'Шарф', line: '', checks: null, date: '2 окт' },
+      { id: 'a', title: 'Сертификат на керамику', line: '', checks: null, date: '28 сен' },
     ]);
   });
 
   test('чужая тема: имя владельца в подписи, кнопки «открыть группам» нет', () => {
     const got = topicProps(s, colors, 't2');
-    assert.equal(got.caption, 'ТЕМА · КАРИНА');
+    assert.equal(got.caption, 'Тема · Карина');
     assert.equal(got.shared, null);
     assert.equal(got.own, false);
     assert.deepEqual(got.ideas.map((i) => i.id), ['c']);
@@ -67,27 +67,27 @@ describe('topicProps (тема идей)', () => {
 
   test('«Без темы» — только мои идеи без темы, полоса нейтральная', () => {
     const got = topicProps(s, colors, INBOX);
-    assert.deepEqual([got.caption, got.title, got.color, got.shared, got.own], ['ЗАМЕТКИ', 'Без темы', null, null, true]);
+    assert.deepEqual([got.caption, got.title, got.color, got.shared, got.own], ['Заметки', 'Без темы', null, null, true]);
     assert.deepEqual(got.ideas.map((i) => i.id), ['d']);
   });
 
   test('темы нет — пусто', () => {
     const got = topicProps(s, colors, 'gone');
-    assert.deepEqual([got.caption, got.exists, got.ideas.length], ['ТЕМЫ НЕТ', false, 0]);
+    assert.deepEqual([got.caption, got.exists, got.ideas.length], ['Темы нет', false, 0]);
   });
 });
 
 describe('cardSheet (окно записей)', () => {
   test('карточка: новая — имя автора, своя — «ДОБАВИЛИ ВЫ», чужая — «ДОБАВИЛА КАРИНА», идея — «ЗАПИСАНО»', () => {
     assert.deepEqual(draftHead({ key: 'n', type: 'wish', data: { title: '', note: '', link: '' } }, s, colors), {
-      tag: 'ХОЧУ',
+      tag: 'Хочу',
       colors: ['blue'],
-      meta: 'САНЯ',
+      meta: 'Саня',
     });
-    assert.equal(draftHead({ key: 'w1', id: 'w1', type: 'wish', data: { title: 'Наушники', note: '', link: '' } }, s, colors).meta, 'ДОБАВИЛИ ВЫ · 28 СЕН');
+    assert.equal(draftHead({ key: 'w1', id: 'w1', type: 'wish', data: { title: 'Наушники', note: '', link: '' } }, s, colors).meta, 'Добавили вы · 28 сен');
     const watch = draftHead({ key: 'm1', id: 'm1', type: 'watch', data: { title: 'Дюна', kind: 'movie', genres: [], origin: null, year: null } }, s, colors);
-    assert.deepEqual([watch.tag, watch.meta, watch.colors], ['СМОТРЕТЬ', 'ДОБАВИЛА КАРИНА · 30 СЕН', ['pink']]);
-    assert.equal(draftHead({ key: 'a', id: 'a', type: 'idea', data: { title: 'x', topicId: 't1', newTopic: null } }, s, colors).meta, 'ЗАПИСАНО 28 СЕН');
+    assert.deepEqual([watch.tag, watch.meta, watch.colors], ['Смотреть', 'Добавила Карина · 30 сен', ['pink']]);
+    assert.equal(draftHead({ key: 'a', id: 'a', type: 'idea', data: { title: 'x', topicId: 't1', newTopic: null } }, s, colors).meta, 'Записано 28 сен');
     assert.equal(draftHead({ key: 't1', id: 't1', type: 'topic', data: { title: 'Подарки' } }, s, colors).meta, undefined);
   });
 
@@ -111,8 +111,8 @@ describe('cardSheet (окно записей)', () => {
 
   test('правки: выбор записи и главная кнопка', () => {
     const del = { key: 'c1', action: 'delete' as const, type: 'watch' as const, candidates: ['m1'], chosen: 'm1' };
-    assert.deepEqual(changesConfirm([del]), { label: 'УДАЛИТЬ', danger: true });
-    assert.deepEqual(changesConfirm([del, { ...del, action: 'mark' as const }]), { label: 'ПРИМЕНИТЬ', danger: false });
+    assert.deepEqual(changesConfirm([del]), { label: 'Удалить', danger: true });
+    assert.deepEqual(changesConfirm([del, { ...del, action: 'mark' as const }]), { label: 'Применить', danger: false });
     assert.deepEqual(candidateOptions(del, s), []);
     const two = { key: 'c2', action: 'mark' as const, type: 'task' as const, candidates: s.tasks.slice(0, 2).map((t) => t.id), chosen: s.tasks[1]?.id ?? '' };
     const opts = candidateOptions(two, s);

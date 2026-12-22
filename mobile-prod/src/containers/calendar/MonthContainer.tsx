@@ -7,7 +7,6 @@ import { useStore } from '@/lib/store';
 import { MonthScreen } from '@/screens/calendar/MonthScreen';
 import { parts } from '@/screens/calendar/format';
 import { parseKey } from '@/adapters/common/tasks';
-import { openQuickActions } from '../quick/quickStore';
 import { useClock, usePersonColors } from '../common';
 import { openTaskKey, useCalendarChrome, useCalendarSnapshot } from './useCalendar';
 import { openPhoneKey, usePhoneEvents } from './usePhone';
@@ -28,7 +27,6 @@ const toggle = (key: string) => {
   const { id, occ } = parseKey(key);
   useStore.getState().toggleTask(id, occ);
 };
-const openQuick = (key: string) => openQuickActions({ kind: 'task', ...parseKey(key) });
 const openYear = () => useStore.getState().setTasksView('year');
 
 /** C-Month: месяц s.calendarDate, панель выбранного дня */
@@ -62,8 +60,7 @@ export const MonthContainer = () => {
       onToday={goToday}
       onSelectDate={selectDate}
       onToggleEvent={toggle}
-      onOpenEvent={openQuick}
-      onLongPressEvent={openTaskKey}
+      onOpenEvent={openTaskKey}
       onOpenYear={openYear}
     />
   );

@@ -28,7 +28,7 @@ describe('planGridProps (C-Plan)', () => {
   });
 
   test('период — у самого плана, с днями недели (в макете «7 ОКТ 06:00 → 9 ОКТ 15:00» — без них)', () => {
-    assert.equal(planGridProps(s, CLOCK, colors, 'trip')?.rangeLabel, 'СР 7 ОКТ 06:00 → ПТ 9 ОКТ 15:00');
+    assert.equal(planGridProps(s, CLOCK, colors, 'trip')?.rangeLabel, 'Ср 7 окт 06:00 → Пт 9 окт 15:00');
   });
 
   test('подзадача вне периода и без времени в сетку не попадают', () => {
@@ -56,7 +56,7 @@ describe('planGridProps (C-Plan)', () => {
     assert.equal(planGridProps(s, CLOCK, colors, 'nope'), null);
     const undated = planTasks().map((t) => (t.id === 'trip' ? { ...t, date: null, time: null, endDate: null, endTime: null } : t));
     const p = planGridProps(calendarSnapshot(undated), CLOCK, colors, 'trip');
-    assert.equal(p?.rangeLabel, 'БЕЗ ДАТЫ');
+    assert.equal(p?.rangeLabel, 'Без даты');
     assert.equal(p?.startDate, '2026-10-07');
     assert.equal(p?.endDate, '2026-10-10');
   });

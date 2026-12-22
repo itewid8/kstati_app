@@ -64,8 +64,8 @@ export type ShareScreenProps = {
 
 type Mode = 'all' | 'selected';
 const MODES: ReadonlyArray<SegmentItem<Mode>> = [
-  { key: 'all', label: 'ВСЕ, КРОМЕ СКРЫТЫХ' },
-  { key: 'selected', label: 'ТОЛЬКО ВЫБРАННЫЕ' },
+  { key: 'all', label: 'Все, кроме скрытых' },
+  { key: 'selected', label: 'Только выбранные' },
 ];
 
 const NO_INSETS = { top: 0, bottom: 0 };
@@ -121,7 +121,7 @@ const AllRow = memo(function AllRow({ all, onPress }: { all: ShareScreenProps['a
       onPress={onPress}
       style={[styles.allRow, { backgroundColor: c.panel, borderTopColor: c.hair }]}
     >
-      <Text style={[styles.allText, { color: c.text }]}>ВСЕ ДЕЛА</Text>
+      <Text style={[styles.allText, { color: c.text }]}>Все дела</Text>
       <View style={[styles.check, { borderColor: on ? c.text : c.border, backgroundColor: on ? c.text : c.bg }]}>
         {on ? <Icon name="check" size={11} color={c.bg} /> : null}
         {all === 'some' ? <View style={[styles.dash, { backgroundColor: c.text }]} /> : null}
@@ -137,17 +137,17 @@ const AskSheet = memo(function AskSheet({ ask, bottom, onCancel, onConfirm }: { 
     <BottomSheet visible onClose={onCancel} bottomInset={bottom} style={styles.askSheet}>
       <Text style={[styles.askTitle, { color: c.text }]}>Показать группе «{ask.group}» все мои дела?</Text>
       <View style={[styles.askBox, { borderColor: c.border, backgroundColor: c.panel }]}>
-        <Text style={[styles.askLabel, { color: c.muted }]}>ГРУППЕ ВИДНО</Text>
+        <Text style={[styles.askLabel, { color: c.muted }]}>Группе видно</Text>
         <Text style={[styles.askNum, { color: c.muted }]}>{pad2(ask.now)}</Text>
         <Icon name="arrow" size={14} color={c.text} />
         <Text style={[styles.askNum, { color: c.text }]}>{`${pad2(ask.next)} / ${pad2(ask.total)}`}</Text>
       </View>
       <View style={styles.askButtons}>
         <Pressable accessibilityRole="button" onPress={onCancel} style={[styles.button, styles.cancel, { borderColor: c.border, backgroundColor: c.panel }]}>
-          <Text style={[T.action, { color: c.text }]}>ОТМЕНА</Text>
+          <Text style={[T.action, { color: c.text }]}>Отмена</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={onConfirm} style={[styles.button, styles.confirm, { borderColor: c.border, backgroundColor: c.text }]}>
-          <Text style={[T.action, { color: c.bg }]}>ПОКАЗАТЬ ВСЕ</Text>
+          <Text style={[T.action, { color: c.bg }]}>Показать все</Text>
         </Pressable>
       </View>
     </BottomSheet>
@@ -177,7 +177,7 @@ export const ShareScreen = memo(function ShareScreen(props: ShareScreenProps) {
         showsVerticalScrollIndicator={false}
       >
         <Segmented items={MODES} value={selectOnly ? 'selected' : 'all'} onChange={props.onMode ? (k) => props.onMode?.(k === 'selected') : undefined} />
-        <SectionBox title="ГРУППЕ ВИДНО" count={`${pad2(visible)} / ${pad2(total)}`}>
+        <SectionBox title="Группе видно" count={`${pad2(visible)} / ${pad2(total)}`}>
           <AllRow all={props.all} onPress={props.onToggleAll} />
           {tasks.map((t, i) => (
             <Row key={t.key} t={t} first={i === 0} onToggle={props.onToggle} />
@@ -192,7 +192,7 @@ export const ShareScreen = memo(function ShareScreen(props: ShareScreenProps) {
             onPress={props.onDone}
             style={[styles.side, styles.button, styles.done, { bottom: insets.bottom + 16, borderColor: c.border, backgroundColor: c.text }]}
           >
-            <Text style={[T.action, { color: c.bg }]}>ГОТОВО</Text>
+            <Text style={[T.action, { color: c.bg }]}>Готово</Text>
           </Pressable>
         </>
       ) : null}

@@ -44,7 +44,7 @@ export const GroupPickerSheet = memo(function GroupPickerSheet(props: GroupPicke
   return (
     <BottomSheet visible={visible} onClose={onClose} bottomInset={bottomInset}>
       {groups.length ? (
-        <SectionBox title="ГРУППЫ" count={pad2(groups.length)} scrollable style={styles.list}>
+        <SectionBox title="Группы" count={pad2(groups.length)} scrollable style={styles.list}>
           {groups.map((g) => (
             <AccountRow
               key={g.id}
@@ -59,8 +59,8 @@ export const GroupPickerSheet = memo(function GroupPickerSheet(props: GroupPicke
         </SectionBox>
       ) : null}
       <View style={styles.actions}>
-        {onOpenSettings ? <WideButton label="НАСТРОЙКИ" variant="outline" onPress={onOpenSettings} style={styles.settings} /> : null}
-        <WideButton label="НОВАЯ ГРУППА" onPress={onCreate} style={styles.create} />
+        {onOpenSettings ? <WideButton label="Настройки" variant="outline" onPress={onOpenSettings} style={styles.settings} /> : null}
+        <WideButton label="Новая группа" onPress={onCreate} style={styles.create} />
       </View>
     </BottomSheet>
   );

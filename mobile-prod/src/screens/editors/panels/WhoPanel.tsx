@@ -14,8 +14,8 @@ import { ET } from '../components/text';
 export type WhoMode = 'all' | 'pick';
 
 const MODES: ReadonlyArray<SegmentItem<WhoMode>> = [
-  { key: 'all', label: 'ВСЕ В ГРУППЕ' },
-  { key: 'pick', label: 'ВЫБРАТЬ' },
+  { key: 'all', label: 'Все в группе' },
+  { key: 'pick', label: 'Выбрать' },
 ];
 
 export type WhoMember = {

@@ -36,7 +36,7 @@ export function dayMonthShort(iso: IsoDate): string {
 
 /** «СБ 10 ОКТ · 19:00», «СБ 10 ОКТ», без даты — «БЕЗ ДАТЫ» */
 export function whenLabel(date: IsoDate | null, time: string | null): string {
-  if (!date) return 'БЕЗ ДАТЫ';
+  if (!date) return 'Без даты';
   return time ? `${dayMonth(date)} · ${time}` : dayMonth(date);
 }
 
@@ -71,7 +71,7 @@ export function timeSpan(time: string | null | undefined, endTime: string | null
  * в один день — «СБ 10 ОКТ · 10:00–11:30»; без даты — «БЕЗ ДАТЫ»
  */
 export function periodLabel(t: Pick<Task, 'date' | 'time' | 'endDate' | 'endTime'>): string {
-  if (!t.date) return 'БЕЗ ДАТЫ';
+  if (!t.date) return 'Без даты';
   if (!isMulti(t) || !t.endDate) {
     const time = timeSpan(t.time, t.endTime);
     return time ? `${dayMonth(t.date)} · ${time}` : dayMonth(t.date);

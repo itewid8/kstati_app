@@ -20,11 +20,11 @@ describe('перенос списком', () => {
       's',
     );
     const secs = importSections(items, new Set(['e1']), CALS);
-    assert.deepEqual(secs.map((s) => s.title), ['ПОВТОРЯЮТСЯ', 'ВТ 03 НОЯ']);
-    assert.equal(secs[0]!.rows[0]!.title, 'Планёрка · КАЖДЫЙ ПН');
+    assert.deepEqual(secs.map((s) => s.title), ['Повторяются', 'Вт 03 ноя']);
+    assert.equal(secs[0]!.rows[0]!.title, 'Планёрка · Каждый Пн');
     assert.equal(secs[0]!.rows[0]!.time, '10:00');
     assert.equal(secs[1]!.rows[0]!.checked, true);
-    assert.equal(secs[1]!.rows[0]!.cal, 'РАБОТА');
+    assert.equal(secs[1]!.rows[0]!.cal, 'Работа');
   });
 
   test('перенесённое и изменённое', () => {

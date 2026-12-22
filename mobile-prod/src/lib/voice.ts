@@ -74,7 +74,7 @@ async function sendRate(good: boolean, wish?: string) {
   if (Platform.OS !== 'web') void Haptics.selectionAsync().catch(() => undefined);
   const ok = await rateCommand(id, good, wish);
   if (useVoiceRate.getState().id !== id) return;
-  useVoiceRate.setState({ flash: ok ? { text: 'СПАСИБО', ok } : { text: 'НЕ ОТПРАВЛЕНО', ok }, ...(!ok && { rating: before }) });
+  useVoiceRate.setState({ flash: ok ? { text: 'Спасибо', ok } : { text: 'Не отправлено', ok }, ...(!ok && { rating: before }) });
   if (flashTimer) clearTimeout(flashTimer);
   flashTimer = setTimeout(() => useVoiceRate.setState({ flash: null }), 2500);
 }

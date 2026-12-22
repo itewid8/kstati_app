@@ -118,7 +118,7 @@ export function PracticeContainer() {
   return (
     <>
       <PracticeScreen view={view} progress={progress} insets={insets} onBack={back} onAgree={onAgree} onRetry={load} onMic={onMic} onNext={load} onRepeat={onRepeat} onToggleSaid={onToggleSaid} onToggleBad={onToggleBad} />
-      <InputSheet visible={asking} value="" multiline maxLength={500} title="ЧТО НЕ ТАК ИЛИ КАК ДОЛЖНО БЫТЬ" submitLabel="ОТПРАВИТЬ" bottomInset={insets.bottom} onSubmit={onNote} onClose={closeNote} />
+      <InputSheet visible={asking} value="" multiline maxLength={500} title="Что не так или как должно быть" submitLabel="Отправить" bottomInset={insets.bottom} onSubmit={onNote} onClose={closeNote} />
     </>
   );
 }

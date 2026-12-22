@@ -72,9 +72,9 @@ export const CodeScreen = memo(function CodeScreen(props: CodeScreenProps) {
     >
       <AccountHeader title="Код" onBack={onBack} right={<BrandTile />} />
       <View style={styles.sentTo}>
-        <Text style={[styles.sentText, { color: c.muted }]}>ИЗ ПИСЬМА →</Text>
+        <Text style={[styles.sentText, { color: c.muted }]}>Из письма →</Text>
         <Marquee style={[styles.sentText, styles.email, { color: c.text }]}>
-          {email.toLocaleUpperCase('ru-RU')}
+          {email}
         </Marquee>
       </View>
 
@@ -97,12 +97,12 @@ export const CodeScreen = memo(function CodeScreen(props: CodeScreenProps) {
         style={[styles.resend, { borderColor: canResend ? c.border : pal.fieldHair }]}
       >
         <Text style={[accountText.wideAction, { color: canResend ? c.text : c.muted }]}>
-          {waiting ? `ОТПРАВИТЬ ЕЩЁ РАЗ · ${clock(resendIn)}` : 'ОТПРАВИТЬ ЕЩЁ РАЗ'}
+          {waiting ? `Отправить ещё раз · ${clock(resendIn)}` : 'Отправить ещё раз'}
         </Text>
       </Pressable>
 
       <Pressable accessibilityRole="button" onPress={onLogin} disabled={busy} style={styles.login}>
-        <Text style={[styles.loginText, { color: c.muted }]}>УЖЕ ЕСТЬ АККАУНТ → ВОЙТИ</Text>
+        <Text style={[styles.loginText, { color: c.muted }]}>Уже есть аккаунт → войти</Text>
       </Pressable>
     </KeyboardAvoidingView>
   );

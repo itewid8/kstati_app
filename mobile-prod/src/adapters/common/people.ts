@@ -56,14 +56,14 @@ export function groupPeople(s: Pick<Snapshot, 'me' | 'users' | 'groups'>, colors
   return ids.flatMap((id) => {
     const u = userOf(s, id);
     if (!u) return [];
-    return [{ id, name: u.name, tabLabel: id === s.me.id ? 'Я' : upper(u.name), color: colorOf(colors, id) }];
+    return [{ id, name: u.name, tabLabel: id === s.me.id ? 'Я' : u.name, color: colorOf(colors, id) }];
   });
 }
 
 /** Человек с квадратом цвета и именем заглавными; неизвестный — null */
 function personRef(s: Pick<Snapshot, 'me' | 'users'>, colors: ColorMap, id: ID): { id: ID; name: string; color: PersonColor } | null {
   const u = userOf(s, id);
-  return u ? { id, name: upper(u.name), color: colorOf(colors, id) } : null;
+  return u ? { id, name: u.name, color: colorOf(colors, id) } : null;
 }
 
 /** «САНЯ» в голосовом окне */

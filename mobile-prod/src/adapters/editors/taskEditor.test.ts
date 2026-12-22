@@ -75,9 +75,9 @@ describe('taskEditorProps — правила', () => {
   test('новое дело из «+»: без даты, я в «КТО», напоминания по умолчанию для дел без времени', () => {
     const d = emptyDraft(s);
     const p = taskEditorProps(d, initialUi(d, CLOCK.today), s, CLOCK);
-    assert.equal(p.when, 'БЕЗ ДАТЫ');
-    assert.deepEqual(p.people, [{ id: 'sanya', name: 'САНЯ', color: 'blue' }]);
-    assert.equal(p.remind, 'НАКАНУНЕ В 20:00');
+    assert.equal(p.when, 'Без даты');
+    assert.deepEqual(p.people, [{ id: 'sanya', name: 'Саня', color: 'blue' }]);
+    assert.equal(p.remind, 'Накануне в 20:00');
     assert.equal(p.subtasks, null);
     assert.equal(p.notice, null);
     // Чистый шаблон: название пустое, «СОХРАНИТЬ» недоступна, пока его нет
@@ -97,7 +97,7 @@ describe('taskEditorProps — правила', () => {
   test('у плана в окне дела — сводка подзадач', () => {
     const st = stateOf(draftFromTask(TRIP, s));
     const p = taskEditorProps(st.draft, st.ui, s, CLOCK);
-    assert.equal(p.subtasks, '05 · 1 СДЕЛАНО');
+    assert.equal(p.subtasks, '05 · 1 сделано');
   });
 
   test('перенос на время без пересечений убирает плашку; «ВСЕ В ГРУППЕ» — снимок участников', () => {
@@ -114,6 +114,6 @@ describe('taskEditorProps — правила', () => {
     const st = open(dinner, { type: 'initEnd' });
     assert.equal(taskEditorProps(st.draft, st.ui, s, CLOCK).end, '20:00');
     const next = open(st, { type: 'endDay', date: '2026-10-11' });
-    assert.equal(taskEditorProps(next.draft, next.ui, s, CLOCK).end, 'ВС 11 ОКТ · 20:00');
+    assert.equal(taskEditorProps(next.draft, next.ui, s, CLOCK).end, 'Вс 11 окт · 20:00');
   });
 });

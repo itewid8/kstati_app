@@ -44,15 +44,15 @@ export const AskDeleteSheet = memo(function AskDeleteSheet({
       onceLabel
         ? [
             { key: 'one', label: onceLabel },
-            { key: 'all', label: 'ВСЕ ПОВТОРЫ' },
+            { key: 'all', label: 'Все повторы' },
           ]
         : null,
     [onceLabel],
   );
   const actions = useMemo<SheetAction[]>(
     () => [
-      { key: 'cancel', label: 'ОТМЕНА', onPress: onCancel },
-      { key: 'delete', label: 'УДАЛИТЬ', tone: 'danger', onPress: onDelete },
+      { key: 'cancel', label: 'Отмена', onPress: onCancel },
+      { key: 'delete', label: 'Удалить', tone: 'danger', onPress: onDelete },
     ],
     [onCancel, onDelete],
   );

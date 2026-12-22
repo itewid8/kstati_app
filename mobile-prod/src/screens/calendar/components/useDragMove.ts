@@ -3,7 +3,9 @@
  * отпустили — onDrop(dx, dy). Щелчок после перетаскивания не открывает дело. На телефоне ничего не делает.
  */
 import { createContext, useEffect, useRef, useState } from 'react';
-import { AppState, PanResponder, Platform, type PanResponderInstance, type View } from 'react-native';
+import { AppState, Platform, type GestureResponderEvent, type View } from 'react-native';
+import { adjacentMonth, monthDrop } from '@/lib/calendarLayout/touch';
+import { LONG_PRESS_MS } from '@/ui/lift';
 import { weekday } from '../format';
 import { dayNo, isoOf, weekColumnAt, MONTH_GRID } from '@/lib/calendarLayout';
 
@@ -74,9 +76,16 @@ export function useDragMove(enabled: boolean, onDrop: (dx: number, dy: number) =
   return { ref, offset };
 }
 
-/** Мобильный захват: тап по карточке → arm, второе касание на верхнем слое → перенос */
-export type ArmCard = { key: string; title: string; x: number; y: number; w: number; h: number; hourPx: number; dayIdx: number; bar: boolean };
-export const CalendarTouch = createContext<((card: ArmCard) => void) | null>(null);
+/** Захват одним удержанием. Начальное нажатие регистрирует карточку, движение отслеживает календарь. */
+export type ArmCard = { key: string; title: string; x: number; y: number; w: number; h: number; hourPx: number; dayIdx: number; bar: boolean; date?: string };
+type Contact = { pageX: number; pageY: number };
+type TouchControl = { press: (e: Contact, card?: ArmCard) => void; canTap: () => boolean };
+export const CalendarTouch = createContext<TouchControl | null>(null);
+export const CalendarDragging = createContext(false);
+// RN Web по умолчанию задерживает onPressIn на 50 мс и может вызвать его после
+// touchend быстрого тапа. Таймер захвата должен запускаться при касании.
+export const immediatePress = Platform.OS === 'web' ? { delayPressIn: 0 } : {};
+export type PressStart = (e: GestureResponderEvent) => void;
 
 /** Связь переноса с прокруткой открытого экрана. to ограничивает позицию и сообщает, сдвинулась ли она */
 export type ScrollPort = { get: () => number; to: (y: number) => boolean };
@@ -88,7 +97,7 @@ type Edge = -1 | 0 | 1;
 type TouchPreview = { x: number; y: number; days: number; minutes: number; edge: Edge; cancel: boolean };
 type TouchOpts = {
   view: string; date: string; width: number; height: number; top: number; bottom: number;
-  onPage: (date: string) => void; onQuick: (key: string) => void;
+  onPage: (date: string) => void;
   onDrop: (key: string, days: number, minutes: number, origin: string, landing: string) => void;
   canMove: (key: string) => boolean;
   scroll?: { current: DragScrollState };
@@ -96,7 +105,7 @@ type TouchOpts = {
 type Tm = ReturnType<typeof setTimeout>;
 type KeyTarget = { addEventListener(t: string, fn: (e: { key: string }) => void): void; removeEventListener(t: string, fn: (e: { key: string }) => void): void };
 const off = (t?: Tm) => { if (t !== undefined) clearTimeout(t); };
-const ARM_MS = 270, HOLD_MS = 120, SLOP = 5, EDGE = 21, EDGE_MS = 430, BACK = 11;
+const SLOP = 7, EDGE = 21, EDGE_MS = 430, BACK = 11;
 // Автопрокрутка: отступ шапки, высота зоны у края, наибольший шаг за тик; DRIFT — допустимый вертикальный дрейф
 const HEAD = 184, SCROLL_ZONE = 56, SCROLL_STEP = 10, SCROLL_MS = 16, DRIFT = 12;
 
@@ -106,9 +115,9 @@ export function useCalendarTouch(opts: TouchOpts) {
   const [card, setCard] = useState<ArmCard | null>(null);
   const [preview, setPreview] = useState<TouchPreview | null>(null);
   const s = useRef({
-    phase: 'idle' as 'idle' | 'armed' | 'pressed' | 'drag', card: null as ArmCard | null,
+    phase: 'idle' as 'idle' | 'pressed' | 'drag', card: null as ArmCard | null,
     t: undefined as Tm | undefined, et: undefined as Tm | undefined, ed: 0 as Edge, lock: 0 as Edge,
-    sx: 0, sy: 0, px: 0, py: 0, col: 0, origin: '', cur: '', moved: false,
+    blocked: false, sx: 0, sy: 0, px: 0, py: 0, col: 0, origin: '', cur: '', moved: false,
     vt: undefined as Tm | undefined, vert: false, from: 0, at: 0, view: '',
   }).current;
 
@@ -134,21 +143,11 @@ export function useCalendarTouch(opts: TouchOpts) {
       s.phase = 'idle'; s.card = null; s.ed = 0; s.lock = 0; s.moved = false;
       setCard(null); setPreview(null);
     };
-    const quick = () => {
-      const k = s.card?.key;
-      reset(false);
-      if (k) o.current.onQuick(k);
-    };
-    const arm = (c: ArmCard) => {
-      if (s.phase === 'pressed' || s.phase === 'drag') return;
-      off(s.t);
-      s.phase = 'armed'; s.card = c; setCard(c);
-      s.t = setTimeout(quick, ARM_MS);
-    };
     const calc = (x: number, y: number): TouchPreview => {
       const c = s.card!;
       const { view, width, height, top, bottom } = o.current;
-      const cancel = y >= height - bottom;
+      const dest = view === 'month' && s.moved ? monthDrop(s.cur, x, y, { width, height, top, bottom }) : null;
+      const cancel = y >= height - bottom || y < top || (view === 'month' && s.moved && !dest);
       // Удержание без сдвига >SLOP: ни края, ни полосы дат, ни смены времени; в зоне отмены край не листает
       const zone: Edge = !s.moved || cancel ? 0 : x < EDGE ? -1 : x > width - EDGE ? 1 : 0;
       // Только что перелистнули, палец у того же края или ещё не дальше зоны разблокировки — крайний столбец нового периода
@@ -156,7 +155,8 @@ export function useCalendarTouch(opts: TouchOpts) {
       // Пока край держит перелистнутый период, полоса дат не добавляет смещение.
       const strip = s.moved && !held && view === 'day' && y >= top + MONTH_GRID.weekdaysTop && y < top + MONTH_GRID.weekdaysTop + 48;
       let days = dayNo(s.cur) - dayNo(s.origin);
-      if (s.moved && view === 'week') days += held ? (s.lock > 0 ? 0 : 6) - c.dayIdx : weekColumnAt(x, width) - s.col;
+      if (view === 'month') days = dest && c.date ? dayNo(dest) - dayNo(c.date) : 0;
+      else if (s.moved && view === 'week') days += held ? (s.lock > 0 ? 0 : 6) - c.dayIdx : weekColumnAt(x, width) - s.col;
       else if (strip) days += weekColumnAt(x, width) - weekday(s.cur);
       // Горизонтальный перенос с небольшим дрейфом время не меняет
       const drift = !s.vert && Math.abs(x - s.sx) > Math.abs(y - s.sy);
@@ -166,7 +166,7 @@ export function useCalendarTouch(opts: TouchOpts) {
     };
     const page = (dir: -1 | 1) => {
       s.et = undefined; s.ed = 0; s.lock = dir;
-      s.cur = isoOf(dayNo(s.cur) + dir * (o.current.view === 'week' ? 7 : 1));
+      s.cur = s.view === 'month' ? adjacentMonth(s.cur, dir) : isoOf(dayNo(s.cur) + dir * (o.current.view === 'week' ? 7 : 1));
       const l = link();
       if (l) l.hold = scrollY();
       o.current.onPage(s.cur);
@@ -205,6 +205,9 @@ export function useCalendarTouch(opts: TouchOpts) {
     };
     const start = () => {
       if (s.phase !== 'pressed') return;
+      s.blocked = true;
+      if (!s.card || !o.current.canMove(s.card.key)) return reset(false);
+      setCard(s.card);
       off(s.t); s.t = undefined;
       s.at = 0; s.from = scrollY(); s.view = o.current.view;
       const l = link();
@@ -213,46 +216,107 @@ export function useCalendarTouch(opts: TouchOpts) {
       s.col = weekColumnAt(s.sx, o.current.width);
       update(s.px, s.py);
     };
-    const grant = (x: number, y: number) => {
-      if (s.phase !== 'armed' || !s.card) return;
+    const cancel = () => {
+      if (s.phase === 'idle') return;
+      s.blocked = true;
+      reset(true);
+    };
+    const press = ({ pageX: x, pageY: y }: Contact, c?: ArmCard) => {
+      if (s.phase === 'drag') return;
       off(s.t);
-      if (!o.current.canMove(s.card.key)) return quick();
+      s.blocked = false;
+      s.card = c ?? null;
       s.phase = 'pressed'; s.sx = s.px = x; s.sy = s.py = y; s.moved = false; s.vert = false;
-      s.t = setTimeout(start, HOLD_MS);
+      s.t = setTimeout(start, LONG_PRESS_MS);
     };
     const move = (x: number, y: number, n: number) => {
-      if (n > 1) return reset(true);
+      if (s.phase === 'idle') return;
+      if (n > 1) return cancel();
       s.px = x; s.py = y;
-      if (!s.moved && Math.hypot(x - s.sx, y - s.sy) > SLOP) s.moved = true;
+      if (Math.hypot(x - s.sx, y - s.sy) > SLOP) s.moved = true;
+      if (s.phase === 'pressed' && s.moved) return cancel();
       if (Math.abs(y - s.sy) > DRIFT) s.vert = true;
-      if (s.phase === 'pressed' && s.moved) start();
-      else if (s.phase === 'drag') update(x, y);
+      if (s.phase === 'drag') update(x, y);
     };
     const release = (x: number, y: number) => {
-      if (s.phase === 'pressed') return quick();
+      if (s.phase === 'pressed') {
+        if (Math.hypot(x - s.sx, y - s.sy) > SLOP) s.blocked = true;
+        return reset(false);
+      }
       if (s.phase !== 'drag' || !s.card) return;
       const p = calc(x, y);
-      const key = s.card.key, origin = s.origin, landing = s.cur;
+      const key = s.card.key, origin = s.origin;
+      const landing = s.card.date ? isoOf(dayNo(s.card.date) + p.days) : s.cur;
       // Край ждёт перелистывания (и повторно после ухода в центр) — отпускание отменяет перенос
       // Нулевой сдвиг (в том числе после нескольких перелистываний) — назад на исходный период
       if (p.cancel || p.edge || (!p.days && !p.minutes)) return reset(true);
       reset(false);
       o.current.onDrop(key, p.days, p.minutes, origin, landing);
     };
-    const handlers: PanResponderInstance['panHandlers'] = PanResponder.create({
-      onStartShouldSetPanResponder: () => s.phase === 'armed',
-      onPanResponderTerminationRequest: () => false,
-      onShouldBlockNativeResponder: () => true,
-      // Второй палец коснулся — отмена сразу, без ожидания движения
-      onPanResponderStart: (_e, g) => { if (g.numberActiveTouches > 1 && s.phase !== 'idle') reset(true); },
-      onPanResponderGrant: (e) => grant(e.nativeEvent.pageX, e.nativeEvent.pageY),
-      onPanResponderMove: (e, g) => move(e.nativeEvent.pageX, e.nativeEvent.pageY, g.numberActiveTouches),
-      onPanResponderRelease: (e) => release(e.nativeEvent.pageX ?? s.px, e.nativeEvent.pageY ?? s.py),
-      onPanResponderTerminate: () => reset(true),
-    }).panHandlers;
-    const cancel = () => { if (s.phase !== 'idle') reset(true); };
-    return { arm, handlers, cancel };
+    const handlers = {
+      onTouchStart: (e: GestureResponderEvent) => { if (e.nativeEvent.touches.length > 1) cancel(); },
+      onTouchMove: (e: GestureResponderEvent) => {
+        const { pageX, pageY, touches } = e.nativeEvent;
+        move(pageX, pageY, touches.length);
+      },
+      onTouchEnd: (e: GestureResponderEvent) => release(e.nativeEvent.pageX, e.nativeEvent.pageY),
+      onTouchCancel: cancel,
+    };
+    return { control: { press, canTap: () => !s.blocked }, handlers, move, release, cancel };
   });
+
+  // При переходе через край старая карточка размонтируется. Слушаем до отпускания
+  // на уровне окна, блокируем прокрутку браузера только после захвата.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    type Event = Contact & { target: typeof win; touches?: Contact[]; changedTouches?: Contact[]; cancelable: boolean; preventDefault(): void };
+    type Handler = (e: Event) => void;
+    const win = globalThis as unknown as {
+      addEventListener(type: string, fn: Handler, options: { capture: boolean; passive: boolean }): void;
+      removeEventListener(type: string, fn: Handler, capture: boolean): void;
+    };
+    const move: Handler = (e) => {
+      if (s.phase === 'idle') return;
+      const pt = e.touches?.[0] ?? e;
+      api.move(pt.pageX, pt.pageY, e.touches?.length ?? 1);
+      if (s.phase === 'drag' && e.cancelable) e.preventDefault();
+    };
+    const end: Handler = (e) => {
+      if (s.phase === 'idle') return;
+      const pt = e.changedTouches?.[0] ?? e;
+      if (s.phase === 'drag' && e.cancelable) e.preventDefault();
+      api.release(pt.pageX, pt.pageY);
+    };
+    // После перелистывания touchend приходит в уже снятый с экрана узел
+    // и больше не всплывает до window. Подписка живёт ровно одно касание.
+    const options = { capture: true, passive: false };
+    let detach: (() => void) | undefined;
+    const begin: Handler = (e) => {
+      if ((e.touches?.length ?? 0) > 1) return api.cancel();
+      detach?.();
+      const node = e.target;
+      const finish: Handler = (ev) => { detach?.(); end(ev); };
+      const stop = () => { detach?.(); api.cancel(); };
+      detach = () => {
+        node.removeEventListener('touchmove', move, true);
+        node.removeEventListener('touchend', finish, true);
+        node.removeEventListener('touchcancel', stop, true);
+        detach = undefined;
+      };
+      node.addEventListener('touchmove', move, options);
+      node.addEventListener('touchend', finish, options);
+      node.addEventListener('touchcancel', stop, options);
+    };
+    const listeners: Record<string, Handler> = {
+      touchstart: begin, mousemove: move, mouseup: end, blur: api.cancel,
+      contextmenu: (e) => { if (s.phase !== 'idle') e.preventDefault(); },
+    };
+    for (const [type, fn] of Object.entries(listeners)) win.addEventListener(type, fn, options);
+    return () => {
+      detach?.();
+      for (const [type, fn] of Object.entries(listeners)) win.removeEventListener(type, fn, true);
+    };
+  }, [api, s]);
 
   // Смена вида или поворот (размеры окна) — отмена
   useEffect(() => () => api.cancel(), [opts.view, opts.width, opts.height, api]);
@@ -269,5 +333,5 @@ export function useCalendarTouch(opts: TouchOpts) {
     };
   }, [card, api]);
 
-  return { arm: api.arm, card, handlers: api.handlers, preview, cancel: api.cancel };
+  return { control: api.control, card, handlers: Platform.OS === 'web' ? {} : api.handlers, preview, cancel: api.cancel };
 }

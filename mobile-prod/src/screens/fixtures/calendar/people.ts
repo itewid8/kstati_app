@@ -5,8 +5,8 @@
 import type { CalendarChromeProps, CalendarPerson } from '../../calendar/types';
 
 export const SANYA: CalendarPerson = { id: 's', name: 'Саня', tabLabel: 'Я', color: 'blue' };
-export const KARINA: CalendarPerson = { id: 'k', name: 'Карина', tabLabel: 'КАРИНА', color: 'pink' };
-export const OLEG: CalendarPerson = { id: 'o', name: 'Олег', tabLabel: 'ОЛЕГ', color: 'green' };
+export const KARINA: CalendarPerson = { id: 'k', name: 'Карина', tabLabel: 'Карина', color: 'pink' };
+export const OLEG: CalendarPerson = { id: 'o', name: 'Олег', tabLabel: 'Олег', color: 'green' };
 
 export const TODAY = '2026-10-05';
 /** 17:52 */
@@ -16,6 +16,6 @@ export const NOW = 17 * 60 + 52;
 export const hm = (hours: number) => Math.round(hours * 60);
 
 export const chrome: Pick<CalendarChromeProps, 'groupLabel' | 'me'> = {
-  groupLabel: 'МЫ С КАРИНОЙ',
+  groupLabel: 'Мы с Кариной',
   me: { letter: 'С', color: 'blue' },
 };

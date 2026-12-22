@@ -29,7 +29,7 @@ export const CelebrantRow = memo(function CelebrantRow({ name, options, first, o
   const { c, person, personInk } = useTheme();
   return (
     <>
-      <FieldInputRow first={first} label="ИМЕНИННИК" value={name} empty="+ ИМЯ" maxLength={80} onChangeText={onChangeName ?? noop} />
+      <FieldInputRow first={first} label="Именинник" value={name} empty="+ Имя" maxLength={80} onChangeText={onChangeName ?? noop} />
       {options.length ? (
         <ScrollView
           horizontal
@@ -49,7 +49,7 @@ export const CelebrantRow = memo(function CelebrantRow({ name, options, first, o
               style={[styles.chip, { borderColor: o.selected ? person(o.color) : c.border, backgroundColor: o.selected ? person(o.color) : c.panel }]}
             >
               <Text numberOfLines={1} style={[styles.chipText, { color: o.selected ? personInk(o.color) : c.text }]}>
-                {o.name.toUpperCase()}
+                {o.name}
               </Text>
             </Pressable>
           ))}

@@ -19,13 +19,14 @@ import { WIN, useDesktop, useTheme, type LiftTarget } from '@/ui';
 import { AllDayBar, WEEK_BAR } from './components/AllDayBar';
 import { CAL, CalendarScaffold, NO_INSETS, useScreenSize } from './components/CalendarScaffold';
 import { useScheduleScroll } from './components/useScheduleScroll';
+import { EmptySlot } from './components/EmptySlot';
 import { HourLines } from './components/HourLines';
 import { NowMarker } from './components/NowMarker';
 import { usePeopleColors, usePeopleMap } from './components/PeopleColor';
 import { PeriodNote, PeriodTitle, TodayButton, WeekStrip } from './components/PeriodBar';
 import { PersonTabs } from './components/PersonTabs';
 import { useLongPressId } from './components/longPress';
-import { CalendarTouch, useDragMove } from './components/useDragMove';
+import { CalendarDragging, CalendarTouch, type PressStart, useDragMove } from './components/useDragMove';
 import { PhoneBlock, WEEK_PHONE } from './components/PhoneBlock';
 import { useWeekLineHeights, WeekEventBlock } from './components/WeekEventBlock';
 import { MONTHS_SHORT, addDays, namesOf, pad2, parts, peopleOf, timeRange } from './format';
@@ -120,9 +121,9 @@ const WeekEvent = memo(function WeekEvent({
   );
   const drag = useDragMove(desktop && !!onMoveEvent, drop);
   const arm = useContext(CalendarTouch);
-  const tap = useCallback(
-    () =>
-      arm?.({ key: String(event.id), title: event.title, x: colX + block.x, y: originY() + gridY + block.y, w: block.w, h: block.h, hourPx, dayIdx, bar: false }),
+  const press = useCallback<PressStart>(
+    ({ nativeEvent }) =>
+      arm?.press(nativeEvent, { key: String(event.id), title: event.title, x: colX + block.x, y: originY() + gridY + block.y, w: block.w, h: block.h, hourPx, dayIdx, bar: false }),
     [arm, event.id, event.title, colX, gridY, originY, block, hourPx, dayIdx],
   );
   return (
@@ -143,8 +144,9 @@ const WeekEvent = memo(function WeekEvent({
       kind={event.kind}
       hidden={event.hidden}
       colors={colors}
-      onPress={arm ? tap : onOpenEvent ? open : undefined}
-      onLongPress={arm ? (onOpenEvent ? open : undefined) : hold}
+      onPressIn={arm ? press : undefined}
+      onPress={arm ? () => { if (arm.canTap()) open(); } : onOpenEvent ? open : undefined}
+      onLongPress={arm ? undefined : hold}
     />
     </View>
   );
@@ -179,8 +181,8 @@ const WeekBar = memo(function WeekBar({
   const size = bar.rangeLabel ? NIGHT_BAR : WEEK_BAR;
   const ctxArm = useContext(CalendarTouch);
   const arm = bar.phone ? null : ctxArm;
-  const tap = useCallback(
-    () => arm?.({ key: String(bar.id), title: bar.title, x, y: originY() + y, w: width, h: size.height, hourPx: 0, dayIdx, bar: true }),
+  const press = useCallback<PressStart>(
+    ({ nativeEvent }) => arm?.press(nativeEvent, { key: String(bar.id), title: bar.title, x, y: originY() + y, w: width, h: size.height, hourPx: 0, dayIdx, bar: true }),
     [arm, bar.id, bar.title, x, y, width, dayIdx, originY, size.height],
   );
   return (
@@ -199,8 +201,9 @@ const WeekBar = memo(function WeekBar({
       done={bar.done}
       plan={bar.plan}
       repeat={bar.repeat}
-      onPress={arm ? tap : onOpenBar || onOpenPhone ? open : undefined}
-      onLongPress={arm ? (onOpenBar ? open : undefined) : hold}
+      onPressIn={arm ? press : undefined}
+      onPress={arm ? () => { if (arm.canTap()) open(); } : onOpenBar || onOpenPhone ? open : undefined}
+      onLongPress={arm ? undefined : hold}
     />
   );
 });
@@ -228,8 +231,10 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
     phone = NO_PHONE_DAYS,
     onOpenPhone,
     insets = NO_INSETS,
+    onAddAt,
     ...chrome
   } = props;
+  const dragging = useContext(CalendarDragging);
   const { c } = useTheme();
   const density = useDensity();
   const [screen, onLayout] = useScreenSize();
@@ -301,7 +306,7 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
       <ScrollView
         ref={scrollRef}
         style={{ position: 'absolute', left: 0, right: 0, top: scrollTop, height: viewH }}
-        scrollEnabled={contentH > viewH + 0.5}
+        scrollEnabled={!dragging && contentH > viewH + 0.5}
         alwaysBounceVertical={false}
         overScrollMode="never"
         nestedScrollEnabled
@@ -346,6 +351,10 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
         lineRight={CAL.gridRight}
         labelLeft={CAL.hourLabelLeft}
       />
+      {days.map((d, i) => (
+        <EmptySlot key={d} date={d} top={gridY} left={gx + i * col} width={col} height={hours * hourPx}
+          hourPx={hourPx} h0={range.h0} onAdd={onAddAt} />
+      ))}
 
       {days.map((d, i) => {
         const list = events[d] ?? NO_EVENTS;

@@ -33,7 +33,7 @@ const calsById = new Map<string, PhoneCal>();
 export function openPhoneKey(key: string) {
   const ev = seen.get(key);
   if (!ev) return;
-  const cal = calsById.get(ev.calendarId) ?? { id: ev.calendarId, title: 'Календарь', account: 'ТЕЛЕФОН', color: '#8C8C86', birthdays: false, holidays: false };
+  const cal = calsById.get(ev.calendarId) ?? { id: ev.calendarId, title: 'Календарь', account: 'Телефон', color: '#8C8C86', birthdays: false, holidays: false };
   useStore.getState().setPhoneSheet({ ev, cal });
 }
 

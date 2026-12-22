@@ -23,7 +23,7 @@ describe('planEditorProps — макеты окна плана', () => {
   test('C-EditPeriod: раскрыт период, сводка «05 · 1 СДЕЛАНО» и плашка «ВНЕ ПЕРИОДА»', () => {
     const p = props(open({ type: 'toggle', field: 'period', today: CLOCK.today }));
     assert.deepEqual(noPeriod(p), noPeriod(editPeriodFixture()));
-    assert.equal(p.period, 'СР 7 ОКТ 07:00 → ПТ 9 ОКТ 15:00');
+    assert.equal(p.period, 'Ср 7 окт 07:00 → Пт 9 окт 15:00');
   });
 
   test('C-EditYear: вид года — без сводки и плашки', () => {
@@ -41,21 +41,21 @@ describe('planEditorProps — период', () => {
     // «КОНЕЦ» подсветился
     assert.equal(st.ui.endFlash, 1);
     const p = props(st);
-    assert.equal(p.period, 'ЧТ 8 ОКТ 07:00 → СБ 10 ОКТ 15:00');
+    assert.equal(p.period, 'Чт 8 окт 07:00 → Сб 10 окт 15:00');
     assert.equal(p.periodPanel?.endFlash, 1);
     assert.deepEqual(p.periodPanel?.range, { start: '2026-10-08', end: '2026-10-10', color: 'pink' });
-    assert.deepEqual(p.notice, { label: 'ВНЕ ПЕРИОДА', text: '«Поезд в Казань» · ср 7 окт', tone: 'warn' });
+    assert.deepEqual(p.notice, { label: 'Вне периода', text: '«Поезд в Казань» · ср 7 окт', tone: 'warn' });
 
     // Список подзадач после сворачивания: «Поезд в Казань» вышел, «Сувениры маме» вошли; даты подзадач не менялись
     const list = props(reduceEditor(st, { type: 'collapse' })).subtasks ?? [];
     assert.deepEqual(
       list.map((i) => [i.id, i.meta, !!i.outside]),
       [
-        ['s1', 'СР 7 ОКТ · ВНЕ ДАТ ПЛАНА', true],
-        ['s2', 'ЧТ 8 ОКТ · 09:00–15:00', false],
-        ['s3', 'ЧТ 8 ОКТ · 19:00', false],
-        ['s4', 'ПТ 9 ОКТ · 13:00–15:00', false],
-        ['s5', 'СБ 10 ОКТ', false],
+        ['s1', 'Ср 7 окт · вне дат плана', true],
+        ['s2', 'Чт 8 окт · 09:00–15:00', false],
+        ['s3', 'Чт 8 окт · 19:00', false],
+        ['s4', 'Пт 9 окт · 13:00–15:00', false],
+        ['s5', 'Сб 10 окт', false],
       ],
     );
     // Сохраняется только сам план
@@ -80,7 +80,7 @@ describe('planEditorProps — период', () => {
     );
     assert.equal(st.ui.edge, 'end');
     const p = props(st);
-    assert.equal(p.periodPanel?.endLabel, 'СБ 10 ОКТ · 15:00');
+    assert.equal(p.periodPanel?.endLabel, 'Сб 10 окт · 15:00');
     assert.equal(p.notice, undefined);
   });
 

@@ -4,7 +4,7 @@ import type { TopicScreenProps } from '../../sheets/TopicScreen';
 import type { NoteScreenProps } from '../../lists/NoteScreen';
 
 export const topicFixture = (): TopicScreenProps => ({
-  caption: 'ТЕМА',
+  caption: 'Тема',
   title: 'Поездки',
   color: 'blue',
   shared: true,
@@ -14,7 +14,7 @@ export const topicFixture = (): TopicScreenProps => ({
     active: null,
   },
   ideas: [
-    { id: 'n1', title: 'Алтай', line: 'Чуйский тракт — 10 дней на машине, в конце июля.', checks: '2/4', date: '28 СЕН' },
+    { id: 'n1', title: 'Алтай', line: 'Чуйский тракт — 10 дней на машине, в конце июля.', checks: '2/4', date: '28 сен' },
     { id: 'n2', title: 'Карелия', line: 'Сплав по Шуе, 4 дня', checks: null, date: '15 СЕН' },
     { id: 'n3', title: 'Что взять на Байкал', line: 'Термобельё', checks: '0/6', date: '2 СЕН' },
   ],

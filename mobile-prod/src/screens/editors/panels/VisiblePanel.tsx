@@ -49,10 +49,10 @@ export const VisiblePanel = memo(function VisiblePanel({ onlyMe, groups, onToggl
         style={[styles.only, { borderColor: c.border, backgroundColor: c.panel }]}
       >
         <Icon name="lock" size={13} color={c.text} />
-        <Text style={[styles.onlyText, { color: c.text }]}>ТОЛЬКО Я</Text>
+        <Text style={[styles.onlyText, { color: c.text }]}>Только я</Text>
         <Box checked={onlyMe} />
       </Pressable>
-      <PanelLabel text="ГРУППЫ" />
+      <PanelLabel text="Группы" />
       <View style={[styles.box, { borderColor: c.border }]}>
         {groups.map((g, i) => (
           <Pressable

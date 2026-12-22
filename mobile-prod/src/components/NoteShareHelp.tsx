@@ -12,33 +12,33 @@ const STEPS = [
   'Откройте заметку в Google Keep, Samsung Notes, Xiaomi Notes или другом приложении',
   'Нажмите «Поделиться»',
   'В списке приложений выберите «Кстати»',
-  'Проверьте название и тему, нажмите «СОХРАНИТЬ»',
+  'Проверьте название и тему, нажмите «Сохранить»',
 ];
 
 const TIPS = [
   'Чтобы перенести несколько заметок, выделите их долгим нажатием и поделитесь. Откроется список: можно выбрать одну тему на всех или сделать каждую заметку отдельной темой',
   'Чтобы «Кстати» была первой в списке «Поделиться», удерживайте её значок и выберите «Закрепить»',
   'Списки с галочками переносятся пунктами. Картинки и вложения не переносятся',
-  'Чтобы перенести весь Google Keep, выгрузите на takeout.google.com только Keep и выберите полученный архив кнопкой «ВЫБРАТЬ ФАЙЛ»',
+  'Чтобы перенести весь Google Keep, выгрузите на takeout.google.com только Keep и выберите полученный архив кнопкой «Выбрать файл»',
 ];
 
 export function NoteShareHelp({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { c } = useTheme();
   const footer = (
     <Pressable accessibilityRole="button" onPress={onClose} style={[styles.button, { borderColor: c.text, backgroundColor: c.text }]}>
-      <Text style={[styles.buttonText, { color: c.bg }]}>ПОНЯТНО</Text>
+      <Text style={[styles.buttonText, { color: c.bg }]}>Понятно</Text>
     </Pressable>
   );
   if (!visible) return null;
   return (
     <Sheet visible onClose={onClose} footer={footer} inset>
       <View style={styles.gap4}>
-        <Text style={[styles.cap, { color: c.muted }]}>ПОДСКАЗКА</Text>
+        <Text style={[styles.cap, { color: c.muted }]}>Подсказка</Text>
         <Text style={[styles.title, { color: c.text }]}>Как перенести заметки</Text>
       </View>
       <View style={[styles.box, { borderColor: c.border, backgroundColor: c.panel }]}>
         <View style={[styles.head, { backgroundColor: c.text }]}>
-          <Text style={[styles.headText, { color: c.bg }]}>ПОДЕЛИТЬСЯ → КСТАТИ</Text>
+          <Text style={[styles.headText, { color: c.bg }]}>Поделиться → Кстати</Text>
         </View>
         {STEPS.map((t, i) => (
           <View key={t} style={[styles.step, i > 0 && { borderTopWidth: S.hairline, borderTopColor: c.hair }]}>

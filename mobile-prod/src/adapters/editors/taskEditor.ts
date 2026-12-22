@@ -9,7 +9,7 @@ import type { EditorPersonRef, TaskEditorScreenProps, TaskField } from '@/screen
 import type { Clock, DataOf, Snapshot } from '../snapshot';
 import { busyFor } from '../common/busy';
 import { colorMap, colorOf, editorPerson, userOf, type ColorMap } from '../common/people';
-import { busyLabel, upper } from '../common/ru';
+import { busyLabel } from '../common/ru';
 import { kidsOf } from '../common/tasks';
 import { whenLabel } from '../common/when';
 import { canSaveDraft, draftPeople, noteValue, type EditorDraft, type EditorField, type EditorUi } from './draft';
@@ -23,11 +23,11 @@ const TASK_FIELDS: ReadonlySet<EditorField> = new Set<TaskField>(['when', 'end',
 const isTaskField = (f: EditorField | null): f is TaskField => f !== null && TASK_FIELDS.has(f);
 
 /** «ДЕЛО · МЫ С КАРИНОЙ», «ПЛАН · …» */
-export function editorCaption(kind: 'ДЕЛО' | 'ПЛАН', s: Pick<Snapshot, 'groups' | 'users' | 'me'>, groupId: ID | null, ownerId?: ID): string {
+export function editorCaption(kind: 'Дело' | 'План', s: Pick<Snapshot, 'groups' | 'users' | 'me'>, groupId: ID | null, ownerId?: ID): string {
   // Личное — имя владельца (макет C-EditVisible: «ДЕЛО · САНЯ»)
   const name =
     groupId === PERSONAL ? (ownerId && ownerId !== s.me.id ? s.users.find((u) => u.id === ownerId)?.name : s.me.name) : groupId ? s.groups.find((g) => g.id === groupId)?.name : undefined;
-  return name ? `${kind} · ${upper(name)}` : kind;
+  return name ? `${kind} · ${name}` : kind;
 }
 
 /** Люди черновика: выбранные (метки «КТО») и их цвета (полоса у заголовка) */
@@ -74,7 +74,7 @@ export function taskEditorProps(d: EditorDraft, ui: EditorUi, s: Snapshot, clock
   const expanded = isTaskField(ui.expanded) ? ui.expanded : null;
   const visible = visibleField(d, s);
   return {
-    caption: editorCaption('ДЕЛО', s, d.groupId, d.createdBy),
+    caption: editorCaption('Дело', s, d.groupId, d.createdBy),
     title: d.title,
     kind: d.kind,
     ...(d.kind === 'birthday' && { celebrant: celebrantField(d, s, colors) }),

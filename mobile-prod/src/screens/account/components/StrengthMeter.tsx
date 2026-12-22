@@ -6,7 +6,7 @@ import { useAccountPalette } from './accountTheme';
 /** 0 — ненадёжный, 1 — средний, 2 — надёжный (lib/password) */
 export type Strength = 0 | 1 | 2;
 
-export const STRENGTH_LABEL: Record<Strength, string> = { 0: 'НЕНАДЁЖНЫЙ', 1: 'СРЕДНИЙ', 2: 'НАДЁЖНЫЙ' };
+export const STRENGTH_LABEL: Record<Strength, string> = { 0: 'Ненадёжный', 1: 'Средний', 2: 'Надёжный' };
 
 /** Надёжность пароля: три деления 4px на панели, цвет — красный / жёлтый / зелёный */
 export const StrengthMeter = memo(function StrengthMeter({ strength }: { strength: Strength }) {

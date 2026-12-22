@@ -33,15 +33,15 @@ describe('createFields — C-Voice «В субботу в семь ужин у �
     assert.deepEqual(
       fields.map((f) => [f.label, f.kind === 'people' ? f.people.map((p) => p.name).join(',') : f.value]),
       [
-        ['ТИП', 'ДЕЛО'],
-        ['ЧТО', 'Йога'],
-        ['КОГДА', 'СБ 10 ОКТ'],
-        ['ПОВТОР', 'КАЖДУЮ НЕДЕЛЮ'],
-        ['КТО', 'САНЯ'],
-        ['ПЛАН', 'КОМАНДИРОВКА'],
-        ['ГРУППА', 'ДРУЗЬЯ'],
+        ['Тип', 'Дело'],
+        ['Что', 'Йога'],
+        ['Когда', 'Сб 10 окт'],
+        ['Повтор', 'Каждую неделю'],
+        ['Кто', 'Саня'],
+        ['План', 'Командировка'],
+        ['Группа', 'Друзья'],
         // «за 30 минут» у дела без времени не срабатывает
-        ['НАПОМНИТЬ', 'НАКАНУНЕ 20:00'],
+        ['Напомнить', 'Накануне 20:00'],
       ],
     );
   });
@@ -50,42 +50,42 @@ describe('createFields — C-Voice «В субботу в семь ужин у �
     const s = snapshot({ topics: [{ id: 't1', ownerId: 's', title: 'Отпуск', groupIds: [], createdAt: '2026-09-01T00:00:00.000Z' }] });
     const label = (fields: RecognizedField[]) => fields.map((f) => [f.label, f.kind === 'people' ? '' : f.value]);
     assert.deepEqual(label(createFields({ key: '1', type: 'wish', data: { title: 'Кеды', note: '', link: 'https://www.ozon.ru/x' } }, s)), [
-      ['ТИП', 'ХОЧУ'],
-      ['ЧТО', 'Кеды'],
-      ['ССЫЛКА', 'OZON.RU'],
+      ['Тип', 'Хочу'],
+      ['Что', 'Кеды'],
+      ['Ссылка', 'ozon.ru'],
     ]);
     assert.deepEqual(
       label(createFields({ key: '1', type: 'watch', data: { title: 'Дюна', kind: 'movie', genres: [], origin: null, year: 2021 } }, s)),
       [
-        ['ТИП', 'СМОТРЕТЬ'],
-        ['ЧТО', 'Дюна'],
-        ['ВИД', 'ФИЛЬМ · 2021'],
-        ['ГРУППА', 'МЫ С КАРИНОЙ'],
+        ['Тип', 'Смотреть'],
+        ['Что', 'Дюна'],
+        ['Вид', 'фильм · 2021'],
+        ['Группа', 'Мы с Кариной'],
       ],
     );
     assert.deepEqual(label(createFields({ key: '1', type: 'idea', data: { title: 'Байкал', topicId: 't1', newTopic: null } }, s)), [
-      ['ТИП', 'ЗАМЕТКА'],
-      ['ЧТО', 'Байкал'],
-      ['ТЕМА', 'ОТПУСК'],
+      ['Тип', 'Заметка'],
+      ['Что', 'Байкал'],
+      ['Тема', 'Отпуск'],
     ]);
     // Список голосом: новый — пункты, правка — что поменялось
     assert.deepEqual(label(createFields({ key: '1', type: 'topic', data: { title: 'Список продуктов', body: '- [ ] Молоко\n- [x] Хлеб' } }, s)), [
-      ['ТИП', 'ТЕМА'],
-      ['ЧТО', 'Список продуктов'],
-      ['СПИСОК', 'МОЛОКО, ХЛЕБ'],
+      ['Тип', 'Тема'],
+      ['Что', 'Список продуктов'],
+      ['Список', 'Молоко, Хлеб'],
     ]);
     assert.deepEqual(
       label(createFields({ key: '1', type: 'topic', id: 't1', data: { title: 'Отпуск', body: '- [ ] Сыр', changes: ['+ Сыр', '− Хлеб'] } }, s)).at(-1),
-      ['ИЗМЕНЕНИЯ', '+ СЫР · − ХЛЕБ'],
+      ['Изменения', '+ Сыр · − Хлеб'],
     );
   });
 });
 
 describe('remindText', () => {
   test('коротко и по порядку срабатывания', () => {
-    assert.equal(remindText(['m60', 'd1@20:00'], '19:00'), 'НАКАНУНЕ 20:00 · ЗА 1 Ч');
-    assert.equal(remindText(['m90', 'm0'], '10:00'), 'ЗА 1 Ч 30 МИН · В НАЧАЛЕ');
-    assert.equal(remindText(['d2@18:00'], null), 'ЗА 2 ДНЯ 18:00');
-    assert.equal(remindText([], '10:00'), 'НЕТ');
+    assert.equal(remindText(['m60', 'd1@20:00'], '19:00'), 'Накануне 20:00 · За 1 ч');
+    assert.equal(remindText(['m90', 'm0'], '10:00'), 'За 1 ч 30 мин · В начале');
+    assert.equal(remindText(['d2@18:00'], null), 'За 2 дня 18:00');
+    assert.equal(remindText([], '10:00'), 'Нет');
   });
 });

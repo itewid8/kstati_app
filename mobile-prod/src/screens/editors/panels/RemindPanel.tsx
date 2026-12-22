@@ -17,8 +17,8 @@ import { ET } from '../components/text';
 export type RemindScope = 'me' | 'all';
 
 const SCOPES: ReadonlyArray<SegmentItem<RemindScope>> = [
-  { key: 'me', label: 'ДЛЯ МЕНЯ' },
-  { key: 'all', label: 'ДЛЯ ВСЕХ' },
+  { key: 'me', label: 'Для меня' },
+  { key: 'all', label: 'Для всех' },
 ];
 
 export type ReminderItem = {
@@ -41,8 +41,8 @@ export type ReminderPreset = {
 export type CustomReminder = 'before' | 'days';
 
 const CUSTOM: ReadonlyArray<{ key: CustomReminder; label: string }> = [
-  { key: 'before', label: 'СВОЁ: ЗА … ДО НАЧАЛА' },
-  { key: 'days', label: 'СВОЁ: ЗА … ДНЕЙ В …' },
+  { key: 'before', label: 'Своё: за … до начала' },
+  { key: 'days', label: 'Своё: за … дней в …' },
 ];
 
 export type RemindPanelProps = {
@@ -89,7 +89,7 @@ export const RemindPanel = memo(function RemindPanel({ scope, reminders, presets
           ))}
         </View>
       ) : null}
-      <PanelLabel text="ДОБАВИТЬ" />
+      <PanelLabel text="Добавить" />
       <ChipGrid items={chips} columns={3} weight="medium" onPress={onAdd} />
       <View style={[styles.box, { borderColor: c.border }]}>
         {CUSTOM.map((item, i) => (

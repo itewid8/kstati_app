@@ -17,32 +17,32 @@ export type RepeatUnit = Repeat['freq'];
 export type RepeatEnd = 'never' | 'until' | 'count';
 
 const PRESETS: ReadonlyArray<{ key: RepeatPreset; label: string }> = [
-  { key: 'none', label: 'НЕ ПОВТОРЯТЬ' },
-  { key: 'day', label: 'КАЖДЫЙ ДЕНЬ' },
-  { key: 'weekdays', label: 'ПО БУДНЯМ' },
-  { key: 'week', label: 'КАЖДУЮ НЕДЕЛЮ' },
-  { key: 'month', label: 'КАЖДЫЙ МЕСЯЦ' },
-  { key: 'year', label: 'КАЖДЫЙ ГОД' },
-  { key: 'custom', label: 'НАСТРОИТЬ…' },
+  { key: 'none', label: 'Не повторять' },
+  { key: 'day', label: 'Каждый день' },
+  { key: 'weekdays', label: 'По будням' },
+  { key: 'week', label: 'Каждую неделю' },
+  { key: 'month', label: 'Каждый месяц' },
+  { key: 'year', label: 'Каждый год' },
+  { key: 'custom', label: 'Настроить…' },
 ];
 
 const UNITS: ReadonlyArray<SegmentItem<RepeatUnit>> = [
-  { key: 'day', label: 'ДЕНЬ' },
-  { key: 'week', label: 'НЕДЕЛЯ' },
-  { key: 'month', label: 'МЕСЯЦ' },
-  { key: 'year', label: 'ГОД' },
+  { key: 'day', label: 'День' },
+  { key: 'week', label: 'Неделя' },
+  { key: 'month', label: 'Месяц' },
+  { key: 'year', label: 'Год' },
 ];
 
 /** key — номер дня строкой: 1 = пн … 7 = вс */
-const DAYS: ReadonlyArray<SegmentItem<string>> = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'].map((label, i) => ({
+const DAYS: ReadonlyArray<SegmentItem<string>> = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((label, i) => ({
   key: String(i + 1),
   label,
 }));
 
 const ENDS: ReadonlyArray<SegmentItem<RepeatEnd>> = [
-  { key: 'never', label: 'НИКОГДА' },
-  { key: 'until', label: 'ДО ДАТЫ' },
-  { key: 'count', label: 'N РАЗ' },
+  { key: 'never', label: 'Никогда' },
+  { key: 'until', label: 'До даты' },
+  { key: 'count', label: 'n Раз' },
 ];
 
 export type RepeatPanelProps = {
@@ -82,7 +82,7 @@ export const RepeatPanel = memo(function RepeatPanel(p: RepeatPanelProps) {
       <ChipGrid items={presets} columns={3} onPress={p.onPreset} />
       {custom ? (
         <>
-          <PanelLabel text="КАЖДЫЕ" />
+          <PanelLabel text="Каждые" />
           <View style={styles.every}>
             <Stepper
               value={every}
@@ -93,7 +93,7 @@ export const RepeatPanel = memo(function RepeatPanel(p: RepeatPanelProps) {
           </View>
           {unit === 'week' ? (
             <>
-              <PanelLabel text="ПО ДНЯМ" />
+              <PanelLabel text="По дням" />
               <Segmented
                 items={DAYS}
                 value={selectedDays}
@@ -101,7 +101,7 @@ export const RepeatPanel = memo(function RepeatPanel(p: RepeatPanelProps) {
               />
             </>
           ) : null}
-          <PanelLabel text="ОКОНЧАНИЕ" />
+          <PanelLabel text="Окончание" />
           <Segmented items={ENDS} value={end} onChange={p.onEnd} />
           {end === 'until' ? <LinkButton label={untilLabel ?? '—'} onPress={p.onPickUntil} /> : null}
           {end === 'count' ? (

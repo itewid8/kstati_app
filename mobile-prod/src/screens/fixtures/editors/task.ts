@@ -6,23 +6,23 @@ import type { TaskEditorScreenProps } from '../../editors/TaskEditorScreen';
 
 const TODAY = '2026-10-05';
 
-const sanya = { id: 'sanya', name: 'САНЯ', color: 'blue' } as const;
-const karina = { id: 'karina', name: 'КАРИНА', color: 'pink' } as const;
+const sanya = { id: 'sanya', name: 'Саня', color: 'blue' } as const;
+const karina = { id: 'karina', name: 'Карина', color: 'pink' } as const;
 
 /** «Ужин у родителей» — общее дело Сани и Карины */
 const dinner: TaskEditorScreenProps = {
-  caption: 'ДЕЛО · МЫ С КАРИНОЙ',
+  caption: 'Дело · Мы с Кариной',
   title: 'Ужин у родителей',
   colors: ['blue', 'pink'],
-  when: 'СБ 10 ОКТ · 19:00',
+  when: 'Сб 10 окт · 19:00',
   end: null,
   repeat: null,
   people: [sanya, karina],
-  visible: 'МЫ С КАРИНОЙ',
-  remind: 'ЗА 2 Ч · НАКАНУНЕ В 20:00',
+  visible: 'Мы с Кариной',
+  remind: 'За 2 ч · Накануне в 20:00',
   note: 'Взять торт из «Север-Метрополь»',
   subtasks: null,
-  notice: { label: 'КАРИНА ЗАНЯТА', text: 'Йога · 19:00–20:00', tone: 'red' },
+  notice: { label: 'Карина занята', text: 'Йога · 19:00–20:00', tone: 'red' },
   saveDisabled: false,
   expanded: null,
 };
@@ -45,15 +45,15 @@ export function editDateFixture(): TaskEditorScreenProps {
 
 export function editRepeatFixture(): TaskEditorScreenProps {
   return {
-    caption: 'ДЕЛО · МЫ С КАРИНОЙ',
+    caption: 'Дело · Мы с Кариной',
     title: 'Йога',
     colors: ['pink'],
-    when: 'СБ 10 ОКТ · 10:00',
+    when: 'Сб 10 окт · 10:00',
     end: '11:30',
-    repeat: 'КАЖДУЮ НЕДЕЛЮ: СБ · ДО 31 ДЕК',
+    repeat: 'Каждую неделю: сб · до 31 дек',
     people: [karina],
-    visible: 'МЫ С КАРИНОЙ',
-    remind: 'ЗА 1 Ч',
+    visible: 'Мы с Кариной',
+    remind: 'За 1 ч',
     note: 'Коврик и вода',
     expanded: 'repeat',
     repeatPanel: {
@@ -62,7 +62,7 @@ export function editRepeatFixture(): TaskEditorScreenProps {
       unit: 'week',
       weekdays: [6],
       end: 'until',
-      untilLabel: '31 ДЕК 2026',
+      untilLabel: '31 дек 2026',
     },
   };
 }
@@ -76,16 +76,16 @@ export function editRemindFixture(): TaskEditorScreenProps {
     remindPanel: {
       scope: 'me',
       reminders: [
-        { id: 'r1', rule: 'За 2 ч до начала', when: 'СБ 10 ОКТ, 17:00' },
-        { id: 'r2', rule: 'Накануне в 20:00', when: 'ПТ 9 ОКТ, 20:00' },
+        { id: 'r1', rule: 'За 2 ч до начала', when: 'сб 10 окт, 17:00' },
+        { id: 'r2', rule: 'Накануне в 20:00', when: 'пт 9 окт, 20:00' },
       ],
       presets: [
-        { key: 'm15', label: 'ЗА 15 МИН' },
-        { key: 'm30', label: 'ЗА 30 МИН' },
-        { key: 'm60', label: 'ЗА 1 Ч' },
-        { key: 'd0@09:00', label: 'УТРОМ В 9:00' },
-        { key: 'd1@20:00', label: 'НАКАНУНЕ В 20:00', used: true },
-        { key: 'd2@18:00', label: 'ЗА 2 ДНЯ В 18:00' },
+        { key: 'm15', label: 'За 15 мин' },
+        { key: 'm30', label: 'За 30 мин' },
+        { key: 'm60', label: 'За 1 ч' },
+        { key: 'd0@09:00', label: 'Утром в 9:00' },
+        { key: 'd1@20:00', label: 'Накануне в 20:00', used: true },
+        { key: 'd2@18:00', label: 'За 2 дня в 18:00' },
       ],
     },
   };
@@ -98,8 +98,8 @@ export function editWhoFixture(): TaskEditorScreenProps {
     whoPanel: {
       mode: 'pick',
       members: [
-        { id: 'sanya', letter: 'С', name: 'Саня (вы)', meta: 'СВОБОДЕН', color: 'blue', selected: true },
-        { id: 'karina', letter: 'К', name: 'Карина', meta: 'ЗАНЯТА 19:00–20:00 · ЙОГА', busy: true, color: 'pink', selected: true },
+        { id: 'sanya', letter: 'С', name: 'Саня (вы)', meta: 'Свободен', color: 'blue', selected: true },
+        { id: 'karina', letter: 'К', name: 'Карина', meta: 'Занята 19:00–20:00 · Йога', busy: true, color: 'pink', selected: true },
       ],
     },
   };
@@ -115,8 +115,8 @@ export function editVisibleFixture(): TaskEditorScreenProps {
     end: null,
     repeat: null,
     people: [sanya],
-    visible: 'ДРУЗЬЯ',
-    remind: 'ЗА 2 ДНЯ В 18:00',
+    visible: 'Друзья',
+    remind: 'За 2 дня в 18:00',
     note: 'Серьги, которые смотрела в «Ле Монти»',
     subtasks: null,
     saveDisabled: false,

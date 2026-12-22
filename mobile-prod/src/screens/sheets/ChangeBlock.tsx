@@ -51,7 +51,7 @@ export const ChangeBlock = memo(function ChangeBlock({ card, badge, struck, rows
       ) : null}
       {conflicts?.map((w) => <Notice key={w.key} label={w.who} text={w.what} />)}
       {candidates && candidates.length > 1 ? (
-        <SheetSection label="КАКАЯ ЗАПИСЬ">
+        <SheetSection label="Какая запись">
           <OptionList variant="radio" options={candidates} onPress={onChoose} />
         </SheetSection>
       ) : null}

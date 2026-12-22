@@ -14,7 +14,7 @@ import { useDensity } from '@/ui/density';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -53,11 +53,10 @@ import type { Task } from '@/lib/types';
 import { canEditTask } from '@/lib/visibility';
 import { useStore } from '@/lib/store';
 import { CalendarContentWrap } from '@/screens/calendar/components/CalendarScaffold';
-import { CalendarTouch, DragScroll, useCalendarTouch, type DragScrollState, type ArmCard } from '@/screens/calendar/components/useDragMove';
+import { CalendarTouch, CalendarDragging, DragScroll, useCalendarTouch, type DragScrollState, type ArmCard } from '@/screens/calendar/components/useDragMove';
 import { WIN, fonts, useDesktop, useTheme } from '@/ui';
 import { useInsets } from '../common';
 import { moveCalendarTask } from '../lists/bulk';
-import { openQuickActions } from '../quick/quickStore';
 import { nextDay, prevDay } from './DayContainer';
 import { nextMonth, prevMonth } from './MonthContainer';
 import { nextWeek, prevWeek } from './WeekContainer';
@@ -126,7 +125,6 @@ export function CalendarZoom({ view, children, yearScroll }: Props) {
   const prev = useRef({ view, date });
   /** Автоперелистывание при переносе дела: период меняется под пальцем без въезда */
   const still = useRef(false);
-  const { c } = useTheme();
   /** Где контейнер на экране: карточки переноса приходят в координатах экрана */
   const box = useRef<View>(null);
   const [org, setOrg] = useState({ x: 0, y: 0 });
@@ -235,7 +233,6 @@ export function CalendarZoom({ view, children, yearScroll }: Props) {
       still.current = true;
       st.setCalendarDate(d);
     },
-    onQuick: (key) => openQuickActions({ kind: 'task', ...parseKey(key) }),
     onDrop: (key, days, minutes, origin, landing) => moveCalendarTask(key, days, minutes, origin, landing),
     canMove: (key) => {
       const s = useStore.getState();
@@ -283,7 +280,7 @@ export function CalendarZoom({ view, children, yearScroll }: Props) {
   // На компьютере мышью дела переносят по сетке, а период листают стрелками
   const desktop = useDesktop();
   const page = Gesture.Pan()
-    .enabled(!desktop)
+    .enabled(!desktop && !touch.card)
     .maxPointers(1)
     .activeOffsetX([-16, 16])
     .failOffsetY([-12, 12])
@@ -315,40 +312,30 @@ export function CalendarZoom({ view, children, yearScroll }: Props) {
     transform: [{ translateX: tx.value }, { translateY: ty.value }, { scale: scale.value }],
   }));
 
-  const armOn = !desktop && (view === 'day' || view === 'week');
+  const armOn = !desktop && view !== 'year';
   const card = touch.card;
   return (
     <DragScroll.Provider value={dragScroll}>
-      <CalendarTouch.Provider value={armOn ? touch.arm : null}>
-        <View ref={box} onLayout={measure} style={styles.fill}>
-          <GestureDetector gesture={Gesture.Simultaneous(pinch, page)}>
-            <Animated.View style={styles.fill}>
-              <LayerStyle.Provider value={style}>
-                <CalendarContentWrap.Provider value={ZoomLayer}>{children}</CalendarContentWrap.Provider>
-              </LayerStyle.Provider>
-            </Animated.View>
-          </GestureDetector>
-          <View
-            {...touch.handlers}
-            pointerEvents={card ? 'auto' : 'none'}
-            style={[
-              styles.abs,
-              card
-                ? { left: card.x - org.x, top: card.y - org.y, width: card.w, height: card.h, borderRadius: 6, borderColor: c.text, borderWidth: touch.preview ? 0 : 2 }
-                : styles.none,
-              WEB_GRAB,
-            ]}
-          />
-          {card && touch.preview ? (
-            <DragLayer card={card} pv={touch.preview} view={view} date={date} top={armTop} bottom={armBottom} width={width} height={height} org={org} />
-          ) : null}
-        </View>
+      <CalendarTouch.Provider value={armOn ? touch.control : null}>
+        <CalendarDragging.Provider value={!!card}>
+          <View {...touch.handlers} ref={box} onLayout={measure} style={styles.fill}>
+            <GestureDetector gesture={Gesture.Simultaneous(pinch, page)}>
+              <Animated.View style={styles.fill}>
+                <LayerStyle.Provider value={style}>
+                  <CalendarContentWrap.Provider value={ZoomLayer}>{children}</CalendarContentWrap.Provider>
+                </LayerStyle.Provider>
+              </Animated.View>
+            </GestureDetector>
+            {card && touch.preview ? (
+              <DragLayer card={card} pv={touch.preview} view={view} date={date} top={armTop} bottom={armBottom} width={width} height={height} org={org} />
+            ) : null}
+          </View>
+        </CalendarDragging.Provider>
       </CalendarTouch.Provider>
     </DragScroll.Provider>
   );
 }
 
-const WEB_GRAB = Platform.OS === 'web' ? ({ touchAction: 'none' } as unknown as ViewStyle) : null;
 const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 const MON = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 type Pv = NonNullable<ReturnType<typeof useCalendarTouch>['preview']>;
@@ -379,10 +366,10 @@ function DragLayer(p: { card: ArmCard; pv: Pv; view: ZoomView; date: string; top
   const colW = (width - GRID.left - GRID.right) / 7;
   const col = target ? dayNo(target) - dayNo(mondayOf(p.date)) : -1;
   // Соседний период для подписи у стрелки края
-  const nb = pv.edge ? isoOf(dayNo(wk ? mondayOf(p.date) : p.date) + pv.edge * (wk ? 7 : 1)) : null;
+  const nb = pv.edge && p.view !== 'month' ? isoOf(dayNo(wk ? mondayOf(p.date) : p.date) + pv.edge * (wk ? 7 : 1)) : null;
   return (
     <View pointerEvents="none" style={[styles.abs, { left: -p.org.x, top: -p.org.y, width, height }]}>
-      {col >= 0 && col < 7 ? (
+      {p.view !== 'month' && col >= 0 && col < 7 ? (
         <View style={[styles.abs, { left: GRID.left + col * colW, top: top + 136, width: colW, height: wk ? mid - 136 : 48, backgroundColor: c.accent, opacity: 0.18, borderRadius: 6 }]} />
       ) : null}
       {pv.edge ? (
@@ -396,7 +383,7 @@ function DragLayer(p: { card: ArmCard; pv: Pv; view: ZoomView; date: string; top
         </View>
       ) : null}
       <View style={[styles.abs, styles.cancel, { top: height - bottom, height: bottom, width, backgroundColor: pv.cancel ? c.red : c.panel, borderColor: c.hair }]}>
-        <Text style={[tz, { color: pv.cancel ? c.bg : c.muted }]}>{pv.cancel ? 'ОТПУСТИТЕ — ОТМЕНА' : 'СЮДА — ОТМЕНИТЬ'}</Text>
+        <Text style={[tz, { color: pv.cancel ? c.bg : c.muted }]}>{pv.cancel ? 'Отпустите — отмена' : 'Сюда — отменить'}</Text>
       </View>
       <View
         style={[
@@ -415,8 +402,8 @@ function DragLayer(p: { card: ArmCard; pv: Pv; view: ZoomView; date: string; top
       >
         <Text numberOfLines={1} style={[tz, { fontSize: 13 }]}>{card.title}</Text>
         <Text numberOfLines={1} style={[tz, pv.cancel && { color: c.red }]}>
-          {pv.cancel ? 'ОТМЕНА' : (info?.text ?? '')}
-          {!pv.cancel && info?.clash ? <Text style={{ color: c.red }}> · ПЕРЕСЕЧЕНИЕ</Text> : null}
+          {pv.cancel ? 'Отмена' : (info?.text ?? '')}
+          {!pv.cancel && info?.clash ? <Text style={{ color: c.red }}> · пересечение</Text> : null}
         </Text>
       </View>
     </View>
@@ -426,7 +413,6 @@ function DragLayer(p: { card: ArmCard; pv: Pv; view: ZoomView; date: string; top
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   abs: { position: 'absolute' },
-  none: { left: 0, top: 0, width: 0, height: 0 },
   edge: { width: 28, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   cancel: { left: 0, alignItems: 'center', justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth },
   plate: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, borderWidth: 1 },

@@ -57,9 +57,9 @@ export const PasswordScreen = memo(function PasswordScreen(props: PasswordScreen
   const mismatch = repeat.length > 0 && !password.startsWith(repeat);
 
   return (
-    <AccountPage caption="ПРОФИЛЬ" title="Пароль" insets={insets} onBack={onBack} save={{ canSave, busy, onCancel, onSave }}>
+    <AccountPage caption="Профиль" title="Пароль" insets={insets} onBack={onBack} save={{ canSave, busy, onCancel, onSave }}>
       {hasOld ? (
-        <SectionBox title="ТЕКУЩИЙ ПАРОЛЬ">
+        <SectionBox title="Текущий пароль">
           <Field
             framed={false}
             value={old}
@@ -76,7 +76,7 @@ export const PasswordScreen = memo(function PasswordScreen(props: PasswordScreen
         </SectionBox>
       ) : null}
 
-      <SectionBox title="НОВЫЙ ПАРОЛЬ" count={password ? STRENGTH_LABEL[strength] : undefined}>
+      <SectionBox title="Новый пароль" count={password ? STRENGTH_LABEL[strength] : undefined}>
         <Field
           ref={newRef}
           framed={false}

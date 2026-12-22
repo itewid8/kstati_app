@@ -22,18 +22,18 @@ type IconName = ComponentProps<typeof Icon>['name'];
 
 /** Иконка строки по её системной подписи */
 const FIELD_ICONS: Record<string, IconName | undefined> = {
-  КОГДА: 'calendar',
-  КОНЕЦ: 'calendar',
-  ПОВТОР: 'repeat',
-  КТО: 'people',
-  ВИДНО: 'lock',
-  НАПОМНИТЬ: 'bell',
-  ОПИСАНИЕ: 'note',
-  ПОДЗАДАЧИ: 'list',
+  Когда: 'calendar',
+  Конец: 'calendar',
+  Повтор: 'repeat',
+  Кто: 'people',
+  Видно: 'lock',
+  Напомнить: 'bell',
+  Описание: 'note',
+  Подзадачи: 'list',
 };
 
 /** Строки, где значение целиком собрано приложением. «ВИДНО» сюда не входит: там могут быть названия групп */
-const SYSTEM_VALUE_LABELS: readonly string[] = ['КОГДА', 'КОНЕЦ', 'ПОВТОР', 'НАПОМНИТЬ', 'ПОДЗАДАЧИ'];
+const SYSTEM_VALUE_LABELS: readonly string[] = ['Когда', 'Конец', 'Повтор', 'Напомнить', 'Подзадачи'];
 
 /** Значение внутри строки системное — FieldValue показывает его в обычном регистре */
 const SystemValueContext = createContext(false);

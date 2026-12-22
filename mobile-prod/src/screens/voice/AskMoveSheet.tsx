@@ -54,7 +54,7 @@ export const AskMoveSheet = memo(function AskMoveSheet({
   task,
   changes,
   conflicts = NONE,
-  confirmLabel = 'ПЕРЕНЕСТИ',
+  confirmLabel = 'Перенести',
   visible,
   bottomInset,
   onCancel,
@@ -66,8 +66,8 @@ export const AskMoveSheet = memo(function AskMoveSheet({
   const { c } = useTheme();
   const actions = useMemo<SheetAction[]>(
     () => [
-      { key: 'cancel', label: 'ОТМЕНА', onPress: onCancel },
-      { key: 'edit', label: 'ИЗМЕНИТЬ', onPress: onEdit },
+      { key: 'cancel', label: 'Отмена', onPress: onCancel },
+      { key: 'edit', label: 'Изменить', onPress: onEdit },
       { key: 'confirm', label: confirmLabel, tone: 'primary', onPress: onConfirm },
     ],
     [onCancel, onEdit, onConfirm, confirmLabel],

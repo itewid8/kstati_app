@@ -7,16 +7,16 @@ import type { GiftedRow, WishPerson, WishRow, WishesScreenProps } from '../Wishe
 
 export const wishPeople: WishPerson[] = [
   { id: 'me', label: 'Я', color: 'blue' },
-  { id: 'karina', label: 'КАРИНА', color: 'pink' },
-  { id: 'dima', label: 'ДИМА', color: 'green' },
-  { id: 'lena', label: 'ЛЕНА', color: 'yellow' },
+  { id: 'karina', label: 'Карина', color: 'pink' },
+  { id: 'dima', label: 'Дима', color: 'green' },
+  { id: 'lena', label: 'Лена', color: 'yellow' },
 ];
 
 export const wishRows: WishRow[] = [
   {
     id: 'w1',
     title: 'Наушники с шумоподавлением',
-    note: 'Sony WH-1000XM5 · OZON.RU',
+    note: 'Sony WH-1000XM5 · ozon.ru',
     link: 'https://www.ozon.ru/product/sony-wh-1000xm5',
     ownerColor: 'blue',
   },
@@ -24,7 +24,7 @@ export const wishRows: WishRow[] = [
   {
     id: 'w3',
     title: 'Ручная кофемолка',
-    note: 'Timemore C2 · OZON.RU',
+    note: 'Timemore C2 · ozon.ru',
     link: 'https://www.ozon.ru/product/timemore-c2',
     ownerColor: 'blue',
   },
@@ -32,14 +32,14 @@ export const wishRows: WishRow[] = [
 ];
 
 export const giftedRows: GiftedRow[] = [
-  { id: 'g1', title: 'Кроссовки для бега', from: 'ОТ КАРИНЫ' },
-  { id: 'g2', title: 'Набор для пуэра', from: 'ОТ ДИМЫ' },
-  { id: 'g3', title: '«Мастер и Маргарита»', from: 'ОТ ЛЕНЫ' },
+  { id: 'g1', title: 'Кроссовки для бега', from: 'От Карины' },
+  { id: 'g2', title: 'Набор для пуэра', from: 'От Димы' },
+  { id: 'g3', title: '«Мастер и Маргарита»', from: 'От Лены' },
 ];
 
 export function wishesFixture(scheme: Scheme): WishesScreenProps {
   return {
-    caption: 'ВИШЛИСТЫ · 4 ЧЕЛОВЕКА',
+    caption: 'Вишлисты · 4 человека',
     me: { letter: 'С', color: 'blue' },
     people: wishPeople,
     selectedPersonId: 'me',

@@ -15,15 +15,15 @@ export const strips = (theme: Scheme) => {
   return { s: [p.s], k: [p.k], sk: [p.s, p.k] } as const;
 };
 
-export const HEAD_BOTH: FaceHeader = { label: 'МЫ С КАРИНОЙ · СЕМЬЯ', weekday: 'СБ', day: '24' };
-export const HEAD_ALL: FaceHeader = { label: 'ВСЕ ГРУППЫ', weekday: 'СБ', day: '24' };
+export const HEAD_BOTH: FaceHeader = { label: 'Мы с Кариной · Семья', weekday: 'СБ', day: '24' };
+export const HEAD_ALL: FaceHeader = { label: 'Все группы', weekday: 'СБ', day: '24' };
 export const HEAD_FAMILY: FaceHeader = { label: 'СЕМЬЯ', weekday: 'СБ', day: '24' };
 
 export const days4x2 = (t: Scheme): FaceDay[] => {
   const st = strips(t);
   return [
-    { key: 'd25', label: 'ВС 25 · ЗАВТРА', rows: [{ key: 'a', title: 'Аренда Воронеж', time: '—', strip: st.k }] },
-    { key: 'd28', label: 'СР 28', rows: [{ key: 'f', title: 'Футбол', time: '18:00', strip: st.k }] },
+    { key: 'd25', label: 'Вс 25 · завтра', rows: [{ key: 'a', title: 'Аренда Воронеж', time: '—', strip: st.k }] },
+    { key: 'd28', label: 'Ср 28', rows: [{ key: 'f', title: 'Футбол', time: '18:00', strip: st.k }] },
     {
       key: 'd1',
       label: 'ВС 1 НОЯ',
@@ -40,7 +40,7 @@ export const days4x4 = (t: Scheme): FaceDay[] => {
   return [
     {
       key: 'd24',
-      label: 'СБ 24 · СЕГОДНЯ',
+      label: 'Сб 24 · сегодня',
       rows: [
         { key: 'p', title: 'Полить цветы', time: '—', strip: st.s, done: true },
         { key: 'u', title: 'Ужин у родителей', time: '19:00', strip: st.sk },
@@ -55,10 +55,10 @@ export const days4x4 = (t: Scheme): FaceDay[] => {
 export const items2x2 = (t: Scheme): FaceItem[] => {
   const st = strips(t);
   return [
-    { key: 'a', title: 'Аренда Воронеж', when: 'ЗАВТРА', strip: st.k },
-    { key: 'f', title: 'Футбол', when: 'СР 28', strip: st.k },
+    { key: 'a', title: 'Аренда Воронеж', when: 'Завтра', strip: st.k },
+    { key: 'f', title: 'Футбол', when: 'Ср 28', strip: st.k },
     { key: 'd', title: 'Стоматолог', when: 'ЧТ 29', strip: st.s },
-    { key: 'b', title: 'Купить билет в Врн', when: '1 НОЯ', strip: st.s },
+    { key: 'b', title: 'Купить билет в Врн', when: '1 ноя', strip: st.s },
     { key: 'm', title: 'Купить билет обратно в Мск', when: '4 НОЯ', strip: st.s },
   ];
 };

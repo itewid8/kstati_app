@@ -26,7 +26,7 @@ export function PhoneCalendarsContainer() {
         account: c.account,
         color: c.color,
         on: calOn(st.settings, c),
-        dest: dests.find((d) => d.key === calDest(st.settings, c.id))?.label ?? 'ТОЛЬКО МНЕ',
+        dest: dests.find((d) => d.key === calDest(st.settings, c.id))?.label ?? 'Только мне',
       })),
     [cals, st.settings, dests],
   );
@@ -58,7 +58,7 @@ export function PhoneCalendarsContainer() {
     () =>
       openConfirm({
         title: `Удалить ${imported} перенесённых из телефона дел? В календаре телефона ничего не изменится`,
-        action: 'УДАЛИТЬ',
+        action: 'Удалить',
         onConfirm: () => useStore.getState().dropImported(),
       }),
     [imported],

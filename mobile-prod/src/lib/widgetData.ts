@@ -229,8 +229,8 @@ export function visibleAt(items: readonly WidgetItem[], now: number, n: number, 
 
 /* ---------- подписи ---------- */
 
-const WD = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'];
-const MON = ['ЯНВ', 'ФЕВ', 'МАР', 'АПР', 'МАЙ', 'ИЮН', 'ИЮЛ', 'АВГ', 'СЕН', 'ОКТ', 'НОЯ', 'ДЕК'];
+const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+const MON = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 
 /** «ПН 05» */
 const dayShort = (iso: string) => `${WD[weekdayOf(iso) - 1] ?? ''} ${iso.slice(8, 10)}`;
@@ -246,7 +246,7 @@ const dayMonth = (iso: string) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.
 export function whenParts(date: string, time: string | null, today: string): { day: string | null; time: string } {
   const diff = dayNo(date) - dayNo(today);
   if (diff <= 0) return { day: null, time: time ?? '—' };
-  const day = diff === 1 ? 'ЗАВТРА' : diff <= 6 ? dayShort(date) : dayMonth(date);
+  const day = diff === 1 ? 'Завтра' : diff <= 6 ? dayShort(date) : dayMonth(date);
   return time ? { day, time } : { day: null, time: day };
 }
 
@@ -255,7 +255,7 @@ export function widgetHeader(groups: readonly WidgetGroup[], chosen: readonly ID
   const names = groups.filter((g) => chosen.includes(g.id)).map((g) => g.name);
   const name = names.length > 0 ? names.join(' · ') : null;
   return {
-    label: name ? name.toLocaleUpperCase('ru-RU') : 'ВСЕ ГРУППЫ',
+    label: name ? name : 'Все группы',
     weekday: WD[weekdayOf(today) - 1] ?? '',
     day: today.slice(8, 10),
   };
@@ -411,8 +411,8 @@ export function faceDayLabel(date: string, today: string): string {
   const diff = dayNo(date) - dayNo(today);
   const wd = WD[weekdayOf(date) - 1] ?? '';
   const d = Number(date.slice(8, 10));
-  if (diff === 0) return `${wd} ${pad2s(d)} · СЕГОДНЯ`;
-  if (diff === 1) return `${wd} ${pad2s(d)} · ЗАВТРА`;
+  if (diff === 0) return `${wd} ${pad2s(d)} · сегодня`;
+  if (diff === 1) return `${wd} ${pad2s(d)} · завтра`;
   if (diff > 1 && diff <= 6) return `${wd} ${pad2s(d)}`;
   return `${wd} ${d} ${MON[Number(date.slice(5, 7)) - 1] ?? ''}`;
 }
@@ -421,8 +421,8 @@ export function faceDayLabel(date: string, today: string): string {
 export function faceWhen(date: string, time: string | null, today: string, short = false): string {
   const diff = dayNo(date) - dayNo(today);
   const day =
-    diff <= 0 ? null : diff === 1 ? 'ЗАВТРА' : diff <= 6 ? `${WD[weekdayOf(date) - 1] ?? ''} ${pad2s(Number(date.slice(8, 10)))}` : `${Number(date.slice(8, 10))} ${MON[Number(date.slice(5, 7)) - 1] ?? ''}`;
-  if (!day) return time ?? 'СЕГОДНЯ';
+    diff <= 0 ? null : diff === 1 ? 'Завтра' : diff <= 6 ? `${WD[weekdayOf(date) - 1] ?? ''} ${pad2s(Number(date.slice(8, 10)))}` : `${Number(date.slice(8, 10))} ${MON[Number(date.slice(5, 7)) - 1] ?? ''}`;
+  if (!day) return time ?? 'Сегодня';
   // short — строка 2×2: на другие дни только день (время сегодня — как есть)
   return time && !short ? `${day} · ${time}` : day;
 }

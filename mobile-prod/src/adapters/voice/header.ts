@@ -26,7 +26,7 @@ export function spendNote(spend: { tokens: number; rub: number; charged?: boolea
     return `${charged ? '1 команда' : 'Без списания'} · ${tokens} ток.\nИспользовано ${limit - left} из ${limit} · Осталось ${left}`;
   }
   const rub = spend.rub < 0.005 ? '0' : spend.rub.toFixed(2).replace('.', ',');
-  return `${tokens} ТОК · ${rub} ₽`;
+  return `${tokens} ток · ${rub} ₽`;
 }
 
 /** live — идёт запись (красная точка, яркая волна); иначе запись закончена и показан ярлык действия */

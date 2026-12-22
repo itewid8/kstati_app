@@ -138,7 +138,7 @@ export const EndSheet = memo(function EndSheet({ visible, draft, label, color, t
         onChangeTime={onChangeTime}
         onToggleNoTime={onToggleNoTime}
       />
-      <SheetActions primary={{ label: 'ГОТОВО', onPress: onClose }} />
+      <SheetActions primary={{ label: 'Готово', onPress: onClose }} />
     </Frame>
   );
 });
@@ -244,7 +244,7 @@ export const CustomRemindSheet = memo(function CustomRemindSheet({ kind, bottomI
       ) : (
         <TimeWheel hour={before.hour} minute={before.minute} onChange={setBefore} />
       )}
-      <SheetActions cancel={{ label: 'ОТМЕНА', onPress: onClose }} primary={{ label: 'ДОБАВИТЬ', onPress: add, disabled }} />
+      <SheetActions cancel={{ label: 'Отмена', onPress: onClose }} primary={{ label: 'Добавить', onPress: add, disabled }} />
     </Frame>
   );
 });

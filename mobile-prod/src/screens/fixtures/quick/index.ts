@@ -20,8 +20,8 @@ export type QuickFixture = { backdrop: QuickBackdropProps; lift: number; sheet: 
 export const quickTaskFixture: QuickFixture = {
   backdrop: {
     title: 'Дела',
-    head: 'СЕГОДНЯ',
-    count: 'ПН 05',
+    head: 'Сегодня',
+    count: 'Пн 05',
     rows: rows([
       ['Стоматолог', '09:30', S],
       ['Забрать посылку', '—', K],
@@ -33,20 +33,20 @@ export const quickTaskFixture: QuickFixture = {
   },
   lift: 2,
   sheet: {
-    card: { title: 'Йога', tag: 'КАЖДУЮ НЕДЕЛЮ', meta: 'ПН 05 ОКТ · 19:00–20:00 · КАРИНА', colors: K },
+    card: { title: 'Йога', tag: 'Каждую неделю', meta: 'Пн 05 окт · 19:00–20:00 · Карина', colors: K },
     tiles: [
-      { key: 'done', label: 'ГОТОВО', primary: true },
-      { key: 'edit', label: 'ИЗМЕНИТЬ' },
-      { key: 'plan', label: 'В ПЛАН' },
-      { key: 'copy', label: 'СКОПИРОВАТЬ' },
+      { key: 'done', label: 'Готово', primary: true },
+      { key: 'edit', label: 'Изменить' },
+      { key: 'plan', label: 'В план' },
+      { key: 'copy', label: 'Скопировать' },
     ],
     section: {
-      label: 'ПЕРЕНЕСТИ',
+      label: 'Перенести',
       segments: [
-        { key: 'tomorrow', label: 'ЗАВТРА' },
-        { key: 'hour', label: '+1 ЧАС' },
-        { key: 'weekend', label: 'ВЫХОДНЫЕ' },
-        { key: 'date', label: 'ДАТА…' },
+        { key: 'tomorrow', label: 'Завтра' },
+        { key: 'hour', label: '+1 Час' },
+        { key: 'weekend', label: 'Выходные' },
+        { key: 'date', label: 'Дата…' },
       ],
     },
     deletable: true,
@@ -69,11 +69,11 @@ export const quickWishFixture: QuickFixture = {
   },
   lift: 1,
   sheet: {
-    card: { title: 'Наушники Sony WH-1000XM5', tag: 'OZON.RU', meta: 'КАРИНА · ДОБАВЛЕНО 28 СЕН', colors: K },
+    card: { title: 'Наушники Sony WH-1000XM5', tag: 'ozon.ru', meta: 'Карина · добавлено 28 сен', colors: K },
     tiles: [
-      { key: 'gift', label: 'ПОДАРЮ', primary: true },
-      { key: 'link', label: 'ССЫЛКА' },
-      { key: 'toTask', label: 'В ДЕЛА' },
+      { key: 'gift', label: 'Подарю', primary: true },
+      { key: 'link', label: 'Ссылка' },
+      { key: 'toTask', label: 'В дела' },
     ],
     deletable: false,
   },
@@ -82,7 +82,7 @@ export const quickWishFixture: QuickFixture = {
 export const quickWatchFixture: QuickFixture = {
   backdrop: {
     title: 'Смотреть',
-    head: 'СМОТРЕТЬ',
+    head: 'Смотреть',
     count: '05',
     rows: rows([
       ['Разделение', 'S2', SK],
@@ -97,9 +97,9 @@ export const quickWatchFixture: QuickFixture = {
   sheet: {
     card: { title: 'Разделение', tag: 'СЕРИАЛ · S2', meta: 'САНЯ, КАРИНА · ТРИЛЛЕР', colors: SK },
     tiles: [
-      { key: 'watched', label: 'ПОСМОТРЕЛИ', primary: true },
-      { key: 'edit', label: 'ИЗМЕНИТЬ' },
-      { key: 'toTask', label: 'В ДЕЛА' },
+      { key: 'watched', label: 'Посмотрели', primary: true },
+      { key: 'edit', label: 'Изменить' },
+      { key: 'toTask', label: 'В дела' },
     ],
     deletable: true,
   },
@@ -108,7 +108,7 @@ export const quickWatchFixture: QuickFixture = {
 export const quickIdeaFixture: QuickFixture = {
   backdrop: {
     title: 'Заметки',
-    head: 'РЕМОНТ',
+    head: 'Ремонт',
     count: '04',
     rows: rows([
       ['Покрасить стены в спальне', '—', S],
@@ -121,21 +121,21 @@ export const quickIdeaFixture: QuickFixture = {
   },
   lift: 1,
   sheet: {
-    card: { title: 'Полки над столом', tag: 'РЕМОНТ', meta: 'КАРИНА · 12 ОКТ', colors: K },
+    card: { title: 'Полки над столом', tag: 'Ремонт', meta: 'КАРИНА · 12 ОКТ', colors: K },
     tiles: [
-      { key: 'edit', label: 'ИЗМЕНИТЬ' },
-      { key: 'toTask', label: 'В ДЕЛА', primary: true },
-      { key: 'copy', label: 'СКОПИРОВАТЬ' },
+      { key: 'edit', label: 'Изменить' },
+      { key: 'toTask', label: 'В дела', primary: true },
+      { key: 'copy', label: 'Скопировать' },
     ],
     section: {
-      label: 'В ТЕМУ',
+      label: 'В тему',
       segments: [
-        { key: 't-vacation', label: 'ОТПУСК' },
-        { key: 't-gifts', label: 'ПОДАРКИ' },
-        { key: 't-books', label: 'КНИГИ' },
-        { key: 'inbox', label: 'БЕЗ ТЕМЫ' },
+        { key: 't-vacation', label: 'Отпуск' },
+        { key: 't-gifts', label: 'Подарки' },
+        { key: 't-books', label: 'Книги' },
+        { key: 'inbox', label: 'Без темы' },
       ],
-      dropdown: { current: 'РЕМОНТ' },
+      dropdown: { current: 'Ремонт' },
     },
     deletable: true,
   },
@@ -147,9 +147,9 @@ export const quickTaskViewFixture: QuickFixture = {
   sheet: {
     card: quickTaskFixture.sheet.card,
     tiles: [
-      { key: 'done', label: 'ГОТОВО', primary: true },
-      { key: 'remind', label: 'НАПОМНИТЬ' },
-      { key: 'copy', label: 'СКОПИРОВАТЬ' },
+      { key: 'done', label: 'Готово', primary: true },
+      { key: 'remind', label: 'Напомнить' },
+      { key: 'copy', label: 'Скопировать' },
     ],
     deletable: false,
   },

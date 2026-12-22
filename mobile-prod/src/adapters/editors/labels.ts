@@ -7,7 +7,7 @@ import { moment, momentText, parse } from '@/lib/remind';
 import { repeatLabel } from '@/lib/recur';
 import type { Gender, ReminderSpec, Repeat, Task } from '@/lib/types';
 import { pad2, parts } from '@/screens/calendar/format';
-import { plural, upper } from '../common/ru';
+import { plural } from '../common/ru';
 import { dayMonth, dayMonthShort, periodLabel } from '../common/when';
 
 /** «09:00» → «9:00» (в подписях напоминаний час без нуля) */
@@ -17,31 +17,31 @@ const clock = (at: string) => at.replace(/^0(\d):/, '$1:');
 function hoursMinutes(min: number): string {
   const h = Math.floor(min / 60);
   const m = min % 60;
-  if (!h) return `${m} МИН`;
-  return m ? `${h} Ч ${m} МИН` : `${h} Ч`;
+  if (!h) return `${m} мин`;
+  return m ? `${h} ч ${m} мин` : `${h} ч`;
 }
 
 /** Утром / днём / вечером в день дела — по часу напоминания */
 function sameDay(at: string): string {
   const hour = Number(at.slice(0, 2));
-  const part = hour < 12 ? 'УТРОМ' : hour < 18 ? 'ДНЁМ' : 'ВЕЧЕРОМ';
-  return `${part} В ${clock(at)}`;
+  const part = hour < 12 ? 'Утром' : hour < 18 ? 'Днём' : 'Вечером';
+  return `${part} в ${clock(at)}`;
 }
 
 /** Короткая подпись напоминания: «ЗА 15 МИН», «ЗА 1 Ч», «УТРОМ В 9:00», «НАКАНУНЕ В 20:00», «ЗА 2 ДНЯ В 18:00» */
 export function remindLabel(spec: ReminderSpec): string {
   const p = parse(spec);
-  if (!p) return upper(spec);
-  if (p.kind === 'm') return p.min === 0 ? 'В НАЧАЛЕ' : `ЗА ${hoursMinutes(p.min)}`;
+  if (!p) return spec;
+  if (p.kind === 'm') return p.min === 0 ? 'В начале' : `За ${hoursMinutes(p.min)}`;
   if (p.kind === 'M') {
-    const head = p.months === 1 ? 'ЗА МЕСЯЦ' : `ЗА ${p.months} ${plural(p.months, 'МЕСЯЦ', 'МЕСЯЦА', 'МЕСЯЦЕВ')}`;
-    return `${head} В ${clock(p.at)}`;
+    const head = p.months === 1 ? 'За месяц' : `За ${p.months} ${plural(p.months, 'месяц', 'месяца', 'месяцев')}`;
+    return `${head} в ${clock(p.at)}`;
   }
   if (p.days === 0) return sameDay(p.at);
-  if (p.days === 1) return `НАКАНУНЕ В ${clock(p.at)}`;
-  if (p.days === 7) return `ЗА НЕДЕЛЮ В ${clock(p.at)}`;
-  if (p.days === 14) return `ЗА 2 НЕДЕЛИ В ${clock(p.at)}`;
-  return `ЗА ${p.days} ${plural(p.days, 'ДЕНЬ', 'ДНЯ', 'ДНЕЙ')} В ${clock(p.at)}`;
+  if (p.days === 1) return `Накануне в ${clock(p.at)}`;
+  if (p.days === 7) return `За неделю в ${clock(p.at)}`;
+  if (p.days === 14) return `За 2 недели в ${clock(p.at)}`;
+  return `За ${p.days} ${plural(p.days, 'день', 'дня', 'дней')} в ${clock(p.at)}`;
 }
 
 /** «За N минут» у дела без времени не сработает */
@@ -68,7 +68,7 @@ export function remindSummary(specs: readonly ReminderSpec[], time: string | nul
 /** Когда именно придёт: «СБ 10 ОКТ, 17:00»; без даты или неприменимо — «—» */
 export function remindWhen(spec: ReminderSpec, date: IsoDate | null, time: string | null): string {
   const at = date ? moment(spec, date, time) : null;
-  return at ? upper(momentText(at)) : '—';
+  return at ? momentText(at) : '—';
 }
 
 /** «31 ДЕК 2026» — дата окончания повтора на кнопке */
@@ -78,12 +78,12 @@ export const untilLabel = (iso: IsoDate) => `${dayMonthShort(iso)} ${parts(iso).
  * Строка «ПОВТОР»: «КАЖДУЮ НЕДЕЛЮ: СБ · ДО 31 ДЕК» (год — если не тот, что у дела), «КАЖДЫЙ ДЕНЬ · 10 РАЗ»
  */
 export function repeatText(r: Repeat, date: IsoDate): string {
-  const base = upper(repeatLabel({ ...r, until: null, count: null }, date));
+  const base = repeatLabel({ ...r, until: null, count: null }, date);
   if (r.until) {
     const year = parts(r.until).y === parts(date).y ? '' : ` ${parts(r.until).y}`;
-    return `${base} · ДО ${dayMonthShort(r.until)}${year}`;
+    return `${base} · до ${dayMonthShort(r.until)}${year}`;
   }
-  if (r.count) return `${base} · ${r.count} ${plural(r.count, 'РАЗ', 'РАЗА', 'РАЗ')}`;
+  if (r.count) return `${base} · ${r.count} ${plural(r.count, 'раз', 'раза', 'раз')}`;
   return base;
 }
 
@@ -94,15 +94,15 @@ export function endLabel(t: Pick<Task, 'date' | 'endDate' | 'endTime'>): string 
 }
 
 /** «ЗАНЯТА» / «ЗАНЯТ»; пол не указан — «ЗАНЯТ(А)» */
-export const busyWord = (gender?: Gender) => (gender === 'f' ? 'ЗАНЯТА' : gender === 'm' ? 'ЗАНЯТ' : 'ЗАНЯТ(А)');
+export const busyWord = (gender?: Gender) => (gender === 'f' ? 'Занята' : gender === 'm' ? 'Занят' : 'Занят(а)');
 /** «СВОБОДНА» / «СВОБОДЕН»; пол не указан — «СВОБОДЕН(НА)» */
-export const freeWord = (gender?: Gender) => (gender === 'f' ? 'СВОБОДНА' : gender === 'm' ? 'СВОБОДЕН' : 'СВОБОДЕН(НА)');
+export const freeWord = (gender?: Gender) => (gender === 'f' ? 'Свободна' : gender === 'm' ? 'Свободен' : 'Свободен(на)');
 
 /** Сводка подзадач: «05 · 1 СДЕЛАНО» */
-export const subtaskSummary = (total: number, done: number) => `${pad2(total)} · ${done} СДЕЛАНО`;
+export const subtaskSummary = (total: number, done: number) => `${pad2(total)} · ${done} сделано`;
 
 /** Когда подзадача: «ЧТ 8 ОКТ · 09:00–15:00»; вне дат плана — «СБ 10 ОКТ · ВНЕ ДАТ ПЛАНА»; без даты — «БЕЗ ДАТЫ» */
 export function subtaskMeta(t: Pick<Task, 'date' | 'time' | 'endDate' | 'endTime'>, outside: boolean): string {
-  if (!t.date) return 'БЕЗ ДАТЫ';
-  return outside ? `${dayMonth(t.date)} · ВНЕ ДАТ ПЛАНА` : periodLabel(t);
+  if (!t.date) return 'Без даты';
+  return outside ? `${dayMonth(t.date)} · вне дат плана` : periodLabel(t);
 }

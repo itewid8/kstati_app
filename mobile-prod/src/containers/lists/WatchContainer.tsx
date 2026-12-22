@@ -133,9 +133,9 @@ export const WatchContainer = signedInOnly(function Watch() {
   const ws = watchStates(picked);
   const selectActions: SelectAction[] = [
     ws.queue.length || !ws.watched.length
-      ? { label: 'ПОСМОТРЕЛИ', n: ws.queue.length, onPress: () => (setWatched(ws.queue, true), sel.cancel()) }
-      : { label: 'В ОЧЕРЕДЬ', n: ws.watched.length, onPress: () => (setWatched(ws.watched, false), sel.cancel()) },
-    { label: 'УДАЛИТЬ', n: picked.length, danger: true, onPress: deleteSelected },
+      ? { label: 'Посмотрели', n: ws.queue.length, onPress: () => (setWatched(ws.queue, true), sel.cancel()) }
+      : { label: 'В очередь', n: ws.watched.length, onPress: () => (setWatched(ws.watched, false), sel.cancel()) },
+    { label: 'Удалить', n: picked.length, danger: true, onPress: deleteSelected },
   ];
   const setFilters = useStore((st) => st.setWatchFilters);
 

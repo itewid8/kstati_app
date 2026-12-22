@@ -24,6 +24,18 @@ const apply = (d: EditorDraft, ...actions: DraftAction[]) => actions.reduce(redu
 const withEnd = draftFromTask({ ...DINNER, endTime: '21:00' }, s);
 
 describe('reduceDraft — время и конец', () => {
+  test('быстрый перенос на час через полночь сохраняет минуты, длительность и открытый редактор', () => {
+    const draft = apply(withEnd, { type: 'day', date: '2026-12-31' }, { type: 'time', time: '23:45' });
+    const ui = initialUi(draft, '2026-12-31', 'when');
+    const moved = reduceEditor({ draft, ui }, { type: 'laterHour' });
+    const d = moved.draft;
+    assert.deepEqual([d.date, d.time, d.endDate, d.endTime], ['2027-01-01', '00:45', null, '02:45']);
+    assert.equal(moved.ui.expanded, 'when');
+    assert.equal(moved.ui.cursor.year, 2027);
+    const noTime = apply(withEnd, { type: 'noTime' });
+    assert.equal(apply(noTime, { type: 'laterHour' }), noTime);
+  });
+
   test('конец едет за началом: время и день', () => {
     const d = apply(withEnd, { type: 'time', time: '20:00' });
     assert.equal(d.endTime, '22:00');

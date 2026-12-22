@@ -45,7 +45,7 @@ export function planSubtasks(d: EditorDraft, s: Pick<Snapshot, 'tasks'>): { item
 /** Первая подзадача вне периода: «ВНЕ ПЕРИОДА · «Сувениры маме» · сб 10 окт» */
 export function outsideNotice(d: EditorDraft, kids: readonly Task[]): EditorNotice | null {
   const out = kids.find((t) => outsidePeriod(t, d));
-  return out?.date ? { label: 'ВНЕ ПЕРИОДА', text: `«${out.title}» · ${shortDate(out.date)}`, tone: 'warn' } : null;
+  return out?.date ? { label: 'Вне периода', text: `«${out.title}» · ${shortDate(out.date)}`, tone: 'warn' } : null;
 }
 
 export function planEditorProps(d: EditorDraft, ui: EditorUi, s: Snapshot, clock: Pick<Clock, 'today'>): PlanEditorData {
@@ -58,7 +58,7 @@ export function planEditorProps(d: EditorDraft, ui: EditorUi, s: Snapshot, clock
   const notice = outsideNotice(d, kids);
   const visible = visibleField(d, s);
   return {
-    caption: editorCaption('ПЛАН', s, d.groupId, d.createdBy),
+    caption: editorCaption('План', s, d.groupId, d.createdBy),
     title: d.title,
     colors: refs.colors,
     color,

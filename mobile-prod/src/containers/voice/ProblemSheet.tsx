@@ -24,11 +24,11 @@ type Props = {
 export const ProblemSheet = memo(function ProblemSheet({ header, data, bottomInset, onClose, onRetry, onOpenSettings, onAdd }: Props) {
   const { c } = useTheme();
   const actions = useMemo<SheetAction[]>(() => {
-    const close: SheetAction = { key: 'close', label: 'ЗАКРЫТЬ', onPress: onClose };
-    const add: SheetAction[] = data.add && onAdd ? [{ key: 'add', label: 'ДОБАВИТЬ', onPress: onAdd }] : [];
-    if (data.action === 'retry') return [close, ...add, { key: 'retry', label: 'ЕЩЁ РАЗ', tone: 'primary', flex: add.length ? 1.3 : 1.6, onPress: onRetry }];
+    const close: SheetAction = { key: 'close', label: 'Закрыть', onPress: onClose };
+    const add: SheetAction[] = data.add && onAdd ? [{ key: 'add', label: 'Добавить', onPress: onAdd }] : [];
+    if (data.action === 'retry') return [close, ...add, { key: 'retry', label: 'Ещё раз', tone: 'primary', flex: add.length ? 1.3 : 1.6, onPress: onRetry }];
     if (data.action === 'settings') {
-      return [close, { key: 'settings', label: 'ОТКРЫТЬ НАСТРОЙКИ', tone: 'primary', onPress: onOpenSettings }];
+      return [close, { key: 'settings', label: 'Открыть настройки', tone: 'primary', onPress: onOpenSettings }];
     }
     return add.length ? [close, ...add] : [{ ...close, tone: 'primary' }];
   }, [data.action, data.add, onClose, onRetry, onOpenSettings, onAdd]);

@@ -37,6 +37,7 @@ declare module 'react-native' {
     pageX: number;
     pageY: number;
     timestamp: number;
+    touches: readonly { pageX: number; pageY: number }[];
   }>;
   export type PanResponderInstance = { panHandlers: Pick<ViewProps, 'onStartShouldSetResponder' | 'onResponderGrant' | 'onResponderRelease'> };
   export const PanResponder: {

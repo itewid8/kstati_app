@@ -83,16 +83,16 @@ export const PracticeScreen = memo(function PracticeScreen({ view, progress, ins
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
     >
-      <AccountHeader caption="НАСТРОЙКИ" title="Обучение" onBack={onBack} />
+      <AccountHeader caption="Настройки" title="Обучение" onBack={onBack} />
       <View style={styles.body}>
-        {progress ? <Text style={[styles.meta, { color: c.muted }]}>{`СЕГОДНЯ ${pad2(progress.today)} · ВСЕГО ${pad2(progress.total)}`}</Text> : null}
+        {progress ? <Text style={[styles.meta, { color: c.muted }]}>{`Сегодня ${pad2(progress.today)} · всего ${pad2(progress.total)}`}</Text> : null}
 
         {view.kind === 'loading' ? <ActivityIndicator color={c.muted} style={styles.wait} /> : null}
 
         {view.kind === 'problem' ? (
           <View style={box}>
             <Text style={[styles.text, { color: c.text }]}>{view.text}</Text>
-            {button('ПОВТОРИТЬ', onRetry)}
+            {button('Повторить', onRetry)}
           </View>
         ) : null}
 
@@ -107,56 +107,56 @@ export const PracticeScreen = memo(function PracticeScreen({ view, progress, ins
             <Text style={[styles.text, { color: c.text }]}>
               Попытки сохраняются для обучения распознавания: фраза карточки, распознанный текст и запись голоса. Ваши дела, списки и заметки не используются.
             </Text>
-            {button('НАЧАТЬ', onAgree, { solid: true })}
+            {button('Начать', onAgree, { solid: true })}
           </View>
         ) : null}
 
         {v ? (
           <>
             <View style={box}>
-              <Text style={[styles.meta, { color: c.muted }]}>{v.card.mode === 'say' ? 'СКАЖИТЕ ФРАЗУ' : 'СКАЖИТЕ СВОИМИ СЛОВАМИ'}</Text>
+              <Text style={[styles.meta, { color: c.muted }]}>{v.card.mode === 'say' ? 'Скажите фразу' : 'Скажите своими словами'}</Text>
               {v.card.text ? <Text style={[styles.phrase, { color: c.text }]}>{v.card.text}</Text> : null}
               {v.card.brief?.map((line) => (
                 <Text key={line} style={[styles.brief, { color: c.text }]}>
                   {line}
                 </Text>
               ))}
-              {v.card.mode === 'do' ? <Text style={[styles.meta, { color: c.muted }]}>{`СЕГОДНЯ В ЗАДАНИИ: ${v.card.today.toUpperCase()}`}</Text> : null}
+              {v.card.mode === 'do' ? <Text style={[styles.meta, { color: c.muted }]}>{`Сегодня в задании: ${v.card.today}`}</Text> : null}
             </View>
 
             {heard || v.phase === 'listening' ? (
               <View style={box}>
-                <Text style={[styles.meta, { color: v.phase === 'listening' ? c.red : c.muted }]}>{v.phase === 'listening' ? 'СЛУШАЮ' : 'УСЛЫШАНО'}</Text>
+                <Text style={[styles.meta, { color: v.phase === 'listening' ? c.red : c.muted }]}>{v.phase === 'listening' ? 'Слушаю' : 'Услышано'}</Text>
                 <Text style={[styles.text, { color: verdict ? c.text : c.muted }]}>{heard || '…'}</Text>
               </View>
             ) : null}
 
-            {v.note ? <Text style={[styles.meta, { color: c.red }]}>{v.note.toUpperCase()}</Text> : null}
+            {v.note ? <Text style={[styles.meta, { color: c.red }]}>{v.note}</Text> : null}
 
             {verdict?.collect ? (
               <View style={box}>
-                <Text style={[styles.meta, { color: c.muted }]}>ФРАЗА СОХРАНЕНА</Text>
+                <Text style={[styles.meta, { color: c.muted }]}>Фраза сохранена</Text>
                 <Text style={[styles.text, { color: c.text }]}>Голосом это пока не делается — фраза пригодится, когда научим</Text>
               </View>
             ) : null}
             {verdict && !verdict.collect ? (
-              <SectionBox title="ИТОГ">
+              <SectionBox title="Итог">
                 {verdict.sttOk !== null ? (
                   <View style={[styles.row, { backgroundColor: c.panel }]}>
                     <Text style={[styles.rowLabel, { color: c.text }]}>Распознавание</Text>
-                    <Text style={[styles.value, { color: verdict.sttOk ? c.text : c.red }]}>{verdict.sttOk ? 'ВЕРНО' : 'С ОШИБКОЙ'}</Text>
+                    <Text style={[styles.value, { color: verdict.sttOk ? c.text : c.red }]}>{verdict.sttOk ? 'Верно' : 'С ошибкой'}</Text>
                   </View>
                 ) : null}
                 <View style={[styles.row, { backgroundColor: c.panel }, verdict.sttOk !== null && { borderTopWidth: S.hairline, borderTopColor: c.hair }]}>
                   <Text style={[styles.rowLabel, { color: c.text }]}>Разбор</Text>
-                  <Text style={[styles.value, { color: verdict.parseOk ? c.text : c.red }]}>{verdict.parseOk ? 'ВЕРНО' : 'ОШИБКА'}</Text>
+                  <Text style={[styles.value, { color: verdict.parseOk ? c.text : c.red }]}>{verdict.parseOk ? 'Верно' : 'Ошибка'}</Text>
                 </View>
                 <View style={[styles.detail, { backgroundColor: c.panel, borderTopColor: c.hair }]}>
-                  <Text style={[styles.meta, { color: c.muted }]}>ПОЛУЧИЛОСЬ</Text>
+                  <Text style={[styles.meta, { color: c.muted }]}>Получилось</Text>
                   <Text style={[styles.small, { color: c.text }]}>{verdict.did}</Text>
                   {!verdict.parseOk ? (
                     <>
-                      <Text style={[styles.meta, styles.gap, { color: c.muted }]}>ОЖИДАЛОСЬ</Text>
+                      <Text style={[styles.meta, styles.gap, { color: c.muted }]}>Ожидалось</Text>
                       <Text style={[styles.small, { color: c.text }]}>{verdict.want}</Text>
                     </>
                   ) : null}
@@ -167,20 +167,20 @@ export const PracticeScreen = memo(function PracticeScreen({ view, progress, ins
             {v.phase === 'sending' ? <ActivityIndicator color={c.muted} style={styles.wait} /> : null}
             {v.phase === 'idle' ? (
               <View style={styles.buttons}>
-                {button('ЗАПИСЬ', onMic, { solid: true, icon: 'mic' })}
-                {button('ПРОПУСТИТЬ', onNext)}
+                {button('Запись', onMic, { solid: true, icon: 'mic' })}
+                {button('Пропустить', onNext)}
               </View>
             ) : null}
-            {v.phase === 'listening' ? <View style={styles.buttons}>{button('СТОП', onMic, { red: true, icon: 'mic' })}</View> : null}
+            {v.phase === 'listening' ? <View style={styles.buttons}>{button('Стоп', onMic, { red: true, icon: 'mic' })}</View> : null}
             {v.phase === 'done' ? (
               <>
                 <View style={styles.buttons}>
-                  {button('ДАЛЬШЕ', onNext, { solid: true })}
-                  {button('ЕЩЁ РАЗ', onRepeat)}
+                  {button('Дальше', onNext, { solid: true })}
+                  {button('Ещё раз', onRepeat)}
                 </View>
                 <View style={styles.buttons}>
-                  {button('СКАЗАЛ ИНАЧЕ', onToggleSaid, { on: v.said })}
-                  {button('ЗАМЕЧАНИЕ', onToggleBad, { on: v.bad })}
+                  {button('Сказал иначе', onToggleSaid, { on: v.said })}
+                  {button('Замечание', onToggleBad, { on: v.bad })}
                 </View>
               </>
             ) : null}

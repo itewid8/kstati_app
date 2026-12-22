@@ -81,17 +81,17 @@ export function fromShare(p: { subject?: string | null; texts: readonly string[]
 export function sourceLabel(pkg: string | null | undefined): string | null {
   if (!pkg) return null;
   const known: Record<string, string> = {
-    'com.google.android.keep': 'GOOGLE KEEP',
-    'com.samsung.android.app.notes': 'SAMSUNG NOTES',
-    'com.miui.notes': 'XIAOMI NOTES',
-    'com.huawei.notepad': 'HUAWEI NOTES',
-    'com.hihonor.notepad': 'HONOR NOTES',
-    'org.telegram.messenger': 'TELEGRAM',
-    'com.whatsapp': 'WHATSAPP',
-    'com.microsoft.office.onenote': 'ONENOTE',
-    'com.evernote': 'EVERNOTE',
-    'md.obsidian': 'OBSIDIAN',
-    'ru.yandex.disk': 'ЯНДЕКС ДИСК',
+    'com.google.android.keep': 'Google Keep',
+    'com.samsung.android.app.notes': 'Samsung Notes',
+    'com.miui.notes': 'Xiaomi Notes',
+    'com.huawei.notepad': 'Huawei Notes',
+    'com.hihonor.notepad': 'Honor Notes',
+    'org.telegram.messenger': 'Telegram',
+    'com.whatsapp': 'WhatsApp',
+    'com.microsoft.office.onenote': 'OneNote',
+    'com.evernote': 'Evernote',
+    'md.obsidian': 'Obsidian',
+    'ru.yandex.disk': 'Яндекс Диск',
   };
   return known[pkg] ?? null;
 }

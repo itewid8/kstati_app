@@ -72,9 +72,9 @@ export const VoiceCreateSheet = memo(function VoiceCreateSheet({
   const header = useMemo(() => ({ duration, levels, live: recording, ...(note && { note }), ...(rate && { rate }) }), [duration, levels, recording, note, rate]);
   const actions = useMemo<SheetAction[]>(
     () => [
-      { key: 'cancel', label: 'ОТМЕНА', onPress: onCancel },
-      { key: 'edit', label: 'ИЗМЕНИТЬ', onPress: onEdit },
-      { key: 'save', label: 'СОХРАНИТЬ', tone: 'primary', onPress: onSave },
+      { key: 'cancel', label: 'Отмена', onPress: onCancel },
+      { key: 'edit', label: 'Изменить', onPress: onEdit },
+      { key: 'save', label: 'Сохранить', tone: 'primary', onPress: onSave },
     ],
     [onCancel, onEdit, onSave],
   );

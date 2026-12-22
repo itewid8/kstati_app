@@ -4,26 +4,26 @@ import { dateOfStamp, dayMonth, dayMonthShort, dayShort, periodLabel, rangeDays,
 
 describe('дни', () => {
   test('dayShort, dayMonth, dayMonthShort', () => {
-    assert.equal(dayShort('2026-10-05'), 'ПН 05');
-    assert.equal(dayShort('2026-10-11'), 'ВС 11');
-    assert.equal(dayMonth('2026-10-10'), 'СБ 10 ОКТ');
-    assert.equal(dayMonth('2026-10-07'), 'СР 7 ОКТ');
-    assert.equal(dayMonthShort('2026-09-28'), '28 СЕН');
+    assert.equal(dayShort('2026-10-05'), 'Пн 05');
+    assert.equal(dayShort('2026-10-11'), 'Вс 11');
+    assert.equal(dayMonth('2026-10-10'), 'Сб 10 окт');
+    assert.equal(dayMonth('2026-10-07'), 'Ср 7 окт');
+    assert.equal(dayMonthShort('2026-09-28'), '28 сен');
   });
 
   test('whenLabel', () => {
-    assert.equal(whenLabel('2026-10-10', '19:00'), 'СБ 10 ОКТ · 19:00');
-    assert.equal(whenLabel('2026-10-10', null), 'СБ 10 ОКТ');
-    assert.equal(whenLabel(null, null), 'БЕЗ ДАТЫ');
-    assert.equal(whenLabel(null, '10:00'), 'БЕЗ ДАТЫ');
+    assert.equal(whenLabel('2026-10-10', '19:00'), 'Сб 10 окт · 19:00');
+    assert.equal(whenLabel('2026-10-10', null), 'Сб 10 окт');
+    assert.equal(whenLabel(null, null), 'Без даты');
+    assert.equal(whenLabel(null, '10:00'), 'Без даты');
   });
 
   test('rangeDays: план «7—9», раздел списка «07—11», ответ ассистента «05—11 ОКТ»', () => {
     assert.equal(rangeDays('2026-10-07', '2026-10-09'), '7—9');
     assert.equal(rangeDays('2026-10-07', '2026-10-11', { pad: true }), '07—11');
-    assert.equal(rangeDays('2026-10-05', '2026-10-11', { pad: true, month: true }), '05—11 ОКТ');
+    assert.equal(rangeDays('2026-10-05', '2026-10-11', { pad: true, month: true }), '05—11 окт');
     assert.equal(rangeDays('2026-10-07', '2026-10-07'), '7');
-    assert.equal(rangeDays('2026-09-28', '2026-10-04'), '28 СЕН—4 ОКТ');
+    assert.equal(rangeDays('2026-09-28', '2026-10-04'), '28 сен—4 окт');
   });
 });
 
@@ -31,16 +31,16 @@ describe('periodLabel', () => {
   test('многодневное — C-EditPlan', () => {
     assert.equal(
       periodLabel({ date: '2026-10-07', time: '07:00', endDate: '2026-10-09', endTime: '15:00' }),
-      'СР 7 ОКТ 07:00 → ПТ 9 ОКТ 15:00',
+      'Ср 7 окт 07:00 → Пт 9 окт 15:00',
     );
-    assert.equal(periodLabel({ date: '2026-10-07', time: null, endDate: '2026-10-09', endTime: null }), 'СР 7 ОКТ → ПТ 9 ОКТ');
+    assert.equal(periodLabel({ date: '2026-10-07', time: null, endDate: '2026-10-09', endTime: null }), 'Ср 7 окт → Пт 9 окт');
   });
 
   test('в один день и без даты', () => {
-    assert.equal(periodLabel({ date: '2026-10-10', time: '10:00', endDate: null, endTime: '11:30' }), 'СБ 10 ОКТ · 10:00–11:30');
-    assert.equal(periodLabel({ date: '2026-10-10', time: '10:00', endDate: null, endTime: null }), 'СБ 10 ОКТ · 10:00');
-    assert.equal(periodLabel({ date: '2026-10-10', time: null, endDate: '2026-10-10', endTime: null }), 'СБ 10 ОКТ');
-    assert.equal(periodLabel({ date: null, time: null, endDate: null, endTime: null }), 'БЕЗ ДАТЫ');
+    assert.equal(periodLabel({ date: '2026-10-10', time: '10:00', endDate: null, endTime: '11:30' }), 'Сб 10 окт · 10:00–11:30');
+    assert.equal(periodLabel({ date: '2026-10-10', time: '10:00', endDate: null, endTime: null }), 'Сб 10 окт · 10:00');
+    assert.equal(periodLabel({ date: '2026-10-10', time: null, endDate: '2026-10-10', endTime: null }), 'Сб 10 окт');
+    assert.equal(periodLabel({ date: null, time: null, endDate: null, endTime: null }), 'Без даты');
   });
 
   test('timeSpan', () => {

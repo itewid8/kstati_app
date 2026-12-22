@@ -18,7 +18,7 @@ describe('remindersProps (страница «Напоминания»)', () => {
       p.timed.presets.filter((x) => x.used).map((x) => x.key),
       ['m60', 'd1@20:00'],
     );
-    assert.equal(p.timed.presets.find((x) => x.key === 'm15')?.label, 'ЗА 15 МИН');
+    assert.equal(p.timed.presets.find((x) => x.key === 'm15')?.label, 'За 15 мин');
     assert.ok(p.allDay.presets.every((x) => !x.key.startsWith('m')));
     assert.equal(p.canSave, false);
   });
@@ -41,11 +41,16 @@ describe('remindersProps (страница «Напоминания»)', () => {
 });
 
 describe('groupPickerRows (выбор группы)', () => {
+  test('название группы сохраняет регистр владельца', () => {
+    const group = { ...US, name: 'iOS и QA' };
+    assert.equal(groupPickerRows({ groups: [group], currentGroupId: group.id })[1].name, 'iOS и QA');
+  });
+
   test('личный календарь первым; категория и число участников, текущая отмечена', () => {
     assert.deepEqual(groupPickerRows({ groups: [US, FRIENDS], currentGroupId: 'g2' }), [
-      { id: '@me', name: 'Я', meta: 'ВСЕ МОИ ДЕЛА', current: false },
-      { id: 'g1', name: 'Мы с Кариной', meta: 'ПАРА · 3', current: false },
-      { id: 'g2', name: 'Друзья', meta: 'ДРУЗЬЯ · 3', current: true },
+      { id: '@me', name: 'Я', meta: 'Все мои дела', current: false },
+      { id: 'g1', name: 'Мы с Кариной', meta: 'Пара · 3', current: false },
+      { id: 'g2', name: 'Друзья', meta: 'Друзья · 3', current: true },
     ]);
   });
 });

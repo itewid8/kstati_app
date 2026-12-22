@@ -89,7 +89,7 @@ describe('weekProps (C-Week)', () => {
     assert.ok(!all.some((e) => e.id === 'none'));
     assert.deepEqual(
       w.people.map((p) => p.tabLabel),
-      ['Я', 'ДИМА', 'ЛЕНА'],
+      ['Я', 'Дима', 'Лена'],
     );
   });
 

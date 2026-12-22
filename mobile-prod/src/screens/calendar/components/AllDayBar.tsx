@@ -5,6 +5,7 @@
  * Строка рисуется, только если полоса вмещает её по высоте целиком (fitTextLines).
  */
 import { memo } from 'react';
+import { immediatePress, type PressStart } from './useDragMove';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import { fitTextLines } from '@/lib/calendarLayout';
@@ -56,6 +57,7 @@ type Props = {
   /** Событие календаря телефона: пунктир, без цвета людей, значок телефона */
   phone?: boolean;
   onPress?: () => void;
+  onPressIn?: PressStart;
   /** Удержание: полоса отдаёт своё место в окне и копию (быстрые действия) */
   onLongPress?: LiftHandler;
 };
@@ -120,6 +122,8 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
       ref={lift.ref}
       accessibilityRole="button"
       accessibilityLabel={a11y}
+      {...immediatePress}
+      onPressIn={props.onPressIn}
       onPress={onPress}
       onLongPress={lift.onLongPress}
       {...lift.menu}

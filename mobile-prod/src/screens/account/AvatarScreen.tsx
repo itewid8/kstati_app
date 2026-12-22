@@ -229,7 +229,7 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
 
   const page = (
     <AccountPage
-      caption={personal ? 'Профиль' : 'ПРОФИЛЬ'}
+      caption={'Профиль'}
       title={personal ? 'Личные данные' : 'Иконка'}
       insets={insets}
       pinned={personal ? (<View style={[styles.pinned, { borderColor: c.border }]}>

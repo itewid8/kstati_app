@@ -137,7 +137,7 @@ export function trashTitle(e: TrashEntry): string {
   return e.item.title || 'Без названия';
 }
 
-export const TRASH_LABEL: Record<TrashKind, string> = { task: 'ДЕЛО', wish: 'ХОЧУ', watch: 'СМОТРЕТЬ', topic: 'ТЕМА', idea: 'ЗАМЕТКА' };
+export const TRASH_LABEL: Record<TrashKind, string> = { task: 'Дело', wish: 'Хочу', watch: 'Смотреть', topic: 'Тема', idea: 'Заметка' };
 
 /** Сколько дней осталось до удаления навсегда */
 export const daysLeft = (e: Pick<TrashEntry, 'deletedAt'>, now = Date.now()) => Math.max(0, TRASH_DAYS - Math.floor((now - Date.parse(e.deletedAt)) / DAY_MS));

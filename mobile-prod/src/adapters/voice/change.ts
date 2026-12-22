@@ -12,7 +12,7 @@ import type { VoiceTaskCard } from '@/screens/voice/types';
 import type { Clock, Snapshot } from '../snapshot';
 import { busyFor } from '../common/busy';
 import { colorMap, colorOf, userOf, type ColorMap } from '../common/people';
-import { busyLabel, upper } from '../common/ru';
+import { busyLabel } from '../common/ru';
 import { dayMonthShort } from '../common/when';
 import { clip, colorsOf, endText, namesText, orderPeople, periodText, repeatTag, whenText } from './labels';
 
@@ -37,7 +37,7 @@ export function withoutOcc(change: ChangeDraft): ChangeDraft {
 
 function taskCard(s: Snapshot, colors: ColorMap, series: Task, shown: Task): VoiceTaskCard {
   const people = peopleOf(shown);
-  const tag = repeatTag(series.repeat, series.date) ?? (series.note?.trim() ? clip(upper(series.note), 24) : undefined);
+  const tag = repeatTag(series.repeat, series.date) ?? (series.note?.trim() ? clip(series.note, 24) : undefined);
   return {
     id: series.id,
     title: series.title,
@@ -56,19 +56,19 @@ function itemCard(s: Snapshot, colors: ColorMap, change: ChangeDraft): VoiceTask
   if (change.type === 'wish') {
     const w = s.wishes.find((x) => x.id === id);
     if (!w) return null;
-    const meta = ['ХОЧУ', w.note.trim() ? clip(upper(w.note), 32) : ''].filter(Boolean).join(' · ');
+    const meta = ['Хочу', w.note.trim() ? clip(w.note, 32) : ''].filter(Boolean).join(' · ');
     return { id, title: w.title, meta, colors: [colorOf(colors, w.ownerId)] };
   }
   if (change.type === 'watch') {
     const w = s.watch.find((x) => x.id === id);
     if (!w) return null;
-    const meta = ['СМОТРЕТЬ', w.kind ? upper(KIND_LABEL[w.kind]) : '', w.year ? String(w.year) : ''].filter(Boolean).join(' · ');
+    const meta = ['Смотреть', w.kind ? KIND_LABEL[w.kind] : '', w.year ? String(w.year) : ''].filter(Boolean).join(' · ');
     return { id, title: w.title, meta, colors: [colorOf(colors, w.addedBy)] };
   }
   if (change.type === 'idea') {
     const x = s.ideas.find((i) => i.id === id);
     if (!x) return null;
-    return { id, title: clip(x.text, 60), meta: `ЗАМЕТКА · ${clip(upper(topicName(s, x.topicId)), 28)}`, colors: [colorOf(colors, x.ownerId)] };
+    return { id, title: clip(x.text, 60), meta: `Заметка · ${clip(topicName(s, x.topicId), 28)}`, colors: [colorOf(colors, x.ownerId)] };
   }
   return null;
 }
@@ -100,7 +100,7 @@ export function deleteSheetProps(change: ChangeDraft, s: Snapshot, clock: Clock)
   const shown = occ ? instance(task, occ) : task;
   return {
     task: taskCard(s, colors, task, shown),
-    ...(occ ? { onceLabel: `ТОЛЬКО ${dayMonthShort(occ)}` } : null),
+    ...(occ ? { onceLabel: `Только ${dayMonthShort(occ)}` } : null),
     scope: named ? 'one' : 'all',
     occ,
   };
@@ -133,9 +133,9 @@ export function movedTiming(base: Timing, p: ChangePatch): Timing {
 }
 
 const STATUS: Record<'task' | 'wish' | 'watch', [string, string]> = {
-  task: ['НЕ СДЕЛАНО', 'СДЕЛАНО'],
-  wish: ['ХОЧУ', 'ПОЛУЧЕНО'],
-  watch: ['НЕ ПОСМОТРЕЛИ', 'ПОСМОТРЕЛИ'],
+  task: ['Не сделано', 'Сделано'],
+  wish: ['Хочу', 'Получено'],
+  watch: ['Не посмотрели', 'Посмотрели'],
 };
 
 export type MoveSheetData = {
@@ -150,9 +150,9 @@ export type MoveSheetData = {
 const row = (key: string, label: string, was: string, now: string): MoveChange => ({ key, label, was, now });
 
 function labels(change: ChangeDraft, moves: boolean): { confirmLabel: string; badge: string } {
-  if (change.action === 'mark') return { confirmLabel: 'ОТМЕТИТЬ', badge: 'ОТМЕТИТЬ' };
-  if (change.action === 'unmark') return { confirmLabel: 'СНЯТЬ ОТМЕТКУ', badge: 'СНЯТЬ' };
-  return moves ? { confirmLabel: 'ПЕРЕНЕСТИ', badge: 'ПЕРЕНЕСТИ' } : { confirmLabel: 'СОХРАНИТЬ', badge: 'ИЗМЕНИТЬ' };
+  if (change.action === 'mark') return { confirmLabel: 'Отметить', badge: 'Отметить' };
+  if (change.action === 'unmark') return { confirmLabel: 'Снять отметку', badge: 'Снять' };
+  return moves ? { confirmLabel: 'Перенести', badge: 'Перенести' } : { confirmLabel: 'Сохранить', badge: 'Изменить' };
 }
 
 /** Что показать «было» у серии: названный раз; без него — ближайший (если дата не меняется — правится время всей серии) */
@@ -171,7 +171,7 @@ function taskMove(change: ChangeDraft, task: Task, s: Snapshot, clock: Clock, co
   const card = taskCard(s, colors, task, shown);
   if (change.action === 'mark' || change.action === 'unmark') {
     const [a, b] = STATUS.task;
-    const changes = [change.action === 'mark' ? row('status', 'СТАТУС', a, b) : row('status', 'СТАТУС', b, a)];
+    const changes = [change.action === 'mark' ? row('status', 'Статус', a, b) : row('status', 'Статус', b, a)];
     return { task: card, changes, conflicts: [], ...labels(change, false) };
   }
   const p = change.patch ?? {};
@@ -180,22 +180,22 @@ function taskMove(change: ChangeDraft, task: Task, s: Snapshot, clock: Clock, co
   const changes: MoveChange[] = [];
   const moves = p.date !== undefined || p.time !== undefined;
   if (moves && (next.date !== shown.date || next.time !== shown.time)) {
-    changes.push(row('when', 'КОГДА', whenText(shown.date, shown.time), whenText(next.date, next.time)));
+    changes.push(row('when', 'Когда', whenText(shown.date, shown.time), whenText(next.date, next.time)));
   }
   if ((p.endDate !== undefined || p.endTime !== undefined) && endText(next) !== endText(shown)) {
-    changes.push(row('end', 'КОНЕЦ', endText(shown), endText(next)));
+    changes.push(row('end', 'Конец', endText(shown), endText(next)));
   }
   const wasPeople = peopleOf(shown);
   const nowPeople = p.people?.length ? p.people : wasPeople;
   const wasNames = namesText(s, wasPeople);
   const nowNames = namesText(s, nowPeople);
-  if (p.people && nowNames !== wasNames) changes.push(row('who', 'КТО', wasNames, nowNames));
-  if (p.title !== undefined && p.title.trim() && p.title !== task.title) changes.push(row('title', 'НАЗВАНИЕ', task.title, p.title));
+  if (p.people && nowNames !== wasNames) changes.push(row('who', 'Кто', wasNames, nowNames));
+  if (p.title !== undefined && p.title.trim() && p.title !== task.title) changes.push(row('title', 'Название', task.title, p.title));
   // Повтор меняется только у всей серии
   if (!occ && p.repeat !== undefined) {
-    const was = upper(repeatLabel(task.repeat, task.date));
-    const now = upper(repeatLabel(p.repeat, next.date));
-    if (was !== now) changes.push(row('repeat', 'ПОВТОР', was, now));
+    const was = repeatLabel(task.repeat, task.date);
+    const now = repeatLabel(p.repeat, next.date);
+    if (was !== now) changes.push(row('repeat', 'Повтор', was, now));
   }
   if (!changes.length) return null;
   // Занятость в новое время и с новым составом; само дело (все его разы) не считается
@@ -223,12 +223,12 @@ function itemMove(change: ChangeDraft, s: Snapshot, colors: ColorMap): MoveSheet
     const x = s.ideas.find((i) => i.id === change.chosen);
     if (!x || change.action !== 'update' || (p.topicId === undefined && !p.newTopic?.trim())) return null;
     const now = p.newTopic?.trim() ? p.newTopic.trim() : topicName(s, p.topicId ?? null);
-    changes.push(row('topic', 'ТЕМА', upper(topicName(s, x.topicId)), upper(now)));
+    changes.push(row('topic', 'Тема', topicName(s, x.topicId), now));
   } else if (change.type === 'wish' || change.type === 'watch') {
     const [a, b] = STATUS[change.type];
-    if (change.action === 'mark') changes.push(row('status', 'СТАТУС', a, b));
-    else if (change.action === 'unmark') changes.push(row('status', 'СТАТУС', b, a));
-    else if (p.title !== undefined && p.title.trim() && p.title !== card.title) changes.push(row('title', 'НАЗВАНИЕ', card.title, p.title));
+    if (change.action === 'mark') changes.push(row('status', 'Статус', a, b));
+    else if (change.action === 'unmark') changes.push(row('status', 'Статус', b, a));
+    else if (p.title !== undefined && p.title.trim() && p.title !== card.title) changes.push(row('title', 'Название', card.title, p.title));
   }
   if (!changes.length) return null;
   return { task: card, changes, conflicts: [], ...labels(change, false) };

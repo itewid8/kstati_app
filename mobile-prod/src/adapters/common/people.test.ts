@@ -44,8 +44,8 @@ describe('люди на экранах', () => {
   });
 
   test('voicePerson, editorPerson', () => {
-    assert.deepEqual(voicePerson(s, colors, 'k'), { id: 'k', name: 'КАРИНА', color: 'pink' });
-    assert.deepEqual(editorPerson(s, colors, 's'), { id: 's', name: 'САНЯ', color: 'blue' });
+    assert.deepEqual(voicePerson(s, colors, 'k'), { id: 'k', name: 'Карина', color: 'pink' });
+    assert.deepEqual(editorPerson(s, colors, 's'), { id: 's', name: 'Саня', color: 'blue' });
     assert.equal(voicePerson(s, colors, 'nobody'), null);
   });
 });

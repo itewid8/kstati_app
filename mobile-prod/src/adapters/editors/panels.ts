@@ -16,7 +16,6 @@ import type { WhoMember, WhoPanelProps } from '@/screens/editors/panels/WhoPanel
 import type { Clock, DataOf, Snapshot } from '../snapshot';
 import { busyFor } from '../common/busy';
 import { colorOf, letterOf, userOf, type ColorMap } from '../common/people';
-import { upper } from '../common/ru';
 import { whenLabel } from '../common/when';
 import { DEFAULT_TIME, draftPeople, repeatEndOf, repeatPresetOf, type Cursor, type EditorDraft, type EditorUi } from './draft';
 import { applicable, busyWord, freeWord, orderSpecs, remindLabel, remindWhen, untilLabel } from './labels';
@@ -134,7 +133,7 @@ export function whoPanel(d: EditorDraft, ui: Pick<EditorUi, 'whoMode'>, s: Snaps
     };
     return [
       busy
-        ? { ...base, meta: `${busyWord(user.gender)} ${busy.range} · ${upper(busy.title)}`, busy: true }
+        ? { ...base, meta: `${busyWord(user.gender)} ${busy.range} · ${busy.title}`, busy: true }
         : { ...base, meta: freeWord(user.gender) },
     ];
   });

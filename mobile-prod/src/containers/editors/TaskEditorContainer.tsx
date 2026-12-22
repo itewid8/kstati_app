@@ -9,12 +9,12 @@
 import { router, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, StyleSheet, View, type TextInput } from 'react-native';
-import { canSaveDraft, draftFromSeed, draftFromTask, draftToItem, emptyDraft, initialUi, seriesDiff, type EditorDraft, type EditorState } from '@/adapters/editors/draft';
+import { canSaveDraft, draftFromSeed, draftFromTask, draftToItem, emptyDraft, initialUi, reduceDraft, seriesDiff, type EditorDraft, type EditorState } from '@/adapters/editors/draft';
 import { endLabel } from '@/adapters/editors/labels';
 import { taskEditorProps } from '@/adapters/editors/taskEditor';
 import { colorOf } from '@/adapters/common/people';
 import { kidsOf } from '@/adapters/common/tasks';
-import type { IsoDate } from '@/lib/calendarLayout';
+import { dayNo, isoOf, type IsoDate } from '@/lib/calendarLayout';
 import { shortDate } from '@/lib/dates';
 import { nextOpen } from '@/lib/recur';
 import { useStore, type MenuAction } from '@/lib/store';
@@ -65,7 +65,11 @@ function initial(props: TaskEditorContainerProps, today: string): EditorState | 
         : props.id
           ? null
           : emptyDraft(s, { date: props.date, time: props.time, parentId: props.parentId });
-  return draft ? { draft, ui: initialUi(draft, today, props.field ?? null) } : null;
+  if (!draft) return null;
+  // Тап по сетке задаёт начало и час на дело. Существующие дела и голосовые черновики не меняем.
+  const timed = !seed && !props.id && props.date && props.time && !props.parentId;
+  const initialDraft = timed ? reduceDraft(draft, { type: 'initEnd' }) : draft;
+  return { draft: initialDraft, ui: initialUi(initialDraft, today, props.field ?? null) };
 }
 
 /** Раз серии для «только этот раз» и «этот и все следующие»: открытый в окне, иначе ближайший несделанный */
@@ -306,6 +310,11 @@ function TaskEditor({ start }: { start: EditorState }) {
       onToggleDone: editable && saved && (!saved.repeat || state.draft.occ)
         ? () => useStore.getState().toggleTask(saved.id, state.draft.occ ?? undefined)
         : undefined,
+      onQuickMove: editable ? (target) => {
+        if (target === 'hour') dispatch({ type: 'laterHour' });
+        else dispatch({ type: 'day', date: target === 'today' ? clock.today : isoOf(dayNo(clock.today) + 1) });
+      } : undefined,
+      canMoveHour: !!state.draft.time,
       whenPanel: data.whenPanel && { ...data.whenPanel, ...handlers.when },
       repeatPanel: data.repeatPanel && { ...data.repeatPanel, ...handlers.repeat },
       remindPanel: data.remindPanel && { ...data.remindPanel, ...handlers.remind },
@@ -338,7 +347,7 @@ function TaskEditor({ start }: { start: EditorState }) {
         onCelebrantPick: undefined,
       }),
     }),
-    [data, handlers, insets, onMore, onChangeTitle, onChangeNote, onField, onClearEnd, onKind, onCelebrantName, onCelebrantPick, onDelete, onSave, editable, remindOnly, links, saved, state.draft.id, state.draft.occ],
+    [data, dispatch, clock.today, state.draft.time, handlers, insets, onMore, onChangeTitle, onChangeNote, onField, onClearEnd, onKind, onCelebrantName, onCelebrantPick, onDelete, onSave, editable, remindOnly, links, saved, state.draft.id, state.draft.occ],
   );
 
   const color = colorOf(colors, draft.people[0] ?? draft.createdBy);

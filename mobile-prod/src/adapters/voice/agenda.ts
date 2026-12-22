@@ -15,7 +15,7 @@ import type { AgendaDay, AgendaItem } from '@/screens/voice/components/AgendaLis
 import { MONTHS_SHORT, WEEKDAYS, parts, weekday } from '@/screens/calendar/format';
 import type { Clock, Snapshot } from '../snapshot';
 import { colorMap, userOf, type ColorMap } from '../common/people';
-import { plural, upper } from '../common/ru';
+import { plural } from '../common/ru';
 import { ALL_TASKS, instancesIn, planIds } from '../common/tasks';
 import { dayMonthShort, dayShort, rangeDays } from '../common/when';
 import { freeText } from './free';
@@ -63,7 +63,7 @@ const mon = (iso: IsoDate) => MONTHS_SHORT[parts(iso).m - 1] ?? '';
 function periodTitle(answer: PlansAnswer, days: number): string {
   const { from, to } = answer;
   // Поиск по названию: «когда дача» → «ДАЧА»
-  if (answer.title.startsWith('«')) return upper(answer.title.replace(/[«»]/g, ''));
+  if (answer.title.startsWith('«')) return answer.title.replace(/[«»]/g, '');
   if (from === to) return dayLabel(from);
   if (days === 2) return mon(from) === mon(to) ? `${dayShort(from)} — ${dayShort(to)} ${mon(to)}` : `${dayLabel(from)} — ${dayLabel(to)}`;
   return rangeDays(from, to, { pad: true, month: true });
@@ -72,13 +72,13 @@ function periodTitle(answer: PlansAnswer, days: number): string {
 function whoTitle(answer: PlansAnswer, s: Snapshot): string {
   const [only, ...rest] = answer.who ?? [];
   const person = only && !rest.length ? userOf(s, only) : undefined;
-  return person ? upper(person.name) : upper(answer.groupNames.join(', '));
+  return person ? person.name : answer.groupNames.join(', ');
 }
 
 /** Заметка дня: «КОМАНДИРОВКА → ПТ»; кончается после периода — «→ 14 ОКТ» */
 function noteOf(t: Task, day: IsoDate, to: IsoDate): string {
   const last = lastDay(t) ?? day;
-  const title = clip(upper(t.title), 24);
+  const title = clip(t.title, 24);
   if (last <= day) return title;
   const end = last <= to ? (WEEKDAYS[weekday(last)] ?? '') : dayMonthShort(last);
   return `${title} → ${end}`;
@@ -143,7 +143,7 @@ export function agendaSheetProps(answer: PlansAnswer, s: Snapshot, clock: Clock,
     for (const day of days) {
       if (day < t.date || day > last) continue;
       // Начавшиеся в этот день — выше продолжающихся
-      bucket(day).wide.push({ item: itemOf(t, day, 'ВЕСЬ', true), height: MULTI_H, rank: (day === t.date ? 0 : 1e6) + rank });
+      bucket(day).wide.push({ item: itemOf(t, day, 'Весь', true), height: MULTI_H, rank: (day === t.date ? 0 : 1e6) + rank });
     }
     counted.add(key);
   });
@@ -171,7 +171,7 @@ export function agendaSheetProps(answer: PlansAnswer, s: Snapshot, clock: Clock,
       items.push(r.item);
     }
     const today = day === clock.today;
-    const label = day === UNDATED ? 'БЕЗ ДАТЫ' : today ? `${dayShort(day)} · СЕГОДНЯ` : dayShort(day);
+    const label = day === UNDATED ? 'Без даты' : today ? `${dayShort(day)} · сегодня` : dayShort(day);
     out.push({
       key: day,
       label,
@@ -180,7 +180,7 @@ export function agendaSheetProps(answer: PlansAnswer, s: Snapshot, clock: Clock,
       items,
     });
   }
-  if (hidden) out.push({ key: 'more', label: `ЕЩЁ ${hidden}`, items: [] });
+  if (hidden) out.push({ key: 'more', label: `Ещё ${hidden}`, items: [] });
 
   const n = counted.size;
   const [person, ...others] = answer.who ?? [];
@@ -189,10 +189,10 @@ export function agendaSheetProps(answer: PlansAnswer, s: Snapshot, clock: Clock,
   const [single] = filled;
   return {
     title: `${periodTitle(answer, days.length)} · ${whoTitle(answer, s)}`,
-    count: n ? `${n} ${plural(n, 'ДЕЛО', 'ДЕЛА', 'ДЕЛ')}` : 'НЕТ ДЕЛ',
+    count: n ? `${n} ${plural(n, 'дело', 'дела', 'дел')}` : 'Нет дел',
     days: out,
     ...(free ? { free } : null),
-    openLabel: days.length >= 3 ? 'ОТКРЫТЬ НЕДЕЛЮ' : 'ОТКРЫТЬ ДЕНЬ',
+    openLabel: days.length >= 3 ? 'Открыть неделю' : 'Открыть день',
     view: days.length >= 3 ? 'week' : 'day',
     groupId: filled.length === 1 && single && single.groupId !== s.currentGroupId ? single.groupId : null,
   };

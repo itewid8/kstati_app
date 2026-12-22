@@ -9,17 +9,16 @@ import type { MoveChange, MoveConflict } from '@/screens/voice/AskMoveSheet';
 import type { VoiceTaskCard } from '@/screens/voice/types';
 import type { Clock, Snapshot } from '../snapshot';
 import { colorOf, userOf, type ColorMap } from '../common/people';
-import { upper } from '../common/ru';
 import { dateOfStamp, dayMonthShort, whenLabel } from '../common/when';
 import { deleteSheetProps, moveSheetProps } from '../voice/change';
 import { clip } from '../voice/labels';
 
 export const TYPE_TAG: Record<ItemType, string> = {
-  task: 'ДЕЛО',
-  wish: 'ХОЧУ',
-  watch: 'СМОТРЕТЬ',
-  idea: 'ЗАМЕТКА',
-  topic: 'ТЕМА',
+  task: 'Дело',
+  wish: 'Хочу',
+  watch: 'Смотреть',
+  idea: 'Заметка',
+  topic: 'Тема',
 };
 
 export type DraftHeadData = { tag: string; meta?: string; colors: PersonColor[] };
@@ -64,12 +63,12 @@ export function draftHead(item: DraftItem, s: CardSnapshot, colors: ColorMap): D
   const by = rec?.by ?? s.me.id;
   const out = { tag, colors: [colorOf(colors, by)] };
   if (item.type === 'topic') return out;
-  if (!rec) return item.id ? out : { ...out, meta: upper(userOf(s, s.me.id)?.name ?? s.me.name) };
+  if (!rec) return item.id ? out : { ...out, meta: userOf(s, s.me.id)?.name ?? s.me.name };
   const when = dayMonthShort(dateOfStamp(rec.at));
-  if (item.type === 'idea') return { ...out, meta: `ЗАПИСАНО ${when}` };
-  if (rec.by === s.me.id) return { ...out, meta: `ДОБАВИЛИ ВЫ · ${when}` };
+  if (item.type === 'idea') return { ...out, meta: `Записано ${when}` };
+  if (rec.by === s.me.id) return { ...out, meta: `Добавили вы · ${when}` };
   const u = userOf(s, rec.by);
-  return { ...out, meta: upper(`Добавил${pastEnd(u)} ${u?.name ?? 'участник'} · ${when}`) };
+  return { ...out, meta: `Добавил${pastEnd(u)} ${u?.name ?? 'участник'} · ${when}` };
 }
 
 /** Темы для выбора у идеи: только свои, по порядку хранилища */
@@ -112,7 +111,7 @@ export type ChangeView = {
 export function changeView(change: ChangeDraft, s: Snapshot, clock: Clock): ChangeView | null {
   if (change.action === 'delete') {
     const d = deleteSheetProps(change, s, clock);
-    return d ? { card: d.task, badge: 'УДАЛИТЬ', struck: true, rows: [], conflicts: [] } : null;
+    return d ? { card: d.task, badge: 'Удалить', struck: true, rows: [], conflicts: [] } : null;
   }
   const m = moveSheetProps(change, s, clock);
   return m ? { card: m.task, badge: m.badge, struck: false, rows: m.changes, conflicts: m.conflicts } : null;
@@ -150,4 +149,4 @@ export function candidateOptions(change: ChangeDraft, s: Snapshot): { key: ID; l
 
 /** Главная кнопка ответа из правок: только удаления — «УДАЛИТЬ» (красная рамка), иначе «ПРИМЕНИТЬ» */
 export const changesConfirm = (changes: readonly ChangeDraft[]): { label: string; danger: boolean } =>
-  changes.length > 0 && changes.every((c) => c.action === 'delete') ? { label: 'УДАЛИТЬ', danger: true } : { label: 'ПРИМЕНИТЬ', danger: false };
+  changes.length > 0 && changes.every((c) => c.action === 'delete') ? { label: 'Удалить', danger: true } : { label: 'Применить', danger: false };

@@ -117,13 +117,13 @@ export const openPhoneSettings = () => void Linking.openSettings().catch(() => {
 
 const accountOf = (c: NativeCal): string => {
   const raw = `${c.source?.name ?? ''} ${c.ownerAccount ?? ''}`.toLowerCase();
-  if (isBirthdayCalendar(c.title ?? '', c.id, c.ownerAccount)) return 'КОНТАКТЫ';
-  if (raw.includes('gmail') || raw.includes('google')) return 'GOOGLE';
-  if (raw.includes('yandex') || raw.includes('ya.ru')) return 'ЯНДЕКС';
-  if (raw.includes('outlook') || raw.includes('hotmail') || raw.includes('exchange')) return 'MICROSOFT';
-  if (raw.includes('icloud')) return 'ICLOUD';
-  if (raw.includes('mail.ru') || raw.includes('inbox.ru') || raw.includes('bk.ru') || raw.includes('list.ru')) return 'MAIL.RU';
-  return (c.source?.name ?? 'ТЕЛЕФОН').toUpperCase().slice(0, 24);
+  if (isBirthdayCalendar(c.title ?? '', c.id, c.ownerAccount)) return 'Контакты';
+  if (raw.includes('gmail') || raw.includes('google')) return 'Google';
+  if (raw.includes('yandex') || raw.includes('ya.ru')) return 'Яндекс';
+  if (raw.includes('outlook') || raw.includes('hotmail') || raw.includes('exchange')) return 'Microsoft';
+  if (raw.includes('icloud')) return 'iCloud';
+  if (raw.includes('mail.ru') || raw.includes('inbox.ru') || raw.includes('bk.ru') || raw.includes('list.ru')) return 'Mail.ru';
+  return (c.source?.name ?? 'Телефон').slice(0, 24);
 };
 
 /** Календари телефона */

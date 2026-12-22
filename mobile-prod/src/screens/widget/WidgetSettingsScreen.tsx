@@ -37,9 +37,9 @@ export type WidgetSettingsScreenProps = {
 };
 
 const TONES: ReadonlyArray<{ key: WidgetTone; label: string }> = [
-  { key: 'auto', label: 'АВТО' },
-  { key: 'light', label: 'СВЕТЛЫЙ' },
-  { key: 'dark', label: 'ТЁМНЫЙ' },
+  { key: 'auto', label: 'Авто' },
+  { key: 'light', label: 'Светлый' },
+  { key: 'dark', label: 'Тёмный' },
 ];
 
 /** Прозрачность в настройках: 0…100% (непрозрачность не ниже WIDGET_OPACITY_MIN) */
@@ -73,7 +73,7 @@ export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: Wi
         style={[styles.screen, { backgroundColor: c.bg }]}
         contentContainerStyle={[styles.form, { paddingTop: insets.top + TOP + 12, paddingBottom: insets.bottom + SAVE_BAR + 16 }]}
       >
-        <Section title="КНОПКА REC">
+        <Section title="Кнопка записи">
           <View style={styles.toggleRow}>
             <Text style={[styles.label, { color: c.text }]}>Показывать</Text>
             <Toggle value={prefs.mic} onChange={(mic) => set({ mic })} accessibilityLabel="Кнопка записи" />
@@ -82,7 +82,7 @@ export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: Wi
             <Segments options={TONES} value={prefs.micTone} onChange={(micTone) => set({ micTone })} />
           </Labeled>
         </Section>
-        <Section title="ФОН" count={`${transparency}%`}>
+        <Section title="Фон" count={`${transparency}%`}>
           <Labeled label="Цвет">
             <Segments options={TONES} value={prefs.bg} onChange={(bg) => set({ bg })} />
           </Labeled>
@@ -94,7 +94,7 @@ export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: Wi
             />
           </Labeled>
         </Section>
-        <Section title="ШАПКА" count={`${headTransparency}%`}>
+        <Section title="Шапка" count={`${headTransparency}%`}>
           <Labeled label="Цвет">
             <Segments options={TONES} value={prefs.head} onChange={(head) => set({ head })} />
           </Labeled>
@@ -106,7 +106,7 @@ export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: Wi
             />
           </Labeled>
         </Section>
-        <Section title="ЦВЕТА">
+        <Section title="Цвета">
           <Labeled label="Названия">
             <Segments options={TONES} value={prefs.text} onChange={(text) => set({ text })} />
           </Labeled>
@@ -115,7 +115,7 @@ export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: Wi
           </Labeled>
         </Section>
         {groups.length > 0 ? (
-          <Section title="ГРУППЫ" count={prefs.groups.length === 0 ? 'ВСЕ' : `${prefs.groups.length} ИЗ ${groups.length}`}>
+          <Section title="Группы" count={prefs.groups.length === 0 ? 'Все' : `${prefs.groups.length} из ${groups.length}`}>
             {groups.map((g, i) => {
               const on = prefs.groups.includes(g.id);
               return (

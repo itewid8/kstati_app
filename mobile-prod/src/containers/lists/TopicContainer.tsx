@@ -137,7 +137,7 @@ export const TopicContainer = signedInOnly(function Topic({ id: routeId }: { id:
   const chosen = selected ?? [];
   const selectActions: SelectAction[] = [
     {
-      label: 'В ТЕМУ',
+      label: 'В тему',
       n: chosen.length,
       onPress: () => {
         const st = useStore.getState();
@@ -149,8 +149,8 @@ export const TopicContainer = signedInOnly(function Topic({ id: routeId }: { id:
         openMenu({ title: `В тему: ${chosen.length}`, actions: targets.map((t) => ({ label: t.title, onPress: () => (moveIdeasMany(chosen, t.id), setSelected(null)) })) });
       },
     },
-    { label: 'КОПИРОВАТЬ', n: chosen.length, onPress: () => (copyIdeasMany(chosen), setSelected(null)) },
-    { label: 'УДАЛИТЬ', n: chosen.length, danger: true, onPress: deleteSelected },
+    { label: 'Копировать', n: chosen.length, onPress: () => (copyIdeasMany(chosen), setSelected(null)) },
+    { label: 'Удалить', n: chosen.length, danger: true, onPress: deleteSelected },
   ];
   useEffect(() => {
     preloadNote().catch(() => {});
@@ -199,7 +199,7 @@ export const TopicContainer = signedInOnly(function Topic({ id: routeId }: { id:
         <TopicScreen
           {...data}
           title={shownTitle}
-          caption={isNew && !topic ? 'ТЕМА' : data.caption}
+          caption={isNew && !topic ? 'Тема' : data.caption}
           onChangeTitle={editable ? onChangeTitle : undefined}
           focusTitle={isNew}
           body={

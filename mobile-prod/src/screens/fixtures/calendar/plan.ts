@@ -22,11 +22,11 @@ export const planSteps: PlanStepEvent[] = [
 
 export function planFixture(): PlanScreenProps {
   return {
-    caption: 'ПЛАН · МЫ С КАРИНОЙ',
+    caption: 'План · Мы с Кариной',
     title: 'Командировка в Казань',
     color: 'pink',
     rangeLabel: '7 ОКТ 06:00 → 9 ОКТ 15:00',
-    ownerLabel: 'КАРИНА',
+    ownerLabel: 'Карина',
     startDate: '2026-10-07',
     endDate: '2026-10-09',
     steps: planSteps,

@@ -15,7 +15,7 @@ import { useInsets } from '../common';
 type Source = { title: string; kind: 'keep' | 'files' | 'share'; from: string | null; notes: IncomingNote[] };
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/ideas'));
-const word = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'ЗАМЕТКА' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'ЗАМЕТКИ' : 'ЗАМЕТОК');
+const word = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'Заметка' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'Заметки' : 'Заметок');
 const dateOf = (iso?: string) => {
   if (!iso) return '';
   const d = new Date(iso);
@@ -29,7 +29,7 @@ export function NoteImportContainer({ tabs, onBack = back }: { tabs?: ReactNode;
   const st = useStore(useShallow((s) => ({ ideas: s.ideas, topics: s.topics, meId: s.me?.id })));
   const { mine } = useMyTopics();
   const [source, setSource] = useState<Source | null>(() =>
-    inbox && inbox.notes.length > 1 ? { title: `ИЗ ${inbox.from ?? 'ДРУГОГО ПРИЛОЖЕНИЯ'}`, kind: 'share', from: inbox.from, notes: inbox.notes } : null,
+    inbox && inbox.notes.length > 1 ? { title: `Из ${inbox.from ?? 'Другого приложения'}`, kind: 'share', from: inbox.from, notes: inbox.notes } : null,
   );
   const [loading, setLoading] = useState(false);
   const [help, setHelp] = useState(false);
@@ -60,11 +60,11 @@ export function NoteImportContainer({ tabs, onBack = back }: { tabs?: ReactNode;
 
   const topicTitle = useCallback(
     (label: string | null) => {
-      if (dest === 'none') return 'БЕЗ ТЕМЫ';
-      if (dest === 'each') return 'КАЖДАЯ СВОЕЙ ТЕМОЙ';
-      if (dest === 'new') return `НОВАЯ «${newTitle.toUpperCase()}»`;
-      if (dest === 'labels') return label ? (mine.find((t) => t.title.trim().toLowerCase() === label.toLowerCase())?.title ?? label).toUpperCase() : 'БЕЗ ТЕМЫ';
-      return (mine.find((t) => `t:${t.id}` === dest)?.title ?? '').toUpperCase();
+      if (dest === 'none') return 'Без темы';
+      if (dest === 'each') return 'Каждая своей темой';
+      if (dest === 'new') return `Новая «${newTitle}»`;
+      if (dest === 'labels') return label ? (mine.find((t) => t.title.trim().toLowerCase() === label.toLowerCase())?.title ?? label) : 'Без темы';
+      return (mine.find((t) => `t:${t.id}` === dest)?.title ?? '');
     },
     [dest, newTitle, mine],
   );
@@ -72,14 +72,14 @@ export function NoteImportContainer({ tabs, onBack = back }: { tabs?: ReactNode;
     () =>
       groupNotes(notes, dest === 'labels').map((g) => ({
         key: g.key,
-        title: dest === 'labels' ? `${g.label ? g.label.toUpperCase() : 'БЕЗ ЯРЛЫКА'} → ${topicTitle(g.label)}` : `ЗАМЕТКИ → ${topicTitle(null)}`,
+        title: dest === 'labels' ? `${g.label ? g.label : 'Без ярлыка'} → ${topicTitle(g.label)}` : `Заметки → ${topicTitle(null)}`,
         rows: g.notes.map((n) => {
           const checks = checkCount(n.body);
           const first = n.body.split('\n').find((l) => l.trim() && !l.startsWith('- [')) ?? '';
           return {
             key: n.key,
             title: displayTitle(n),
-            meta: [dateOf(n.at), checks ? `${checks} ПУНКТ.` : first.slice(0, 60)].filter(Boolean).join(' · '),
+            meta: [dateOf(n.at), checks ? `${checks} пункт.` : first.slice(0, 60)].filter(Boolean).join(' · '),
             state: isDone(n) ? ('done' as const) : ('new' as const),
             checked: !isDone(n) && chosen.has(n.key),
           };
@@ -112,11 +112,11 @@ export function NoteImportContainer({ tabs, onBack = back }: { tabs?: ReactNode;
     }
   };
   const destOptions: { key: NoteDest; label: string }[] = [
-    ...(hasLabels ? [{ key: 'labels' as const, label: 'ПО ЯРЛЫКАМ KEEP' }] : []),
-    { key: 'each', label: 'КАЖДАЯ — ОТДЕЛЬНОЙ ТЕМОЙ' },
-    { key: 'none', label: 'БЕЗ ТЕМЫ' },
-    { key: 'new', label: `НОВАЯ «${newTitle.toUpperCase()}»` },
-    ...mine.map((t) => ({ key: `t:${t.id}` as NoteDest, label: t.title.toUpperCase() })),
+    ...(hasLabels ? [{ key: 'labels' as const, label: 'По ярлыкам Keep' }] : []),
+    { key: 'each', label: 'Каждая — отдельной темой' },
+    { key: 'none', label: 'Без темы' },
+    { key: 'new', label: `Новая «${newTitle}»` },
+    ...mine.map((t) => ({ key: `t:${t.id}` as NoteDest, label: t.title })),
   ];
   const onTransfer = () => {
     const list = notes
@@ -139,14 +139,14 @@ export function NoteImportContainer({ tabs, onBack = back }: { tabs?: ReactNode;
       phase={loading ? 'loading' : source ? 'ready' : 'empty'}
       sourceTitle={source?.title}
       sourceMeta={[
-        source?.kind === 'keep' ? 'GOOGLE KEEP' : source?.kind === 'share' ? 'ПОДЕЛИЛИСЬ' : 'ФАЙЛЫ',
+        source?.kind === 'keep' ? 'Google Keep' : source?.kind === 'share' ? 'Поделились' : 'Файлы',
         `${notes.length} ${word(notes.length)}`,
-        doneCount ? `${doneCount} УЖЕ ЕСТЬ` : '',
+        doneCount ? `${doneCount} уже есть` : '',
       ]
         .filter(Boolean)
         .join(' · ')}
       groups={groups}
-      destLabel={destOptions.find((d) => d.key === dest)?.label ?? 'БЕЗ ТЕМЫ'}
+      destLabel={destOptions.find((d) => d.key === dest)?.label ?? 'Без темы'}
       selected={count}
       allChecked={!!free.length && count === free.length}
       error={error}

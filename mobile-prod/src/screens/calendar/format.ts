@@ -3,14 +3,14 @@ import { dayNo, isoOf, type DayMinute, type IsoDate } from '@/lib/calendarLayout
 import type { ID } from '@/lib/types';
 import type { CalendarPerson, TimedEvent } from './types';
 
-export const WEEKDAYS = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'] as const;
-export const MONTHS_SHORT = ['ЯНВ', 'ФЕВ', 'МАР', 'АПР', 'МАЙ', 'ИЮН', 'ИЮЛ', 'АВГ', 'СЕН', 'ОКТ', 'НОЯ', 'ДЕК'] as const;
+export const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] as const;
+export const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'] as const;
 export const MONTHS = [
   'Январь',
   'Февраль',
   'Март',
   'Апрель',
-  'Май',
+  'май',
   'Июнь',
   'Июль',
   'Август',
@@ -74,7 +74,7 @@ export function plural(n: number, one: string, few: string, many: string): strin
   return many;
 }
 
-export const tasksWord = (n: number) => plural(n, 'ДЕЛО', 'ДЕЛА', 'ДЕЛ');
+export const tasksWord = (n: number) => plural(n, 'дело', 'дела', 'дел');
 
 /** Люди по id в порядке дела; неизвестные пропускаются */
 export function peopleOf(ids: readonly ID[], byId: ReadonlyMap<ID, CalendarPerson>): CalendarPerson[] {
