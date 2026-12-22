@@ -60,7 +60,7 @@ export const quickWishView = (s: QuickSnapshot, colors: ColorMap, env: QuickEnv,
     sheet: {
       card: {
         title: wish.title,
-        description: withoutLinks(wish.note),
+        description: withoutLinks(wish.note, links),
         links,
         tag: link ? linkDomain(link) : undefined,
         meta,

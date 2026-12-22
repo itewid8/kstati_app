@@ -3,7 +3,7 @@
  * карточка с полем названия вверху, ниже — таблица полей и плитки выбора. Дело правится в полном окне дела.
  */
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
-import { addWishLink, editWishNote, isSeparateLink, removeWishLink, safeLink, wishLinks } from '@/adapters/lists/wishes';
+import { addWishLink, editWishNote, isSeparateLink, LINK_EXISTS, removeWishLink, safeLink, wishLinks } from '@/adapters/lists/wishes';
 import { LinkCards } from '../quick/components/LinkCards';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { fonts, Icon, useTheme } from '@/ui';
@@ -80,9 +80,9 @@ export const WishDraftEditor = memo(function WishDraftEditor({ head, value, onCh
   };
   const insert = () => {
     const added = addWishLink(value, address ?? '');
-    const error = 'error' in added ? added.error : setNote(added.note);
+    const error = 'error' in added ? added.error : setNote(added.note) ? 'Ссылка не поместится. Сократите описание.' : '';
     setLinkError(error);
-    if (!error) setAddress('');
+    if (!error || error === LINK_EXISTS) setAddress(null);
   };
   const toggle = (open: boolean) => {
     setAddress(open ? '' : null);
@@ -111,7 +111,7 @@ export const WishDraftEditor = memo(function WishDraftEditor({ head, value, onCh
         <FieldBlock label="Описание" first>
           <FieldInput
             value={value.note}
-            onChangeText={(note) => setNoteError(setNote(note))}
+            onChangeText={(note) => { setNoteError(setNote(note)); setLinkError(''); }}
             accessibilityLabel="Описание"
             placeholder="Цвет, размер, пожелания. Сюда же можно вставить ссылки."
             multiline
@@ -121,11 +121,10 @@ export const WishDraftEditor = memo(function WishDraftEditor({ head, value, onCh
         {value.note.length >= NOTE_COUNT_FROM ? (
           <Text style={[wishStyles.message, wishStyles.count, { color: c.muted }]}>{`${value.note.length} / ${NOTE_MAX}`}</Text>
         ) : null}
-        {address === null ? (
-          <View style={wishStyles.actions}>
-            <WishAction label="Добавить ссылку" onPress={() => toggle(true)} />
-          </View>
-        ) : (
+        <View style={wishStyles.actions}>
+          <WishAction label={address === null ? 'Добавить ссылку' : 'Скрыть поле'} onPress={() => toggle(address === null)} />
+        </View>
+        {address !== null ? (
           <>
             <FieldBlock label="Адрес ссылки">
               <FieldInput
@@ -139,13 +138,12 @@ export const WishDraftEditor = memo(function WishDraftEditor({ head, value, onCh
                 multiline
               />
             </FieldBlock>
-            <WishError text={linkError} />
             <View style={wishStyles.actions}>
               <WishAction label="Вставить" onPress={insert} />
-              <WishAction label="Скрыть поле" onPress={() => toggle(false)} />
             </View>
           </>
-        )}
+        ) : null}
+        <WishError text={linkError} />
       </FieldBox>
       {invalid ? (
         <View style={wishStyles.invalid}>

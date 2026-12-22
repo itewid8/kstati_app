@@ -2,7 +2,7 @@ import { createDensityStyles, useDensity } from '@/ui/density';
 import { router } from 'expo-router';
 import { FeedbackShortcut } from '@/ui/FeedbackShortcut';
 import { memo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { GroupBack } from './GroupReturn';
 import { IconButton } from './IconButton';
@@ -58,9 +58,15 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
   const actions = desktop ? all.filter((a) => a.key !== 'feed' && a.key !== 'me') : all;
   const winter = WINTER && !!snow;
   const { width } = useWindowDimensions();
+  // Зимние мобильные Хочу, Смотреть, Заметки: кнопки по центру шапки barH, гирлянда под ними, как на Домой
+  const winterList = winter && Platform.OS === 'web' && !desktop && snow === 'buttons' && lead.kind === 'group'
+    && all.some((a) => a.key === 'feed') && all.some((a) => a.key === 'me');
+  const barH = Math.max(44, px(width < 346 ? 47 : 51));
+  // Отступ панели от safe area; экран уже задаёт top: insets.top + 24
+  const barOffset = (barH - S.topBarHeight) / 2;
   return (
-    <View style={[styles.bar, style]}>
-      {winter && !desktop ? <View pointerEvents="none" style={{ position: 'absolute', left: -px(space.side), top: -24 }}>
+    <View style={[styles.bar, style, winterList && { marginTop: barOffset - 24, gap: 3 }]}>
+      {winter && !desktop ? <View pointerEvents="none" style={{ position: 'absolute', left: -px(space.side), top: winterList ? barH - 2 - barOffset : -24 }}>
         <SagGarland width={width} top={0} />
       </View> : null}
       {lead.kind === 'title' || lead.kind === 'group' ? <GroupBack /> : null}
@@ -77,8 +83,8 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
           style={styles.group}
         >
           <Marquee style={[T.group, { flexShrink: 1 }, { color: c.text }]}>{lead.label}</Marquee>
-          <View style={{ width: 12, flexShrink: 0 }}>
-            <Icon name="chevronDown" size={12} color={c.text} strokeWidth={2.5} />
+          <View style={{ width: winterList ? 14 : 12, flexShrink: 0 }}>
+            <Icon name="chevronDown" size={winterList ? 14 : 12} color={winterList ? c.muted : c.text} strokeWidth={2.5} />
           </View>
         </Pressable>
       ) : lead.kind === 'title' ? (
@@ -93,10 +99,10 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
       {after}
       {!desktop && actions.some(a=>a.key==='feed') && <>
         <FeedbackShortcut />
-        <IconButton icon="search" accessibilityLabel="Поиск" onPress={()=>router.push('/search')} iconSize={19}/>
+        <IconButton icon="search" accessibilityLabel="Поиск" onPress={()=>router.push('/search')} iconSize={winterList ? 20 : 19}/>
       </>}
       {actions.map(({ key, ...a }, k) => (
-        <IconButton key={key} {...a} iconSize={iconSize} snow={winter && !!a.letter ? 22 + k : undefined} />
+        <IconButton key={key} {...a} iconSize={winterList && key === 'feed' ? 20 : iconSize} snow={winter && !!a.letter ? 22 + k : undefined} />
       ))}
     </View>
   );

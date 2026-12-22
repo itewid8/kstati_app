@@ -45,8 +45,16 @@ export function safeLink(raw: string | null | undefined): string | null {
 const OPENERS = '([{<«"\'“„‘`';
 const TAIL = '.,;:!?…"\'»”“’>`';
 const PAIRS = ['()', '[]', '{}', '<>', '«»', '""', "''", '“”', '„“', '‘’', '``'];
-const BARE_LINK = /^(?:[a-zа-яё0-9-]+\.)+(?:[a-z]{2,24}|рф|рус|xn--[a-z0-9-]+)(?:[/?#]|$)/i;
+const HOST_PART = /^[a-zа-яё0-9-]+$/i;
+const HOST_ZONE = /^(?:[a-z]{2,24}|рф|рус|xn--[a-z0-9-]+)$/i;
 const FILE_NAME = /^[^/?#]+\.(?:jpe?g|png|gif|pdf|docx?|xlsx?|txt|zip|js|mp[34])$/i;
+
+/** Адрес без схемы: домен из допустимых частей и известной зоны */
+function isBareLink(s: string): boolean {
+  const parts = (s.split(/[/?#]/, 1)[0] ?? '').split('.');
+  const zone = parts.pop() ?? '';
+  return parts.length > 0 && HOST_ZONE.test(zone) && parts.every((p) => HOST_PART.test(p));
+}
 
 /** Внешняя пунктуация в конце; закрывающая скобка — только без пары внутри адреса */
 function hasTail(s: string): boolean {
@@ -69,7 +77,7 @@ function linkSpans(text: string): { start: number; end: number; url: string }[] 
     while (b > a && hasTail(word.slice(a, b))) b--;
     const core = word.slice(a, b);
     if (/[<>"«»“”„`]/.test(core)) continue;
-    if (!/^https?:\/\//i.test(core) && (!BARE_LINK.test(core) || FILE_NAME.test(core))) continue;
+    if (!/^https?:\/\//i.test(core) && (!isBareLink(core) || FILE_NAME.test(core))) continue;
     const url = safeLink(core);
     if (!url) continue;
     while (a > 0 && b < word.length && PAIRS.includes(word.charAt(a - 1) + word.charAt(b))) {
@@ -89,9 +97,9 @@ export function wishLinks(primary: string | null | undefined, note: string): str
   return Array.from(new Set([...(first ? [first] : []), ...noteLinks(note)])).slice(0, 3);
 }
 
-/** Описание для показа: без адресов, с переносами строк */
-export function withoutLinks(note: string): string {
-  const spans = linkSpans(note);
+/** Описание для показа: без адресов (если передан shownUrls — только без них), с переносами строк */
+export function withoutLinks(note: string, shownUrls?: readonly string[]): string {
+  const spans = linkSpans(note).filter((x) => !shownUrls || shownUrls.includes(x.url));
   if (!spans.length) return note.trim();
   let out = note;
   for (const x of spans.reverse()) out = out.slice(0, x.start) + out.slice(x.end);
@@ -132,13 +140,16 @@ export function removeWishLink(d: LinkNote, url: string): LinkNote {
   return editWishNote(linkKey(d.link) === url ? { link: '', note: d.note } : d, note);
 }
 
-/** Новое описание с адресом на отдельной строке или текст ошибки */
+export const LINK_EXISTS = 'Такая ссылка уже есть в описании.';
+
+/** Новое описание с адресом (как введён) на отдельной строке или текст ошибки */
 export function addWishLink(d: LinkNote, raw: string): { note: string } | { error: string } {
   const text = raw.trim();
-  const url = /\s/.test(text) ? undefined : noteLinks(text)[0];
-  if (!url) return { error: 'Введите один полный адрес сайта' };
-  if (linkKey(d.link) === url || noteLinks(d.note).includes(url)) return { error: 'Эта ссылка уже добавлена' };
-  return { note: d.note + (d.note && !d.note.endsWith('\n') ? '\n' : '') + url };
+  // Пробел или второй адрес через запятую — это уже не одна ссылка
+  const url = /\s|[,;]https?:\/\//i.test(text) ? undefined : noteLinks(text)[0];
+  if (!url) return { error: 'Вставьте один адрес сайта, например ozon.ru' };
+  if (linkKey(d.link) === url || noteLinks(d.note).includes(url)) return { error: LINK_EXISTS };
+  return { note: d.note + (d.note && !d.note.endsWith('\n') ? '\n' : '') + text };
 }
 
 /** «OZON.RU» из «https://www.ozon.ru/product/…» */
