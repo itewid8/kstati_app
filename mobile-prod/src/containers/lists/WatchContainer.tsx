@@ -1,14 +1,13 @@
 import { GroupGate } from '../account/OnboardingContainer';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { useSelection } from '../common/useSelection';
 import type { SelectAction } from '@/ui';
 import { setWatched, watchStates } from './bulk';
-import { openMenu } from '@/components/ActionMenu';
 import { emptyDraft } from '@/components/CardSheet';
-import { FILTER_META, FilterSheet, type FilterKey } from '@/components/FilterSheet';
-import { WATCH_SECTIONS, hasExtraFilters, kindsOf, queueRow, watchProps, type WatchSnapshot } from '@/adapters/lists/watch';
+import { FilterSheet, filterLabel, withField, type FilterKey } from '@/components/FilterSheet';
+import { kindsOf, queueRow, segmentOf, watchProps, type WatchSnapshot } from '@/adapters/lists/watch';
 import { pinSections } from '@/adapters/lists/wishes';
 import { usePin } from './WishesContainer';
 import type { Snapshot } from '@/adapters/snapshot';
@@ -21,8 +20,15 @@ import { NO_ME, signedInOnly, useChrome, useClock, useInsets, usePersonColors, t
 import { holdWatch } from '../quick/quickStore';
 
 const FILTER_KEYS: readonly FilterKey[] = ['kind', 'genre', 'origin', 'fresh'];
-/** Меню закрывается анимацией — следующее окно открываем после неё */
-const AFTER_MENU_MS = 250;
+/** Секциями управляет контейнер, сохранённое сворачивание здесь не нужно */
+const NO_COLLAPSED: readonly string[] = [];
+
+const resetFilters = () => useStore.getState().setWatchFilters(emptyFilters);
+const removeFilter = (key: FilterKey, value: string) => {
+  const st = useStore.getState();
+  const cur: readonly string[] = st.watchFilters[key];
+  st.setWatchFilters(withField(st.watchFilters, key, cur.filter((v) => v !== value)));
+};
 
 const changeFilter = (segment: WatchFilter) => {
   const st = useStore.getState();
@@ -75,38 +81,53 @@ async function enrichGroup(groupId: ID) {
   }
 }
 
-const addItem = () => useStore.getState().setCard({ source: 'manual', items: [emptyDraft('watch')], editing: true });
-const toggleSection = (section: WatchSection) => useStore.getState().toggleSection(WATCH_SECTIONS[section]);
+/** Новая запись; при единственном фильтре вида — сразу этого вида */
+const addItem = () => {
+  const st = useStore.getState();
+  const draft = emptyDraft('watch');
+  const kinds = st.watchFilters.kind;
+  const kind = kinds.length === 1 ? kinds[0] : undefined;
+  const item = kind && draft.type === 'watch' ? { ...draft, data: { ...draft.data, kind } } : draft;
+  st.setCard({ source: 'manual', items: [item], editing: true });
+};
 
-/** C-Watch: «Смотреть» текущей группы; фильтры жанра, страны и новизны — в старом окне FilterSheet */
+/** C-Watch: «Смотреть» текущей группы; все фильтры — в общем окне FilterSheet */
 export const WatchContainer = signedInOnly(function Watch() {
   const s = useStore(useShallow(pickWatch));
   const { today } = useClock();
   const insets = useInsets();
   const { groupLabel, onPickGroup, onOpenFeed, onOpenSettings, onNavigate, onRec } = useChrome('watch');
   const filters = useStore((st) => st.watchFilters);
-  const collapsed = useStore((st) => st.collapsedSections);
   const colors = usePersonColors(s);
-  const data = useMemo(() => watchProps(s, colors, { today }, { filters, collapsed }), [s, colors, today, filters, collapsed]);
-  const [field, setField] = useState<FilterKey | null>(null);
+  const data = useMemo(() => watchProps(s, colors, { today }, { filters, collapsed: NO_COLLAPSED }), [s, colors, today, filters]);
+  const year = Number(today.slice(0, 4));
+  const groupItems = useMemo(() => s.watch.filter((w) => w.groupId === s.currentGroupId), [s.watch, s.currentGroupId]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  // Видна одна секция. Новая группа — снова очередь; новый фильтр уводит из пустого раздела в непустой
+  const group = s.currentGroupId;
+  const filterKey = JSON.stringify(filters);
+  const listKey = `${group}|${filterKey}`;
+  const [section, setSection] = useState({ history: false, group, filterKey });
+  let historyOpen = section.history;
+  if (section.group !== group || section.filterKey !== filterKey) {
+    if (section.group !== group) historyOpen = false;
+    if (section.filterKey !== filterKey) {
+      const current = historyOpen ? data.watched.length : data.queue.length;
+      const other = historyOpen ? data.queue.length : data.watched.length;
+      if (!current && other) historyOpen = !historyOpen;
+    }
+    setSection({ history: historyOpen, group, filterKey });
+  }
+  const onToggleSection = useCallback((next: WatchSection) => setSection((v) => ({ ...v, history: next === 'watched' })), []);
   useEffect(() => {
     if (s.currentGroupId) void enrichGroup(s.currentGroupId);
   }, [s.currentGroupId]);
 
-  const onOpenFilters = useCallback(() => {
-    const f = useStore.getState().watchFilters;
-    const label = (k: FilterKey) => (f[k].length ? `${FILTER_META[k].title} · ${f[k].length}` : FILTER_META[k].title);
-    openMenu({
-      title: 'Фильтры',
-      actions: [
-        ...FILTER_KEYS.map((k) => ({ label: label(k), onPress: () => setTimeout(() => setField(k), AFTER_MENU_MS) })),
-        ...(hasExtraFilters(f) || f.kind.length ? [{ label: 'Сбросить', danger: true, onPress: () => useStore.getState().setWatchFilters(emptyFilters) }] : []),
-      ],
-    });
-  }, []);
-  const onCloseFilter = useCallback(() => setField(null), []);
-  // Отметки не двигают строки до нового фокуса, смены пользователя, группы или фильтров
-  const pin = usePin(`${s.me.id}|${s.currentGroupId}|${JSON.stringify(filters)}`, data.queue, data.watched);
+  const onOpenFilters = useCallback(() => setFiltersOpen(true), []);
+  const onCloseFilters = useCallback(() => setFiltersOpen(false), []);
+  // Отметки не двигают строки до смены секции, пользователя, группы или фильтров
+  const pin = usePin(`${s.me.id}|${listKey}`, data.queue, data.watched, historyOpen);
   const layout = useMemo(() => {
     const find = (id: ID) => s.watch.find((w) => w.id === id);
     return pinSections(
@@ -123,13 +144,20 @@ export const WatchContainer = signedInOnly(function Watch() {
       },
     );
   }, [data.queue, data.watched, pin, s.watch, colors]);
-  const pickable = useMemo(() => [...data.queue.map((q) => q.id), ...data.watched.map((w) => w.id)], [data.queue, data.watched]);
+  // Выбор и «все» — только по видимым строкам
+  const pickable = useMemo(() => (historyOpen ? layout.bottom.map((w) => w.id) : layout.top.map((q) => q.id)), [historyOpen, layout]);
   const sel = useSelection(pickable);
-  const deleteSelected = useCallback(() => {
-    if (sel.selected?.length) useStore.getState().deleteWatchMany(sel.selected);
+  const cancelRef = useRef(sel.cancel);
+  cancelRef.current = sel.cancel;
+  useEffect(() => {
+    cancelRef.current();
+  }, [listKey, historyOpen]);
+  const selected = useMemo(() => sel.selected && sel.selected.filter((id) => pickable.includes(id)), [sel.selected, pickable]);
+  const picked = selected ?? [];
+  const deleteSelected = () => {
+    if (picked.length) useStore.getState().deleteWatchMany(picked);
     sel.cancel();
-  }, [sel]);
-  const picked = sel.selected ?? [];
+  };
   const ws = watchStates(picked);
   const selectActions: SelectAction[] = [
     ws.queue.length || !ws.watched.length
@@ -138,6 +166,15 @@ export const WatchContainer = signedInOnly(function Watch() {
     { label: 'Удалить', n: picked.length, danger: true, onPress: deleteSelected },
   ];
   const setFilters = useStore((st) => st.setWatchFilters);
+  // Вид, уже показанный быстрым сегментом, тегом не повторяем
+  const filterTags = useMemo(
+    () =>
+      FILTER_KEYS.filter((k) => k !== 'kind' || segmentOf(filters.kind) === 'all').flatMap((k) => {
+        const values: readonly string[] = filters[k];
+        return values.map((v) => ({ key: `${k}:${v}`, label: filterLabel(k, v, year), onPress: () => removeFilter(k, v) }));
+      }),
+    [filters, year],
+  );
 
   if (!s.groups.length) return <GroupGate tab="watch" />;
 
@@ -151,19 +188,24 @@ export const WatchContainer = signedInOnly(function Watch() {
         watched={layout.bottom}
         queueCount={data.queue.length}
         watchedCount={data.watched.length}
+        queueOpen={!historyOpen}
+        watchedOpen={historyOpen}
+        filterTags={filterTags}
+        onResetFilters={resetFilters}
+        listKey={listKey}
         onPickGroup={onPickGroup}
         onChangeFilter={changeFilter}
         onOpenFilters={onOpenFilters}
         onToggleWatched={toggleWatched}
         onOpenItem={holdWatch}
         onLongPressItem={openItem}
-        onToggleSection={toggleSection}
+        onToggleSection={onToggleSection}
         onAdd={addItem}
         onOpenFeed={onOpenFeed}
         onOpenSettings={onOpenSettings}
         onNavigate={onNavigate}
         onRec={onRec}
-        selected={sel.selected}
+        selected={selected}
         allSelected={sel.allSelected}
         onStartSelect={sel.start}
         onToggleSelect={sel.toggle}
@@ -172,7 +214,7 @@ export const WatchContainer = signedInOnly(function Watch() {
         onDeleteSelected={deleteSelected}
         selectActions={selectActions}
       />
-      <FilterSheet field={field} filters={filters} onChange={setFilters} onClose={onCloseFilter} />
+      <FilterSheet visible={filtersOpen} filters={filters} items={groupItems} year={year} onApply={setFilters} onClose={onCloseFilters} />
     </View>
   );
 });

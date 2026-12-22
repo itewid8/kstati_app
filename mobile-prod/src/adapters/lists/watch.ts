@@ -5,7 +5,7 @@
 import { GENRE_LABEL, KIND_LABEL, ORIGIN_LABEL, type Kind, type WatchFilters, type WatchItem as Item } from '@/lib/types';
 import type { WatchFilter, WatchItem, WatchScreenProps, WatchedItem } from '@/screens/lists/WatchScreen';
 import { colorOf, meBadge, type ColorMap } from '../common/people';
-import { dateOfStamp, dayMonthShort } from '../common/when';
+import { dateOfStamp, dayMonth } from '../common/when';
 import type { Clock, DataOf, Snapshot } from '../snapshot';
 
 export type WatchUi = { filters: WatchFilters; collapsed: readonly string[] };
@@ -44,11 +44,17 @@ export function watchMeta(w: Pick<Item, 'kind' | 'genres' | 'origin' | 'rating'>
   return [rating, w.kind ? KIND_LABEL[w.kind] : '', genres, w.origin ? ORIGIN_LABEL[w.origin] : ''].filter(Boolean).join(' · ');
 }
 
+/** Подпись строки на экране: без страны, рейтинг отдельно («8,1») */
+const rowDetails = (w: Item) => ({
+  meta: [w.kind ? KIND_LABEL[w.kind] : '', w.genres.map((g) => GENRE_LABEL[g]).join(', ')].filter(Boolean).join(' · '),
+  rating: w.rating ? w.rating.toFixed(1).replace('.', ',') : undefined,
+});
+
 /** Строка очереди */
 export const queueRow = (w: Item, colors: ColorMap): WatchItem => ({
   id: w.id,
   title: w.title,
-  meta: watchMeta(w),
+  ...rowDetails(w),
   year: w.year ? String(w.year) : '',
   addedByColor: colorOf(colors, w.addedBy),
 });
@@ -68,7 +74,7 @@ export function watchProps(s: WatchSnapshot, colors: ColorMap, clock: Pick<Clock
   const watched: WatchedItem[] = items
     .flatMap((w) => (w.watchedAt ? [{ w, at: w.watchedAt }] : []))
     .sort((a, b) => b.at.localeCompare(a.at))
-    .map(({ w, at }) => ({ id: w.id, title: w.title, date: dayMonthShort(dateOfStamp(at)) }));
+    .map(({ w, at }) => ({ id: w.id, title: w.title, date: dayMonth(dateOfStamp(at)), ...rowDetails(w) }));
 
   return {
     groupLabel: group?.name ?? '',

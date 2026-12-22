@@ -1,16 +1,16 @@
 /**
- * «Смотреть» (C-Watch): очередь фильмов и сериалов. Раскладка как у «Хочу»: «В очереди» прижата
- * к верху (top 150), «Посмотрели» — к низу (bottom 98). Обе секции сворачиваются по шапке,
- * длинный список прокручивается внутри рамки. Галочка в строке — быстрая отметка «посмотрели».
+ * «Смотреть» (C-Watch): очередь фильмов и сериалов. Открыта одна секция, она занимает
+ * всё место; свёрнутая «Посмотрели» прижата к низу. Прокрутка у каждой секции своя. Галочка в строке — быстрая отметка «посмотрели».
  */
 import { createDensityStyles, useDensity } from '@/ui/density';
-import { memo, useCallback, useMemo } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, type ComponentProps, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Marquee } from '@/ui/Marquee';
 import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
 import {
   BottomNav,
-  DoneRow,
+  Icon,
   ListMotion,
   ListRow,
   RowMotion,
@@ -18,6 +18,7 @@ import {
   SectionBox,
   SelectBar,
   TopBar,
+  fonts,
   size as S,
   space,
   type as T,
@@ -38,8 +39,10 @@ export type WatchFilter = 'all' | 'movies' | 'series';
 export type WatchItem = {
   id: ID;
   title: string;
-  /** «ФИЛЬМ · ФАНТАСТИКА · ЗАРУБЕЖНОЕ» */
+  /** «ФИЛЬМ · ФАНТАСТИКА» */
   meta: string;
+  /** Рейтинг КП: «8,1» */
+  rating?: string;
   /** «2024» */
   year: string;
   /** Цвет того, кто добавил (в строке очереди не показывается) */
@@ -51,7 +54,9 @@ export type WatchItem = {
 export type WatchedItem = {
   id: ID;
   title: string;
-  /** «28 СЕН» */
+  meta?: string;
+  rating?: string;
+  /** «14 декабря»; пусто у возвращённого */
   date: string;
   /** Галочка (по умолчанию true); false — возвращён, но до нового фокуса остаётся в «Посмотрели» */
   checked?: boolean;
@@ -77,6 +82,11 @@ export type WatchScreenProps = SelectionProps & {
   onPickGroup?: () => void;
   onChangeFilter?: (filter: WatchFilter) => void;
   onOpenFilters?: () => void;
+  /** Заданные фильтры; нажатие снимает фильтр */
+  filterTags?: { key: string; label: string; onPress: () => void }[];
+  onResetFilters?: () => void;
+  /** Группа + фильтры: при смене прокрутка обеих секций сбрасывается */
+  listKey?: string;
   /** Посмотрели (true) или вернуть в очередь (false) */
   onToggleWatched?: (id: ID, watched: boolean) => void;
   onOpenItem?: (id: ID) => void;
@@ -92,14 +102,6 @@ export type WatchScreenProps = SelectionProps & {
 
 const NO_INSETS = { top: 0, bottom: 0 };
 
-/** Минимальный зазор между секциями */
-const SECTION_GAP = 12;
-/** Высота «Посмотрели» с одной строкой и с пятью; дальше прокрутка */
-const WATCHED_MIN = S.border * 2 + S.sectionHeader + S.doneRow;
-const WATCHED_MAX = S.border * 2 + S.sectionHeader + S.doneRow * 5;
-/** Доля высоты для «Посмотрели», когда очередь открыта: остальное достаётся очереди */
-const WATCHED_SHARE = 0.45;
-
 /** Аббревиатуры, которые остаются заглавными */
 const META_ABBR: ReadonlySet<string> = new Set(['КП', 'США']);
 
@@ -111,56 +113,120 @@ function displayMeta(meta: string): string {
       const text = part.replace(/[А-ЯЁ]+/gi, (word) =>
         word === word.toUpperCase() && !META_ABBR.has(word) ? word.toLowerCase() : word,
       );
-      return text.charAt(0).toUpperCase() + text.slice(1);
+      return text.replace(/(^|, )\S/g, (start) => start.toUpperCase());
     })
     .join(' · ');
 }
 
 const FILTERS: ReadonlyArray<FilterTab<WatchFilter>> = [
   { key: 'all', label: 'Всё' },
-  { key: 'movies', label: 'Фильмы', flex: 1.4 },
-  { key: 'series', label: 'Сериалы', flex: 1.4 },
+  { key: 'movies', label: 'Фильмы' },
+  { key: 'series', label: 'Сериалы' },
 ];
 
+type SectionProps = Pick<ComponentProps<typeof SectionBox>, 'title' | 'count' | 'variant' | 'onToggle' | 'action'> & {
+  open: boolean;
+  children?: ReactNode;
+};
+
+/** Шапка и список; свёрнутый список скрыт, но смонтирован, его прокрутка восстанавливается */
+function Section({ open, children, ...head }: SectionProps) {
+  const styles = useStyles();
+  const { c } = useTheme();
+  const scroll = useRef<ScrollView>(null);
+  const y = useRef(0);
+  /** false — список скрыт или ещё не восстановлен: его события прокрутки не запоминаем */
+  const live = useRef(false);
+  const restore = () => scroll.current?.scrollTo({ y: y.current, animated: false });
+  useLayoutEffect(() => {
+    live.current = false;
+    if (open) restore();
+  }, [open]);
+  return (
+    <View style={open ? styles.open : styles.closed}>
+      <SectionBox {...head} collapsed={!open} reserveToggle style={styles.closed} />
+      <ScrollView
+        ref={scroll}
+        style={[styles.open, { backgroundColor: c.bg }, !open && styles.hidden]}
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={(e) => {
+          if (live.current) y.current = e.nativeEvent.contentOffset.y;
+        }}
+        onLayout={(e) => {
+          if (!open || live.current || !e.nativeEvent.layout.height) return;
+          restore();
+          live.current = true;
+        }}
+      >
+        {children}
+      </ScrollView>
+    </View>
+  );
+}
+
 type QueueRowProps = {
-  item: WatchItem;
+  item: Pick<WatchItem, 'id' | 'title' | 'rating'> & { meta?: string };
+  /** Справа: год или дата просмотра */
+  side: string;
+  checked: boolean;
   onToggleWatched?: (id: ID, watched: boolean) => void;
   onOpenItem?: (id: ID) => void;
   onLongPressItem?: (id: ID, lift?: LiftTarget) => void;
 };
 
-const QueueRow = memo(function QueueRow({ item, onToggleWatched, onOpenItem, onLongPressItem, selected, onToggleSelect }: QueueRowProps & {
+const QueueRow = memo(function QueueRow({ item, side, checked, onToggleWatched, onOpenItem, onLongPressItem, selected, onToggleSelect }: QueueRowProps & {
   selected?: boolean;
   onToggleSelect?: (id: ID) => void;
 }) {
-  const { c } = useTheme();
-  const meta = displayMeta(item.meta);
-  if (selected !== undefined) {
-    const toggle = onToggleSelect ? () => onToggleSelect(item.id) : undefined;
-    return (
-      <ListRow
-        title={item.title}
-        meta={meta}
-        checkAtEnd
-        checked={selected}
-        checkLabel="Выбрать"
-        onToggle={toggle}
-        onPress={toggle}
-        right={<Text style={[T.rowValue, { color: c.text }]}>{item.year}</Text>}
-      />
-    );
-  }
+  const styles = useStyles();
+  const { c, dark } = useTheme();
+  const meta = displayMeta(item.meta ?? '');
+  const selecting = selected !== undefined;
+  const pick = onToggleSelect ? () => onToggleSelect(item.id) : undefined;
+  const mark = onToggleWatched ? () => onToggleWatched(item.id, !checked) : undefined;
+  const open = onOpenItem ? () => onOpenItem(item.id) : undefined;
   return (
     <ListRow
       title={item.title}
-      meta={meta}
+      titleStyle={styles.rowTitle}
+      metaContent={meta || item.rating ? (
+        <View style={styles.meta}>
+          {item.rating ? <Text style={[T.rowMeta, styles.metaText, { color: dark ? '#ffbf76' : '#985500' }]}>{`КП ${item.rating}`}</Text> : null}
+          <View style={styles.metaRest}>
+            {meta ? <Marquee style={[T.rowMeta, styles.metaText, { color: c.muted }]}>{meta}</Marquee> : null}
+          </View>
+        </View>
+      ) : null}
+      rowSize={56}
+      rightInset={3}
+      style={styles.row}
       checkAtEnd
-      checked={!!item.checked}
-      checkLabel={item.checked ? 'Вернуть в очередь' : 'Посмотрели'}
-      onToggle={onToggleWatched ? () => onToggleWatched(item.id, !item.checked) : undefined}
-      onPress={onOpenItem ? () => onOpenItem(item.id) : undefined}
-      onLongPress={onLongPressItem ? (lift) => onLongPressItem(item.id, lift) : undefined}
-      right={<Text style={[T.rowValue, { color: c.text }]}>{item.year}</Text>}
+      checked={selecting ? selected : checked}
+      checkLabel={selecting ? 'Выбрать' : checked ? 'Вернуть в очередь' : 'Посмотрели'}
+      onToggle={selecting ? pick : mark}
+      onPress={selecting ? pick : open}
+      onLongPress={!selecting && onLongPressItem ? (lift) => onLongPressItem(item.id, lift) : undefined}
+      right={
+        <>
+          {selecting && checked ? <Icon name="check" size={14} color={c.muted} /> : null}
+          {side ? <Text numberOfLines={1} style={[T.rowValue, styles.side, { color: c.muted }]}>{side}</Text> : null}
+        </>
+      }
+      end={selecting ? (
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityLabel={`Выбрать: ${item.title}`}
+          accessibilityState={{ checked: selected }} aria-checked={selected}
+          onPress={pick}
+          style={styles.pick}
+        >
+          <View style={[styles.circle, { borderColor: selected ? c.accent : c.muted, backgroundColor: selected ? c.accent : 'transparent' }]}>
+            {selected ? <Icon name="check" size={12} color={c.bg} /> : null}
+          </View>
+        </Pressable>
+      ) : undefined}
     />
   );
 });
@@ -194,14 +260,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
   } = props;
   const { c, person, personInk } = useTheme();
 
-  // На низких экранах «Посмотрели» уступает место открытой очереди
   const density = useDensity();
-  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
-  const contentHeight =
-    windowHeight - insets.top - density.contentTop - WIN.content - insets.bottom - density.bottom - WIN.bottom;
-  const watchedMaxHeight = queueOpen
-    ? Math.min(WATCHED_MAX, Math.max(WATCHED_MIN, Math.floor((contentHeight - SECTION_GAP) * WATCHED_SHARE)))
-    : WATCHED_MAX;
 
   // «＋» на телефоне — в нижней навигации справа от REC; на компьютере нижней навигации нет, он остаётся в шапке
   const desktop = useDesktop();
@@ -221,20 +280,15 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
     [desktop, onAdd, onOpenFeed, onOpenSettings, hasNews, me.letter, me.color, person, personInk],
   );
 
-  // Списки приходят уже отфильтрованными — точное число известно только для активного фильтра
-  const found = queueCount + watchedCount;
-  const narrow = windowWidth < 360;
-  const filterItems = useMemo(
-    () =>
-      FILTERS.map((f): FilterTab<WatchFilter> =>
-        f.key === filter
-          ? { ...f, label: `${f.label}\u00A0${narrow && found > 99 ? '99+' : found}`, flex: (f.flex ?? 1) + (narrow ? 0.5 : 0) }
-          : f,
-      ),
-    [filter, found, narrow],
-  );
-
+  const tags = props.filterTags ?? [];
   const selecting = !!props.selected;
+  const headerAction = (count: number) =>
+    selecting
+      ? props.onCancelSelect ? { label: 'Отмена', onPress: props.onCancelSelect } : undefined
+      : selectAction(props, count > 0);
+  const empty = (text: string) => (
+    <Text style={[styles.empty, { color: c.muted }]}>{tags.length ? 'По этим фильтрам ничего нет' : text}</Text>
+  );
   const picked = useMemo(() => new Set(props.selected ?? []), [props.selected]);
   const toggleQueue = useCallback(() => onToggleSection?.('queue'), [onToggleSection]);
   const toggleWatched = useCallback(() => onToggleSection?.('watched'), [onToggleSection]);
@@ -250,30 +304,55 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
       />
       <ScreenTitle title="Смотреть" style={[styles.abs, { top: insets.top + density.titleTop + WIN.head }]} />
       <FilterTabs
-        items={filterItems}
+        items={FILTERS}
         value={filter}
-        onChange={onChangeFilter}
-        onOpenFilters={onOpenFilters}
-
+        onChange={selecting ? undefined : onChangeFilter}
+        onOpenFilters={selecting ? undefined : onOpenFilters}
+        filtersActive={tags.length > 0}
         style={[styles.abs, { top: insets.top + density.tabsTop + WIN.tabs }]}
       />
 
       <View style={[styles.abs, { top: insets.top + density.contentTop + WIN.content, bottom: insets.bottom + density.bottom + WIN.bottom }]}>
-        <ListMotion key={filter}>
-        <SectionBox
+        {tags.length ? (
+          <View style={styles.tags}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tagScroll} contentContainerStyle={styles.tagList}>
+              {tags.map((tag) => (
+                <Pressable
+                  key={tag.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Убрать фильтр: ${tag.label}`}
+                  disabled={selecting}
+                  hitSlop={{ top: 4, bottom: 4 }}
+                  onPress={tag.onPress}
+                  style={[styles.tag, { backgroundColor: c.accentSoft }]}
+                >
+                  <Text style={[styles.tagText, { color: c.accent }]}>{tag.label}</Text>
+                  <Icon name="close" size={12} color={c.accent} />
+                </Pressable>
+              ))}
+            </ScrollView>
+            {props.onResetFilters ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Сбросить" disabled={selecting} onPress={props.onResetFilters} style={styles.reset}>
+                <Text style={[styles.tagText, { color: c.muted }]}>Сбросить</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+        <ListMotion key={props.listKey ?? filter}>
+        <Section
           title="В очереди"
           count={String(queueCount)}
-          collapsed={!queueOpen}
+          open={queueOpen}
           onToggle={selecting ? undefined : toggleQueue}
-          action={selectAction(props, queue.length > 0 || (watchedOpen && watched.length > 0))}
-          scrollable
-
+          action={queueOpen ? headerAction(queue.length) : undefined}
         >
-          {!queue.length ? <Text style={{ color: c.muted, fontSize: 14, paddingVertical: 20, textAlign: 'center' }}>В очереди пока ничего нет</Text> : null}
+          {!queue.length ? empty('В очереди пока ничего нет') : null}
           {queue.map((item) => (
             <RowMotion key={item.id}>
               <QueueRow
                 item={item}
+                side={item.year}
+                checked={!!item.checked}
                 onToggleWatched={onToggleWatched}
                 onOpenItem={onOpenItem}
                 onLongPressItem={onLongPressItem}
@@ -282,41 +361,31 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
               />
             </RowMotion>
           ))}
-        </SectionBox>
-        <View style={styles.spacer} />
-        <SectionBox
+        </Section>
+        <Section
           title="Посмотрели"
           variant="muted"
           count={String(watchedCount)}
-          collapsed={!watchedOpen}
-          onToggle={toggleWatched}
-          scrollable
-          style={{ flexShrink: 0, maxHeight: watchedMaxHeight }}
+          open={watchedOpen}
+          onToggle={selecting ? undefined : toggleWatched}
+          action={watchedOpen ? headerAction(watched.length) : undefined}
         >
+          {!watched.length ? empty('Пока ничего не посмотрели') : null}
           {watched.map((w) => (
             <RowMotion key={w.id}>
-              {selecting ? (
-                <DoneRow
-                  title={w.title}
-                  meta={w.date}
-                  checked={picked.has(w.id)}
-                  checkLabel="Выбрать"
-                  onToggle={props.onToggleSelect ? () => props.onToggleSelect!(w.id) : undefined}
-                />
-              ) : (
-              <DoneRow
-                title={w.title}
-                meta={w.date}
+              <QueueRow
+                item={w}
+                side={w.date}
                 checked={w.checked ?? true}
-                onPress={() => onOpenItem?.(w.id)}
-                onLongPress={onLongPressItem ? () => onLongPressItem(w.id) : undefined}
-                checkLabel={w.checked === false ? 'Посмотрели' : 'Вернуть в очередь'}
-                onToggle={onToggleWatched ? () => onToggleWatched(w.id, w.checked === false) : undefined}
+                onToggleWatched={onToggleWatched}
+                onOpenItem={onOpenItem}
+                onLongPressItem={onLongPressItem}
+                selected={selecting ? picked.has(w.id) : undefined}
+                onToggleSelect={props.onToggleSelect}
               />
-              )}
             </RowMotion>
           ))}
-        </SectionBox>
+        </Section>
         </ListMotion>
       </View>
 
@@ -333,9 +402,27 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
   );
 });
 
-const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   screen: { flex: 1 },
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
-  /** Забирает свободную высоту и прижимает «Посмотрели» к низу; зимой здесь ёлки и снеговик в сугробе */
-  spacer: { flexGrow: 1, flexShrink: 0, minHeight: SECTION_GAP },
+  /** Открытая секция забирает свободную высоту и прижимает «Посмотрели» к низу */
+  open: { flex: 1, minHeight: 0 },
+  closed: { flexShrink: 0 },
+  hidden: { display: 'none' },
+  empty: { fontSize: 14, paddingVertical: 20, textAlign: 'center' },
+  row: { paddingLeft: 0 },
+  rowTitle: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
+  meta: { flexDirection: 'row', gap: px(8) },
+  metaRest: { flex: 1, minWidth: 0 },
+  metaText: { fontSize: 13, lineHeight: 17 },
+  side: { flexShrink: 0, fontSize: 13 },
+  /** Та же зона, что у галочки ListRow */
+  pick: { width: hit(32), height: 44, marginRight: -3, alignItems: 'center', justifyContent: 'center' },
+  circle: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  tags: { height: 40, flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  tagScroll: { flex: 1, minWidth: 0 },
+  tagList: { alignItems: 'center', gap: px(6) },
+  tag: { height: 32, borderRadius: 8, paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  tagText: { fontSize: 13 },
+  reset: { height: 40, justifyContent: 'center', paddingLeft: px(4) },
 }));

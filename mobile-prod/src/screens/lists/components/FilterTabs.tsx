@@ -3,11 +3,11 @@
  * Соседние рамки накладываются (margin-left −1.5), как в общем Tabs.
  * Кандидат в src/ui: Tabs с весом колонки (item.flex) и слотом trailing.
  */
-import { createDensityStyles, useDensity } from '@/ui/density';
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { Icon, SnowCap, WINTER, size as S, type as T, useTheme } from '@/ui';
+import { Icon, SnowCap, size as S, type as T, useTheme } from '@/ui';
 
 export type FilterTab<K extends string> = {
   key: K;
@@ -22,18 +22,19 @@ type Props<K extends string> = {
   onChange?: (key: K) => void;
   /** Кнопка «Фильтры»; без колбэка всё равно рисуется */
   onOpenFilters?: () => void;
+  /** Заданы дополнительные фильтры: кнопка тёмная, как активная вкладка */
+  filtersActive?: boolean;
   /** Зимой (веб) — сугробы на вкладках и на кнопке фильтров */
   snow?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilters, snow, style }: Props<K>) {
+function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilters, filtersActive = false, snow, style }: Props<K>) {
   const styles = useStyles();
-  const { tab } = useDensity();
   const { c } = useTheme();
   return (
-    <View style={[styles.row, style]}>
-      <View style={[styles.tabs, { backgroundColor: c.alt }]}>
+    <View style={[styles.row, { backgroundColor: c.alt }, style]}>
+      <View style={styles.tabs}>
       {items.map((item, i) => {
         const on = item.key === value;
         return (
@@ -60,11 +61,13 @@ function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilte
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Фильтры"
+        accessibilityState={{ selected: filtersActive }}
+        hitSlop={{ top: 3, bottom: 3, right: 3 }}
         onPress={onOpenFilters}
-        style={[styles.filter, { borderColor: c.border, backgroundColor: c.panel }]}
+        style={[styles.filter, { backgroundColor: filtersActive ? c.text : 'transparent' }]}
       >
-        <Icon name="filter" size={15} color={c.text} />
-        {snow ? <SnowCap seed={51} inset={S.border} width={tab} /> : null}
+        <Icon name="filter" size={15} color={filtersActive ? c.bg : c.text} />
+        {snow ? <SnowCap seed={51} inset={S.border} width={44} /> : null}
       </Pressable>
     </View>
   );
@@ -73,15 +76,14 @@ function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilte
 export const FilterTabs = memo(FilterTabsInner) as typeof FilterTabsInner;
 
 const useStyles = createDensityStyles(({ tab, px }) => StyleSheet.create({
-  row: { height: tab, flexDirection: 'row' },
-  tabs: { padding: px(3), borderRadius: 9, flex: 1, flexDirection: 'row' },
+  row: { height: tab, flexDirection: 'row', padding: 3, borderRadius: 9 },
+  tabs: { flex: 1, minWidth: 0, flexDirection: 'row' },
   /** Поля 6 как у кнопки в макете: при весах колонок они входят в ширину до деления остатка */
   tab: { minWidth: 0, paddingHorizontal: px(2), borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   overlap: { marginLeft: px(1) },
   filter: {
-    width: tab,
-    /** Зимой шире: сугробы свисают на 3 px с каждой стороны */
-    marginLeft: WINTER ? 8 : 6,
+    width: 44,
+    marginLeft: px(1),
     borderRadius: 6,
     alignItems: 'center',
     justifyContent: 'center',
