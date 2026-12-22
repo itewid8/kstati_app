@@ -46,6 +46,7 @@ export function AuthContainer() {
   const [codeError, setCodeError] = useState(false);
   const [devCode, setDevCode] = useState('');
   const [sentAt, setSentAt] = useState(0);
+  const sentFor = useRef('');
   const [now, setNow] = useState(Date.now());
   const [busy, setBusyState] = useState(false);
   // Ref обновляется сразу: «назад» до перерисовки тоже видит, что идёт запрос
@@ -98,13 +99,23 @@ export function AuthContainer() {
   };
 
   const askCode = async () => {
+    if (busyRef.current) return;
     if (DEMO) return go('code');
+    const destination = purpose + '|' + mail.toLowerCase();
+    // Возврат без изменения адреса во время отсчёта не отправляет письмо повторно.
+    if (destination === sentFor.current && Date.now() - sentAt < RESEND_SEC * 1000) {
+      setCode('');
+      setCodeError(false);
+      setNow(Date.now());
+      return go('code');
+    }
     setBusy(true);
     setError('');
     const r = await sendCode(mail, purpose);
     setBusy(false);
     if (!r.ok) return setError(r.error);
     setDevCode(r.devCode ?? '');
+    sentFor.current = destination;
     setSentAt(Date.now());
     setNow(Date.now());
     setCode('');
@@ -113,6 +124,7 @@ export function AuthContainer() {
   };
 
   const onCode = async (digits: string) => {
+    if (busyRef.current) return;
     setCode(digits);
     setCodeError(false);
     setError('');
@@ -122,6 +134,7 @@ export function AuthContainer() {
     const r = await verifyCode(mail, purpose, digits);
     setBusy(false);
     if (r.ok) return go('password');
+    if (r.expired) setSentAt(0);
     setCodeError(true);
     setCode('');
     setError(r.error);
@@ -190,6 +203,7 @@ export function AuthContainer() {
     return (
       <View style={styles.screen}>
         <CodeScreen
+          mode={mode}
           email={mail}
           code={code}
           length={CODE_LEN}

@@ -1,8 +1,8 @@
 import { memo, useMemo } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import Svg, { Path } from 'react-native-svg';
-import { fonts, useTheme, WINTER, Snowfall, space } from '@/ui';
+import { fonts, useTheme, WINTER, Snowfall } from '@/ui';
 
 // Геометрия пиксельной деревни из согласованной формы входа.
 // Последовательные фигуры одного цвета объединяем в один контур.
@@ -226,10 +226,11 @@ function village(night: boolean, paper: string, winter: boolean) {
   return layers;
 }
 export const WelcomeBanner = memo(function WelcomeBanner() {
+  const { width } = useWindowDimensions();
   const { dark, c } = useTheme();
   const layers = useMemo(() => village(dark, c.bg, WINTER), [dark, c.bg]);
   return (
-    <View style={{ marginHorizontal: -space.side, overflow: 'hidden', aspectRatio: 144 / 63 }} pointerEvents="none">
+    <View style={{ width: '100%', overflow: 'hidden', aspectRatio: 144 / 63 }} pointerEvents="none">
       <Svg viewBox="0 0 144 63" width="100%" height="100%">
         {layers.map(({ fill, d }, i) => (
           <Path d={d} fill={fill} key={i} />
@@ -239,15 +240,16 @@ export const WelcomeBanner = memo(function WelcomeBanner() {
       <Text
         style={{
           position: 'absolute',
-          top: '12%',
-          left: space.side,
+          top: 26,
+          left: width <= 355 ? 18 : 24,
           color: c.text,
           fontFamily: fonts.sans600,
           fontSize: 29,
+          lineHeight: 31,
           letterSpacing: -1.4,
         }}
       >
-        Кстати<Text style={{ color: c.red }}>.</Text>
+        Кстати<Text style={{ color: dark ? '#ff816e' : '#df513e' }}>.</Text>
       </Text>
     </View>
   );
