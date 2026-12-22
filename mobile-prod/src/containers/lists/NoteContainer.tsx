@@ -7,7 +7,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard } from 'react-native';
+import { AppState, Keyboard, Platform } from 'react-native';
 import { isTopicRoot, noteTopicBlock, revertNoteTopic } from '@/lib/noteTopic';
 import { NoteChildren } from './NoteChildren';
 import { uid } from '@/lib/ids';
@@ -15,6 +15,7 @@ import { isBlankNote, notePlain, parseNote } from '@/lib/note';
 import { useStore } from '@/lib/store';
 import type { ID } from '@/lib/types';
 import { NoteScreen } from '@/screens/lists/NoteScreen';
+import type { NoteEditorHandle } from '@/screens/lists/components/NoteEditor';
 import { noteRef } from '@/lib/linked';
 import { LinksContainer } from '../links';
 import { NEW_NOTE, nav, signedInOnly, useInsets } from '../common';
@@ -34,6 +35,17 @@ const MAX_PHOTOS = 3;
 /** Текст заметки, в которой только фото */
 const PHOTO_TEXT = 'Фото';
 
+const blank = (text: string) => isBlankNote(parseNote(text));
+const sameText = (a = '', b = '') => a.trim() === b.trim();
+/** Текст для поля: у заметки только с фото он пустой */
+const shownText = (note: { text: string; photos?: string[] }) => (note.text === PHOTO_TEXT && note.photos?.length ? NEW_TEXT : note.text);
+/** Обе версии в одной заметке; если одна уже содержит другую — без повтора */
+const bothTexts = (live: string, mine: string) => {
+  if (blank(mine) || live.includes(mine.trim())) return live;
+  if (blank(live) || mine.includes(live.trim())) return mine;
+  return `${live}\n\n${mine}`;
+};
+
 export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: routeTopic }: { id: ID; topicId: ID | null }) {
   // Новая заметка получает id сразу: при сохранении она уже в теме
   const [id] = useState(() => (routeId === NEW_NOTE ? uid() : routeId));
@@ -52,10 +64,12 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
 
   // Текст при открытии; дальше его хранит поле, сюда приходит каждая правка
   const [{ text: initial, revision }, setRestored] = useState(() => ({
-    text: !idea || (idea.text === PHOTO_TEXT && idea.photos?.length) ? NEW_TEXT : idea.text,
+    text: idea ? shownText(idea) : NEW_TEXT,
     revision: 0,
   }));
-  const original = useRef(initial);
+  // Последний непустой текст поля — его возвращает «Вернуть текст»
+  const lastText = useRef(initial);
+  const editor = useRef<NoteEditorHandle>(null);
   // Что в хранилище после нашей записи: отличается — заметку изменили параллельно
   const stored = useRef(idea?.text);
   // Последнее фото заметки без текста: скрыто сразу, из хранилища уходит с текстом или вместе с заметкой
@@ -71,6 +85,13 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
   );
   const current = useRef(initial);
   const saved = useRef(initial);
+  /** Показать в поле текст, пришедший не от человека */
+  const load = useCallback((text: string) => {
+    current.current = text;
+    lastText.current = text;
+    setHasContent(!blank(text));
+    editor.current?.setText(text);
+  }, []);
 
   /** Свежее состояние для записи; null — писать нельзя: сменился аккаунт, заметка чужая или уже удалена */
   const writable = useCallback(() => {
@@ -84,7 +105,14 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
   /** Записать текст вместе с фото; без своих правок текст берётся из хранилища — он может быть новее */
   const put = useCallback(
     ({ st, live }: NonNullable<ReturnType<typeof writable>>, photos?: string[]) => {
-      const text = current.current;
+      let text = current.current;
+      if (live && text !== saved.current && !sameText(live.text, stored.current)) {
+        // Изменили и здесь, и снаружи: ничего не теряем
+        text = bothTexts(shownText(live), text);
+        stored.current = live.text;
+        if (text !== current.current) load(text);
+        st.notice('Заметку изменили параллельно — проверьте текст');
+      }
       const next = live && text === saved.current ? live.text : text;
       const kept = photos ?? (hiddenRef.current.length ? visible(live) : undefined);
       st.putNote(id, live ? live.topicId : topicId, isBlankNote(parseNote(next)) ? PHOTO_TEXT : next, kept);
@@ -94,7 +122,7 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
       // Сразу, не дожидаясь рендера: удалённую после этого заметку нельзя создать заново
       if (useStore.getState().ideas.some((x) => x.id === id)) existed.current = true;
     },
-    [hide, id, topicId, visible],
+    [hide, id, load, topicId, visible],
   );
 
   /**
@@ -162,7 +190,7 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
       if (!target?.live || !isBlankNote(parseNote(current.current)) || visible(target.live).length) return null;
       if (current.current === saved.current && !hiddenRef.current.length) return null;
       const { st, live } = target;
-      const own = live.text === stored.current && !isBlankNote(parseNote(original.current)) ? original.current : live.text;
+      const own = sameText(live.text, stored.current) && !blank(lastText.current) ? lastText.current : live.text;
       return { st, live, text: own === PHOTO_TEXT && live.photos?.length ? '' : own };
     };
     const now = emptied();
@@ -173,18 +201,30 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
       if (target.text) {
         current.current = target.text;
         saved.current = target.live.text;
+        stored.current = target.live.text;
         setHasContent(true);
         setRestored((r) => ({ text: target.text, revision: r.revision + 1 }));
         commit();
       } else stepPhoto(true);
       if (!mounted.current) router.push(nav.note(id));
     };
+    const remove = () => {
+      const target = emptied();
+      const before = now.live.photos ?? [];
+      const after = target?.live.photos ?? [];
+      // Пока меню было открыто, заметку могли изменить
+      if (!target || target.live.text !== now.live.text || after.length !== before.length || after.some((p, i) => p !== before[i])) {
+        useStore.getState().notice('Заметка изменилась — удаление отменено');
+        return;
+      }
+      target.st.deleteIdeas([id]);
+    };
     Keyboard.dismiss();
     openMenu({
-      title: 'В заметке ничего не осталось',
+      title: sameText(now.live.text, stored.current) ? 'В заметке ничего не осталось' : 'Вы очистили заметку, но её изменили в другом месте',
       actions: [
         { label: now.text ? 'Вернуть текст' : 'Вернуть фото', onPress: restore },
-        { label: 'Удалить', danger: true, onPress: () => { emptied()?.st.deleteIdeas([id]); } },
+        { label: 'Удалить', danger: true, onPress: remove },
       ],
     });
     return true;
@@ -196,7 +236,8 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
   const onChange = useCallback(
     (text: string) => {
       current.current = text;
-      setHasContent(!isBlankNote(parseNote(text)));
+      if (!blank(text)) lastText.current = text;
+      setHasContent(!blank(text));
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => commit(), AUTOSAVE_MS);
     },
@@ -222,6 +263,26 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
       commitRef.current();
       askRef.current();
     };
+  }, []);
+
+  // Свернули приложение или закрыли вкладку — сохранить сразу, без вопросов
+  useEffect(() => {
+    const flush = () => commitRef.current();
+    if (Platform.OS === 'web') {
+      const onHidden = () => {
+        if (document.visibilityState === 'hidden') flush();
+      };
+      window.addEventListener('pagehide', flush);
+      document.addEventListener('visibilitychange', onHidden);
+      return () => {
+        window.removeEventListener('pagehide', flush);
+        document.removeEventListener('visibilitychange', onHidden);
+      };
+    }
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background') flush();
+    });
+    return () => sub.remove();
   }, []);
 
   const allPhotos = idea?.photos;
@@ -262,21 +323,26 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
       picking.current = false;
     }
   }, [put, visible, writable]);
-  const onSketchSave = useCallback((jpeg: string) => {
-    if (!jpeg) return;
+  /** true — рисунок в заметке, окно можно закрыть */
+  const onSketchSave = useCallback((jpeg: string): boolean => {
+    if (!jpeg) return false;
     // Пока рисовали, могли смениться аккаунт, заметка или число фото
     const target = writable();
     if (!target) {
       useStore.getState().notice('Рисунок не добавлен: заметка недоступна');
-      return;
+      return false;
     }
     const now = visible(target.live);
     if (now.length >= MAX_PHOTOS) {
       target.st.notice(`Можно добавить до ${MAX_PHOTOS} фото`);
-      return;
+      return false;
     }
     put(target, [...now, jpeg]);
-  }, [put, visible, writable]);
+    const count = useStore.getState().ideas.find((x) => x.id === id)?.photos?.length ?? 0;
+    if (count > now.length) return true;
+    useStore.getState().notice('Рисунок не добавлен');
+    return false;
+  }, [id, put, visible, writable]);
   const onAddPhoto = useCallback(() => void pickPhoto(), [pickPhoto]);
   const onReplacePhoto = useCallback(
     (index: number) => {
@@ -308,6 +374,18 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
       .then(() => useStore.getState().notice('Скопировано'))
       .catch(() => useStore.getState().notice('Не скопировалось'));
   }, []);
+
+  // Текст изменили снаружи: без своих правок показываем новый, со своими — обе версии сохранит put
+  useEffect(() => {
+    if (!idea || meId !== accountId) return;
+    const live = useStore.getState().ideas.find((x) => x.id === id);
+    if (!live || sameText(live.text, stored.current)) return;
+    if (editable && current.current !== saved.current) return;
+    const text = shownText(live);
+    stored.current = live.text;
+    saved.current = text;
+    load(text);
+  }, [accountId, editable, id, idea, load, meId]);
 
   // Заметку удалили (быстрые действия, другой телефон) — уходим
   useEffect(() => {
@@ -385,7 +463,9 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
       links={links}
       photos={photos}
       onAddPhoto={editable && (photos?.length ?? 0) < MAX_PHOTOS ? onAddPhoto : undefined}
+      editor={editor}
       onSketchSave={editable ? onSketchSave : undefined}
+      canSketch={(photos?.length ?? 0) < MAX_PHOTOS}
       onRemovePhoto={editable ? onRemovePhoto : undefined}
       onReplacePhoto={editable ? onReplacePhoto : undefined}
       onUndoPhoto={editable && steps.undo ? onUndoPhoto : undefined}

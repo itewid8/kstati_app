@@ -6,7 +6,7 @@
  */
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
 import {
@@ -113,6 +113,9 @@ export type WishesScreenProps = SelectionProps & {
 
 const NO_INSETS = { top: 0, bottom: 0 };
 
+/** Невидимо, но место занято; на web visibility убирает и из обхода Tab */
+const HIDDEN: ViewStyle = Platform.OS === 'web' ? ({ visibility: 'hidden' } as unknown as ViewStyle) : { opacity: 0 };
+
 type WishItemProps = {
   wish: WishRow;
   onToggleGift?: (id: ID, gifted: boolean) => void;
@@ -128,6 +131,25 @@ const WishItem = memo(function WishItem({ wish, onToggleGift, onOpenLink, onOpen
 }) {
   const styles = useStyles();
   const { c } = useTheme();
+  const selecting = selected !== undefined;
+  // При выборе кнопки не видны и не нажимаются, но место держат: текст не перестраивается
+  const right = (
+    <View
+      style={[styles.right, selecting && HIDDEN]}
+      pointerEvents={selecting ? 'none' : 'auto'}
+      aria-hidden={selecting}
+      accessibilityElementsHidden={selecting}
+      importantForAccessibility={selecting ? 'no-hide-descendants' : 'auto'}
+    >
+      {wish.link ? <RowLinkButton onPress={onOpenLink ? () => onOpenLink(wish) : undefined} /> : null}
+      {wish.action && onToggleGift ? (
+        // Для скринридера то же действие уже есть у галочки
+        <Pressable accessible={false} focusable={false} onPress={() => onToggleGift(wish.id, !wish.checked)} style={styles.action}>
+          <Text numberOfLines={1} style={{ color: c.text, fontSize: 12 }}>{wish.action}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
   if (selected !== undefined) {
     const toggle = canSelect && onToggleSelect ? () => onToggleSelect(wish.id) : undefined;
     return (
@@ -139,6 +161,8 @@ const WishItem = memo(function WishItem({ wish, onToggleGift, onOpenLink, onOpen
         checkLabel="Выбрать"
         onToggle={toggle}
         onPress={toggle}
+        rightInset={6}
+        right={right}
         style={!canSelect && styles.off}
       />
     );
@@ -154,17 +178,7 @@ const WishItem = memo(function WishItem({ wish, onToggleGift, onOpenLink, onOpen
       onPress={onOpenWish ? () => onOpenWish(wish.id) : undefined}
       onLongPress={onLongPressWish ? (lift) => onLongPressWish(wish.id, lift) : undefined}
       rightInset={6}
-      right={
-        <View style={styles.right}>
-          {wish.link ? <RowLinkButton onPress={onOpenLink ? () => onOpenLink(wish) : undefined} /> : null}
-          {wish.action && onToggleGift ? (
-            // Для скринридера то же действие уже есть у галочки
-            <Pressable accessible={false} focusable={false} onPress={() => onToggleGift(wish.id, !wish.checked)} style={styles.action}>
-              <Text numberOfLines={1} style={{ color: c.text, fontSize: 12 }}>{wish.action}</Text>
-            </Pressable>
-          ) : null}
-        </View>
-      }
+      right={right}
     />
   );
 });
@@ -245,7 +259,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
           count={String(wishesCount)}
           collapsed={!wishesOpen}
           onToggle={selecting ? undefined : toggleWishes}
-          action={selectAction(props, wishes.some((w) => canPick(w.id)))}
+          action={selectAction(props, wishes.some((w) => canPick(w.id)) || (giftedOpen && gifted.some((g) => canPick(g.id))))}
           scrollable
 
         >
@@ -281,13 +295,15 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
           {gifted.map((g) => (
             <RowMotion key={g.id}>
               {selecting ? (
-                <DoneRow
-                  title={g.title}
-                  meta={g.from}
-                  checked={picked.has(g.id)}
-                  checkLabel="Выбрать"
-                  onToggle={props.onToggleSelect ? () => props.onToggleSelect!(g.id) : undefined}
-                />
+                <View style={!canPick(g.id) && styles.off}>
+                  <DoneRow
+                    title={g.title}
+                    meta={g.from}
+                    checked={picked.has(g.id)}
+                    checkLabel="Выбрать"
+                    onToggle={canPick(g.id) && props.onToggleSelect ? () => props.onToggleSelect!(g.id) : undefined}
+                  />
+                </View>
               ) : (
               <DoneRow
                 title={g.title}

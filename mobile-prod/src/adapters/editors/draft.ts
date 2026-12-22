@@ -36,6 +36,8 @@ export type EditorDraft = {
   endDate: IsoDate | null;
   endTime: string | null;
   repeat: Repeat | null;
+  /** У дня рождения повтор сняли явно — ежегодный сам не ставится (только в черновике) */
+  repeatOff?: boolean;
   /** Кто занят; пусто — автор */
   people: ID[];
   note: string;
@@ -196,9 +198,13 @@ function withPeriod(d: EditorDraft, p: Period): EditorDraft {
   });
 }
 
-/** Новое начало: конец едет на столько же. Без даты — просто ставим дату */
+/** Повтор дела с датой: у дня рождения по умолчанию ежегодный, если его не сняли явно */
+const defaultRepeat = (d: EditorDraft): Repeat | null =>
+  d.repeat ?? (d.kind === 'birthday' && !d.repeatOff ? { freq: 'year', every: 1 } : null);
+
+/** Новое начало: конец едет на столько же. Без даты — ставим дату (и повтор дня рождения) */
 function moveStartTo(d: EditorDraft, start: PeriodPoint): EditorDraft {
-  if (!d.date) return clean({ ...d, date: start.date, time: start.time, lastTime: start.time ?? d.lastTime });
+  if (!d.date) return clean({ ...d, repeat: defaultRepeat(d), date: start.date, time: start.time, lastTime: start.time ?? d.lastTime });
   return withPeriod(d, moveStart(periodOf(d, start.date), start));
 }
 
@@ -380,7 +386,7 @@ export function reduceDraft(d: EditorDraft, a: DraftAction): EditorDraft {
     case 'kind': {
       if (a.kind !== 'birthday') return { ...d, kind: a.kind };
       const allDay = { ...d, kind: a.kind, time: null, endTime: null, endDate: null, lastTime: d.time ?? d.lastTime };
-      return allDay.date && !allDay.repeat ? { ...allDay, repeat: { freq: 'year', every: 1 } } : allDay;
+      return allDay.date ? { ...allDay, repeat: defaultRepeat(allDay) } : allDay;
     }
     case 'celebrantName':
       return withCelebrant(d, a.name.trim() ? { name: titleInput(a.name) } : null);
@@ -394,7 +400,8 @@ export function reduceDraft(d: EditorDraft, a: DraftAction): EditorDraft {
     case 'day':
       return moveStartTo(d, { date: a.date, time: d.date ? d.time : null });
     case 'clearDate':
-      return d.date ? clean({ ...d, date: null, lastTime: d.time ?? d.lastTime }) : d;
+      if (!d.date) return d;
+      return clean({ ...d, date: null, lastTime: d.time ?? d.lastTime, ...(d.kind === 'birthday' && !d.repeat && { repeatOff: true }) });
     case 'laterHour': {
       if (!d.date || !d.time) return d;
       const next = toMin(d.time) + 60;
@@ -423,9 +430,9 @@ export function reduceDraft(d: EditorDraft, a: DraftAction): EditorDraft {
     case 'initEnd':
       return d.endDate || d.endTime ? d : clean({ ...d, ...defaultEnd(d) });
     case 'repeat': {
-      if (!a.repeat) return { ...d, repeat: null };
+      if (!a.repeat) return { ...d, repeat: null, ...(d.kind === 'birthday' && { repeatOff: true }) };
       const date = d.date ?? a.today;
-      return clean({ ...d, date, repeat: a.repeat });
+      return clean({ ...d, date, repeat: a.repeat, ...(d.repeatOff && { repeatOff: false }) });
     }
     case 'repeatEdit':
       return d.repeat && d.date ? { ...d, repeat: editRepeat(d.repeat, a.edit, d.date) } : d;

@@ -93,9 +93,16 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
     if (!dirty()) return;
     const d = draft.current;
     const body = d ? d.text : ed.text();
-    const name = titleOf(titleRef.current, body) || (d ? (topic?.title ?? '') : '');
+    const typed = titleOf(titleRef.current, body);
+    // Всё очищено — у старой темы остаётся прежнее название
+    const name = typed || (topic?.title ?? '');
+    if (!name) return;
+    useStore.getState().putTopic(id, name, body);
+    if (!typed) {
+      titleRef.current = name;
+      setTitle(name);
+    }
     if (d) d.base = d.text;
-    if (name) useStore.getState().putTopic(id, name, body);
     ed.markSaved();
     savedTitle.current = titleRef.current;
   }, [dirty, ed, id, topic]);
@@ -171,9 +178,10 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
   // Заметка внутри: новой темы ещё может не быть — сохраняем (без названия — «Новая тема»)
   const add = useCallback(() => {
     if (inbox) return router.push(nav.note(NEW_NOTE, null));
-    if (!useStore.getState().topics.some((t) => t.id === id) && !titleOf(titleRef.current, ed.text())) {
-      titleRef.current = 'Новая тема';
-      setTitle('Новая тема');
+    if (!titleOf(titleRef.current, ed.text())) {
+      const name = topic?.title || 'Новая тема';
+      titleRef.current = name;
+      setTitle(name);
     }
     // Заметка внутри — тема должна быть: сохраняем
     if (dirty() || !useStore.getState().topics.some((t) => t.id === id)) {
@@ -183,7 +191,7 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
       savedTitle.current = titleRef.current;
     }
     router.push(nav.note(NEW_NOTE, id));
-  }, [inbox, id, ed, dirty]);
+  }, [inbox, id, ed, dirty, topic]);
   // Выбор заметок — удалить несколько разом
   const [selected, setSelected] = useState<ID[] | null>(null);
   const startSelect = useCallback(() => setSelected([]), []);

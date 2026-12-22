@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { numberOf, parseLine } from '@/lib/note';
-import { stripInline } from '@/lib/noteHtml';
+import { inlineToHtml, stripInline } from '@/lib/noteHtml';
 import { fonts, useTheme } from '@/ui';
 import { Text, TextInput } from '@/ui/ScaledText';
 import { NOTE_TYPE } from './NoteEditor';
@@ -26,6 +26,40 @@ type Props = {
 
 const PREFIX = /^(?:#{1,3} |[-*] \[[ xX]\] ?|\d{1,3}[.)] |[-*•] |> ?)/;
 
+const ENTITY: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"' };
+
+/** Выделение в видимом тексте поля → позиции в разметке; конец на границе не захватывает следующую строку */
+function toSource(text: string, picked: Range): Range {
+  const rows: { at: number; from: number; skip: number; line: string; shown: string }[] = [];
+  let code = false;
+  let at = 0;
+  let from = 0;
+  for (const raw of text.split('\n')) {
+    const line = raw.replace(/\r$/, '');
+    // Строк «```» в поле нет
+    if (/^```\s*$/.test(line)) code = !code;
+    else {
+      const skip = code ? 0 : (PREFIX.exec(line)?.[0] ?? '').length;
+      const shown = code
+        ? line
+        : inlineToHtml(line.slice(skip)).replace(/<[^>]*>/g, '').replace(/&(amp|lt|gt|quot);/g, (_m, e: string) => ENTITY[e] ?? '');
+      rows.push({ at, from, skip, line, shown });
+      from += shown.length + 1;
+    }
+    at += raw.length + 1;
+  }
+  const place = (p: number) => {
+    const r = rows.filter((x) => x.from <= p).pop();
+    if (!r) return 0;
+    let i = r.skip;
+    for (const ch of r.shown.slice(0, p - r.from).split('')) i = r.line.indexOf(ch, i) + 1;
+    return r.at + i;
+  };
+  const start = Math.max(0, Math.min(picked.start, picked.end));
+  const end = Math.max(start, picked.start, picked.end);
+  return { start: place(start), end: place(end > start && rows.some((r) => r.from === end) ? end - 1 : end) };
+}
+
 /** Код и таблицы: их строки не меняем */
 function lockedLines(lines: string[]): boolean[] {
   let code = false;
@@ -39,8 +73,7 @@ function lockedLines(lines: string[]): boolean[] {
 
 function inspect(text: string, sel: Range) {
   const start = Math.max(0, Math.min(sel.start, sel.end, text.length));
-  let end = Math.min(text.length, Math.max(start, sel.start, sel.end));
-  if (end > start && text[end - 1] === '\n') end--;
+  const end = Math.min(text.length, Math.max(start, sel.start, sel.end));
   const lines = text.split('\n');
   const row = (at: number) => text.slice(0, at).split('\n').length - 1;
   return { start, end, lines, a: row(start), b: row(end), locked: lockedLines(lines) };
@@ -69,7 +102,7 @@ export function NoteTools({ editor, onClose, onSketch, canSketch }: Props) {
   const [error, setError] = useState('');
   // Поле под окном без фокуса: выделение ведём сами, чтобы пункт можно было двигать несколько раз
   const sel = useRef<Range | null>(null);
-  const range = () => (sel.current ??= editor.selected());
+  const range = () => (sel.current ??= toSource(editor.read(), editor.selected()));
   const now = inspect(editor.read(), range());
   // Текст заменён из панели: выделение в поле уже не то, маркеру нужно новое
   const moved = useRef(false);

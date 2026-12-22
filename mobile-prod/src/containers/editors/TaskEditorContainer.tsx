@@ -336,37 +336,6 @@ function TaskEditor({ start }: { start: EditorState }) {
     });
   }, [latest, base, exit]);
 
-  /** Окно плана: уже открытое ниже (подзадачу открыли из него) — назад к нему, иначе новое */
-  const openPlan = useCallback(
-    (planId: ID) => {
-      Keyboard.dismiss();
-      exit(() => openPlanEditor(navigation.getState(), planId));
-    },
-    [navigation, exit],
-  );
-
-  const onField = useCallback(
-    (field: TaskField) => {
-      const d = latest.current.draft;
-      switch (field) {
-        case 'note':
-          return noteRef.current?.focus();
-        case 'end':
-          // Без даты конца нет — сначала «КОГДА»
-          if (!d.date) return dispatch({ type: 'toggle', field: 'when', today: ctx.current.today });
-          dispatch({ type: 'initEnd' });
-          dispatch({ type: 'collapse' });
-          return setSheet('end');
-        case 'subtasks':
-          if (d.id && kidsOf(useStore.getState().tasks, d.id).length) return openPlan(d.id);
-          return makePlan();
-        default:
-          return dispatch({ type: 'toggle', field, today: ctx.current.today });
-      }
-    },
-    [dispatch, latest, makePlan, openPlan],
-  );
-
   const onSave = useCallback(() => {
     const d = latest.current.draft;
     // Кнопка без названия недоступна; на всякий случай — курсор в заголовок
@@ -407,6 +376,38 @@ function TaskEditor({ start }: { start: EditorState }) {
       return true;
     },
     [latest, origin, onSave, exit],
+  );
+
+  /** Окно плана: уже открытое ниже (подзадачу открыли из него) — назад к нему, иначе новое. Есть правки — сначала вопрос */
+  const openPlan = useCallback(
+    (planId: ID) => {
+      Keyboard.dismiss();
+      const go = () => openPlanEditor(navigation.getState(), planId);
+      if (!askLeave(go)) exit(go);
+    },
+    [navigation, askLeave, exit],
+  );
+
+  const onField = useCallback(
+    (field: TaskField) => {
+      const d = latest.current.draft;
+      switch (field) {
+        case 'note':
+          return noteRef.current?.focus();
+        case 'end':
+          // Без даты конца нет — сначала «КОГДА»
+          if (!d.date) return dispatch({ type: 'toggle', field: 'when', today: ctx.current.today });
+          dispatch({ type: 'initEnd' });
+          dispatch({ type: 'collapse' });
+          return setSheet('end');
+        case 'subtasks':
+          if (d.id && kidsOf(useStore.getState().tasks, d.id).length) return openPlan(d.id);
+          return makePlan();
+        default:
+          return dispatch({ type: 'toggle', field, today: ctx.current.today });
+      }
+    },
+    [dispatch, latest, makePlan, openPlan],
   );
 
   // В браузере фокус уходит до onPress — клавиатуру запоминаем в начале касания

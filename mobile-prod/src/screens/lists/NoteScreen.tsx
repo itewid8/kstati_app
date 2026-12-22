@@ -42,8 +42,10 @@ export type NoteScreenProps = {
   /** Скопировать текст заметки */
   onCopy?: () => void;
   onDone?: () => void;
-  /** Сохранить рисунок (JPEG, base64); без него рисование недоступно */
-  onSketchSave?: (jpeg: string) => void;
+  /** Сохранить рисунок (JPEG, base64); true — сохранён, окно закрывается. Без него рисование недоступно */
+  onSketchSave?: (jpeg: string) => boolean;
+  /** false — новый рисунок не начать (лимит фото); уже открытый остаётся */
+  canSketch?: boolean;
   /** Блок «Связи» (у сохранённой заметки) — внизу экрана, пока заметку не пишут */
   links?: ReactNode;
 };
@@ -257,13 +259,12 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
         </>
       ) : null}
       {editable && extras && local.current ? (
-        <NoteTools editor={local.current} onClose={closeExtras} canSketch={!!props.onSketchSave} onSketch={openSketch} />
+        <NoteTools editor={local.current} onClose={closeExtras} canSketch={!!props.onSketchSave && props.canSketch !== false} onSketch={openSketch} />
       ) : null}
       {editable && sketch && props.onSketchSave ? (
         <NoteSketch
           onSave={(jpeg: string) => {
-            props.onSketchSave?.(jpeg);
-            closeSketch();
+            if (props.onSketchSave?.(jpeg)) closeSketch();
           }}
           onCancel={closeSketch}
         />

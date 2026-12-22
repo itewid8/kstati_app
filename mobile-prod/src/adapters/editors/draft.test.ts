@@ -157,6 +157,18 @@ describe('draftToItem', () => {
     });
   });
 
+  test('сначала вид «день рождения», потом дата — ежегодно, пока повтор не отключили явно', () => {
+    const draft = apply(emptyDraft(s), { type: 'kind', kind: 'birthday' });
+    const dated = apply(draft, { type: 'day', date: '2026-12-23' });
+    assert.deepEqual(dated.repeat, { freq: 'year', every: 1 });
+    const once = apply(dated,
+      { type: 'repeat', repeat: null, today: CLOCK.today },
+      { type: 'clearDate' },
+      { type: 'day', date: '2026-12-25' },
+    );
+    assert.equal(once.repeat, null);
+  });
+
   test('тип: день рождения — на весь день и каждый год; обратно в «дело» повтор и дата остаются', () => {
     const d = reduceDraft(draftFromTask(DINNER, s), { type: 'kind', kind: 'birthday' });
     assert.deepEqual([d.kind, d.time, d.endTime, d.endDate, d.repeat], ['birthday', null, null, null, { freq: 'year', every: 1 }]);

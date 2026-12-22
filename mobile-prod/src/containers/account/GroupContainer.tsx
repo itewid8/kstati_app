@@ -2,9 +2,9 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Share, StyleSheet, View } from 'react-native';
+import { Alert, Platform, Share, StyleSheet, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
-import { openMenu } from '@/components/ActionMenu';
+import { openConfirm, openMenu } from '@/components/ActionMenu';
 import { groupProps, type GroupSnapshot } from '@/adapters/account/group';
 import { useStore, type MenuAction } from '@/lib/store';
 import { canManageGroup, canRemoveMember, hisHer, type GroupCategory, type ID } from '@/lib/types';
@@ -17,6 +17,18 @@ import { accountRoutes } from './routes';
 export type GroupContainerProps = { id: ID };
 
 const back = backToProfile;
+
+/** Опасное действие: системный Alert, а в браузере, где он не работает, — карточка подтверждения */
+function confirmDanger(title: string, text: string | undefined, action: string, onConfirm: () => void) {
+  if (Platform.OS === 'web') {
+    openConfirm({ title: text ? `${title}\n${text}` : title, action, onConfirm });
+    return;
+  }
+  Alert.alert(title, text, [
+    { text: 'Отмена', style: 'cancel' },
+    { text: action, style: 'destructive', onPress: onConfirm },
+  ]);
+}
 
 /** Создатель назначает и снимает админов; исключают создатель и админы (canRemoveMember) */
 function memberMenu(groupId: ID, userId: ID) {
@@ -35,10 +47,12 @@ function memberMenu(groupId: ID, userId: ID) {
       label: 'Исключить из группы',
       danger: true,
       onPress: () =>
-        Alert.alert(`Исключить ${u.name}?`, `Все ${hisHer(u)} дела и фильмы в этой группе удалятся. Хотелки личные — здесь их больше не увидят.`, [
-          { text: 'Отмена', style: 'cancel' },
-          { text: 'Исключить', style: 'destructive', onPress: () => useStore.getState().removeMember(groupId, userId) },
-        ]),
+        confirmDanger(
+          `Исключить ${u.name}?`,
+          `Все ${hisHer(u)} дела и фильмы в этой группе удалятся. Хотелки личные — здесь их больше не увидят.`,
+          'Исключить',
+          () => useStore.getState().removeMember(groupId, userId),
+        ),
     });
   }
   if (actions.length) openMenu({ title: u.name, actions });
@@ -50,22 +64,16 @@ function leave(groupId: ID) {
   const g = st.groups.find((x) => x.id === groupId);
   if (!g) return;
   const last = g.memberIds.length <= 1;
-  Alert.alert(
+  confirmDanger(
     `Выйти из «${g.name}»?`,
     last
       ? 'Вы последний участник — группа удалится вместе с делами и «Смотреть». Ваши хотелки останутся.'
       : g.ownerId === st.me?.id
         ? 'Группа перейдёт первому админу, а если админов нет — другому участнику.'
         : undefined,
-    [
-      { text: 'Отмена', style: 'cancel' },
-      {
-        text: 'Выйти',
-        style: 'destructive',
-        // Группа пропадёт из хранилища — экран уйдёт сам (эффект в GroupContainer), второй back() увёл бы ещё на экран
-        onPress: () => useStore.getState().leaveGroup(groupId),
-      },
-    ],
+    'Выйти',
+    // Группа пропадёт из хранилища — экран уйдёт сам (эффект в GroupContainer), второй back() увёл бы ещё на экран
+    () => useStore.getState().leaveGroup(groupId),
   );
 }
 
@@ -115,7 +123,11 @@ export const GroupContainer = signedInOnly(function GroupSettings({ id }: GroupC
     setDraft({});
   }, [id, draftName, draftCategory]);
   const onCopyCode = useCallback(async () => {
-    await Clipboard.setStringAsync(code).catch(() => {});
+    const copied = await Clipboard.setStringAsync(code).catch(() => false);
+    if (!copied) {
+      useStore.getState().notice('Не удалось скопировать код');
+      return;
+    }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     useStore.getState().notice('Скопировано');
   }, [code]);

@@ -266,7 +266,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
           count={String(queueCount)}
           collapsed={!queueOpen}
           onToggle={selecting ? undefined : toggleQueue}
-          action={selectAction(props, queue.length > 0)}
+          action={selectAction(props, queue.length > 0 || (watchedOpen && watched.length > 0))}
           scrollable
 
         >

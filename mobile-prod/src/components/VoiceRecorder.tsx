@@ -46,12 +46,21 @@ export function VoiceRecorder() {
         }
       },
       stop: async () => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
         try {
           // Браузер может не ответить на остановку записи — ждём не дольше 5 с, окно «разбор» не висит
-          await Promise.race([rec.stop(), new Promise((r) => setTimeout(r, 5000))]);
-          return rec.uri ?? null;
+          const stopped = await Promise.race([
+            rec.stop().then(() => true),
+            new Promise<boolean>((r) => {
+              timer = setTimeout(() => r(false), 5000);
+            }),
+          ]);
+          // Не дождались — в rec.uri может быть предыдущая запись
+          return stopped ? (rec.uri ?? null) : null;
         } catch {
           return null;
+        } finally {
+          clearTimeout(timer);
         }
       },
     });
