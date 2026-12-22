@@ -13,7 +13,7 @@ import type { Store } from './store/types.js';
 /** Откуда команда: голос на сервере (SpeechKit + модель), речь распознал телефон, текст («разобрать заново») */
 export type SpendSource = 'voice' | 'device' | 'text';
 type Part = { n: number; tokens: number; kop: number };
-export type DayStat = Part & { sttSec: number; rules: number; src: Partial<Record<SpendSource, Part>> };
+export type DayStat = Part & { charged?: number; missed?: number; sttSec: number; rules: number; src: Partial<Record<SpendSource, Part>> };
 type AllDay = DayStat & { users: Record<string, Part> };
 
 const KEEP_SEC = 365 * 24 * 3600;
@@ -25,6 +25,8 @@ export const mskDayOf = (ms: number) => new Date(ms + 3 * 3600_000).toISOString(
 /** Учесть одну команду. Ошибки хранилища не мешают ответу: статистика — не главное */
 /** Одна команда для экрана «Расходы»: что сказали, как разобрали, сколько стоило. Последние 30, хранятся 90 дней */
 export type SpendCommand = {
+  /** Для старых команд факт списания не сохранялся. */
+  charged?: boolean;
   ts: string;
   src: SpendSource;
   /** rules | compact | fallback | full; нет — речь не распознана */
@@ -44,7 +46,7 @@ export type SpendCommand = {
 const RECENT = 30;
 const RECENT_KEEP_SEC = 90 * 24 * 3600;
 
-export type SpendInfo = { path?: string; calls?: number; text?: string; result?: string; id?: string };
+export type SpendInfo = { charged?: boolean; path?: string; calls?: number; text?: string; result?: string; id?: string };
 
 /** Учесть одну команду (по дням и в списке последних) */
 export async function recordSpend(store: Store, userId: string, src: SpendSource, spend: { tokens: number; rub: number }, sttSec: number, info: SpendInfo = {}, now = Date.now()) {
@@ -54,6 +56,9 @@ export async function recordSpend(store: Store, userId: string, src: SpendSource
   const bump = <T extends DayStat>(d: T): T => ({
     ...d,
     ...add(d, spend.tokens, kop),
+    // Не выдаём неполный день старой версии за целый. Отсутствующие данные показываем отдельно.
+    charged: info.charged == null || (d.n && d.charged == null) ? undefined : (d.charged ?? 0) + Number(info.charged),
+    missed: !info.result || (d.n && d.missed == null) ? undefined : (d.missed ?? 0) + Number(info.result === 'unknown'),
     sttSec: Math.round((d.sttSec + sttSec) * 10) / 10,
     rules: d.rules + rules,
     src: { ...d.src, [src]: add(d.src[src], spend.tokens, kop) },
@@ -66,6 +71,7 @@ export async function recordSpend(store: Store, userId: string, src: SpendSource
     await store.putTemp(`spend#all#${day}`, { ...next, users: { ...all.users, [userId]: add(all.users[userId], spend.tokens, kop) } }, KEEP_SEC);
     const cmd: SpendCommand = {
       ts: new Date(now).toISOString(),
+      ...(info.charged != null && { charged: info.charged }),
       src,
       ...(info.path && { path: info.path }),
       calls: info.calls ?? 0,
@@ -78,8 +84,8 @@ export async function recordSpend(store: Store, userId: string, src: SpendSource
     };
     const recent = (await store.getTemp<SpendCommand[]>(`spendlog#${userId}`)) ?? [];
     await store.putTemp(`spendlog#${userId}`, [cmd, ...recent].slice(0, RECENT), RECENT_KEEP_SEC);
-  } catch (e) {
-    console.warn('Расход не записан:', (e as Error).message);
+  } catch {
+    console.warn('Расход не записан');
   }
 }
 

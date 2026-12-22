@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { settingsProps, voiceLangOf } from '@/adapters/account/settings';
+import { voiceDay } from '@/lib/dates';
 import { fetchVoiceQuota } from '@/lib/api';
 import { contactSupport, openPrivacy } from '@/lib/links';
 import type { Op } from '@/lib/ops';
@@ -15,7 +16,7 @@ import { openSyncIssues } from './syncIssues';
 import type { MicMode, ThemePref } from '@/lib/types';
 import { SettingsScreen, type RecognitionLang, type SyncStatus } from '@/screens/account/SettingsScreen';
 import { useVpnActive } from '../../../modules/kstati-net';
-import { nav, useInsets } from '../common';
+import { nav, useClock, useInsets } from '../common';
 import { backToProfile } from './back';
 import { accountRoutes } from './routes';
 import { phoneRoutes } from '../calendar/usePhone';
@@ -122,7 +123,7 @@ async function sendNow() {
   if (!s.undo?.restore) s.notice(syncReport(before));
 }
 
-const openSync = () => {
+export const openSync = () => {
   const s = useStore.getState();
   const actions: { label: string; onPress: () => void }[] = [{ label: 'Отправить сейчас', onPress: () => void sendNow() }];
   if (s.outbox.length || s.quarantine.length) actions.push({ label: 'Посмотреть изменения', onPress: openSyncIssues });
@@ -136,11 +137,34 @@ const openSync = () => {
 /** Выбор на экране, ещё не сохранённый: только то, что меняли */
 type Draft = { theme?: ThemePref; micMode?: MicMode; language?: RecognitionLang; remindersOn?: boolean };
 
-/**
- * C-Settings. Тема, кнопка REC, язык и «Напоминать о делах» — черновик до СОХРАНИТЬ, ОТМЕНА — назад без изменений.
- * Счётчик голоса — с сервера при каждом показе экрана. Адресов поддержки и политики пока нет — их строки скрыты
- */
-export function SettingsContainer() {
+export function accountStatus(online: boolean, issues: number) {
+  if (issues) return 'В очереди · ' + issues;
+  return online ? 'На связи' : 'Нет сети';
+}
+
+export function useAccountQuota(active: boolean, attempt = 0) {
+  const today = voiceDay(Date.parse(useClock().nowIso));
+  const session = useStore((s) => s.session);
+  const online = useStore((s) => s.net === 'ok');
+  const quota = useStore((s) => s.voiceQuotaDay === today ? s.voiceQuota : null);
+  useFocusEffect(useCallback(() => {
+    if (!active || !session || (!attempt && !online && useStore.getState().voiceQuotaDay === today)) return;
+    let alive = true;
+    const before = useStore.getState().voiceQuota;
+    void fetchVoiceQuota().then((q) => {
+      const current = useStore.getState();
+      if (alive && q && today === voiceDay() && current.session === session && before === current.voiceQuota) current.setVoiceQuota(q);
+    });
+    return () => { alive = false; };
+  }, [active, today, session, online, attempt]));
+  return quota;
+}
+
+type Section = 'theme' | 'voice' | 'reminders' | 'about';
+const backToSettings = () => router.canGoBack() ? router.back() : router.replace('/settings/app');
+const openSection = (section: Section) => router.push({ pathname: '/settings/options', params: { section } });
+
+export function SettingsContainer({ section = 'options' }: { section?: Section | 'options' }) {
   const insets = useInsets();
   const vpnOn = useVpnActive();
   const st = useStore(
@@ -164,20 +188,8 @@ export function SettingsContainer() {
   const canSave =
     data.theme !== saved.theme || data.micMode !== saved.micMode || data.language !== saved.language || data.remindersOn !== saved.remindersOn;
 
-  useFocusEffect(
-    useCallback(() => {
-      let alive = true;
-      const session = useStore.getState().session;
-      void fetchVoiceQuota().then((q) => {
-        const s = useStore.getState();
-        // Пока ждали ответ, могли выйти или сменить аккаунт — чужой лимит не показываем
-        if (alive && q && s.session === session) s.setVoiceQuota(q);
-      });
-      return () => {
-        alive = false;
-      };
-    }, []),
-  );
+  const quota = useAccountQuota(section === 'options');
+  const back = section === 'options' ? backToProfile : backToSettings;
 
   const onChangeTheme = useCallback((theme: ThemePref) => setDraft((d) => ({ ...d, theme })), []);
   const onChangeMicMode = useCallback((micMode: MicMode) => setDraft((d) => ({ ...d, micMode })), []);
@@ -190,8 +202,8 @@ export function SettingsContainer() {
     if (data.language !== saved.language) store.setVoiceLang(voiceLangOf(data.language));
     if (data.remindersOn !== saved.remindersOn) store.setReminders({ enabled: data.remindersOn });
     setDraft({});
-    backToProfile();
-  }, [data, saved]);
+    back();
+  }, [data, saved, back]);
 
   return (
     <SettingsScreen
@@ -199,10 +211,16 @@ export function SettingsContainer() {
       insets={insets}
       onContactSupport={contactSupport}
       onOpenPrivacy={openPrivacy}
+      onUsage={() => router.push('/settings/usage')}
       onOpenSpend={openSpend}
       onOpenPractice={openPractice}
       canSave={canSave}
-      onBack={backToProfile}
+      section={section}
+      onSection={openSection}
+      status={accountStatus(st.net === 'ok', syncStatus.pending + syncStatus.rejected)}
+      onSync={openSync}
+      quota={quota}
+      onBack={back}
       onChangeTheme={onChangeTheme}
       onChangeMicMode={onChangeMicMode}
       onChangeLanguage={onChangeLanguage}
@@ -211,7 +229,7 @@ export function SettingsContainer() {
       onEditAllDayReminders={editReminders}
       onOpenWidget={OPEN_WIDGET}
       onOpenPhoneCalendars={Platform.OS === 'web' ? undefined : openPhoneCalendars}
-      onOpenNoteImport={openNoteImport}
+      onOpenNoteImport={Platform.OS === 'web' ? undefined : openNoteImport}
       trashCount={trashCount}
       onOpenTrash={openTrash}
       onOpenFeedback={openFeedback}
@@ -219,7 +237,7 @@ export function SettingsContainer() {
       onOpenSync={openSync}
       bugButton={bugButton}
       onToggleBugButton={toggleBug}
-      onCancel={backToProfile}
+      onCancel={back}
       onSave={onSave}
     />
   );

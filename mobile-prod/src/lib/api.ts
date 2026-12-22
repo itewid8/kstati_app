@@ -126,10 +126,11 @@ export async function fetchVoiceQuota(): Promise<VoiceQuota | null> {
 
 /** Расход за день (сервер, src/spend.ts): команды, токены, копейки; kop — целые копейки */
 export type SpendPart = { n: number; tokens: number; kop: number };
-export type SpendDay = SpendPart & { day: string; sttSec: number; rules: number; src: Partial<Record<'voice' | 'device' | 'text', SpendPart>> };
+export type SpendDay = SpendPart & { charged?: number; missed?: number; day: string; sttSec: number; rules: number; src: Partial<Record<'voice' | 'device' | 'text', SpendPart>> };
 
 /** Одна команда (сервер, последние 30): путь разбора — rules | compact | fallback | full; нет — речь не распознана */
 export type SpendCommand = {
+  charged?: boolean;
   ts: string;
   src: 'voice' | 'device' | 'text';
   path?: string;

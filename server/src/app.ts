@@ -247,12 +247,13 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     if (used >= limit) throw new HttpError(429, 'daily_limit', `На сегодня голосовые команды закончились (${limit} в день). Завтра лимит обновится.`);
     return limit - used;
   }
-  async function spendVoiceQuota(user: User, result: ParseResult, left: number): Promise<number> {
-    if (!voiceSucceeded(result)) return left;
+  async function spendVoiceQuota(user: User, result: ParseResult, left: number) {
+    const at = Date.now();
+    if (!voiceSucceeded(result)) return { left, charged: false, at };
     // Параллельные команды могли выбрать лимит — результат всё равно отдаём, счётчик выше лимита не растёт
     const limit = voiceLimitOf(user);
     const n = await store.incrUpTo(quotaKey(user), limit, COUNTER_KEEP_SEC);
-    return n === null ? 0 : limit - n;
+    return { left: n === null ? 0 : limit - n, charged: n !== null, at };
   }
 
   /** S6: сколько голосовых команд потрачено сегодня (по Москве), без списания */
@@ -331,10 +332,10 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     try {
       const { result, raw, usage, attempts, path } = await parse(body.text, context);
       await writeLog({ source, userId: user.id, ...client, path, transcript: body.text, result: result.type, detail: result, raw, attempts, tokens: usage, ctx: ctxSize(context), llmMs: Date.now() - t0 });
-      const left = await spendVoiceQuota(user, result, before);
+      const { left, charged, at } = await spendVoiceQuota(user, result, before);
       const spend = spendOf(usage, false);
       const cmdId = await rememberCommand(store, { userId: user.id, source, transcript: body.text, context, raw, ...(path && { path }), result });
-      await recordSpend(store, user.id, source, spend, 0, { path, calls: attempts, text: body.text, result: result.type, id: cmdId });
+      await recordSpend(store, user.id, source, spend, 0, { path, calls: attempts, text: body.text, result: result.type, id: cmdId, charged }, at);
       return { transcript: body.text, result, left, spend, ...(cmdId && { cmdId }) };
     } catch (e) {
       await writeLog({ source, userId: user.id, ...client, transcript: body.text, ctx: ctxSize(context), llmMs: Date.now() - t0, error: errText(e) });
@@ -365,7 +366,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       if (!transcript) {
         await writeLog({ source: 'voice', userId: user.id, ...client, audioSec, audioBytes: audio.length, transcript: '', result: 'unknown', sttMs: t1 - t0 });
         const spend = spendOf(undefined, audioSec);
-        await recordSpend(store, user.id, 'voice', spend, audioSec ?? 0, { result: 'unknown' });
+        await recordSpend(store, user.id, 'voice', spend, audioSec ?? 0, { result: 'unknown', charged: false });
         return { transcript: '', result: { type: 'unknown' }, left: before, spend };
       }
       const { result, raw, usage, attempts, path } = await parse(transcript, context);
@@ -373,10 +374,10 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
         source: 'voice', userId: user.id, ...client, path, audioSec, audioBytes: audio.length, transcript, result: result.type, detail: result,
         raw, attempts, tokens: usage, ctx: ctxSize(context), sttMs: t1 - t0, llmMs: Date.now() - t1,
       });
-      const left = await spendVoiceQuota(user, result, before);
+      const { left, charged, at } = await spendVoiceQuota(user, result, before);
       const spend = spendOf(usage, audioSec);
       const cmdId = await rememberCommand(store, { userId: user.id, source: 'voice', transcript, context, raw, ...(path && { path }), result });
-      await recordSpend(store, user.id, 'voice', spend, audioSec ?? 0, { path, calls: attempts, text: transcript, result: result.type, id: cmdId });
+      await recordSpend(store, user.id, 'voice', spend, audioSec ?? 0, { path, calls: attempts, text: transcript, result: result.type, id: cmdId, charged }, at);
       return { transcript, result, left, spend, ...(cmdId && { cmdId }) };
     } catch (e) {
       await writeLog({ source: 'voice', userId: user.id, ...client, audioSec, audioBytes: audio.length, transcript, ctx: ctxSize(context), error: errText(e) });

@@ -22,7 +22,8 @@ function OptionGridInner<K extends string>({ options, value, onChange }: Props<K
           <Pressable
             key={o.key}
             accessibilityRole="radio"
-            accessibilityState={{ selected: on }}
+            aria-checked={on}
+            accessibilityState={{ checked: on }}
             accessibilityLabel={o.label}
             onPress={onChange ? () => onChange(o.key) : undefined}
             style={[styles.option, { backgroundColor: on ? c.text : c.panel }]}

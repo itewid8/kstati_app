@@ -3,6 +3,7 @@
  * (C-Ideas: иконка «общая тема» 11px). Раскладка и отступы — один в один с ListRow.
  * Кандидат в src/ui: проп titleIcon у ListRow.
  */
+import { useStore } from '@/lib/store';
 import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Checkbox, Icon, LONG_PRESS_MS, Marquee, contextMenu, size as S, type as T, useTheme, type IconName } from '@/ui';
@@ -39,6 +40,7 @@ export const AccessoryListRow = memo(function AccessoryListRow({
   style,
 }: Props) {
   const { c } = useTheme();
+  const compact = useStore((s) => s.compactLists);
   return (
     <Pressable
       accessibilityRole="button"
@@ -48,7 +50,7 @@ export const AccessoryListRow = memo(function AccessoryListRow({
       {...contextMenu(onLongPress)}
       delayLongPress={LONG_PRESS_MS}
       disabled={!onPress && !onLongPress}
-      style={[styles.row, { backgroundColor: checked && checkLabel === 'Выбрать' ? c.alt : c.bg, borderTopColor: c.hair }, style]}
+      style={[styles.row, !compact && {height: S.row + 12}, { backgroundColor: checked && checkLabel === 'Выбрать' ? c.alt : c.bg, borderTopColor: c.hair }, style]}
     >
       {strip ? <View style={[styles.strip, { backgroundColor: strip }]} /> : null}
       <Checkbox checked={checked} onPress={onToggle} accessibilityLabel={`${checkLabel}: ${title}`} style={styles.check} />

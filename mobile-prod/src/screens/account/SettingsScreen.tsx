@@ -1,19 +1,16 @@
 /**
- * Настройки приложения (C-Settings): тема, режим кнопки REC, язык распознавания, напоминания,
- * лимит голосовых команд на сегодня, состояние соединения, «О приложении».
- * Выбор не применяется сразу: снизу ОТМЕНА / СОХРАНИТЬ (СОХРАНИТЬ активна, когда что-то изменили).
+ * Настройки приложения (C-Settings): корневой список и страницы «Тема», «Голосовой ввод»,
+ * «Напоминания», «О приложении». Какая страница открыта, решает родитель (section / onSection).
+ * На страницах с выбором он не применяется сразу: снизу ОТМЕНА / СОХРАНИТЬ (активна, когда что-то изменили).
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
 import { memo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import type { MicMode, ThemePref } from '@/lib/types';
-import { SectionBox, fonts, size as S, space, useTheme } from '@/ui';
-import { AccountHeader } from './components/AccountHeader';
-import { AccountRow } from './components/AccountRow';
+import { fonts, useTheme } from '@/ui';
+import { AccountPage, MenuCard, MenuRow, MenuSection, MenuSwitch, QuotaCard } from './components/AccountMenu';
 import { OptionGrid, type Option } from './components/OptionGrid';
 import { SaveBar } from './components/SaveBar';
-import { Toggle } from './components/Toggle';
-import { accountText, useAccountPalette } from './components/accountTheme';
 
 export type RecognitionLang = 'ru' | 'en' | 'auto';
 
@@ -54,8 +51,17 @@ export type SettingsScreenProps = {
   onOpenPrivacy?: () => void;
   /** «Обучение»: карточки для проверки распознавания и разбора (тест) */
   onOpenPractice?: () => void;
+  /** Открытая страница; нет — корневой список */
+  section?: 'options' | 'theme' | 'voice' | 'about' | 'reminders';
+  onSection?: (s: 'theme' | 'voice' | 'about' | 'reminders') => void;
+  /** Состояние синхронизации в шапке корневого экрана */
+  status?: string;
+  onSync?: () => void;
+  /** Расход голосовых команд для карточки статистики */
+  quota?: { used: number; limit: number } | null;
   /** «Расходы на ИИ» (прототип, отладка) */
   onOpenSpend?: () => void;
+  onUsage?: () => void;
   /** Отзыв: ошибка или предложение */
   onOpenFeedback?: () => void;
   /** Кнопка-жучок поверх приложения (меняется сразу, без СОХРАНИТЬ) */
@@ -80,14 +86,14 @@ export type SettingsScreenProps = {
 const NO_INSETS = { top: 0, bottom: 0 };
 
 const THEME_OPTIONS: Option<ThemePref>[] = [
-  { key: 'system', label: 'Система' },
+  { key: 'system', label: 'Системная' },
   { key: 'light', label: 'Светлая' },
   { key: 'dark', label: 'Тёмная' },
 ];
 
 const MIC_OPTIONS: Option<MicMode>[] = [
-  { key: 'tap', label: 'Нажать' },
-  { key: 'hold', label: 'Удерживать' },
+  { key: 'tap', label: 'Нажатие' },
+  { key: 'hold', label: 'Удержание' },
 ];
 
 const LANG_OPTIONS: Option<RecognitionLang>[] = [
@@ -99,35 +105,32 @@ const LANG_OPTIONS: Option<RecognitionLang>[] = [
 /** Сводка приходит заглавными: показываем обычным регистром */
 const sentence = (s: string) => s.charAt(0).toLocaleUpperCase('ru-RU') + s.slice(1).toLocaleLowerCase('ru-RU');
 
-/** Расход голосовых команд за сегодня: сплошная шкала, одинаковая для любого лимита */
-const VoiceMeter = memo(function VoiceMeter({ used, limit }: { used: number; limit: number }) {
-  const { c } = useTheme();
-  const left = Math.max(0, limit - used);
-  const share = limit > 0 ? Math.min(1, Math.max(0, used / limit)) : 0;
-  return (
-    <View
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel="Голосовые команды сегодня"
-      accessibilityValue={{
-        min: 0,
-        max: limit,
-        now: Math.min(used, limit),
-        text: `Использовано ${used}, осталось ${left}, лимит ${limit}`,
-      }}
-      style={[styles.meter, { backgroundColor: c.panel }]}
-    >
-      <View style={styles.meterLine}>
-        <Text style={[styles.meterText, { color: c.text }]}>{`Использовано ${used}`}</Text>
-        <Text style={[styles.meterText, { color: left > 0 ? c.text : c.red }]}>{`Осталось ${left}`}</Text>
-      </View>
-      <View style={[styles.meterTrack, { backgroundColor: c.hair }]}>
-        <View style={[styles.meterFill, { width: `${share * 100}%`, backgroundColor: left > 0 ? c.accent : c.red }]} />
-      </View>
-      <Text style={[styles.meterText, { color: c.muted }]}>{`Лимит на сегодня: ${limit}`}</Text>
-    </View>
-  );
-});
+const LANG_SHORT: Record<RecognitionLang, string> = { ru: 'RU', en: 'EN', auto: 'Авто' };
+
+const THEME_HINT: Record<ThemePref, string> = {
+  light: 'Приложение всегда светлое, даже если на устройстве включена тёмная тема.',
+  system: 'Тема меняется вместе с настройкой устройства.',
+  dark: 'Приложение всегда тёмное, даже если на устройстве включена светлая тема.',
+};
+
+const MIC_HINT: Record<MicMode, string> = {
+  tap: 'Нажмите кнопку, чтобы начать запись, и ещё раз, чтобы закончить.',
+  hold: 'Удерживайте кнопку, пока говорите. Отпустите, чтобы закончить запись.',
+};
+
+/** Цвета миниатюр: показывают обе темы сразу, поэтому не зависят от текущей */
+type PreviewPalette = { bg: string; text: string; rows: string[] };
+
+const PREVIEW: Record<'light' | 'dark', PreviewPalette> = {
+  light: { bg: '#F4F3EF', text: '#1C1C1A', rows: ['#D5E6FC', '#D6EFDA', '#FCE4C4'] },
+  dark: { bg: '#161615', text: '#F2F1EC', rows: ['#1F3552', '#1F3D27', '#4A3518'] },
+};
+
+const EXAMPLE_LABELS = ['Дело на сегодня', 'Дело со временем', 'Дело на весь день'];
+
+function labelOf<T>(options: Option<T & string>[], key: T): string {
+  return options.find((o) => o.key === key)?.label ?? '';
+}
 
 /** «ЖДУТ 3 · ОТКЛОНЕНО 1»: только числа, без содержимого записей */
 function syncMeta(s?: SyncStatus): string | undefined {
@@ -138,26 +141,74 @@ function syncMeta(s?: SyncStatus): string | undefined {
   return parts.length ? parts.join(' · ') : 'Очередь пуста';
 }
 
-type StatusProps = { label: string; on: boolean; divider?: boolean };
-
-/** Ячейка «СЕРВЕР» / «VPN ВЫКЛ»: зелёная точка — есть, пустое кольцо — нет */
-const StatusCell = memo(function StatusCell({ label, on, divider }: StatusProps) {
+function Hint({ children }: { children: string }) {
   const { c } = useTheme();
-  const pal = useAccountPalette();
+  return <Text style={[styles.hint, { color: c.muted }]}>{children}</Text>;
+}
+
+function ThumbPane({ palette }: { palette: PreviewPalette }) {
   return (
-    <View style={[styles.status, divider && { borderLeftWidth: S.hairline, borderLeftColor: c.hair }]}>
-      <View
-        style={[
-          styles.statusDot,
-          on ? { backgroundColor: pal.ok } : { borderWidth: 1, borderColor: c.muted },
-        ]}
-      />
-      <Text numberOfLines={1} style={[styles.statusText, { color: on ? c.text : c.muted }]}>
-        {label}
-      </Text>
+    <View style={[styles.thumbPane, { backgroundColor: palette.bg }]}>
+      <View style={[styles.thumbTitle, { backgroundColor: palette.text }]} />
+      {palette.rows.map((color) => (
+        <View key={color} style={[styles.thumbRow, { backgroundColor: color }]} />
+      ))}
+    </View>
+  );
+}
+
+type ThemePickerProps = { value: ThemePref; onChange?: (theme: ThemePref) => void };
+
+/** Три миниатюры в ряд; системная — пополам светлая и тёмная */
+const ThemePicker = memo(function ThemePicker({ value, onChange }: ThemePickerProps) {
+  const { c } = useTheme();
+  return (
+    <View accessibilityRole="radiogroup" style={styles.thumbs}>
+      {THEME_OPTIONS.map(({ key, label }) => {
+        const selected = key === value;
+        return (
+          <Pressable
+            key={key}
+            accessibilityRole="radio"
+            accessibilityLabel={label}
+            aria-checked={selected}
+            accessibilityState={{ checked: selected }}
+            onPress={() => onChange?.(key)}
+            style={styles.thumbOption}
+          >
+            <View style={[styles.thumb, { borderColor: selected ? c.accent : c.hair }]}>
+              {key !== 'dark' ? <ThumbPane palette={PREVIEW.light} /> : null}
+              {key !== 'light' ? <ThumbPane palette={PREVIEW.dark} /> : null}
+            </View>
+            <Text numberOfLines={1} style={[styles.thumbLabel, { color: c.text }]}>
+              {label}
+            </Text>
+            <View style={[styles.radio, { borderColor: selected ? c.accent : c.muted }, selected && { backgroundColor: c.accent }]}>
+              {selected ? <View style={[styles.radioDot, { backgroundColor: c.bg }]} /> : null}
+            </View>
+          </Pressable>
+        );
+      })}
     </View>
   );
 });
+
+/** Цветные строки дел в выбранной теме, ещё до сохранения */
+function ThemeExample({ theme }: { theme: ThemePref }) {
+  const { c } = useTheme();
+  const scheme = useColorScheme();
+  const dark = theme === 'dark' || (theme === 'system' && scheme === 'dark');
+  const palette = dark ? PREVIEW.dark : PREVIEW.light;
+  return (
+    <View style={[styles.example, { backgroundColor: palette.bg, borderColor: c.hair }]}>
+      {EXAMPLE_LABELS.map((label, i) => (
+        <View key={label} style={[styles.exampleRow, { backgroundColor: palette.rows[i] }]}>
+          <Text style={[styles.exampleText, { color: palette.text }]}>{label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
 
 export const SettingsScreen = memo(function SettingsScreen(props: SettingsScreenProps) {
   const {
@@ -165,140 +216,185 @@ export const SettingsScreen = memo(function SettingsScreen(props: SettingsScreen
     micMode,
     language,
     remindersOn,
-    timedReminders,
-    allDayReminders,
-    voiceUsed,
-    voiceLimit,
-    serverOnline,
-    vpnOn,
     version,
     insets = NO_INSETS,
     showAboutLinks = true,
     canSave = false,
+    section = 'options',
+    onSection,
     onBack,
-    onChangeTheme,
-    onChangeMicMode,
-    onChangeLanguage,
-    onToggleReminders,
-    onEditTimedReminders,
-    onEditAllDayReminders,
-    onContactSupport,
-    onOpenPrivacy,
-    onOpenSpend,
+    onOpenPhoneCalendars,
+    onOpenNoteImport,
+    onOpenTrash,
     onOpenFeedback,
-    onOpenWidget,
-    onCancel,
-    onSave,
+    onToggleBugButton,
+    onOpenSpend,
+    onOpenPractice,
+    onOpenSync,
   } = props;
-  const { c } = useTheme();
+  const isWeb = Platform.OS === 'web';
+  const saveBar = <SaveBar canSave={canSave} bottomInset={insets.bottom} onCancel={props.onCancel} onSave={props.onSave} />;
+
+  if (section === 'theme') {
+    return (
+      <AccountPage title="Тема" insets={insets} onBack={onBack} footer={saveBar}>
+        <MenuSection title="Оформление">
+          <ThemePicker value={theme} onChange={props.onChangeTheme} />
+          <Hint>{THEME_HINT[theme]}</Hint>
+        </MenuSection>
+        <MenuSection title="Как выглядят дела">
+          <ThemeExample theme={theme} />
+        </MenuSection>
+      </AccountPage>
+    );
+  }
+
+  if (section === 'voice') {
+    return (
+      <AccountPage title="Голосовой ввод" insets={insets} onBack={onBack} footer={saveBar}>
+        <MenuSection title="Способ записи">
+          <OptionGrid options={MIC_OPTIONS} value={micMode} onChange={props.onChangeMicMode} />
+          <Hint>{MIC_HINT[micMode]}</Hint>
+        </MenuSection>
+        <MenuSection title="Язык распознавания">
+          <OptionGrid options={LANG_OPTIONS} value={language} onChange={props.onChangeLanguage} />
+        </MenuSection>
+      </AccountPage>
+    );
+  }
+
+  if (section === 'reminders') {
+    if (isWeb) {
+      return (
+        <AccountPage title="Напоминания" insets={insets} onBack={onBack}>
+          <Hint>Напоминания о делах приходят в приложении «Кстати» на iOS и Android. Настроить их можно там же.</Hint>
+        </AccountPage>
+      );
+    }
+    return (
+      <AccountPage title="Напоминания" insets={insets} onBack={onBack} footer={saveBar}>
+        <MenuCard>
+          <MenuSwitch label="Напоминать о делах" value={remindersOn} onChange={props.onToggleReminders} />
+          {remindersOn ? (
+            <>
+              <MenuRow label="Дела со временем" meta={sentence(props.timedReminders)} onPress={props.onEditTimedReminders} />
+              <MenuRow label="Дела на весь день" meta={sentence(props.allDayReminders)} onPress={props.onEditAllDayReminders} />
+            </>
+          ) : null}
+        </MenuCard>
+      </AccountPage>
+    );
+  }
+
+  if (section === 'about') {
+    return (
+      <AccountPage title="О приложении" insets={insets} onBack={onBack}>
+        <MenuCard>
+          <MenuRow first label="Версия" value={version} />
+        </MenuCard>
+        <MenuSection title="Соединение">
+          <MenuCard>
+            <MenuRow first label="Сервер" value={props.serverOnline ? 'На связи' : 'Нет связи'} />
+            {!isWeb && <MenuRow label="VPN" value={props.vpnOn ? 'Включён' : 'Выключен'} />}
+            {onOpenSync ? <MenuRow label="Синхронизация" meta={syncMeta(props.syncStatus)} onPress={onOpenSync} /> : null}
+          </MenuCard>
+        </MenuSection>
+        {showAboutLinks ? (
+          <MenuSection title="Поддержка и документы">
+            <MenuCard>
+              <MenuRow first icon="mail" label="Написать в поддержку" onPress={props.onContactSupport} />
+              <MenuRow icon="lock" label="Политика конфиденциальности" onPress={props.onOpenPrivacy} />
+            </MenuCard>
+          </MenuSection>
+        ) : null}
+      </AccountPage>
+    );
+  }
+
+  const remindersValue = isWeb ? 'В приложении' : remindersOn ? 'Включены' : 'Выключены';
 
   return (
-    <View style={[styles.screen, { backgroundColor: c.bg }]}>
-      <ScrollView
-        // Непрозрачный фон: на web прозрачный слой прокрутки выключает субпиксельное сглаживание текста
-        style={[styles.screen, { backgroundColor: c.bg }]}
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + S.topBarTop }]}
-        showsVerticalScrollIndicator={false}
-      >
-        <AccountHeader caption="Настройки" title="Приложение" onBack={onBack} />
+    <AccountPage title="Настройки" insets={insets} onBack={onBack} status={props.status} onSync={props.onSync}>
+      <MenuCard>
+        <QuotaCard quota={props.quota} onPress={props.onUsage} history />
+      </MenuCard>
 
-        <View style={styles.sections}>
-          <SectionBox title="Тема">
-            <OptionGrid options={THEME_OPTIONS} value={theme} onChange={onChangeTheme} />
-          </SectionBox>
+      <MenuSection title="Приложение">
+        <MenuRow
+          first
+          icon="theme"
+          label="Тема"
+          value={labelOf(THEME_OPTIONS, theme)}
+          onPress={onSection ? () => onSection('theme') : undefined}
+        />
+        <MenuRow
+          icon="mic"
+          label="Голосовой ввод"
+          value={`${labelOf(MIC_OPTIONS, micMode)} · ${LANG_SHORT[language]}`}
+          onPress={onSection ? () => onSection('voice') : undefined}
+        />
+        <MenuRow icon="bell" label="Напоминания" value={remindersValue} onPress={onSection ? () => onSection('reminders') : undefined} />
+        {Platform.OS === 'android' && props.onOpenWidget ? <MenuRow icon="widget" label="Виджет" onPress={props.onOpenWidget} /> : null}
+      </MenuSection>
 
-          <SectionBox title="Кнопка записи">
-            <OptionGrid options={MIC_OPTIONS} value={micMode} onChange={onChangeMicMode} />
-          </SectionBox>
-
-          <SectionBox title="Язык распознавания">
-            <OptionGrid options={LANG_OPTIONS} value={language} onChange={onChangeLanguage} />
-          </SectionBox>
-
-          <SectionBox title="Напоминания">
-            <View style={[styles.switchRow, { backgroundColor: c.panel }]}>
-              <Text style={[accountText.rowLabel, { color: c.text }]}>Напоминать о делах</Text>
-              <Toggle value={remindersOn} onChange={onToggleReminders} accessibilityLabel="Напоминать о делах" />
-            </View>
-            {remindersOn ? (
-              <>
-                <AccountRow label="Дела со временем" meta={sentence(timedReminders)} onPress={onEditTimedReminders} />
-                <AccountRow label="Дела на весь день" meta={sentence(allDayReminders)} onPress={onEditAllDayReminders} />
-              </>
-            ) : null}
-          </SectionBox>
-
-          {props.onOpenTrash ? (
-            <SectionBox title="Корзина">
-              <AccountRow label="Недавно удалённые" value={props.trashCount ? String(props.trashCount) : undefined} smallValue onPress={props.onOpenTrash} />
-            </SectionBox>
+      {onOpenPhoneCalendars || onOpenNoteImport || onOpenTrash ? (
+        <MenuSection title="Мои данные">
+          {onOpenPhoneCalendars ? <MenuRow first icon="calendar" label="Импорт календарей" onPress={onOpenPhoneCalendars} /> : null}
+          {onOpenNoteImport ? <MenuRow first={!onOpenPhoneCalendars} icon="note" label="Импорт заметок" onPress={onOpenNoteImport} /> : null}
+          {onOpenTrash ? (
+            <MenuRow
+              first={!onOpenPhoneCalendars && !onOpenNoteImport}
+              icon="trash"
+              label="Недавно удалённые"
+              value={props.trashCount === undefined ? undefined : String(props.trashCount)}
+              onPress={onOpenTrash}
+            />
           ) : null}
+        </MenuSection>
+      ) : null}
 
-          {props.onOpenPhoneCalendars ? (
-            <SectionBox title="Перенос">
-              <AccountRow label="Календари телефона" onPress={props.onOpenPhoneCalendars} />
-              {props.onOpenNoteImport ? <AccountRow label="Заметки из других приложений" onPress={props.onOpenNoteImport} /> : null}
-            </SectionBox>
-          ) : null}
+      <MenuSection title="Помощь">
+        {onOpenFeedback ? <MenuRow first icon="feedback" label="Обратная связь" onPress={onOpenFeedback} /> : null}
+        {onToggleBugButton ? <MenuSwitch icon="bug" label="Кнопка отзыва" value={!!props.bugButton} onChange={onToggleBugButton} /> : null}
+        <MenuRow
+          first={!onOpenFeedback && !onToggleBugButton}
+          icon="info"
+          label="О приложении"
+          value={version.split(' ')[0]}
+          onPress={onSection ? () => onSection('about') : undefined}
+        />
+      </MenuSection>
 
-          {onOpenWidget ? (
-            <SectionBox title="Виджет">
-              <AccountRow label="Виджет на рабочем столе" onPress={onOpenWidget} />
-            </SectionBox>
-          ) : null}
-
-          <SectionBox title="Голосовые команды сегодня">
-            <VoiceMeter used={voiceUsed} limit={voiceLimit} />
-            {onOpenSpend ? <AccountRow label="Расходы на ИИ" onPress={onOpenSpend} /> : null}
-            {props.onOpenPractice ? <AccountRow label="Обучение" onPress={props.onOpenPractice} /> : null}
-          </SectionBox>
-
-          <SectionBox title="Соединение">
-            <View style={[styles.statusGrid, { backgroundColor: c.panel }]}>
-              <StatusCell label="Сервер" on={serverOnline} />
-              <StatusCell label={vpnOn ? 'VPN вкл' : 'VPN выкл'} on={vpnOn} divider />
-            </View>
-            {props.onOpenSync ? <AccountRow label="Синхронизация" meta={syncMeta(props.syncStatus)} onPress={props.onOpenSync} /> : null}
-          </SectionBox>
-
-          <SectionBox title="О приложении">
-            <AccountRow label="Версия" value={version} smallValue chevron={false} />
-            {onOpenFeedback ? <AccountRow label="Ошибка или предложение" onPress={onOpenFeedback} /> : null}
-            {props.onToggleBugButton ? (
-              <View style={[styles.switchRow, { backgroundColor: c.panel }]}>
-                <Text style={[accountText.rowLabel, { color: c.text }]}>Кнопка отзыва</Text>
-                <Toggle value={!!props.bugButton} onChange={props.onToggleBugButton} accessibilityLabel="Кнопка отзыва" />
-              </View>
-            ) : null}
-            {showAboutLinks ? <AccountRow label="Написать в поддержку" onPress={onContactSupport} /> : null}
-            {showAboutLinks ? <AccountRow label="Политика конфиденциальности" onPress={onOpenPrivacy} /> : null}
-          </SectionBox>
-        </View>
-      </ScrollView>
-      <SaveBar canSave={canSave} bottomInset={insets.bottom} onCancel={onCancel} onSave={onSave} />
-    </View>
+      {onOpenSpend || onOpenPractice ? (
+        <MenuSection title="Для тестирования">
+          {onOpenSpend ? <MenuRow first icon="chart" label="Расходы на ИИ" onPress={onOpenSpend} /> : null}
+          {onOpenPractice ? <MenuRow first={!onOpenSpend} icon="help" label="Обучение" onPress={onOpenPractice} /> : null}
+        </MenuSection>
+      ) : null}
+    </AccountPage>
   );
 });
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  content: { paddingHorizontal: space.side, paddingBottom: 24 },
-  sections: { marginTop: 12, gap: 8 },
-  switchRow: {
-    minHeight: Math.max(S.row, 44),
-    paddingHorizontal: 8,
+  hint: { marginTop: 10, fontFamily: fonts.sans500, fontSize: 13, lineHeight: 19 },
+  thumbs: { flexDirection: 'row', gap: 8 },
+  /** minWidth 0: на ширине 320 подпись сжимается, а не распирает колонку */
+  thumbOption: { flex: 1, minWidth: 0, alignItems: 'center', gap: 8 },
+  thumb: {
+    alignSelf: 'stretch',
+    height: 112,
+    borderWidth: 2,
+    borderRadius: 14,
+    overflow: 'hidden',
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
-  meter: { paddingHorizontal: 8, paddingVertical: 10, gap: 8 },
-  meterLine: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, rowGap: 4 },
-  meterText: { fontFamily: fonts.sans500, fontSize: 13, fontVariant: ['tabular-nums'] },
-  meterTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  meterFill: { height: 8, borderRadius: 4 },
-  statusGrid: { flexDirection: 'row' },
-  /** Половина ширины, как колонка grid: у flex:1 рамка слева добавилась бы к базе и сдвинула ячейку */
-  status: { width: '50%', minHeight: 44, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  statusDot: { width: 7, height: 7, borderRadius: 4 },
-  statusText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 13 },
+  thumbPane: { flex: 1, paddingHorizontal: 8, paddingTop: 14, gap: 7 },
+  thumbTitle: { width: '60%', height: 6, borderRadius: 3, marginBottom: 3 },
+  thumbRow: { height: 14, borderRadius: 4 },
+  thumbLabel: { maxWidth: '100%', fontFamily: fonts.sans600, fontSize: 13 },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  radioDot: { width: 8, height: 8, borderRadius: 4 },
+  example: { padding: 12, gap: 6, borderWidth: 1, borderRadius: 14 },
+  exampleRow: { minHeight: 40, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, justifyContent: 'center' },
+  exampleText: { fontFamily: fonts.sans500, fontSize: 14 },
 });

@@ -14,7 +14,7 @@ import {
   type Quarantined,
 } from './quarantine';
 import { fileStorage, flushStorage } from './storage';
-import { shortDate, toISODate } from './dates';
+import { shortDate, toISODate, voiceDay } from './dates';
 import { nextOpen } from './recur';
 import { DEFAULT_REMINDERS, migrateRules } from './remind';
 import * as M from './mock';
@@ -213,6 +213,7 @@ type State = {
   expandedPlans: string[];
   /** Кнопка-жучок поверх приложения и её место (доли ширины и высоты экрана); null — у правого края по центру */
   bugButton: boolean;
+  compactLists: boolean;
   bugPos: { x: number; y: number } | null;
   /** Календарь телефона: слой в календаре и настройки календарей */
   phoneCal: PhoneCalSettings;
@@ -380,6 +381,7 @@ type Actions = {
   toggleSection: (key: string) => void;
   togglePlanOpen: (id: string) => void;
   setBugButton: (on: boolean) => void;
+  setCompactLists: (on: boolean) => void;
   setBugPos: (pos: { x: number; y: number }) => void;
   setPhoneShow: (on: boolean) => void;
   setPhoneCal: (id: string, patch: { on?: boolean; dest?: string }) => void;
@@ -465,6 +467,7 @@ const initial: State = {
   collapsedSections: ['past', 'done'],
   expandedPlans: [],
   bugButton: true,
+  compactLists: true,
   bugPos: null,
   phoneCal: NO_PHONE_SETTINGS,
   phoneSheet: null,
@@ -1260,9 +1263,10 @@ export const useStore = create<State & Actions>()(
     },
     setVoiceLang: (voiceLang) => set({ voiceLang }),
     setSpeechNotice: (speechNotice) => set({ speechNotice }),
-    setVoiceQuota: (voiceQuota) => set({ voiceQuota, voiceQuotaDay: voiceQuota ? toISODate(new Date()) : '' }),
+    setVoiceQuota: (voiceQuota) => set({ voiceQuota, voiceQuotaDay: voiceQuota ? voiceDay() : '' }),
     setEditorSeed: (editorSeed) => set({ editorSeed }),
     setBugButton: (bugButton) => set({ bugButton }),
+    setCompactLists: (compactLists) => set({ compactLists }),
     setBugPos: (bugPos) => set({ bugPos }),
     setPhoneShow: (show) => set({ phoneCal: { ...get().phoneCal, show } }),
     setPhoneCal: (id, patch) => {
@@ -1541,6 +1545,7 @@ export const useStore = create<State & Actions>()(
       collapsedSections: s.collapsedSections,
       expandedPlans: s.expandedPlans,
       bugButton: s.bugButton,
+      compactLists: s.compactLists,
       bugPos: s.bugPos,
       phoneCal: s.phoneCal,
       noteTopicLast: s.noteTopicLast,

@@ -114,3 +114,6 @@ export function monthGrid(month: Date): Date[] {
 export function weekDayShort(d: Date): string {
   return WD[d.getDay()];
 }
+
+/** Граница дня голосовых команд совпадает с серверной, независимо от часового пояса телефона. */
+export const voiceDay = (ms = Date.now()) => new Date(ms + 3 * 3600_000).toISOString().slice(0, 10);

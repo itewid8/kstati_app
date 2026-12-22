@@ -97,4 +97,17 @@ assert.deepEqual([all.days[0].n, all.days[0].kop], [3, 83]);
 assert.deepEqual(all.people.map((p: any) => [p.name, p.kop, p.n]), [['Мама', 53, 2], ['Друг', 30, 1]]);
 assert.equal(all.days[0].users, undefined, 'по людям — только в people');
 
+// Списания лимита и стоимость обработки независимы. Не раскрываем чужую историю.
+await recordSpend(store, 'm1', 'voice', { tokens: 7, rub: 0.1 }, 1, { result: 'unknown', charged: false });
+await recordSpend(store, 'm1', 'device', { tokens: 0, rub: 0 }, 0, { result: 'items', charged: true });
+const updated = (await call('GET', '/stats/spend?days=7', undefined, M)).json;
+assert.deepEqual(updated.recent.slice(0, 2).map((c: { charged: boolean }) => c.charged), [true, false]);
+assert.equal(updated.days.at(-1).charged, undefined, 'нет полного учёта до обновления');
+assert.equal(updated.recent[2].charged, undefined);
+assert.equal((await call('GET', '/stats/spend', undefined, F)).json.recent.length, 1);
+const priorTimestamp = Date.now() - 86400000;
+await recordSpend(store,'m1','voice',{tokens:0,rub:0},0,{result:'unknown',charged:false}, priorTimestamp);
+await recordSpend(store,'m1','voice',{tokens:23,rub:0.1},1,{result:'items',charged:true}, priorTimestamp);
+const prev = (await call('GET','/stats/spend?days=7',undefined,M)).json.days.at(-2);
+assert.deepEqual([prev.charged, prev.missed], [1,1]);
 console.log('✓ подписки вручную: только администратор, лимит, срок, отзыв; расходы');

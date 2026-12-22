@@ -1,16 +1,16 @@
 /**
- * Профиль (C-Profile): аватар-квадрат цвета человека, имя, разделы ПРОФИЛЬ / ГРУППЫ (с «Новая группа» и
- * «Вступить по коду») / ПРИЛОЖЕНИЕ И АККАУНТ.
+ * Профиль (C-Profile): карточка человека, статистика и настройки, «Мои группы», «Аккаунт».
+ * Вложенные разделы — через section: details (правка профиля) и security (пароль и удаление).
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
 import { memo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CATEGORY_LABEL, type Gender, type GroupCategory, type ID, type PaletteKey, type PersonColor } from '@/lib/types';
-import { IconButton, Marquee, SectionBox, fonts, size as S, space, useTheme } from '@/ui';
+import { fonts, size as S, useTheme } from '@/ui';
+import { SnowCap } from '@/ui/winter';
 import { EditIcon } from './components/AccountIcons';
-import { AccountRow } from './components/AccountRow';
+import { AccountPage, MenuCard, MenuRow, MenuSection, MenuSwitch, QuotaCard } from './components/AccountMenu';
 import { ColorSwatches } from './components/ColorSwatches';
-import { accountText } from './components/accountTheme';
 
 export type ProfileUser = {
   name: string;
@@ -28,6 +28,8 @@ export type ProfileGroup = {
   name: string;
   category: GroupCategory;
   memberCount: number;
+  /** Для стопки инициалов; показываем не больше четырёх */
+  members?: { name: string; color: PersonColor; avatar?: string | null }[];
 };
 
 export type ProfileScreenProps = {
@@ -53,11 +55,93 @@ export type ProfileScreenProps = {
   /** Записей в очереди отправки и среди отклонённых (правки одной записи — одна); 0 или нет — строки нет */
   syncIssues?: number;
   onOpenSyncIssues?: () => void;
+
+  /** Какой раздел показать; по умолчанию — profile */
+  section?: 'profile' | 'details' | 'security';
+  onDetails?: () => void;
+  onSecurity?: () => void;
+  /** Состояние синхронизации в шапке */
+  status?: string;
+  onSync?: () => void;
+  quota?: { used: number; limit: number } | null;
+  onOpenSpend?: () => void;
+  onOpenTrash?: () => void;
+  trashCount?: number;
+  compact?: boolean;
+  onCompact?: (v: boolean) => void;
 };
 
 const NO_INSETS = { top: 0, bottom: 0 };
 
 const GENDER_LABEL: Record<Gender, string> = { m: 'Мужской', f: 'Женский' };
+
+const MAX_STACK = 4;
+
+/** Символ аватара или первая буква имени (по кодовым точкам, чтобы не разрезать эмодзи) */
+function symbolOf(name: string, avatar?: string | null): string {
+  return avatar || (Array.from(name.trim())[0] ?? '').toLocaleUpperCase('ru-RU');
+}
+
+function membersLabel(n: number): string {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${n} участник`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n} участника`;
+  return `${n} участников`;
+}
+
+/** Категория и число участников; категорию, совпавшую с названием группы, не повторяем */
+function groupMeta(g: ProfileGroup): string {
+  const category = CATEGORY_LABEL[g.category];
+  const count = membersLabel(g.memberCount);
+  const same = g.name.trim().toLocaleLowerCase('ru-RU') === category.toLocaleLowerCase('ru-RU');
+  return same ? count : `${category} · ${count}`;
+}
+
+function AvatarSquare({ me }: { me: ProfileUser }) {
+  const { c, person } = useTheme();
+  return (
+    <View style={[styles.avatar, { borderColor: c.hair }]}>
+      {/* Прозрачность — отдельным слоем, чтобы буква оставалась контрастной */}
+      <View style={[StyleSheet.absoluteFill, styles.avatarFill, { backgroundColor: person(me.color) }]} />
+      <Text allowFontScaling={false} style={[styles.avatarText, { color: c.text }]}>
+        {symbolOf(me.name, me.avatar)}
+      </Text>
+      <SnowCap seed={4} width={76} />
+    </View>
+  );
+}
+
+function MemberStack({ members }: { members: NonNullable<ProfileGroup['members']> }) {
+  const { c, person } = useTheme();
+  return (
+    <View style={styles.stack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {members.slice(0, MAX_STACK).map((m, i) => (
+        <View key={`${i}-${m.name}`} style={[styles.member, i > 0 && styles.memberOverlap, { backgroundColor: c.bg, borderColor: c.bg }]}>
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: person(m.color), opacity: 0.24, borderRadius: 5 }]} />
+          <Text allowFontScaling={false} style={[styles.memberText, { color: c.text }]}>
+            {symbolOf(m.name, m.avatar)}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function GroupButton({ sign, label, onPress }: { sign: string; label: string; onPress?: () => void }) {
+  const { c } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [styles.groupButton, { backgroundColor: c.alt }, pressed && styles.pressed]}
+    >
+      <Text style={[styles.groupButtonText, { color: c.text }]}>{`${sign} ${label}`}</Text>
+    </Pressable>
+  );
+}
 
 export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenProps) {
   const {
@@ -80,94 +164,145 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
     onDeleteAccount,
     syncIssues,
     onOpenSyncIssues,
+    section = 'profile',
+    onDetails,
+    onSecurity,
+    status,
+    onSync,
+    quota,
+    onOpenSpend,
+    onOpenTrash,
+    trashCount,
+    compact = false,
+    onCompact,
   } = props;
-  const { c, person, personInk } = useTheme();
+  const { c } = useTheme();
   const nick = me.nick ? `@${me.nick}` : '';
-  const subline = [nick, me.email].filter(Boolean).join(' · ');
-  const symbol = me.avatar || me.name.slice(0, 1).toLocaleUpperCase('ru-RU');
 
-  return (
-    <ScrollView
-      style={{ backgroundColor: c.bg }}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + S.topBarTop, paddingBottom: insets.bottom + 24 }]}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* «Назад», имя и иконка справа — одной строкой: отдельная строка ради одной кнопки не нужна */}
-      <View style={styles.identity}>
-        <IconButton icon="back" accessibilityLabel="Назад" onPress={onBack} iconSize={S.iconSmall} />
-        <View style={styles.names}>
-          <Text accessibilityRole="header" style={[styles.name, { color: c.text }]}>
-            {me.name}
-          </Text>
-          <Marquee style={[accountText.rowValue, styles.subline, { color: c.muted }]}>
-            {subline}
-          </Marquee>
-        </View>
+  if (section === 'details') {
+    return (
+      <AccountPage title="Изменить профиль" insets={insets} onBack={onBack}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Цвет и символ"
+          disabled={!onEditAvatar}
           onPress={onEditAvatar}
-          style={[styles.avatar, { borderColor: c.hair, backgroundColor: person(me.color) }]}
+          style={({ pressed }) => [styles.avatarButton, pressed && styles.pressed]}
         >
-          <Text style={[styles.avatarText, { color: personInk(me.color) }]}>{symbol}</Text>
+          <AvatarSquare me={me} />
           <View style={[styles.editBadge, { backgroundColor: c.text }]}>
             <EditIcon size={10} color={c.bg} />
           </View>
         </Pressable>
+        <View style={styles.block}>
+          <MenuCard>
+            <MenuRow first label="Имя" value={me.name} onPress={onEditName} />
+            <MenuRow label="Никнейм" value={nick} onPress={onEditNick} />
+            <MenuRow label="Пол" value={me.gender ? GENDER_LABEL[me.gender] : 'Не указан'} onPress={onEditGender} />
+            <MenuRow
+              label="Цвет"
+              arrow={false}
+              right={<ColorSwatches value={me.color} onPick={onPickColor} onPickCustom={onPickCustomColor} />}
+            />
+          </MenuCard>
+        </View>
+      </AccountPage>
+    );
+  }
+
+  if (section === 'security') {
+    return (
+      <AccountPage title="Аккаунт" insets={insets} onBack={onBack}>
+        <MenuCard>
+          <MenuRow first label="Сменить пароль" icon="lock" onPress={onChangePassword} />
+          <MenuRow label="Удалить аккаунт" icon="trash" arrow={false} danger onPress={onDeleteAccount} />
+        </MenuCard>
+      </AccountPage>
+    );
+  }
+
+  return (
+    <AccountPage title="Профиль" insets={insets} onBack={onBack} status={status} onSync={onSync}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Изменить профиль"
+        accessibilityValue={{ text: [me.name, nick, me.email].filter(Boolean).join(', ') }}
+        disabled={!onDetails}
+        onPress={onDetails}
+        style={({ pressed }) => [styles.identity, pressed && styles.pressed]}
+      >
+        <AvatarSquare me={me} />
+        <View style={styles.names}>
+          <Text style={[styles.name, { color: c.text }]}>{me.name}</Text>
+          {nick ? <Text style={[styles.subline, { color: c.muted }]}>{nick}</Text> : null}
+          {me.email ? <Text style={[styles.subline, { color: c.muted }]}>{me.email}</Text> : null}
+          <View style={styles.editLink}>
+            <EditIcon size={13} color={c.accent} />
+            <Text style={[styles.subline, styles.editLinkText, { color: c.accent }]}>Изменить профиль</Text>
+          </View>
+        </View>
+      </Pressable>
+
+      <View style={styles.block}>
+        <MenuCard>
+          <QuotaCard quota={quota} onPress={onOpenSpend} />
+          <MenuRow label="Настройки приложения" icon="filter" meta="Тема, напоминания и голос" onPress={onOpenAppSettings} />
+          <MenuRow
+            label="Недавно удалённые"
+            icon="trash"
+            value={trashCount === undefined ? undefined : String(trashCount)}
+            onPress={onOpenTrash}
+          />
+          <MenuSwitch label="Компактные списки" value={compact} onChange={onCompact} />
+        </MenuCard>
       </View>
 
-      <View style={styles.sections}>
-        <SectionBox title="Профиль">
-          <AccountRow label="Имя" value={me.name} onPress={onEditName} />
-          <AccountRow label="Никнейм" value={nick} onPress={onEditNick} />
-          <AccountRow label="Пол" value={me.gender ? GENDER_LABEL[me.gender] : 'Не указан'} onPress={onEditGender} />
-          <AccountRow
-            label="Цвет"
-            chevron={false}
-            right={<ColorSwatches value={me.color} onPick={onPickColor} onPickCustom={onPickCustomColor} />}
-          />
-        </SectionBox>
-
-        <SectionBox title="Группы">
-          {groups.map((g) => (
-            <AccountRow
+      <MenuSection title="Мои группы" count={groups.length}>
+        {groups.length === 0 ? (
+          <Text style={[styles.empty, { color: c.muted }]}>Групп пока нет. Создайте свою или вступите по коду.</Text>
+        ) : (
+          groups.map((g, i) => (
+            <MenuRow
               key={g.id}
+              first={i === 0}
               label={g.name}
-              value={`${CATEGORY_LABEL[g.category]} · ${g.memberCount}`}
+              meta={groupMeta(g)}
+              right={g.members?.length ? <MemberStack members={g.members} /> : undefined}
               onPress={onOpenGroup ? () => onOpenGroup(g.id) : undefined}
             />
-          ))}
-          <AccountRow label="Новая группа" value="+" onPress={onCreateGroup} />
-          <AccountRow label="Вступить по коду" onPress={onJoinGroup} />
-        </SectionBox>
+          ))
+        )}
+        <View style={styles.groupButtons}>
+          <GroupButton sign="+" label="Создать" onPress={onCreateGroup} />
+          <GroupButton sign="#" label="Вступить по коду" onPress={onJoinGroup} />
+        </View>
+      </MenuSection>
 
-        <SectionBox title="Приложение и аккаунт">
-          <AccountRow label="Настройки приложения" onPress={onOpenAppSettings} />
-          <AccountRow label="Сменить пароль" onPress={onChangePassword} />
-          {syncIssues ? (
-            <AccountRow label="Неотправленные изменения" value={String(syncIssues)} onPress={onOpenSyncIssues} />
-          ) : null}
-          <AccountRow label="Выйти" chevron={false} onPress={onLogout} />
-          <AccountRow label="Удалить аккаунт" chevron={false} danger onPress={onDeleteAccount} />
-        </SectionBox>
-      </View>
-    </ScrollView>
+      <MenuSection title="Аккаунт">
+        <MenuRow first label="Пароль и удаление аккаунта" icon="lock" onPress={onSecurity} />
+        {syncIssues ? <MenuRow label="Неотправленные изменения" icon="info" value={String(syncIssues)} onPress={onOpenSyncIssues} /> : null}
+        <MenuRow label="Выйти из аккаунта" icon="exit" arrow={false} onPress={onLogout} />
+      </MenuSection>
+    </AccountPage>
   );
 });
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: space.side },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  identity: { paddingTop: 4, flexDirection: 'row', alignItems: 'center', gap: 16 },
+  pressed: { opacity: 0.6 },
+  block: { marginTop: 18 },
   avatar: {
-    width: 56,
-    height: 56,
+    width: 76,
+    height: 76,
     borderRadius: 10,
     flexShrink: 0,
     borderWidth: S.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontFamily: fonts.sans600, fontSize: 24 },
+  avatarFill: { borderRadius: 10, opacity: 0.28 },
+  avatarText: { fontFamily: fonts.sans600, fontSize: 36 },
+  avatarButton: { alignSelf: 'flex-start' },
   editBadge: {
     position: 'absolute',
     right: -4,
@@ -178,8 +313,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  names: { flex: 1, minWidth: 0, gap: 4 },
-  name: { fontFamily: fonts.sans600, fontSize: 24, lineHeight: 30, letterSpacing: -0.5 },
-  subline: { fontFamily: fonts.sans500, fontSize: 13, letterSpacing: 0 },
-  sections: { marginTop: 14, gap: 8 },
+  names: { flex: 1, minWidth: 0, gap: 3 },
+  name: { fontFamily: fonts.sans500, fontSize: 26, lineHeight: 32, letterSpacing: -0.5 },
+  subline: { fontFamily: fonts.sans400, fontSize: 13, letterSpacing: 0 },
+  editLink: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 },
+  editLinkText: { flexShrink: 1, fontFamily: fonts.sans500 },
+  stack: { flexDirection: 'row', flexShrink: 0 },
+  member: {
+    width: 26,
+    height: 26,
+    borderRadius: 6,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  memberOverlap: { marginLeft: -6 },
+  memberText: { fontFamily: fonts.sans600, fontSize: 11 },
+  empty: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 19, paddingVertical: 14 },
+  groupButtons: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  groupButton: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minHeight: 44,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  groupButtonText: { fontFamily: fonts.sans500, fontSize: 13, textAlign: 'center' },
 });

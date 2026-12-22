@@ -19,7 +19,7 @@ import { spendNote } from '@/adapters/voice/header';
 import { abortDeviceSpeech, deviceSpeechAvailable, startDeviceSpeech, stopDeviceSpeech } from './deviceSpeech';
 import { track } from './analytics';
 import { API_URL } from './config';
-import { toISODate } from './dates';
+import { voiceDay } from './dates';
 import { mockParse, SAMPLE_PHRASES, type ParseResult } from './mockParser';
 import { answerPlans } from './plans';
 import { openRef, refById } from '@/containers/links';
@@ -163,8 +163,10 @@ export const recordedMs = () => (useStore.getState().voice === 'recording' ? Dat
  */
 export async function refreshVoiceQuota(): Promise<VoiceQuota | null> {
   if (!API_URL) return null;
+  const { session, voiceQuota } = useStore.getState();
   const q = await fetchVoiceQuota();
-  if (q) useStore.getState().setVoiceQuota(q);
+  if (session !== useStore.getState().session) return null;
+  if (q && voiceQuota === useStore.getState().voiceQuota) useStore.getState().setVoiceQuota(q);
   return q;
 }
 
@@ -183,7 +185,7 @@ function noteLeft(left: number | undefined) {
 /** Лимит на сегодня точно исчерпан — запись не начинаем, сразу показываем причину */
 function quotaSpent(): VoiceQuota | null {
   const { voiceQuota: q, voiceQuotaDay } = useStore.getState();
-  return q && q.left <= 0 && voiceQuotaDay === toISODate(new Date()) ? q : null;
+  return q && q.left <= 0 && voiceQuotaDay === voiceDay() ? q : null;
 }
 
 const showLimit = (transcript: string, q: VoiceQuota | null, fallback?: string) =>

@@ -1,6 +1,9 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { colorOf } from '@/adapters/common/people';
+import { openSync, useAccountQuota, accountStatus } from './SettingsContainer';
+import { backToProfile } from './back';
 import { profileProps } from '@/adapters/account/profile';
 import type { Op } from '@/lib/ops';
 import { supersedeKey } from '@/lib/quarantine';
@@ -350,18 +353,44 @@ async function checkAccess() {
 /** C-Profile: имя, ник, пол и пароль — страницы settings/edit.tsx?field=, цвет и символ — settings/avatar.tsx, группы — group/* */
 const pickProfile = (s: StoreState) => ({ me: s.me ?? NO_ME, users: s.users, groups: s.groups });
 
-export const ProfileContainer = signedInOnly(function Profile() {
+export const ProfileContainer = signedInOnly(function Profile({ section = 'profile' }: { section?: 'profile' | 'details' | 'security' }) {
   const s = useStore(useShallow(pickProfile));
   const insets = useInsets();
   const colors = usePersonColors(s);
-  const data = useMemo(() => profileProps(s, colors), [s, colors]);
+  const data = useMemo(() => {
+    const base = profileProps(s, colors);
+    const users = new Map(s.users.map((u) => [u.id, u]));
+    users.set(s.me.id, s.me);
+    return { ...base, groups: base.groups.map((g, i) => ({
+      ...g, members: s.groups[i].memberIds.flatMap((id) => {
+        const u = users.get(id);
+        return u ? [{name:u.name, avatar:u.avatar, color:colorOf(colors,id)}] : [];
+      }).slice(0,4),
+    })) };
+  }, [s, colors]);
+  const compact = useStore((state) => state.compactLists);
+  const onCompact = useStore((state) => state.setCompactLists);
+  const trashCount = useStore((state) => state.trash.length);
+  const online = useStore((state) => state.net === 'ok');
+  const quota = useAccountQuota(section === 'profile');
   const syncIssues = useStore(countSyncIssues);
 
   return (
     <ProfileScreen
       {...data}
       insets={insets}
-      onBack={back}
+      section={section}
+      onBack={section === 'profile' ? back : backToProfile}
+      onDetails={() => router.push('/settings/details')}
+      onSecurity={() => router.push('/settings/security')}
+      onOpenTrash={() => router.push('/settings/trash')}
+      trashCount={trashCount}
+      compact={compact}
+      onCompact={onCompact}
+      status={accountStatus(online, syncIssues)}
+      onSync={openSync}
+      quota={quota}
+      onOpenSpend={() => router.push('/settings/usage')}
       onEditAvatar={editAvatar}
       onEditName={editName}
       onEditNick={editNick}

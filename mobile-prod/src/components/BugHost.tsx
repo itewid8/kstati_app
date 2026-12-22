@@ -39,7 +39,7 @@ export function BugHost() {
   }, [signedIn]);
   return (
     <>
-      <BugButton />
+      {route !== '/settings' && !route.startsWith('/settings/') && <BugButton />}
       <BugReport />
     </>
   );
