@@ -9,7 +9,8 @@ import { PixelSprite, useSnowman } from '@/ui/winter/Winter';
 import Svg, { Path } from 'react-native-svg';
 import { Sheet } from '@/components/Sheet';
 import { FeedbackShortcut } from '@/ui/FeedbackShortcut';
-import type { HomeEvent, HomeHit, HomeKind, HomeProps } from './types';
+import { FeedRow } from '../lists/components/FeedRow';
+import type { HomeHit, HomeKind, HomeProps } from './types';
 
 const HOLD = 360;
 const HAIR = StyleSheet.hairlineWidth;
@@ -34,17 +35,21 @@ const TINT: Record<HomeKind, [[string, string], [string, string]]> = {
 };
 const dim = ({ pressed }: { pressed: boolean }) => (pressed ? { opacity: 0.55 } : null);
 
-function Row({ hit, h, meta, onOpen, onToggle }: {
+function Row({ hit, h, meta, separator, onOpen, onToggle }: {
+  /** Линия сверху, только для строк дел */
+  separator?: boolean;
   hit: HomeHit; h: number; meta?: string; onOpen: HomeProps['onOpen']; onToggle?: HomeProps['onToggle'];
 }) {
   const s = useStyles();
   const t = useTheme(), c = t.c;
   const compactTime = useWindowDimensions().width < 346;
   const sub = meta ?? hit.sub;
+  const task = !!onToggle;
   return (
-    <View style={[s.row, { minHeight: h, borderBottomColor: c.hair }]}>
+    <View style={[s.row, { minHeight: h, borderBottomColor: c.hair }, task && s.taskRow,
+      task && separator && { minHeight: h + 1, borderTopWidth: 1, borderTopColor: c.hair }]}>
       <Pressable
-        style={(st) => [s.main, dim(st)]}
+        style={(st) => [s.main, task && s.taskMain, dim(st)]}
         onPress={() => onOpen(hit, false)}
         onLongPress={() => onOpen(hit, true)}
         delayLongPress={HOLD}
@@ -52,11 +57,11 @@ function Row({ hit, h, meta, onOpen, onToggle }: {
         accessibilityLabel={[hit.time, hit.title, sub, hit.done && !onToggle ? 'выполнено' : ''].filter(Boolean).join(', ')}
         accessibilityHint="Удерживайте, чтобы изменить"
       >
-        {meta === undefined || hit.time ? <Text style={[s.time, compactTime && s.timeN, { color: c.muted }]} numberOfLines={1}>{hit.time ?? ''}</Text> : null}
-        <View style={[s.stripe, { backgroundColor: hit.color ? t.person(hit.color) : c.accent }]} />
+        {meta === undefined || hit.time ? <Text style={[s.time, task && s.taskTime, compactTime && s.timeN, { color: task && !hit.done ? c.text : c.muted }]} numberOfLines={1}>{hit.time ?? ''}</Text> : null}
+        <View style={[s.stripe, task && s.taskStripe, { backgroundColor: hit.color ? t.person(hit.color) : c.accent }]} />
         <View style={s.grow}>
           <Text style={[s.title, { color: hit.done ? c.muted : c.text }]} numberOfLines={2}>{hit.title}</Text>
-          {sub ? <Text style={[s.sub, { color: c.muted }]} numberOfLines={hit.inText ? 2 : 1}>{sub}</Text> : null}
+          {sub ? <Text style={[s.sub, task && s.taskSub, { color: c.muted }]} numberOfLines={hit.inText ? 2 : 1}>{sub}</Text> : null}
         </View>
         {hit.done && !onToggle ? <Icon name="check" size={16} color={c.success} /> : null}
       </Pressable>
@@ -72,29 +77,9 @@ function Row({ hit, h, meta, onOpen, onToggle }: {
   );
 }
 
-function EventRow({ e, narrow, onEvent }: { e: HomeEvent; narrow: boolean; onEvent: HomeProps['onEvent'] }) {
-  const s = useStyles();
-  const t = useTheme(), c = t.c;
-  const action = [e.title, e.detail].filter(Boolean).join(' ');
-  return (
-    <Pressable style={(st) => [s.event, { borderBottomColor: c.hair }, dim(st)]}
-      onPress={() => onEvent(e.id, false)} onLongPress={() => onEvent(e.id, true)} delayLongPress={HOLD}
-      accessibilityRole="button" accessibilityLabel={[action, e.target, e.time].filter(Boolean).join(', ')}>
-      <View style={[s.avatar, { backgroundColor: t.person(e.color) }]}>
-        <Text style={[s.avatarT, { color: t.personInk(e.color) }]}>{e.letter}</Text>
-      </View>
-      <View style={s.grow}>
-        <Text style={[s.action, { color: c.muted }]} numberOfLines={2}>
-          <Text style={[s.actor, { color: c.text }]}>{e.title}</Text>{e.detail ? ` ${e.detail}` : null}
-        </Text>
-        {e.target ? <Text style={[s.target, narrow && s.targetN, { color: c.text }]} numberOfLines={2}>{e.target}</Text> : null}
-      </View>
-      <Text style={[s.evTime, { color: c.muted }]} numberOfLines={1}>{e.time}</Text>
-    </Pressable>
-  );
-}
-
-function Head({ title, extra, link, linkLabel, onLink, first }: {
+function Head({ title, extra, link, linkLabel, onLink, first, today }: {
+  /** Заголовок дел на сегодня: выше остальных, у счётчика галочка */
+  today?: boolean;
   /** Сразу под разделителем: малый отступ сверху */
   first?: boolean;
   title: string; extra?: string; link?: string; linkLabel?: string; onLink?: () => void;
@@ -102,13 +87,21 @@ function Head({ title, extra, link, linkLabel, onLink, first }: {
   const s = useStyles();
   const c = useTheme().c;
   return (
-    <View style={[s.head, first && s.headFirst]}>
+    <View style={[s.head, first && s.headFirst, today && s.headToday]}>
       <Text style={[s.headT, { color: c.text }]} accessibilityRole="header" numberOfLines={1}>{title}</Text>
-      {extra ? <Text style={[s.count, { color: c.muted }]} numberOfLines={1}>{extra}</Text> : null}
+      {extra ? (
+        <View style={s.countRow}>
+          {today ? <Icon name="check" size={14} color={c.success} /> : null}
+          <Text style={[s.count, { color: c.muted }]} numberOfLines={1}>{extra}</Text>
+        </View>
+      ) : null}
       {link ? (
         <Pressable onPress={() => onLink?.()} hitSlop={10} style={(st) => [s.link, dim(st)]} accessibilityRole="button"
           accessibilityLabel={linkLabel ?? link}>
-          <Text style={[s.linkT, { color: c.accent }]}>{link} ›</Text>
+          <Text style={[s.headLinkT, { color: c.accent }]}>{link}</Text>
+          <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+            <Path d="M9 5l7 7-7 7" stroke={c.accent} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          </Svg>
         </Pressable>
       ) : null}
     </View>
@@ -201,7 +194,7 @@ export function HomeScreen(p: HomeProps) {
   const density = useDensity();
   const side = density.px(Math.round(Math.min(17, Math.max(13, 13 + ((width - 320) * 4) / 70))));
   const rowH = useRowHeight(width < 360 ? 48 : 52);
-  const shortH = useRowHeight(width < 360 ? 44 : 46);
+  const shortH = useRowHeight(46);
   const narrow = width < 346;
   const searchPage = usePathname() === '/search';
   const [query, setQuery] = useState<string | null>(searchPage ? '' : null);
@@ -272,10 +265,10 @@ export function HomeScreen(p: HomeProps) {
               <Pressable onPress={() => { setKind(null); setQuery(''); }} style={(st) => [s.btn, dim(st)]} accessibilityRole="button" accessibilityLabel="Поиск">
                 <Icon name="search" size={20} color={c.text} />
               </Pressable>
-              <Pressable onPress={p.onOpenFeed} style={(st) => [s.btn, dim(st)]} accessibilityRole="button"
+              <Pressable onPress={p.onOpenNews ?? p.onOpenFeed} style={(st) => [s.btn, dim(st)]} accessibilityRole="button"
                 accessibilityLabel={p.hasNews ? 'Уведомления, есть новые' : 'Уведомления'}>
                 <Icon name="bell" size={20} color={c.text} />
-                {p.hasNews ? <View style={[s.dot, { backgroundColor: c.accent, borderColor: c.bg }]} /> : null}
+                {p.hasNews ? <View style={[s.dot, { backgroundColor: c.red }]} /> : null}
               </Pressable>
               <Pressable onPress={p.onOpenSettings} style={(st) => [s.btn, dim(st)]} accessibilityRole="button" accessibilityLabel="Профиль и настройки">
                 <View style={[s.me, { backgroundColor: t.person(p.me.color) }]}>
@@ -361,8 +354,8 @@ export function HomeScreen(p: HomeProps) {
             ) : null}
             {p.hasGroups ? (
               <>
-                <Head first title="Сегодня" extra={p.today.length ? `✓ ${done} из ${p.today.length}` : undefined} link="Все дела" linkLabel="Все дела на сегодня" onLink={() => p.onAllTasks()} />
-                {shown.map((h) => <Row key={h.key} hit={h} h={h.sub ? rowH : shortH} onOpen={p.onOpen} onToggle={p.onToggle} />)}
+                <Head first today title="Сегодня" extra={p.today.length ? `${done} из ${p.today.length}` : undefined} link="Все дела" linkLabel="Все дела на сегодня" onLink={() => p.onAllTasks()} />
+                {shown.map((h, index) => <Row key={h.key} separator={index > 0} hit={h} h={h.sub ? rowH : shortH} onOpen={p.onOpen} onToggle={p.onToggle} />)}
                 {p.today.length ? null : (
                   <Pressable onPress={() => p.onCreate('task')} style={dim} accessibilityRole="button">
                     <Empty text="На сегодня ничего нет. Добавить дело ›" />
@@ -393,14 +386,18 @@ export function HomeScreen(p: HomeProps) {
                 {privacy && <Text style={[s.body, { color: c.muted }]}>Пока вы без группы, записи видны только вам. Участники ваших групп увидят ваши желания. Заметки остаются личными, пока вы не поделитесь темой.</Text>}
               </View>
             )}
-            {(p.hasGroups||p.activity.length>0) ? <><Head title="Активность" link="Вся лента" onLink={p.onOpenFeed} />
-            {p.activity.length ? p.activity.slice(0, 3).map((e) => <EventRow key={e.id} e={e} narrow={narrow} onEvent={p.onEvent} />)
-              : <Empty text="Здесь появятся ваши действия и изменения от участников группы." />}</> : null}
+            <Head title="Активность" link="Вся лента" onLink={p.onOpenFeed} />
+            {p.activity.length ? p.activity.slice(0, 3).map((e, index) => (
+              <FeedRow key={e.id} compact separator={index > 0} letter={e.letter} color={t.person(e.color)} ink={t.personInk(e.color)}
+                name={e.title} text={e.detail} target={e.target} info={e.info} meta={e.time}
+                fresh={e.fresh} gone={e.gone} blocked={e.blocked}
+                onPress={() => p.onEvent(e.id, false)} onLongPress={() => p.onEvent(e.id, true)} />
+            )) : <Empty text="Здесь появятся ваши действия и изменения от участников группы." />}
             {p.hasGroups && p.tomorrow.length ? (
               <>
                 <Head title="Завтра" extra={p.tomorrowLabel} link="Все дела" linkLabel={`Все дела на завтра, ${p.tomorrowLabel}`}
                   onLink={() => p.onAllTasks(true)} />
-                {p.tomorrow.slice(0, 2).map((h) => <Row key={h.key} hit={h} h={h.sub ? rowH : shortH} onOpen={p.onOpen} onToggle={p.onToggle} />)}
+                {p.tomorrow.slice(0, 2).map((h, index) => <Row key={h.key} separator={index > 0} hit={h} h={h.sub ? rowH : shortH} onOpen={p.onOpen} onToggle={p.onToggle} />)}
               </>
             ) : null}
             {!sync && p.pending ? <Empty text={`Ожидают отправки · ${p.pending}`} /> : null}
@@ -425,17 +422,17 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   group: { flexDirection: 'row', alignItems: 'center', gap: px(4), flexShrink: 1, minHeight: hit(44), paddingRight: px(8) },
   groupT: { ...T.group, flexShrink: 1 },
   btn: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
-  dot: { position: 'absolute', top: 10, right: 10, width: 8, height: 8, borderRadius: 4, borderWidth: 1.5 },
+  dot: { position: 'absolute', top: 10, right: 10, width: 7, height: 7, borderRadius: 3.5 },
   me: { width: px(30), height: px(30), borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   meT: { fontFamily: fonts.sans600, fontSize: 14 },
   field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: px(8), height: 36, borderRadius: 10, paddingHorizontal: px(10) },
   input: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 16, paddingVertical: 0 },
   cancel: { minHeight: hit(44), justifyContent: 'center', paddingLeft: px(12), paddingRight: px(6) },
   h1Row: { flexDirection: 'row', alignItems: 'center', gap: px(8) },
-  h1Base: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: px(12) },
+  h1Base: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(12) },
   snowman: { flexShrink: 0 },
   h1: T.h1,
-  date: { ...T.rowMeta, flexShrink: 1, textAlign: 'right' },
+  date: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19, flexShrink: 1, textAlign: 'right' },
   quick: { flexDirection: 'row', marginHorizontal: -4, paddingTop: px(5), paddingBottom: px(10), marginBottom: 3, borderBottomWidth: HAIR },
   qa: { flex: 1, minWidth: 0, minHeight: px(63), alignItems: 'center', justifyContent: 'center', gap: px(7) },
   addHead: { flexDirection: 'row', alignItems: 'center', minHeight: px(46), marginBottom: px(15) },
@@ -457,27 +454,28 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   syncT: { flex: 1, fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16 },
   head: { flexDirection: 'row', alignItems: 'center', gap: px(8), minHeight: px(40), marginTop: px(14) },
   headFirst: { marginTop: px(3) },
+  headToday: { minHeight: px(44) },
   headT: { ...T.sectionTitle, flexShrink: 1 },
+  countRow: { flexDirection: 'row', alignItems: 'center', gap: px(4), flexShrink: 1, minWidth: 0 },
   count: { ...T.rowMeta, flexShrink: 1 },
-  link: { marginLeft: 'auto', minHeight: 32, justifyContent: 'center' },
+  link: { marginLeft: 'auto', minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: px(3), flexShrink: 0 },
+  headLinkT: { fontFamily: fonts.sans500, fontSize: 14 },
   linkT: { fontFamily: fonts.sans500, fontSize: 13 },
   row: { flexDirection: 'row', alignItems: 'stretch', borderBottomWidth: HAIR },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: px(10), paddingVertical: px(7) },
   stripe: { width: 2, alignSelf: 'stretch', borderRadius: 1, marginVertical: px(2) },
   time: { ...T.rowMeta, minWidth: px(44), flexShrink: 0, textAlign: 'left', fontVariant: ['tabular-nums'] },
   timeN: { minWidth: px(38) },
+  taskRow: { borderBottomWidth: 0 },
+  taskMain: { gap: px(11), paddingVertical: px(4) },
+  taskTime: { fontFamily: fonts.mono500, fontSize: 12, lineHeight: 16, minWidth: px(46) },
+  taskStripe: { width: 3, height: px(38), alignSelf: 'center', borderRadius: 1.5, marginVertical: 0 },
+  taskSub: { marginTop: 0 },
   title: T.rowTitle,
   sub: { ...T.rowMeta, marginTop: px(1) },
-  check: { width: hit(44), minHeight: hit(44), alignItems: 'center', justifyContent: 'center', marginRight: -10 },
-  box: { width: px(20), height: px(20), borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  event: { flexDirection: 'row', alignItems: 'center', gap: px(10), minHeight: hit(53), paddingVertical: px(8), borderBottomWidth: HAIR },
-  avatar: { width: px(29), height: px(29), borderRadius: 14.5, alignItems: 'center', justifyContent: 'center' },
-  avatarT: { fontFamily: fonts.sans600, fontSize: 13 },
-  action: T.secondary,
-  actor: { fontFamily: fonts.sans600 },
-  target: { ...T.rowTitle, marginTop: px(1) },
-  targetN: T.secondary,
-  evTime: T.rowMeta,
+  // Квадрат по центру области нажатия и в 2px от правого края строки
+  check: { width: hit(44), minHeight: hit(44), alignItems: 'center', justifyContent: 'center', marginRight: 2 - (hit(44) - px(21)) / 2 },
+  box: { width: px(21), height: px(21), borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   empty: { ...T.secondary, paddingVertical: px(12) },
   more: { minHeight: hit(44), justifyContent: 'center' },
   nothing: { paddingTop: px(24) },

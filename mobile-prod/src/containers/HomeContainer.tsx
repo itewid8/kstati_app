@@ -146,13 +146,14 @@ function openHit(st: StoreState, router: Router, hit: HomeHit, edit: boolean): v
 }
 
 /** Событие ленты: текущая запись по типу, участники и название — группа, удалённое не раскрываем */
-function openEvent(st: StoreState, router: Router, id: string, edit: boolean): void {
+export function openEvent(st: StoreState, router: Router, id: string, edit: boolean): void {
   if (!st.me) return;
   const a = st.activity.find((x) => x.id === id);
   if (!a) {
     gone(st);
     return;
   }
+  st.markActivitySeen([id]);
   const kind: string = a.kind;
   const dot = kind.indexOf('.');
   const type = dot < 0 ? kind : kind.slice(0, dot);
@@ -161,7 +162,8 @@ function openEvent(st: StoreState, router: Router, id: string, edit: boolean): v
     openGroup(st, router, a.groupId);
     return;
   }
-  if (action === 'delete' || !a.itemId) {
+  if (action === 'delete') return st.notice('Запись удалена');
+  if (!a.itemId || (a.groupId && !st.groups.some((g) => g.id === a.groupId))) {
     gone(st);
     return;
   }
@@ -178,6 +180,7 @@ function openEvent(st: StoreState, router: Router, id: string, edit: boolean): v
       return;
     }
     case 'watch':
+      if (!st.watch.some((w) => w.id === itemId && w.groupId === a.groupId)) return gone(st);
       openWatch(st, itemId, edit);
       return;
     case 'wish': {
@@ -303,7 +306,8 @@ export const HomeContainer = signedInOnly(function HomeContainer() {
       rejected={quarantine.length}
       onNavigate={onNavigate}
       onPickGroup={onPickGroup}
-      onOpenFeed={onOpenFeed}
+      onOpenNews={onOpenFeed}
+      onOpenFeed={() => router.push(nav.activity())}
       onOpenSettings={onOpenSettings}
       onRec={onRec}
       onCreate={onCreate}

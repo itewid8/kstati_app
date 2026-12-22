@@ -3,7 +3,8 @@
  * «Новое» — чужое, свежее отметки просмотра (seenBefore). Своё — «Вы» и mine, никогда не новое.
  */
 import { dayNo } from '@/lib/calendarLayout';
-import { activityText } from '@/lib/activity';
+import { activityText, eventLines, isFreshEvent } from '@/lib/activity';
+import { plainLine } from '@/lib/note';
 import type { Activity, ID } from '@/lib/types';
 import { weekday } from '@/screens/calendar/format';
 import type { ActivityScreenProps, FeedDay, FeedEvent, FeedPerson } from '@/screens/lists/ActivityScreen';
@@ -40,6 +41,36 @@ function personOf(s: Pick<Snapshot, 'me' | 'users'>, colors: ColorMap, id: ID): 
   return u ? { name: u.name, letter: letterOf(u), color: colorOf(colors, id) } : { name: 'Кто-то', letter: '?', color: STRANGER_COLOR };
 }
 
+/** Не выводим старый заголовок из журнала, когда доступ к самой записи утрачен. */
+function eventTarget(e: Activity, s: Snapshot) {
+  const id = e.itemId;
+  if (e.kind.endsWith('.delete')) return { gone: true, target: e.title, blocked: false };
+  if (!id) return { target: e.title, blocked: false };
+  const blocked = { blocked: true, target: undefined };
+  const personal = e.scope === `self:${s.me.id}`;
+  switch (e.kind.split('.')[0]) {
+    case 'task': {
+      const task = s.tasks.find((t) => t.id === id && (!personal || t.createdBy === s.me.id));
+      return task ? { target: personal ? task.title : e.title ?? task.title, blocked: false } : blocked;
+    }
+    case 'idea': {
+      const note = s.ideas.find((i) => i.id === id && i.ownerId === s.me.id);
+      return note ? { target: note.text.split('\n').map(plainLine).find(Boolean), blocked: false } : blocked;
+    }
+    case 'topic':
+      if (!s.topics.some((t) => t.id === id)) return blocked;
+      break;
+    case 'watch':
+      if (!s.watch.some((w) => w.id === id && w.groupId === e.groupId)) return blocked;
+      break;
+    case 'wish': {
+      const owner = wishOwnerOf(e, s.wishes);
+      if (!s.wishes.some((w) => w.id === id && w.ownerId === owner)) return blocked;
+    }
+  }
+  return { target: e.title, blocked: false };
+}
+
 export function activityProps(s: Snapshot, colors: ColorMap, clock: Pick<Clock, 'today'>, seenBefore: string): DataOf<ActivityScreenProps> {
   const days: FeedDay[] = [];
   for (const e of s.activity) {
@@ -48,19 +79,25 @@ export function activityProps(s: Snapshot, colors: ColorMap, clock: Pick<Clock, 
     if (!mine && e.kind === 'wish.done' && (e.scope === `u:${s.me.id}` || wishOwnerOf(e, s.wishes) === s.me.id)) continue;
     const iso = dateOfStamp(e.at);
     const person = personOf(s, colors, e.actor);
+    const target = eventTarget(e, s);
+    const actor = userOf(s, e.actor);
     const event: FeedEvent = {
       id: e.id,
+      groupId: e.groupId,
+      ...target,
+      ...(!target.blocked && eventLines(e, actor, s.users, mine, clock.today)),
       person: mine ? { ...person, name: 'Вы' } : person,
-      text: activityText(e, userOf(s, e.actor), s.users, mine),
+      text: target.blocked ? 'Запись недоступна' : activityText(e, actor, s.users, mine),
       time: timeOfStamp(e.at),
       group: placeOf(e, s),
       // Своё никогда не новое
-      fresh: !mine && e.id > seenBefore,
+      fresh: isFreshEvent(e, s.me.id, seenBefore),
       mine,
     };
     const last = days[days.length - 1];
     if (last && last.id === iso) last.events.push(event);
-    else days.push({ id: iso, label: feedDayLabel(iso, clock.today), date: feedDate(iso), events: [event] });
+    else days.push({ id: iso, label: feedDayLabel(iso, clock.today), date: feedDate(iso),
+      shortDate: new Date(iso + 'T12:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), events: [event] });
   }
   return { caption: 'Все группы', days };
 }

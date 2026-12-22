@@ -1,79 +1,54 @@
-import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { activityProps } from '@/adapters/lists/activity';
-import { wishOwnerOf } from '@/adapters/common/people';
 import { useStore } from '@/lib/store';
 import { fetchActivity } from '@/lib/sync';
-import type { ID } from '@/lib/types';
 import { ActivityScreen } from '@/screens/lists/ActivityScreen';
-import { backOrTab, nav, openTaskEditor, signedInOnly, toTab, toTopic, useClock, useInsets, usePersonColors, useSnapshot } from '../common';
-import { holdWatch, holdWish } from '../quick/quickStore';
+import { fonts, useTheme } from '@/ui';
+import { Text } from '@/ui/ScaledText';
+import { openEvent } from '../HomeContainer';
+import { backOrTab, signedInOnly, useClock, useInsets, usePersonColors, useSnapshot } from '../common';
 
-const back = () => backOrTab('tasks');
+const back = () => backOrTab('home');
 
-const GONE = 'Запись больше недоступна';
-
-/**
- * Куда ведёт событие. Лента — корневой экран: во вкладки — toTab / toTopic (лента закрывается, второго (tabs) нет),
- * окна дела и группы — поверх ленты. Хотелки — быстрые действия, ищем у ВЛАДЕЛЬЦА (автор подарка — даритель, а не владелец);
- * дело — его окно (удалённое — день в календаре); «Смотреть» — быстрые действия, ищем в группе события; участники и название — группа
- */
-function openEvent(id: ID) {
-  const st = useStore.getState();
-  const e = st.activity.find((x) => x.id === id);
-  if (!e) return st.notice(GONE);
-  const deleted = e.kind.endsWith('.delete');
-  if (e.kind.startsWith('wish.')) {
-    const owner = wishOwnerOf(e, st.wishes);
-    const visible = owner === st.me?.id || st.groups.some((g) => g.memberIds.includes(owner));
-    const w = !deleted && visible ? st.wishes.find((x) => x.id === e.itemId && x.ownerId === owner) : undefined;
-    return w ? holdWish(`${w.ownerId}/${w.id}`) : st.notice(GONE);
-  }
-  if (e.kind === 'topic.share' && e.itemId) return toTopic(e.itemId);
-  if (e.scope === 'self:' + st.me?.id && e.itemId) {
-    if (e.kind !== 'idea.delete' && e.kind.startsWith('idea.') && st.ideas.some((i) => i.id === e.itemId && i.ownerId === st.me?.id)) {
-      return router.push(nav.note(e.itemId));
-    }
-    if (e.kind !== 'task.delete' && e.kind.startsWith('task.') && st.tasks.some((t) => t.id === e.itemId && t.createdBy === st.me?.id)) {
-      return openTaskEditor(e.itemId);
-    }
-    return st.notice(GONE);
-  }
-  if (!e.groupId || !st.groups.some((g) => g.id === e.groupId)) return st.notice(GONE);
-  if (e.kind.startsWith('watch.')) {
-    const w = deleted ? undefined : st.watch.find((x) => x.id === e.itemId && x.groupId === e.groupId);
-    return w ? holdWatch(w.id) : st.notice(GONE);
-  }
-  st.selectGroup(e.groupId);
-  if (e.kind.startsWith('task.')) {
-    const task = e.kind !== 'task.delete' && e.itemId ? st.tasks.find((t) => t.id === e.itemId) : undefined;
-    if (task) return openTaskEditor(task.id);
-    if (e.date) st.setCalendarDate(e.date);
-    return toTab('tasks');
-  }
-  router.push(nav.group(e.groupId));
-}
-
-/** C-Activity: лента всех групп; при открытии — свежие события с сервера, просмотрено — только по «Прочитать все» */
 export const ActivityContainer = signedInOnly(function Activity() {
   const s = useSnapshot();
   const { today } = useClock();
   const insets = useInsets();
-  // Что было непросмотренным при входе, подсвечено до «Прочитать все»
-  const [seenBefore, setSeenBefore] = useState(() => useStore.getState().activitySeen);
   const colors = usePersonColors(s);
-  // Первая загрузка ленты на этом телефоне: старое новым не считается (mergeActivity) — берём отметку после неё
-  const seen = seenBefore || s.activitySeen;
-  const data = useMemo(() => activityProps(s, colors, { today }, seen), [s, colors, today, seen]);
+  const { c } = useTheme();
+  const router = useRouter();
+  const { news } = useLocalSearchParams<{ news?: string }>();
+  const offline = useStore((st) => st.net === 'offline');
+  const data = useMemo(() => activityProps(s, colors, { today }, s.activitySeen), [s, colors, today]);
+  const [undo, setUndo] = useState<{ ids: string[]; stamp: number; user: string }>();
 
+  useEffect(() => { void fetchActivity(true); }, []);
   useEffect(() => {
-    void fetchActivity(true);
-  }, []);
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(undefined), 2500);
+    return () => clearTimeout(timer);
+  }, [undo]);
 
-  const markAllSeen = useCallback(() => {
-    useStore.getState().markActivitySeen();
-    setSeenBefore(useStore.getState().activitySeen);
-  }, []);
-
-  return <ActivityScreen {...data} insets={insets} onBack={back} onOpenEvent={openEvent} onMarkAllSeen={markAllSeen} />;
+  return (
+    <View style={{ flex: 1 }}>
+      <ActivityScreen {...data} insets={insets} groups={s.groups} initialNew={news === '1'} offline={offline}
+        onBack={back} onOpenEvent={(id, edit) => openEvent(useStore.getState(), router, id, edit)}
+        onMarkAllSeen={(ids) => setUndo({ ids, stamp: useStore.getState().markActivitySeen(ids), user: s.me.id })} />
+      {undo && undo.user === s.me.id ? (
+        <View accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 11,
+          paddingHorizontal: 12, minHeight: 52, borderRadius: 7, backgroundColor: c.text,
+          flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={{ color: c.bg, fontFamily: fonts.sans500, fontSize: 14 }}>Прочитано · {undo.ids.length}</Text>
+          <Pressable accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => {
+            useStore.getState().undoActivityRead(undo.ids, undo.stamp);
+            setUndo(undefined);
+          }}>
+            <Text style={{ color: c.bg, fontFamily: fonts.sans600, fontSize: 14 }}>Отменить</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
+  );
 });

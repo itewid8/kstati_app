@@ -2,6 +2,7 @@
  * C-Wishes: вишлисты — я и люди всех моих групп. Сюрприз: владелец не видит, что его хотелку подарили,
  * пока сам не отметит «получил» — своя хотелка в «Хочу», пока нет receivedAt, что бы ни лежало в giftedBy.
  */
+import { isFreshEvent } from '@/lib/activity';
 import type { ID, Wish } from '@/lib/types';
 import type { ALL_PEOPLE as SCREEN_ALL, GiftedRow, WishPerson, WishRow, WishesScreenProps } from '@/screens/WishesScreen';
 import { colorOf, meBadge, peopleIds, userOf, type ColorMap } from '../common/people';
@@ -271,7 +272,7 @@ export function wishesProps(s: WishesSnapshot, colors: ColorMap, ui: WishesUi): 
   return {
     caption: `Вишлисты · ${n} ${plural(n, 'человек', 'человека', 'человек')}`,
     me: meBadge(s, colors),
-    hasNews: (s.activity[0]?.id ?? '') > s.activitySeen,
+    hasNews: s.activity.some((e) => isFreshEvent(e, s.me.id, s.activitySeen) && e.scope !== `u:${s.me.id}`),
     people,
     selectedPersonId,
     wishes,

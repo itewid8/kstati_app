@@ -4,11 +4,11 @@
  */
 import { createDensityStyles } from '@/ui/density';
 import { memo, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
-import { SectionBox, size as S, space, type as T, useTheme } from '@/ui';
-import { AccountHeader } from '../account/components/AccountHeader';
+import { Icon, fonts, useTheme } from '@/ui';
 import { FeedRow } from './components/FeedRow';
 
 export type FeedPerson = {
@@ -32,6 +32,18 @@ export type FeedEvent = {
   fresh?: boolean;
   /** Сделал я сам (по actor, а не по имени) */
   mine?: boolean;
+  /** Группа события; нет — личное */
+  groupId?: string;
+  /** Короткое действие: «добавила дело» (иначе text) */
+  action?: string;
+  /** Название записи: «Баня» */
+  target?: string;
+  /** Подробность под названием: «сб 10 окт · 15:00» */
+  info?: string;
+  /** Запись удалена */
+  gone?: boolean;
+  /** Доступа к записи больше нет: данные не показываем */
+  blocked?: boolean;
 };
 
 export type FeedDay = {
@@ -40,6 +52,8 @@ export type FeedDay = {
   label: string;
   /** «Пн 05» */
   date: string;
+  /** Короткая дата рядом с днём (иначе date) */
+  shortDate?: string;
   events: FeedEvent[];
 };
 
@@ -52,23 +66,50 @@ export type ActivityScreenProps = {
   insets?: { top: number; bottom: number };
 
   onBack?: () => void;
-  onOpenEvent?: (id: ID) => void;
-  /** «Прочитать все» */
-  onMarkAllSeen?: () => void;
+  /** Тап — edit=false, удержание — edit=true */
+  onOpenEvent?: (id: ID, edit: boolean) => void;
+  /** «Прочитать все»: id всех новых событий выбранной области */
+  onMarkAllSeen?: (ids: ID[]) => void;
+  /** Группы для выбора области; без них выбора нет, справа caption */
+  groups?: readonly { id: string; name: string }[];
+  /** Открыть на «Новые», если новые есть */
+  initialNew?: boolean;
+  offline?: boolean;
 };
 
 const NO_INSETS = { top: 0, bottom: 0 };
-/** Фильтры и дни начинаются сразу под заголовком */
-const BODY_TOP = 60;
+const HEADER_TOP = 6;
+const HEADER_HEIGHT = 44;
+const NARROW_WIDTH = 350;
+const PERSONAL_LABEL = 'Личное';
 
 type Filter = 'all' | 'new' | 'mine' | 'others';
 
-const FILTERS: { id: Filter; label: string; empty: string }[] = [
-  { id: 'all', label: 'Все', empty: 'За 30 дней событий нет' },
-  { id: 'new', label: 'Новые', empty: 'Новых событий нет' },
-  { id: 'mine', label: 'Мои', empty: 'За 30 дней у вас нет событий' },
-  { id: 'others', label: 'Другие', empty: 'За 30 дней у других нет событий' },
+const FILTERS: { id: Filter; label: string; flex: number; empty: string; hint: string }[] = [
+  { id: 'all', label: 'Все', flex: 0.8, empty: 'Событий нет', hint: 'Здесь появятся изменения за последние 30 дней.' },
+  { id: 'new', label: 'Новые', flex: 1.48, empty: 'Новых событий нет', hint: 'Вы уже всё просмотрели.' },
+  { id: 'mine', label: 'Мои', flex: 0.92, empty: 'Ваших событий нет', hint: 'Здесь появятся ваши действия за последние 30 дней.' },
+  { id: 'others', label: 'Другие', flex: 1.23, empty: 'Событий других людей нет', hint: 'Здесь появятся действия других за последние 30 дней.' },
 ];
+
+/** Область: всё, личное или группа. Префикс — чтобы id группы не совпал со служебным значением */
+type Scope = 'all' | 'personal' | `group:${string}`;
+type ScopeOption = { key: Scope; label: string };
+
+function inScope(e: FeedEvent, scope: Scope): boolean {
+  if (scope === 'all') return true;
+  if (scope === 'personal') return !e.groupId;
+  return !!e.groupId && `group:${e.groupId}` === scope;
+}
+
+/** Тёмный ли фон темы (HEX) */
+function isDark(color: string): boolean {
+  const raw = /^#([0-9a-f]{3,8})$/i.exec(color)?.[1];
+  if (!raw) return false;
+  const hex = raw.length < 6 ? raw.slice(0, 3).split('').map((x) => x + x).join('') : raw.slice(0, 6);
+  const n = parseInt(hex, 16);
+  return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 < 128;
+}
 
 function matches(e: FeedEvent, filter: Filter): boolean {
   if (filter === 'new') return !!e.fresh;
@@ -77,9 +118,47 @@ function matches(e: FeedEvent, filter: Filter): boolean {
   return true;
 }
 
-type EventRowProps = { event: FeedEvent; onOpenEvent?: (id: ID) => void };
+type IconProps = { color: string };
 
-const EventRow = memo(function EventRow({ event, onOpenEvent }: EventRowProps) {
+function ChevronDown({ color }: IconProps) {
+  return (
+    <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
+      <Path d="M2.5 4.5 6 8l3.5-3.5" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+function Check({ color }: IconProps) {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 18 18" fill="none">
+      <Path d="m3.5 9.5 3.5 3.5 7.5-8" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+function DoubleCheck({ color }: IconProps) {
+  return (
+    <Svg width={18} height={14} viewBox="0 0 18 14" fill="none">
+      <Path
+        d="m1.5 7.5 3.5 3.5 7-8M8.5 10.5l.5.5 7-8"
+        stroke={color}
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+type EventRowProps = {
+  event: FeedEvent;
+  /** Подписывать события без группы как «Личное» */
+  markPersonal: boolean;
+  separator: boolean;
+  onOpenEvent?: (id: ID, edit: boolean) => void;
+};
+
+const EventRow = memo(function EventRow({ event, markPersonal, separator, onOpenEvent }: EventRowProps) {
   const { person, personInk } = useTheme();
   return (
     <FeedRow
@@ -87,105 +166,343 @@ const EventRow = memo(function EventRow({ event, onOpenEvent }: EventRowProps) {
       color={person(event.person.color)}
       ink={personInk(event.person.color)}
       name={event.person.name}
-      text={event.text}
-      meta={event.group ? `${event.time} · ${event.group}` : event.time}
+      text={event.action ?? event.text}
+      target={event.target}
+      group={markPersonal && !event.groupId ? PERSONAL_LABEL : event.group}
+      info={event.info}
+      meta={event.time}
       fresh={event.fresh}
-      onPress={onOpenEvent ? () => onOpenEvent(event.id) : undefined}
+      gone={event.gone}
+      blocked={event.blocked}
+      separator={separator}
+      onPress={onOpenEvent ? () => onOpenEvent(event.id, false) : undefined}
+      onLongPress={onOpenEvent ? () => onOpenEvent(event.id, true) : undefined}
     />
   );
 });
 
+type ScopeMenuProps = {
+  options: ScopeOption[];
+  value: Scope;
+  top: number;
+  side: number;
+  bottom: number;
+  onSelect: (scope: Scope) => void;
+  onClose: () => void;
+};
+
+function ScopeMenu({ options, value, top, side, bottom, onSelect, onClose }: ScopeMenuProps) {
+  const styles = useStyles();
+  const { c } = useTheme();
+  const { width, height } = useWindowDimensions();
+  return (
+    <Modal visible transparent statusBarTranslucent animationType="fade" onRequestClose={onClose}>
+      <Pressable
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel="Закрыть меню"
+        style={[StyleSheet.absoluteFill, styles.scrim]}
+      />
+      <View
+        style={[
+          styles.menu,
+          {
+            top,
+            right: side,
+            width: Math.min(260, width - side * 2),
+            maxHeight: Math.max(132, height - top - bottom - 16),
+            backgroundColor: c.panel,
+            borderColor: c.hair,
+          },
+        ]}
+      >
+        <ScrollView style={styles.menuScroll} accessibilityRole="radiogroup" showsVerticalScrollIndicator={false}>
+          {options.map((o) => {
+            const checked = o.key === value;
+            return (
+              <Pressable
+                key={o.key}
+                onPress={() => onSelect(o.key)}
+                accessibilityRole="radio"
+                accessibilityLabel={o.label}
+                accessibilityState={{ checked }}
+                style={({ pressed }) => [styles.option, pressed ? { backgroundColor: c.alt } : null]}
+              >
+                <Text
+                  numberOfLines={2}
+                  style={[styles.optionText, checked ? styles.strong : null, { color: c.text }]}
+                >
+                  {o.label}
+                </Text>
+                <View style={styles.optionCheck}>{checked ? <Check color={c.text} /> : null}</View>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
 export const ActivityScreen = memo(function ActivityScreen({
+  caption,
   days,
   newCount,
   insets = NO_INSETS,
   onBack,
   onOpenEvent,
   onMarkAllSeen,
+  groups,
+  initialNew,
+  offline,
 }: ActivityScreenProps) {
   const styles = useStyles();
   const { c } = useTheme();
-  const [filter, setFilter] = useState<Filter>('all');
-  const fresh = useMemo(
-    () => newCount ?? days.reduce((n, d) => n + d.events.filter((e) => e.fresh).length, 0),
-    [newCount, days],
+  const { width } = useWindowDimensions();
+  const narrow = width <= NARROW_WIDTH;
+  const side = narrow ? 13 : 17;
+
+  const [filter, setFilter] = useState<Filter>(() =>
+    initialNew && days.some((d) => d.events.some((e) => e.fresh)) ? 'new' : 'all',
   );
+  const [picked, setPicked] = useState<Scope>('all');
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const options = useMemo<ScopeOption[]>(
+    () => [
+      { key: 'all', label: 'Везде' },
+      { key: 'personal', label: PERSONAL_LABEL },
+      ...(groups ?? []).map((g): ScopeOption => ({ key: `group:${g.id}`, label: g.name })),
+    ],
+    [groups],
+  );
+  const current = groups ? options.find((o) => o.key === picked) : undefined;
+  const scope: Scope = current?.key ?? 'all';
+  const scopeLabel = current?.label ?? 'Везде';
+  // Выбранная группа пропала — сбрасываем, чтобы выбор не вернулся сам вместе с ней
+  if (picked !== scope) setPicked(scope);
+
+  const scoped = useMemo(
+    () => days.map((d) => ({ ...d, events: d.events.filter((e) => inScope(e, scope)) })),
+    [days, scope],
+  );
+  const freshIds = useMemo(
+    () => scoped.flatMap((d) => d.events.filter((e) => e.fresh).map((e) => e.id)),
+    [scoped],
+  );
+  const fresh = groups ? freshIds.length : (newCount ?? freshIds.length);
   const shown = useMemo(
     () =>
-      days
+      scoped
         .map((d) => ({ ...d, events: d.events.filter((e) => matches(e, filter)) }))
         .filter((d) => d.events.length > 0),
-    [days, filter],
+    [scoped, filter],
   );
-  const emptyText = FILTERS.find((f) => f.id === filter)?.empty;
+
+  const isEmpty = shown.length === 0;
+  const isFiltered = filter !== 'all' || scope !== 'all';
+  const emptyState = FILTERS.find((f) => f.id === filter);
+  const emptyHint =
+    offline && !isFiltered ? 'Подключитесь к интернету, чтобы загрузить события.' : emptyState?.hint;
+  const canMark = fresh > 0;
+  const markColor = canMark ? c.accent : c.muted;
+  const badgeColor = isDark(c.bg) ? '#51312d' : '#ffddd6';
+
+  const showAll = () => {
+    setFilter('all');
+    setPicked('all');
+  };
+  const emptyAction = isFiltered ? showAll : onBack;
 
   return (
-    <View style={[styles.screen, { backgroundColor: c.bg }]}>
-      <AccountHeader title="Активность" onBack={onBack} style={[styles.abs, { top: insets.top + S.topBarTop }]} />
-
-      <View style={[styles.abs, { top: insets.top + BODY_TOP, bottom: 0 }]}>
-        <View style={styles.filters} accessibilityRole="tablist">
-          {FILTERS.map((f) => {
-            const selected = f.id === filter;
-            const label = f.id === 'new' && fresh > 0 ? `${f.label} ${fresh}` : f.label;
-            return (
-              <Pressable
-                key={f.id}
-                onPress={() => setFilter(f.id)}
-                accessibilityRole="tab"
-                accessibilityLabel={label}
-                accessibilityState={{ selected }}
-                aria-selected={selected}
-                style={[styles.filter, { borderColor: c.text, backgroundColor: selected ? c.text : c.bg }]}
-              >
-                <Text style={[styles.label, { color: selected ? c.bg : c.text }]}>{label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <View style={styles.summary}>
-          <Text style={[styles.label, { color: c.text }]}>За 30 дней</Text>
-          {fresh > 0 && onMarkAllSeen ? (
-            <Pressable onPress={onMarkAllSeen} accessibilityRole="button" style={styles.readAll}>
-              <Text style={[styles.label, styles.readAllText, { color: c.text }]}>Прочитать все</Text>
+    <View style={[styles.screen, { backgroundColor: c.bg, paddingTop: insets.top + HEADER_TOP }]}>
+      <View style={[styles.header, { marginHorizontal: side }]}>
+        {onBack ? (
+          <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Назад" style={styles.back}>
+            <Icon name="back" size={22} color={c.text} />
+          </Pressable>
+        ) : null}
+        <Text numberOfLines={1} accessibilityRole="header" style={[styles.title, { color: c.text }]}>
+          Активность
+        </Text>
+        <View style={styles.scopeBox}>
+          {groups ? (
+            <Pressable
+              onPress={() => setMenuOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`Активность · ${scopeLabel}`}
+              accessibilityState={{ expanded: menuOpen }}
+              style={styles.scope}
+            >
+              <Text numberOfLines={1} style={[styles.scopeText, { color: c.text }]}>
+                {scopeLabel}
+              </Text>
+              <ChevronDown color={c.text} />
             </Pressable>
-          ) : null}
+          ) : (
+            <Text numberOfLines={1} style={[styles.scopeText, { color: c.muted }]}>
+              {caption}
+            </Text>
+          )}
         </View>
-
-        <ScrollView
-          // Новый фильтр — список с начала
-          key={filter}
-          // Непрозрачный фон: на web прозрачный слой прокрутки выключает субпиксельное сглаживание текста
-          style={[styles.scroll, { backgroundColor: c.bg }]}
-          contentContainerStyle={[styles.days, { paddingBottom: insets.bottom + space.side }]}
-          showsVerticalScrollIndicator={false}
-        >
-          {shown.length === 0 ? <Text style={[styles.label, styles.empty, { color: c.text }]}>{emptyText}</Text> : null}
-          {shown.map((d) => (
-            <SectionBox key={d.id} title={d.label} count={d.date} style={styles.day}>
-              {d.events.map((e) => (
-                <EventRow key={e.id} event={e} onOpenEvent={onOpenEvent} />
-              ))}
-            </SectionBox>
-          ))}
-        </ScrollView>
       </View>
+
+      <View
+        style={[styles.filters, { marginHorizontal: side, backgroundColor: c.alt }]}
+        accessibilityRole="tablist"
+      >
+        {FILTERS.map((f) => {
+          const selected = f.id === filter;
+          const isNew = f.id === 'new';
+          return (
+            <Pressable
+              key={f.id}
+              onPress={() => setFilter(f.id)}
+              accessibilityRole="tab"
+              accessibilityLabel={isNew ? `${f.label} ${fresh}` : f.label}
+              accessibilityState={{ selected }}
+              aria-selected={selected}
+              style={[styles.filter, { flex: f.flex }]}
+            >
+              {selected ? <View style={[styles.filterFill, { backgroundColor: c.text }]} /> : null}
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.filterText,
+                  narrow ? styles.filterTextNarrow : null,
+                  selected ? styles.strong : null,
+                  { color: selected ? c.bg : c.muted },
+                ]}
+              >
+                {f.label}
+              </Text>
+              {isNew ? (
+                <View style={[styles.badge, fresh > 0 ? { backgroundColor: badgeColor } : null]}>
+                  <Text numberOfLines={1} style={[styles.badgeText, { color: fresh > 0 ? c.red : c.muted }]}>
+                    {fresh}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View style={[styles.summary, { marginHorizontal: side, borderBottomColor: c.hair }]}>
+        <Text style={[styles.period, { color: c.muted }]}>{offline ? 'Без сети · За 30 дней' : 'За 30 дней'}</Text>
+        {onMarkAllSeen && filter !== 'mine' && !isEmpty ? (
+          <Pressable
+            onPress={() => onMarkAllSeen(freshIds)}
+            disabled={!canMark}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canMark }}
+            style={styles.readAll}
+          >
+            <DoubleCheck color={markColor} />
+            <Text style={[styles.readAllText, { color: markColor }]}>{canMark ? 'Прочитать все' : 'Все прочитаны'}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <ScrollView
+        // Новая вкладка или область — список с начала
+        key={`${filter}|${scope}`}
+        // Непрозрачный фон: на web прозрачный слой прокрутки выключает субпиксельное сглаживание текста
+        style={[styles.scroll, { backgroundColor: c.bg }]}
+        contentContainerStyle={{ paddingHorizontal: side, paddingBottom: insets.bottom + 17 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {isEmpty ? (
+          <View style={styles.empty}>
+            <Text style={[styles.emptyTitle, { color: c.text }]}>{emptyState?.empty}</Text>
+            <Text style={[styles.emptyHint, { color: c.muted }]}>{emptyHint}</Text>
+            {emptyAction ? (
+              <Pressable
+                onPress={emptyAction}
+                accessibilityRole="button"
+                style={[styles.emptyButton, { backgroundColor: c.alt }]}
+              >
+                <Text style={[styles.emptyButtonText, { color: c.text }]}>
+                  {isFiltered ? 'Показать все события' : 'Назад'}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+        {shown.map((d, dayIndex) => (
+          <View key={d.id} style={dayIndex === 0 ? styles.firstDay : styles.day}>
+            <View style={styles.dayHead}>
+              <Text accessibilityRole="header" style={[styles.dayLabel, { color: c.text }]}>
+                {d.label}
+              </Text>
+              <Text style={[styles.dayDate, { color: c.muted }]}>{d.shortDate ?? d.date}</Text>
+            </View>
+            {d.events.map((e, i) => (
+              <EventRow key={e.id} event={e} markPersonal={!!groups} separator={i > 0} onOpenEvent={onOpenEvent} />
+            ))}
+          </View>
+        ))}
+      </ScrollView>
+
+      {groups && menuOpen ? (
+        <ScopeMenu
+          options={options}
+          value={scope}
+          top={insets.top + HEADER_TOP + HEADER_HEIGHT}
+          side={side}
+          bottom={insets.bottom}
+          onSelect={(next) => {
+            setPicked(next);
+            setMenuOpen(false);
+          }}
+          onClose={() => setMenuOpen(false)}
+        />
+      ) : null}
     </View>
   );
 });
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
-  abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: px(6) },
-  filter: { minHeight: hit(40), paddingHorizontal: px(10), borderWidth: 1, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  label: { ...T.tabActive, fontSize: 14, lineHeight: 20, letterSpacing: 0, textTransform: 'none' },
-  summary: { minHeight: hit(44), flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: px(12) },
-  readAll: { minHeight: hit(44), justifyContent: 'center' },
-  readAllText: { textDecorationLine: 'underline' },
+  strong: { fontFamily: fonts.sans600 },
+
+  header: { height: hit(HEADER_HEIGHT), flexDirection: 'row', alignItems: 'center' },
+  back: { width: hit(44), height: hit(44), marginLeft: -12, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
+  title: { flexShrink: 0, fontFamily: fonts.sans600, fontSize: 24, lineHeight: 28, letterSpacing: -0.84 },
+  scopeBox: { flex: 1, minWidth: 0, marginLeft: px(12), alignItems: 'flex-end' },
+  scope: { maxWidth: '100%', minHeight: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(5) },
+  scopeText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
+
+  filters: { height: hit(44), marginTop: px(5), flexDirection: 'row', borderRadius: 9, paddingHorizontal: 2, gap: 1 },
+  filter: { minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: px(5) },
+  filterFill: { position: 'absolute', top: 3, bottom: 3, left: 1, right: 1, borderRadius: 7 },
+  filterText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 17, letterSpacing: -0.17 },
+  filterTextNarrow: { fontSize: 13, lineHeight: 16 },
+  badge: { minWidth: 19, flexShrink: 0, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontFamily: fonts.sans600, fontSize: 12, lineHeight: 19, fontVariant: ['tabular-nums'] },
+
+  summary: { minHeight: hit(44), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: px(12), borderBottomWidth: 1 },
+  period: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17 },
+  readAll: { minHeight: hit(43), flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(5) },
+  readAllText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
+
   scroll: { flex: 1 },
-  empty: { textAlign: 'center', paddingVertical: px(32) },
-  days: { gap: px(10) },
-  day: { flexShrink: 0 },
+  firstDay: { marginTop: px(13) },
+  day: { marginTop: px(18) },
+  dayHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: px(7) },
+  dayLabel: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 21 },
+  dayDate: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17 },
+
+  empty: { alignItems: 'center', paddingTop: px(48), paddingHorizontal: px(12) },
+  emptyTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22, textAlign: 'center' },
+  emptyHint: { marginTop: px(6), fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19, textAlign: 'center' },
+  emptyButton: { minHeight: hit(44), marginTop: px(18), paddingHorizontal: px(16), borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  emptyButtonText: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18, textAlign: 'center' },
+
+  scrim: { backgroundColor: 'rgba(0,0,0,0.32)' },
+  menu: { position: 'absolute', borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
+  menuScroll: { flexGrow: 0, flexShrink: 1 },
+  option: { minHeight: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(10), paddingHorizontal: px(14), paddingVertical: px(8) },
+  optionText: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20 },
+  optionCheck: { width: 18, height: 18, flexShrink: 0 },
 }));

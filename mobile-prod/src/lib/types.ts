@@ -337,6 +337,10 @@ export type Activity = {
   date?: string | null;
   time?: string | null;
   fields?: string[];
+  previousDate?: string | null;
+  previousTime?: string | null;
+  /** Только на этом устройстве. */
+  readAt?: number;
   target?: ID;
 };
 

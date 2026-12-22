@@ -2,6 +2,7 @@
  * C-Ideas: блокнот тем. Свои заметки и темы по дате, затем открытые мне чужие; в архиве — отдельно,
  * последние убранные сверху. Вкладки людей: я и владельцы открытых мне тем.
  */
+import { isFreshEvent } from '@/lib/activity';
 import { isTopicRoot } from '@/lib/noteTopic';
 import { notePreview } from '@/lib/note';
 import { INBOX, type ID, type Idea, type Topic } from '@/lib/types';
@@ -100,7 +101,7 @@ export function ideasProps(s: IdeasSnapshot, colors: ColorMap, clock: Pick<Clock
   return {
     caption: `Блокнот · ${total} ${plural(total, 'запись', 'записи', 'записей')}`,
     me: meBadge(s, colors),
-    hasNews: (s.activity[0]?.id ?? '') > s.activitySeen,
+    hasNews: s.activity.some((e) => isFreshEvent(e, s.me.id, s.activitySeen) && e.scope !== `u:${s.me.id}`),
     people,
     selectedPersonId,
     topics,

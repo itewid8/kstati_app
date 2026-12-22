@@ -11,6 +11,7 @@ export type HomeHit = {
 export type HomeEvent = {
   id: string; title: string; detail: string; target?: string;
   time: string; letter: string; color: PersonColor;
+  info?: string; fresh?: boolean; gone?: boolean; blocked?: boolean;
 };
 export type HomeProps = {
   insets: { top: number; bottom: number };
@@ -23,6 +24,8 @@ export type HomeProps = {
   search: (query: string, kind?: HomeKind, limit?: number) => HomeHit[];
   onNavigate: (tab: NavTab) => void;
   onPickGroup: () => void; onOpenFeed: () => void; onOpenSettings: () => void;
+  /** Колокольчик; без него открывается лента */
+  onOpenNews?: () => void;
   onRec: () => void; onCreate: (kind: HomeKind) => void;
   onAllTasks: (tomorrow?: boolean) => void; onOpen: (hit: HomeHit, edit: boolean) => void;
   onToggle: (hit: HomeHit) => void; onEvent: (id: string, edit: boolean) => void;

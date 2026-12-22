@@ -2,6 +2,7 @@
  * C-Watch: «Смотреть» текущей группы. Быстрые сегменты ВСЁ / ФИЛЬМЫ / СЕРИАЛЫ — это фильтр типа (watchFilters.kind);
  * остальные фильтры (жанр, страна, новизна) задаются в старом окне фильтров и действуют вместе с ними.
  */
+import { isFreshEvent } from '@/lib/activity';
 import { GENRE_LABEL, KIND_LABEL, ORIGIN_LABEL, type Kind, type WatchFilters, type WatchItem as Item } from '@/lib/types';
 import type { WatchFilter, WatchItem, WatchScreenProps, WatchedItem } from '@/screens/lists/WatchScreen';
 import { colorOf, meBadge, type ColorMap } from '../common/people';
@@ -95,7 +96,7 @@ export function watchProps(s: WatchSnapshot, colors: ColorMap, clock: Pick<Clock
   return {
     groupLabel: group?.name ?? '',
     me: meBadge(s, colors),
-    hasNews: (s.activity[0]?.id ?? '') > s.activitySeen,
+    hasNews: s.activity.some((e) => isFreshEvent(e, s.me.id, s.activitySeen) && e.scope !== `u:${s.me.id}`),
     filter: segmentOf(ui.filters.kind),
     queue,
     watched,

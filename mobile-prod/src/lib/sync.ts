@@ -455,7 +455,7 @@ export function fetchActivity(force = false, afterOps = false): Promise<void> {
   const p: Promise<void> = request<{ events: Activity[] }>(`/activity?own=1${since ? `&since=${encodeURIComponent(since)}` : ''}`, { token })
     .then((r) => {
       if (useStore.getState().session !== session) return;
-      useStore.getState().mergeActivity(r.events);
+      useStore.getState().mergeActivity(r.events, true);
       a.full = true;
     })
     .catch(() => {

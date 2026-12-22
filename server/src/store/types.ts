@@ -242,6 +242,8 @@ export type Activity = {
   time?: string | null;
   /** Что поменяли: title, date, time, note, repeat, reminders */
   fields?: string[];
+  previousDate?: string | null;
+  previousTime?: string | null;
   /** Кого исключили */
   target?: string;
 };

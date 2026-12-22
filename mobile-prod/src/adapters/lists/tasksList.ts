@@ -2,6 +2,7 @@
  * C-List: дела текущей группы списком по разделам ПРОШЛО / СЕГОДНЯ / БЕЗ ДАТЫ / ЗАВТРА / НЕДЕЛЯ / ПОЗЖЕ.
  * Все дела вида, сделанные — с галочкой. У серии — все отмеченные разы и ближайший неотмеченный, план — строкой с подзадачами.
  */
+import { isFreshEvent } from '@/lib/activity';
 import { PERSONAL, PERSONAL_NAME, scopeTasks } from '@/lib/visibility';
 import { dayNo, isoOf, type IsoDate } from '@/lib/calendarLayout';
 import { sortKey } from '@/lib/dates';
@@ -256,7 +257,7 @@ export function tasksListProps(
   return {
     groupLabel: s.currentGroupId === PERSONAL ? PERSONAL_NAME : (group?.name ?? ''),
     me: meBadge(s, colors),
-    hasNews: (s.activity[0]?.id ?? '') > s.activitySeen,
+    hasNews: s.activity.some((e) => isFreshEvent(e, s.me.id, s.activitySeen) && e.scope !== `u:${s.me.id}`),
     sections: tasksListSections(s, colors, clock, s.collapsedSections, anchor, hidden, names),
   };
 }

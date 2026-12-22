@@ -282,7 +282,8 @@ async function scenario(name: string, store: Store) {
   assert.ok(kinds2.includes('wish.add:Наушники'), 'и хотелку Саши');
   assert.ok(kinds2.includes('task.done:Баня@2026-10-03'), 'отметка одного повтора');
   assert.ok(kinds2.includes('task.delete:Баня@2026-10-10'), 'удалён один раз');
-  assert.ok(feed2.some((e) => e.kind === 'task.edit' && e.fields.includes('time')), 'правка времени');
+  assert.ok(feed2.some((e) => e.kind === 'task.edit' && e.fields.includes('time') &&
+    e.previousTime === '19:00' && e.time === '20:00' && e.previousDate === '2026-09-26'), 'правка времени');
   assert.ok(!feed2.some((e) => e.actor === masha.me.id), 'свои действия в ленте не показываются');
   assert.ok(feed2[0].id >= feed2[feed2.length - 1].id, 'свежие сверху');
   const feed1 = (await ok('GET', '/activity', undefined, T1)).events as any[];

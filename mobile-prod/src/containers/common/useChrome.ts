@@ -1,3 +1,4 @@
+import { isFreshEvent } from '@/lib/activity';
 import { PERSONAL, PERSONAL_NAME } from '@/lib/visibility';
 import { router } from 'expo-router';
 import { GroupReturn } from '@/ui/GroupReturn';
@@ -30,7 +31,7 @@ export type Chrome = {
   onOpenGroup: () => void;
 };
 
-const openFeed = () => router.push(nav.activity());
+const openFeed = () => router.push({ pathname: '/activity', params: { news: '1' } });
 const openSettings = () => router.push(nav.profile());
 const openGroupSheet = () => useStore.getState().setGroupSheet(true);
 const rec = () => toggleRecording();
@@ -42,10 +43,9 @@ export function useChrome(active: NavTab): Chrome {
   // Колокольчик — только чужое: свои события и скрытый подарок моей хотелки (сюрприз) не в счёт
   const hasNews = useStore((s) => {
     const meId = s.me?.id;
-    const top = s.activity.find(
-      (e) => e.actor !== meId && !(e.kind === 'wish.done' && (e.scope === `u:${meId}` || wishOwnerOf(e, s.wishes) === meId)),
+    return s.activity.some(
+      (e) => isFreshEvent(e, meId, s.activitySeen) && !(e.kind === 'wish.done' && (e.scope === `u:${meId}` || wishOwnerOf(e, s.wishes) === meId)),
     );
-    return (top?.id ?? '') > s.activitySeen;
   });
   const groupName = useStore((s) => (s.currentGroupId === PERSONAL ? PERSONAL_NAME : (s.groups.find((g) => g.id === s.currentGroupId)?.name ?? '')));
   const colors = usePersonColors(people);

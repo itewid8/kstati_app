@@ -1,5 +1,5 @@
 // Домой: даты, дела на сегодня и завтра, три последних события, поиск без сети
-import { activityText } from '@/lib/activity';
+import { eventLines, isFreshEvent } from '@/lib/activity';
 import { plainLine } from '@/lib/note';
 import { addDays as shiftDate, fromISODate, toISODate } from '@/lib/dates';
 import { KIND_LABEL } from '@/lib/types';
@@ -90,8 +90,8 @@ function events(s: Snapshot, colors: ColorMap, today: string): HomeEvent[] {
     if (!ok(e)) continue;
     const mine = e.actor === me;
     const user = userOf(s, e.actor);
-    const description = activityText(e, user, s.users, mine);
-    if (!description) continue;
+    const { action: detail, info } = eventLines(e, user, s.users, mine, today);
+    if (!detail) continue;
     // Названия личных записей остаются на клиенте. В журнал уходит только идентификатор.
     let target = e.title;
     if (mine && e.scope === `self:${me}` && e.itemId && !e.kind.endsWith('.delete')) {
@@ -102,12 +102,11 @@ function events(s: Snapshot, colors: ColorMap, today: string): HomeEvent[] {
         target = s.tasks.find((t) => t.id === e.itemId && t.createdBy === me)?.title;
       }
     }
-    const split = e.title ? description.indexOf(`«${e.title}»`) : -1;
-    const detail = split >= 0 ? description.slice(0, split).trim() : description;
-    if (split < 0 && e.title) target = undefined;
     const day = Number.isNaN(Date.parse(e.at)) ? '' : dateOfStamp(e.at);
     const time = !day ? '' : day === today ? timeOfStamp(e.at) : day === yesterday ? 'вчера' : shortLabel(day);
-    out.push({ id: e.id, title: mine ? 'Вы' : (user?.name ?? 'Участник'), detail, target, time, letter: user ? letterOf(user) : '?', color: colorOf(colors, e.actor) });
+    out.push({ id: e.id, title: mine ? 'Вы' : (user?.name ?? 'Участник'), detail, target, time,
+      info, fresh: isFreshEvent(e, me, s.activitySeen), gone: e.kind.endsWith('.delete'),
+      letter: user ? letterOf(user) : '?', color: colorOf(colors, e.actor) });
   }
   return out;
 }

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { markEventsRead, mergeEventReads, undoEventsRead } from './activity';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { makeNoteTopic, isTopicRoot, topicTitle } from './noteTopic';
 import { readUiScale, type UiScale } from './uiScale';
@@ -300,8 +301,9 @@ type Actions = {
   setUiScale: (scale: UiScale) => void;
   setMicMode: (m: MicMode) => void;
   /** Добавить свежие записи ленты (с сервера) */
-  mergeActivity: (list: Activity[]) => void;
-  markActivitySeen: () => void;
+  mergeActivity: (list: Activity[], fetched?: boolean) => void;
+  markActivitySeen: (ids: readonly ID[]) => number;
+  undoActivityRead: (ids: readonly ID[], stamp: number) => void;
 
   selectGroup: (id: ID) => void;
   createGroup: (name: string, category?: GroupCategory) => void;
@@ -894,17 +896,19 @@ export const useStore = create<State & Actions>()(
     setTheme: (theme) => set({ theme }),
     setUiScale: (scale) => set({ uiScale: readUiScale(scale) }),
     setMicMode: (micMode) => set({ micMode }),
-    mergeActivity: (list) => {
+    mergeActivity: (list, fetched = false) => {
       const s = get();
       // Только доступное сейчас: события ушедших групп и бывших участников убираем и из имеющегося
       const cur = allowedActivity(s.activity, s.groups, s.me?.id);
       const fresh = allowedActivity(list, s.groups, s.me?.id);
+      const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString();
       if (!fresh.length) {
-        if (cur !== s.activity) set({ activity: cur });
+        const recent = cur.filter((a) => a.at >= monthAgo);
+        if (cur !== s.activity || recent.length !== cur.length) set({ activity: recent });
+        if (fetched && !s.activitySynced) set({ activitySynced: true });
         return;
       }
-      const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString();
-      const byId = new Map([...cur, ...fresh].map((a) => [a.id, a]));
+      const byId = new Map([...cur, ...mergeEventReads(cur, fresh)].map((a) => [a.id, a]));
       const activity = [...byId.values()].filter((a) => a.at >= monthAgo).sort((a, b) => b.id.localeCompare(a.id)).slice(0, 200);
       // Отметка прочитанного — по чужим записям: свои её не двигают
       const meId = s.me?.id;
@@ -913,9 +917,15 @@ export const useStore = create<State & Actions>()(
       const first = !s.activitySeen && !s.activitySynced;
       set({ activity, activitySynced: true, ...(first && { activitySeen: otherTop }) });
     },
-    markActivitySeen: () => {
-      const meId = get().me?.id;
-      set({ activitySeen: get().activity.find((a) => a.actor !== meId)?.id ?? get().activitySeen });
+    markActivitySeen: (ids) => {
+      const stamp = Date.now();
+      const s = get();
+      const activity = markEventsRead(s.activity, ids, s.me?.id, s.activitySeen, stamp);
+      if (activity !== s.activity) set({ activity });
+      return stamp;
+    },
+    undoActivityRead: (ids, stamp) => {
+      set({ activity: undoEventsRead(get().activity, ids, stamp) });
     },
 
     selectGroup: (id) => set({ currentGroupId: id }),

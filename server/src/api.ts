@@ -508,7 +508,7 @@ export class Data {
   }
 
   /** Лента: что поменялось в деле */
-  private async logTaskChanges(user: User, old: Task, t: Task, scopes: string[], hideTitle = false) {
+  private async logTaskChanges(user: User, old: Task, t: Task, scopes: string[], hideTitle = false, sharePrevious = true) {
     const base = { itemId: t.id, ...(!hideTitle && { title: t.title }), date: t.date, time: t.time };
     if (!old.doneAt && t.doneAt) await this.logTo(user, scopes, { ...base, kind: 'task.done' });
     if (old.doneAt && !t.doneAt) await this.logTo(user, scopes, { ...base, kind: 'task.undone' });
@@ -520,7 +520,13 @@ export class Data {
     const skipped = (t.skipDates ?? []).filter((d) => !(old.skipDates ?? []).includes(d));
     for (const d of skipped) await this.logTo(user, scopes, { ...base, date: d, kind: 'task.delete', fields: ['occurrence'] });
     const fields = taskChanges(old, t);
-    if (fields.length) await this.logTo(user, scopes, { ...base, kind: 'task.edit', fields });
+    if (fields.length) {
+      const moved = fields.includes('date') || fields.includes('time');
+      await this.logTo(user, scopes, {
+        ...base, kind: 'task.edit', fields,
+        ...(sharePrevious && moved && { previousTime: old.time, previousDate: old.date }),
+      });
+    }
   }
 
   /**
@@ -714,7 +720,8 @@ export class Data {
         const priv = !taskScopes.length && owner === user.id;
         const to = priv ? [selfScope(user.id)] : taskScopes;
         if (!old) await this.logTo(user, to, { kind: 'task.add', itemId: task.id, ...(!priv && { title: task.title }), date: task.date, time: task.time });
-        else await this.logTaskChanges(user, old, task, to, priv);
+        // Не раскрывать прежнее расписание группам, которым только что открыли доступ.
+        else await this.logTaskChanges(user, old, task, to, priv, priv || to.every((id) => visibleBefore.includes(id)));
         return {};
       }
       case 'watch.move':
