@@ -2,11 +2,11 @@
  * Строки заметки и панель — общие для заметки (C-Note) и темы (C-Topic: тема — тоже заметка).
  *  NoteLines — строки по видам (lib/note.ts); своя — правится прямо в строках, курсор ставится по caret.
  *    Ниже строк — пустое место (fill): нажатие туда ставит курсор в конец последней строки, — писать можно,
- *    куда ни ткни. На web (стенд сверки) строки — текстом: поле ввода там не растёт по строкам.
+ *    куда ни ткни. На web высоту поля под текст подбираем сами (fitHeight).
  *  NoteTools — панель: чек-лист, номера, список, заголовок, жирный — значки (вид строки с курсором подсвечен) и «Готово».
  *  useNoteKeyboard — открыта ли клавиатура и сколько она закрывает снизу.
  */
-import { memo, useEffect, useRef, useState, type RefObject } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
   Keyboard,
   Platform,
@@ -18,6 +18,7 @@ import {
   type NativeSyntheticEvent,
   type TextInputKeyPressEventData,
   type TextInputSelectionChangeEventData,
+  type TextStyle,
 } from 'react-native';
 import { numberOf, type NoteBlock } from '@/lib/note';
 import type { NoteCaret, NoteTool } from '@/lib/noteEdit';
@@ -33,6 +34,8 @@ export type NoteHandlers = {
   onBackspace?: (index: number) => void;
   onToggleCheck?: (index: number) => void;
   onFocus?: (index: number) => void;
+  /** Строка потеряла фокус (на web — и когда строку с фокусом убрали) */
+  onBlur?: () => void;
 };
 
 // Только нужное из DOM: типов браузера в проекте может не быть
@@ -45,6 +48,36 @@ type WebWindow = WebEvents & {
   ResizeObserver?: new (callback: () => void) => { observe: (element: unknown) => void; disconnect: () => void };
 };
 type WebElement = { getBoundingClientRect?: () => { bottom: number } };
+
+type WebInputEvent = { inputType?: string; preventDefault: () => void };
+type WebMouseEvent = { target: unknown; preventDefault: () => void };
+/** Поле строки на web — textarea */
+type WebField = {
+  selectionStart: number | null;
+  selectionEnd: number | null;
+  scrollHeight: number;
+  offsetWidth: number;
+  style: { height: string };
+  parentElement: { offsetHeight: number; style: { minHeight: string } } | null;
+  setSelectionRange: (start: number, end: number) => void;
+  addEventListener: (type: string, listener: (e: WebInputEvent) => void) => void;
+  removeEventListener: (type: string, listener: (e: WebInputEvent) => void) => void;
+};
+
+const webField = (input: TextInput | null) => (WEB ? (input as unknown as WebField | null) : null);
+const atLineStart = (f: WebField) => f.selectionStart === 0 && f.selectionEnd === 0;
+const WEB_INPUT = WEB ? ({ outlineStyle: 'none', overflow: 'hidden' } as unknown as TextStyle) : undefined;
+/** Нажатие не забирает фокус у поля */
+const WEB_KEEP_FOCUS = WEB ? { onMouseDown: (e: WebMouseEvent) => e.preventDefault() } : undefined;
+
+/** Высота textarea по тексту; строка на время замера держит высоту, чтобы прокрутка не прыгала */
+function fitHeight(f: WebField) {
+  const row = f.parentElement;
+  if (row) row.style.minHeight = `${row.offsetHeight}px`;
+  f.style.height = '0px';
+  f.style.height = `${f.scrollHeight}px`;
+  if (row) row.style.minHeight = '';
+}
 
 const KEYBOARD_HIDDEN: NoteKeyboard = { overlap: 0, visible: false };
 
@@ -147,19 +180,57 @@ type LineProps = {
 } & NoteHandlers;
 
 const Line = memo(function Line(props: LineProps) {
-  const { b, index, number, editable, setRef, setCaretAt, onEnter, onChangeText, onBackspace, onToggleCheck, onFocus } = props;
+  const { b, index, number, editable, setRef, setCaretAt, onEnter, onChangeText, onBackspace, onToggleCheck, onFocus, onBlur } = props;
   const { c } = useTheme();
   const ic = useInputColors();
   const input = useRef<TextInput | null>(null);
   // Где курсор: пока поле не сообщило — в конце текста (Backspace не склеивает строки по ошибке)
   const sel = useRef<{ start: number; end: number } | null>(null);
   const heading = b.kind === 'heading';
+  // Web: высота поля — по тексту и виду строки, а при смене ширины (поворот, окно) — заново
+  useLayoutEffect(() => {
+    const f = webField(input.current);
+    if (f) fitHeight(f);
+  }, [editable, b.text, b.kind, b.bold]);
+  useEffect(() => {
+    const f = webField(input.current);
+    const Observer = (globalThis as unknown as WebWindow).ResizeObserver;
+    if (!f || !Observer) return undefined;
+    let width = f.offsetWidth;
+    const observer = new Observer(() => {
+      if (f.offsetWidth === width) return;
+      width = f.offsetWidth;
+      requestAnimationFrame(() => fitHeight(f));
+    });
+    observer.observe(f);
+    return () => observer.disconnect();
+  }, [editable]);
+  // Android web: клавиатура часто не называет клавишу в keydown — Backspace виден только в beforeinput
+  useEffect(() => {
+    const f = webField(input.current);
+    if (!f) return undefined;
+    const listener = (e: WebInputEvent) => {
+      if (e.inputType !== 'deleteContentBackward' || !atLineStart(f)) return;
+      e.preventDefault();
+      onBackspace?.(index);
+    };
+    f.addEventListener('beforeinput', listener);
+    return () => f.removeEventListener('beforeinput', listener);
+  }, [editable, index, onBackspace]);
+  // Web: у убранного из дерева поля события blur нет — сообщаем сами
+  useLayoutEffect(() => {
+    const field = input.current;
+    if (!WEB || !field) return undefined;
+    return () => {
+      if (field.isFocused()) onBlur?.();
+    };
+  }, [editable, onBlur]);
   const done = b.kind === 'check' && !!b.checked;
   const style = [heading ? styles.heading : b.bold ? styles.bold : styles.text, { color: done ? c.muted : c.text }, done && styles.done];
   // Enter не вставляет перевод строки (на iOS это давало двойной перенос и зависание): строка делится по курсору,
   // на клавиатуре — клавиша «Далее». Вставка нескольких строк по-прежнему разбирается в onChangeText
   const field =
-    editable && !WEB ? (
+    editable ? (
       <TextInput
         ref={(r) => {
           input.current = r;
@@ -168,9 +239,10 @@ const Line = memo(function Line(props: LineProps) {
         value={b.text}
         multiline
         scrollEnabled={false}
-        submitBehavior="submit"
-        returnKeyType="next"
-        onSubmitEditing={() => onEnter(index)}
+        // Web: перевод строки один раз вставляет браузер, строку делит onChangeText
+        submitBehavior={WEB ? undefined : 'submit'}
+        returnKeyType={WEB ? undefined : 'next'}
+        onSubmitEditing={WEB ? undefined : () => onEnter(index)}
         onChangeText={(t) => onChangeText?.(index, t)}
         onSelectionChange={(e: NativeSyntheticEvent<TextInputSelectionChangeEventData>) => {
           sel.current = e.nativeEvent.selection;
@@ -178,27 +250,50 @@ const Line = memo(function Line(props: LineProps) {
         }}
         onKeyPress={(e: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
           if (e.nativeEvent.key !== 'Backspace') return;
-          const atStart = !b.text || (sel.current !== null && sel.current.start === 0 && sel.current.end === 0);
-          if (atStart) onBackspace?.(index);
+          const f = webField(input.current);
+          const atStart = f ? atLineStart(f) : !b.text || (sel.current !== null && sel.current.start === 0 && sel.current.end === 0);
+          if (!atStart) return;
+          // Иначе следом придёт beforeinput и сработает второй раз
+          if (f) e.preventDefault();
+          onBackspace?.(index);
         }}
         onFocus={() => onFocus?.(index)}
+        onBlur={() => onBlur?.()}
         selectionColor={ic.selectionColor}
         cursorColor={ic.cursorColor}
-        style={[style, styles.input, !heading && styles.flex]}
+        style={[style, styles.input, !heading && styles.flex, WEB_INPUT]}
       />
     ) : (
       <Text style={[style, !heading && styles.flex]}>{b.text}</Text>
     );
   // Тап по строке мимо текста (отступы, место у значка) — курсор в конец строки
-  const focusEnd = editable && !WEB ? () => input.current?.focus() : undefined;
-  if (heading)
+  const focusEnd = editable
+    ? () => {
+        const f = webField(input.current);
+        // Web: сюда доходит и нажатие по самому полю — курсор там уже поставлен
+        if (f && input.current?.isFocused()) return;
+        input.current?.focus();
+        f?.setSelectionRange(b.text.length, b.text.length);
+      }
+    : undefined;
+  // Web: нажатие мимо текста (галочка, отступ) не забирает фокус у поля
+  const keepFocus =
+    WEB && editable
+      ? {
+          onMouseDown: (e: WebMouseEvent) => {
+            if (e.target !== input.current) e.preventDefault();
+          },
+        }
+      : undefined;
+  // На web разметка у всех видов одна: поле не пересоздаётся и не теряет фокус при смене вида
+  if (heading && !WEB)
     return (
       <Pressable accessible={false} onPress={focusEnd} style={styles.line}>
         {field}
       </Pressable>
     );
   return (
-    <Pressable accessible={false} onPress={focusEnd} style={[styles.line, styles.row]}>
+    <Pressable accessible={false} onPress={focusEnd} {...keepFocus} style={[styles.line, !heading && styles.row]}>
       {b.kind === 'check' ? (
         <Checkbox
           checked={done}
@@ -254,6 +349,11 @@ export const NoteLines = memo(function NoteLines(props: LinesProps) {
     if (!input) return;
     input.focus();
     const pos = at === 'end' ? (blocks[index]?.text.length ?? 0) : at;
+    const f = webField(input);
+    if (f) {
+      f.setSelectionRange(pos, pos);
+      return;
+    }
     // setSelection есть у поля на iOS и Android, но не во всех типах React Native
     const select = (input as unknown as { setSelection?: (start: number, end: number) => void }).setSelection;
     requestAnimationFrame(() => select?.call(input, pos, pos));
@@ -282,11 +382,13 @@ export const NoteLines = memo(function NoteLines(props: LinesProps) {
           onBackspace={props.onBackspace}
           onToggleCheck={props.onToggleCheck}
           onFocus={props.onFocus}
+          onBlur={props.onBlur}
         />
       ))}
       <Pressable
         accessible={false}
         disabled={!editable}
+        {...(editable ? WEB_KEEP_FOCUS : undefined)}
         onPress={() => focusAt(blocks.length - 1, 'end')}
         style={[{ minHeight: fill.minHeight }, fill.grow && styles.grow]}
       />

@@ -6,7 +6,7 @@
  * Нажатие на заметку — открыть (чужую — только читать), смахнуть влево — удалить свою.
  * Удержание — быстрые действия над поднятой строкой. Прокрутка подменяется (PullScrollView — обновление потягиванием).
  */
-import { memo, useCallback, useMemo, useRef, type ComponentType, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
 import type { NoteBlock } from '@/lib/note';
 import type { NoteCaret, NoteTool } from '@/lib/noteEdit';
@@ -106,6 +106,10 @@ export type TopicScreenProps = {
 };
 
 const NO_INSETS = { top: 0, bottom: 0 };
+const WEB = Platform.OS === 'web';
+/** Web: нажатие на панель не забирает фокус у строки */
+const KEEP_FOCUS = WEB ? { onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } : undefined;
+type WebPage = { document?: { activeElement?: { scrollIntoView?: (o: { block: string }) => void } | null } };
 
 type RowProps = {
   idea: TopicIdea;
@@ -182,10 +186,41 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
   } = props;
   const { c } = useTheme();
   const root = useRef<View>(null);
-  const { overlap, visible } = useNoteKeyboard(root);
+  const { overlap: covered, visible } = useNoteKeyboard(root);
+  // Web без клавиатуры: панель у нижнего края, над безопасной зоной
+  const overlap = WEB && !covered ? insets.bottom : covered;
+  // Web: фокус в строках темы. Прячем с задержкой: при переходе между строками blur приходит раньше focus
+  const [lineFocused, setLineFocused] = useState(false);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(blurTimer.current), []);
+  const bodyFocus = body?.onFocus;
+  const onLineFocus = useCallback(
+    (index: number) => {
+      if (WEB) {
+        clearTimeout(blurTimer.current);
+        setLineFocused(true);
+      }
+      bodyFocus?.(index);
+    },
+    [bodyFocus],
+  );
+  const onLineBlur = useCallback(() => {
+    if (!WEB) return;
+    clearTimeout(blurTimer.current);
+    blurTimer.current = setTimeout(() => setLineFocused(false), 0);
+  }, []);
+  const finish = () => {
+    (props.onDone ?? Keyboard.dismiss)();
+    clearTimeout(blurTimer.current);
+    setLineFocused(false);
+  };
   // Клавиатура открыта (правят текст или название) — снизу панель заметки вместо навигации.
-  // На web строки темы не правятся, только название: панель там не нужна
-  const typing = Platform.OS !== 'web' && visible && !!body?.editable;
+  // На web — пока фокус в строках темы, даже если экранной клавиатуры нет
+  const typing = (WEB ? lineFocused : visible) && !!body?.editable;
+  // Web: панель и клавиатура сжали список — строка с курсором остаётся на виду
+  useEffect(() => {
+    if (WEB && typing) (globalThis as unknown as WebPage).document?.activeElement?.scrollIntoView?.({ block: 'nearest' });
+  }, [typing, overlap]);
 
   const selecting = !!props.selected;
   const picked = useMemo(() => new Set(props.selected ?? []), [props.selected]);
@@ -245,7 +280,8 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
             onChangeText={body.onChangeText}
             onBackspace={body.onBackspace}
             onToggleCheck={body.onToggleCheck}
-            onFocus={body.onFocus}
+            onFocus={onLineFocus}
+            onBlur={onLineBlur}
           />
         ) : null}
         {ideas.length ? (
@@ -288,9 +324,9 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
 
       {typing && body ? (
         <>
-          <View style={[styles.bar, { height: overlap + KB_GAP + NOTE_TOOL + BAR_PAD + S.hairline, backgroundColor: c.bg, borderTopColor: c.hair }]} />
-          <View style={[styles.abs, { bottom: overlap + KB_GAP }]}>
-            <NoteTools current={body.active !== null ? body.blocks[body.active] : undefined} onTool={body.onTool} onDone={props.onDone ?? Keyboard.dismiss} />
+          <View {...KEEP_FOCUS} style={[styles.bar, { height: overlap + KB_GAP + NOTE_TOOL + BAR_PAD + S.hairline, backgroundColor: c.bg, borderTopColor: c.hair }]} />
+          <View {...KEEP_FOCUS} style={[styles.abs, { bottom: overlap + KB_GAP }]}>
+            <NoteTools current={body.active !== null ? body.blocks[body.active] : undefined} onTool={body.onTool} onDone={WEB ? finish : (props.onDone ?? Keyboard.dismiss)} />
           </View>
         </>
       ) : selecting ? (
