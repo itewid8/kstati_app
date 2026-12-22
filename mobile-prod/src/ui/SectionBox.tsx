@@ -10,8 +10,6 @@ import { SnowCap } from './winter/Winter';
 
 type Props = {
   title: string;
-  /** Размер шрифта названия (по умолчанию как в T.section); счётчик и кнопки не меняются */
-  titleSize?: number;
   /** Число справа в шапке («04»); строка — как есть («ПН 05») */
   count?: string;
   /**
@@ -42,7 +40,6 @@ type Props = {
 export const SectionBox = memo(function SectionBox({
   title,
   count,
-  titleSize = T.section.fontSize,
   variant = 'inverted',
   collapsed = false,
   onToggle,
@@ -61,8 +58,8 @@ export const SectionBox = memo(function SectionBox({
   const ink = inverted ? c.text : c.muted;
   const heading = (
     <>
-      <Marquee ellipsis={false} style={[T.section, styles.title, { color: ink, fontSize: titleSize }]}>{title}</Marquee>
-      {count != null ? <Text style={[T.section, { color: c.muted, fontSize: 12 }]}>{count}</Text> : null}
+      <Marquee ellipsis={false} style={[T.sectionTitle, styles.title, { color: ink }]}>{title}</Marquee>
+      {count != null ? <Text style={[T.rowMeta, { color: c.muted }]}>{count}</Text> : null}
       {onToggle ? (
         <Icon name={collapsed ? 'chevronDown' : 'chevronUp'} size={16} color={ink} />
       ) : reserveToggle ? <View style={styles.togglePlace} /> : null}

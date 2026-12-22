@@ -234,11 +234,17 @@ const mono = (fontFamily: string, fontSize: number, spacingEm = 0, lineHeight?: 
   ...(lineHeight ? { lineHeight } : null),
 });
 
+const mainTitle = { fontFamily: fonts.sans600, fontSize: 26, lineHeight: 32, letterSpacing: em(-0.02, 26) };
+const body = { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 };
+const secondary = { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 };
+const meta = { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 };
+
 export const type = {
-  /** Заголовок экрана «Хочу» 40/42 */
-  h1: { fontFamily: fonts.sans600, fontSize: 30, lineHeight: 36, letterSpacing: -1.3 },
-  /** Название экрана в верхней панели (40px высотой) вместо отдельной строки заголовка, 30/36 */
-  barTitle: { fontFamily: fonts.sans600, fontSize: 30, lineHeight: 36, letterSpacing: em(-0.05, 30) },
+  h1: mainTitle,
+  barTitle: mainTitle,
+  innerTitle: { fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28, letterSpacing: em(-0.02, 22) },
+  sectionTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
+  secondary,
   /** Заголовок карточки 24/28 */
   h2: { fontFamily: fonts.sans600, fontSize: 24, lineHeight: 28, letterSpacing: em(-0.04, 24) },
   /** Подпись в верхней панели «ВИШЛИСТЫ · 4 ЧЕЛОВЕКА» */
@@ -246,7 +252,7 @@ export const type = {
   /** Подпись рядом с «Назад» «ДЕЛО · МЫ С КАРИНОЙ» */
   backLabel: mono(fonts.sans500, 12, 0),
   /** Выбор группы в верхней панели */
-  group: mono(fonts.sans600, 15, 0),
+  group: body,
   /** Буква на кнопке профиля */
   avatar: mono(fonts.sans600, 14, 0),
   /** Вкладки 32px */
@@ -257,14 +263,13 @@ export const type = {
   viewActive: mono(fonts.mono600, 9.5, 0.08),
   /** Шапка секции 22px */
   section: mono(fonts.sans600, 14, 0),
-  /** Строка списка: название 14/18 и подпись 10/13 */
-  rowTitle: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
-  rowMeta: mono(fonts.sans400, 12, 0),
+  rowTitle: body,
+  rowMeta: meta,
   /** Число/время справа в строке */
-  rowValue: mono(fonts.sans500, 12, 0),
+  rowValue: meta,
   /** Строка «сделано» */
-  doneTitle: { fontFamily: fonts.sans500, fontSize: 13 },
-  doneMeta: mono(fonts.sans400, 11, 0),
+  doneTitle: secondary,
+  doneMeta: meta,
   /** Имя человека рядом с цветным квадратом */
   person: mono(fonts.sans500, 11, 0),
   /** Подпись поля в карточке «КОГДА» */

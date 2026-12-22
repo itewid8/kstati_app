@@ -1,6 +1,6 @@
 import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { IconButton, Marquee, fonts, size as S, space, useTheme } from '@/ui';
+import { IconButton, Marquee, type as T, size as S, space, useTheme } from '@/ui';
 
 type Props = {
   /** «НАСТРОЙКИ», «ГРУППА · ВЫ СОЗДАТЕЛЬ» */
@@ -18,8 +18,8 @@ type Props = {
 };
 
 /**
- * Верхняя панель вложенных экранов: «Назад» 40×40 и рядом — название 24/28 с подписью 13/16 над ним
- * (или только подпись 14/20, если названия нет — вход, первая группа)
+ * Верхняя панель вложенных экранов: «Назад» 40×40 и рядом — название 22/28 с подписью 12/16 над ним
+ * (или только подпись 14/19, если названия нет — вход, первая группа)
  */
 export const AccountHeader = memo(function AccountHeader({ caption, title, onPressTitle, back = true, onBack, right, style }: Props) {
   const { c } = useTheme();
@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
   names: { gap: 0 },
   /** 16 + 28 − 4 = 40: подпись и название помещаются в высоту панели */
   captionRow: { marginBottom: -4 },
-  caption: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20 },
-  small: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },
-  title: { fontFamily: fonts.sans600, fontSize: 24, letterSpacing: -0.63, lineHeight: 28 },
+  caption: T.secondary,
+  small: T.rowMeta,
+  title: T.innerTitle,
 });

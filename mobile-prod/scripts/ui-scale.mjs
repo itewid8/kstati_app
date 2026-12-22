@@ -26,7 +26,7 @@ async function check(browser, width, scale) {
   });
   await page.addInitScript(uiScale => {
     const me = { id: 'me', name: 'Автор' };
-    const group = { id: 'g', name: 'Группа', ownerId: me.id, memberIds: [me.id], adminIds: [], category: 'family' };
+    const group = { id: 'g', name: 'Длинное название группы для проверки', ownerId: me.id, memberIds: [me.id], adminIds: [], category: 'family' };
     const createdAt = new Date().toISOString();
     const date = new Date().toLocaleDateString('sv-SE');
     const ideas = Array.from({ length: 18 }, (_, i) => ({
@@ -43,9 +43,26 @@ async function check(browser, width, scale) {
     const button = name => page.getByRole('button', { name, exact: true }).last();
     const row = await button(/^Запись 0(?:,|$)/).boundingBox();
     assert.equal(row?.height, scale === 75 ? 37 : 39);
+    const note = await page.getByText('Запись 0', { exact: true }).first().evaluate(el => {
+      const style = getComputedStyle(el);
+      return [style.fontFamily, parseFloat(style.fontSize), parseFloat(style.lineHeight)];
+    });
+    assert.match(note[0], /Geist_400Regular/);
+    assert.equal(note[1], Math.round(16 * scale / 10) / 10);
+    assert.equal(note[2], Math.round(22 * scale / 100));
+    // Длинная подпись группы может сокращаться, стрелка должна оставаться видимой.
+    const checkArrow = async name => {
+      const arrow = button(name).locator('svg');
+      const size = Number(await arrow.getAttribute('width'));
+      assert.ok(size >= 12);
+      assert.equal((await arrow.boundingBox())?.width, size);
+    };
+    await checkArrow(/^Длинное название группы/);
     const mic = await button('Голосовая команда').boundingBox();
     assert.ok(mic && mic.height >= 44 && mic.y + mic.height <= height);
     await page.getByRole('tab', { name: 'Дела', exact: true }).tap();
+    await page.getByRole('tab', { name: 'Дела', exact: true, selected: true }).waitFor();
+    await checkArrow(/^Группа: Длинное название группы/);
     // Измеряем саму надпись в сетке. Крупный заголовок периода менялся и до исправления.
     const title = page.getByText('Йога', { exact: true }).first();
     for (const [view, base] of [['Неделя', 8], ['День', 12], ['Месяц', 6.5], ['Неделя', 8]]) {
@@ -53,6 +70,20 @@ async function check(browser, width, scale) {
       if (await tab.getAttribute('aria-selected') !== 'true') await tab.tap();
       await tab.and(page.locator('[aria-selected="true"]')).waitFor();
       await title.waitFor();
+      const grid = await title.evaluate(el => {
+        const root = el.ownerDocument;
+        const lines = id => Array.from(root.querySelectorAll('[data-testid="' + id + '"]'))
+          .filter(line => line.getBoundingClientRect().width > 0)
+          .map(line => line.getBoundingClientRect().top);
+        return { hours: lines('calendar-hour'), halves: lines('calendar-half-hour') };
+      });
+      if (view === 'Неделя') {
+        assert.ok(grid.hours.length > 1);
+        assert.equal(grid.halves.length, grid.hours.length);
+        for (let i = 1; i < grid.hours.length; i++) {
+          assert.ok(Math.abs(grid.halves[i - 1] - (grid.hours[i] + grid.hours[i - 1]) / 2) <= 0.5);
+        }
+      } else assert.equal(grid.halves.length, 0);
       const [font, family] = await title.evaluate(el => [parseFloat(getComputedStyle(el).fontSize), getComputedStyle(el).fontFamily]);
       assert.match(family, /Geist_600SemiBold/);
       assert.equal(font, Math.round(base * scale / 10) / 10, view + ' ' + scale + '%');

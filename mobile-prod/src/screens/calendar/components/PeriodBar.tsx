@@ -5,7 +5,7 @@
 import { memo } from 'react';
 import { Pressable, useWindowDimensions, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { Icon, fonts, useTheme } from '@/ui';
+import { Icon, fonts, type as T, useTheme } from '@/ui';
 import { GRID, MONTH_GRID } from '@/lib/calendarLayout';
 import { MONTHS_GEN, WEEKDAYS, parts } from '../format';
 
@@ -20,7 +20,7 @@ export const PeriodTitle = memo(function PeriodTitle({ text, onPress }: { text: 
       numberOfLines={1}
       adjustsFontSizeToFit
       minimumFontScale={0.6}
-      style={[styles.title, { fontSize: width < 360 ? (text.length > 5 ? 21 : 26) : 30, color: c.text }]}
+      style={[styles.title, { fontSize: width < 360 && text.length > 5 ? 21 : T.h1.fontSize, color: c.text }]}
     >
       {text}
     </Text>
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   number: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
   todayDot: { position: 'absolute', width: 4, height: 4, right: -5, top: 1, borderRadius: 2 },
   dayText: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
-  title: { flexShrink: 1, fontFamily: fonts.sans600, lineHeight: 36, letterSpacing: -1.3 },
+  title: { ...T.h1, flexShrink: 1 },
   note: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13, letterSpacing: 0.8 },
   weekday: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },

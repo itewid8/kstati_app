@@ -255,7 +255,6 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
         <ListMotion key={selectedPersonId}>
         <SectionBox
           title="В списке"
-          titleSize={16}
           count={String(wishesCount)}
           collapsed={!wishesOpen}
           onToggle={selecting ? undefined : toggleWishes}
@@ -284,7 +283,6 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
         <View style={styles.spacer} />
         <SectionBox
           title="Подарено"
-          titleSize={16}
           variant="muted"
           count={String(giftedCount)}
           collapsed={!giftedOpen}

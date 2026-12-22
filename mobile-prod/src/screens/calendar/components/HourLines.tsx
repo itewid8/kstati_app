@@ -21,15 +21,23 @@ type Props = {
   labelLeft: number;
   /** Подпись: по умолчанию Geist Medium 10/12 */
   labelStyle?: TextStyle;
+  halfHours?: boolean;
 };
 
-export const HourLines = memo(function HourLines({ top, hourPx, h0, hEnd, lineLeft, lineRight, labelLeft, labelStyle }: Props) {
+export const HourLines = memo(function HourLines({ top, hourPx, h0, hEnd, lineLeft, lineRight, labelLeft, labelStyle, halfHours }: Props) {
   const { c } = useTheme();
   const out = [];
   for (let h = h0; h < hEnd; h++) {
     const y = top + (h - h0) * hourPx;
+    if (halfHours) {
+      out.push(
+        <View key={`half${h}`} testID="calendar-half-hour" pointerEvents="none" style={[styles.line, {
+          top: y + hourPx / 2, left: lineLeft, right: lineRight, backgroundColor: c.hair, opacity: 0.55,
+        }]} />,
+      );
+    }
     out.push(
-      <View key={`l${h}`} pointerEvents="none" style={[styles.line, { top: y, left: lineLeft, right: lineRight, backgroundColor: c.hair }]} />,
+      <View key={`l${h}`} testID="calendar-hour" pointerEvents="none" style={[styles.line, { top: y, left: lineLeft, right: lineRight, backgroundColor: c.hair }]} />,
       <Text key={`t${h}`} style={[styles.label, labelStyle, { top: y + 2, left: labelLeft, color: c.muted }]}>
         {pad2(h)}
       </Text>,

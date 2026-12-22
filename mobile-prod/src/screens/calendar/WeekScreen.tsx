@@ -343,6 +343,7 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
       })}
 
       <HourLines
+        halfHours
         top={gridY}
         hourPx={hourPx}
         h0={range.h0}

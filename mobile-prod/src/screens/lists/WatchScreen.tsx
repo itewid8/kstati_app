@@ -262,7 +262,6 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
         <ListMotion key={filter}>
         <SectionBox
           title="В очереди"
-          titleSize={16}
           count={String(queueCount)}
           collapsed={!queueOpen}
           onToggle={selecting ? undefined : toggleQueue}
@@ -287,7 +286,6 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
         <View style={styles.spacer} />
         <SectionBox
           title="Посмотрели"
-          titleSize={16}
           variant="muted"
           count={String(watchedCount)}
           collapsed={!watchedOpen}

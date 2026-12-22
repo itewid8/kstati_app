@@ -189,7 +189,7 @@ function NoteRow(p: NoteRowProps) {
             <Marquee style={[T.rowTitle, styles.rowTitle, { color: p.muted ? c.muted : c.text }]}>{p.title}</Marquee>
             {p.titleIcon ? <Icon name={p.titleIcon} size={11} color={c.muted} /> : null}
           </View>
-          {p.meta ? <Text numberOfLines={1} style={[T.rowMeta, styles.excerpt, { color: c.muted }]}>{p.meta}</Text> : null}
+          {p.meta ? <Text numberOfLines={1} style={[T.secondary, { color: c.muted }]}>{p.meta}</Text> : null}
         </View>
         <View style={styles.valueSlot}>
           {circle ? (
@@ -399,8 +399,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: px(8), paddingLeft: px(12), paddingRight: px(8) },
   rowText: { flex: 1, minWidth: 0 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: px(6) },
-  rowTitle: { flexShrink: 1, minWidth: 0, fontSize: 16, lineHeight: 21 },
-  excerpt: { fontSize: 14, lineHeight: 19 },
+  rowTitle: { flexShrink: 1, minWidth: 0 },
   valueSlot: { width: 84, alignItems: 'flex-end' },
   /** Вся зона нажатия флажка и зазор */
   beforeCheck: { marginRight: hit(S.checkTap) + px(4) },

@@ -77,7 +77,9 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
           style={styles.group}
         >
           <Marquee style={[T.group, { flexShrink: 1 }, { color: c.text }]}>{lead.label}</Marquee>
-          <Icon name="chevronDown" size={12} color={c.text} strokeWidth={2.5} />
+          <View style={{ width: 12, flexShrink: 0 }}>
+            <Icon name="chevronDown" size={12} color={c.text} strokeWidth={2.5} />
+          </View>
         </Pressable>
       ) : lead.kind === 'title' ? (
         <Marquee style={[T.barTitle, styles.flex, styles.titleTail, { color: c.text }]}>

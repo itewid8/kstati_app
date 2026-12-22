@@ -10,7 +10,7 @@ import { createContext, memo, useCallback, useContext, useState, type ComponentT
 import { Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { GRID, type ViewFrame } from '@/lib/calendarLayout';
-import { BottomNav, Icon, fonts, KnitWatermark, SagGarland, SnowCap, Snowfall, WIN, WINTER, size as S, space, useDesktop, useTheme } from '@/ui';
+import { BottomNav, Icon, fonts, KnitWatermark, SagGarland, SnowCap, Snowfall, WIN, WINTER, size as S, type as T, space, useDesktop, useTheme } from '@/ui';
 import type { CalendarChromeProps, CalendarView } from '../types';
 import { ViewSwitch, type TasksSwitchValue } from './ViewSwitch';
 
@@ -68,7 +68,9 @@ export const CalendarTop = memo(function CalendarTop({ top, groupLabel, me, hasN
         <GroupBack />
         <Pressable accessibilityRole="button" accessibilityLabel={`Группа: ${groupLabel}`} onPress={onOpenGroup} style={styles.group}>
           <Text numberOfLines={1} style={[styles.groupLabel, { color: c.text }]}>{groupLabel}</Text>
-          <Icon name="chevronDown" size={14} color={c.muted} />
+          <View style={{ width: 14, flexShrink: 0 }}>
+            <Icon name="chevronDown" size={14} color={c.muted} />
+          </View>
         </Pressable>
         <View style={{ flex: 1 }} />
         {desktop && onAdd ? <Pressable accessibilityRole="button" accessibilityLabel="Добавить" onPress={onAdd} style={styles.target}>
@@ -161,7 +163,7 @@ const styles = StyleSheet.create({
   side: { position: 'absolute', left: space.side, right: space.side },
   top: { height: 44, flexDirection: 'row', alignItems: 'center', marginRight: -7 },
   group: { minHeight: 44, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, paddingRight: 8 },
-  groupLabel: { fontFamily: fonts.sans600, fontSize: 15, flexShrink: 1 },
+  groupLabel: { ...T.group, flexShrink: 1 },
   target: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   news: { position: 'absolute', top: 10, right: 10, width: 9, height: 9, borderRadius: 5, borderWidth: 1 },
   profile: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
