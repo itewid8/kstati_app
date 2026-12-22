@@ -59,7 +59,7 @@ export function AuthContainer() {
 
   const purpose = mode === 'reset' ? 'reset' : 'register';
   const mail = email.trim();
-  const emailOk = /^\S+@\S+\.\S+$/.test(mail);
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail);
   const strength = useMemo(() => passwordStrength(password, [name.trim(), mail.split('@')[0] ?? '']), [password, name, mail]);
   const matches = repeat.length > 0 && repeat === password;
 

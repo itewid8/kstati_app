@@ -15,8 +15,10 @@ async function checkAuth(width, theme) {
   page.setDefaultTimeout(5000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  let sent = 0, verified = 0;
-  await page.route('**/*', route => {
+  let sent = 0, verified = 0, signIns = 0;
+  const me = { id: 'test', name: 'Тест' };
+  let online = false;
+  await page.route('**/*', async route => {
     const req = route.request();
     const url = new URL(req.url());
     const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -30,7 +32,17 @@ async function checkAuth(width, theme) {
         if (verified === 3) return reply({ error: 'code_expired', message: 'Срок кода истёк' }, 400);
         return reply({ ok: true });
       }
-      if (url.pathname.endsWith('/auth/login')) return reply({ error: 'invalid_login', message: 'Отказ при входе' }, 401);
+      if (url.pathname.endsWith('/auth/login')) {
+        signIns++;
+        if (signIns === 1) return reply({ error: 'invalid_login', message: 'Отказ при входе' }, 401);
+        return reply({ token: 'local-only', me });
+      }
+      if (url.pathname.endsWith('/sync') && online) {
+        await new Promise(resolve => setTimeout(resolve, 580));
+        return reply({ me, users: [me], groups: [], revs: { groups: {}, owners: { test: 1 } }, items: {}, tasks: [],
+          wishes: { test: [] }, notes: { test: { topics: [], ideas: [], links: [] } }, prefs: null });
+      }
+      if (url.pathname.endsWith('/ops')) return reply({ results: req.postDataJSON().ops.map(() => ({ ok: true })) });
       return route.abort();
     }
     if (url.origin !== origin) return route.abort();
@@ -53,12 +65,27 @@ async function checkAuth(width, theme) {
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(370);
     await snap('login');
+    if (width === 390) {
+      const submit = await button('Войти').boundingBox();
+      assert.ok(Math.abs(submit.y - 446) <= 1);
+      assert.equal(submit.height, 51);
+      const create = await button('Создать аккаунт').boundingBox();
+      assert.ok(Math.abs(create.y - 507) <= 1);
+      assert.equal(create.height, 44);
+    }
     const label = await byText('Пароль').boundingBox();
     const forgot = await button('Забыли пароль?').boundingBox();
     assert.ok(Math.abs(label.y + label.height / 2 - forgot.y - forgot.height / 2) < 2);
     assert.equal((await button('Войти').boundingBox()).x, width === 390 ? 24 : 18);
-    assert.equal(await button('Войти').isDisabled(), true);
-    await email.fill('sample@example.com');
+    await tap('Войти');
+    await byText('Укажите почту.').waitFor();
+    assert.equal(await email.evaluate(e => e === document.activeElement), true);
+    await byText('Введите пароль.').waitFor();
+    await email.fill('invalid@@example.com');
+    await tap('Войти');
+    await page.getByText(/^Проверьте адрес/).waitFor();
+    assert.equal(signIns, 0);
+    await email.fill(width === 320 ? 'sample-with-long-address-for-mobile@example.com' : 'sample@example.com');
     await pass.fill(sample);
     await tap(/^Показать пароль/i);
     assert.equal(await pass.evaluate(e => e.type), 'text');
@@ -72,6 +99,9 @@ async function checkAuth(width, theme) {
     await tap('Получить код');
     await code.waitFor();
     await snap('code');
+    const address = await page.getByText(/@example.com$/, { exact: true }).last().boundingBox();
+    assert.ok(address.x >= 0 && address.x + address.width <= width);
+    if (width === 320) assert.ok(address.height > 32);
     assert.equal(sent, 1);
     await tap('Изменить почту');
     await tap('Получить код');
@@ -83,11 +113,23 @@ async function checkAuth(width, theme) {
     await code.fill('112233');
     await page.getByPlaceholder('Как вас называть?').waitFor();
     await snap('password');
+    await byText('От 8 символов').waitFor();
+    await tap('Создать аккаунт');
+    await byText('Введите имя.').waitFor();
     await page.getByPlaceholder('Как вас называть?').fill('Тест');
+    await page.getByPlaceholder('Придумайте пароль').fill('x');
+    await tap('Создать аккаунт');
+    await byText('Нужно хотя бы 8 символов.').waitFor();
     await page.getByPlaceholder('Придумайте пароль').fill(sample);
+    const repeated = page.getByPlaceholder('Ещё раз');
+    await repeated.fill(sample.slice(0, 4));
+    assert.equal(await byText('Пароли не совпадают').count(), 0);
+    await repeated.blur();
+    await byText('Пароли не совпадают').waitFor();
     await page.getByPlaceholder('Ещё раз').fill('x');
     await byText('Пароли не совпадают').waitFor();
     await page.getByPlaceholder('Ещё раз').fill(sample);
+    await byText('Пароли не совпадают').waitFor({ state: 'hidden' });
     assert.equal(await button('Создать аккаунт').isDisabled(), false);
     await tap('Вернуться ко входу');
     assert.equal(await pass.inputValue(), '');
@@ -109,6 +151,22 @@ async function checkAuth(width, theme) {
     await email.waitFor();
     await tap('Назад');
     await pass.waitFor();
+    if (width === 390) await page.setViewportSize({ width, height: 844 });
+    await pass.fill(sample);
+    await tap('Войти');
+    await page.waitForURL('**/home');
+    assert.equal(signIns, 2);
+    await button('Повторить').waitFor();
+    await page.getByText(/^На этом устройстве ещё нет копии/).waitFor();
+    assert.equal(await byText('Личные списки').count(), 0);
+    await snap('offline');
+    online = true;
+    await tap('Повторить');
+    await byText('Загружаем записи…').waitFor();
+    await snap('loading');
+    await byText('Личные списки').waitFor();
+    await byText('Создать группу').waitFor();
+    await snap('home');
     assert.deepEqual(errors, []);
     console.log('PASS auth', width, theme);
   } catch (error) {

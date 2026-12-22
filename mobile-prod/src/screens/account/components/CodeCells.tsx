@@ -113,7 +113,7 @@ export const CodeCells = forwardRef<TextInput, Props>(function CodeCells(
         caretHidden
         contextMenuHidden={false}
         accessibilityLabel={accessibilityLabel ?? 'Код из письма'}
-        style={styles.input}
+        style={[styles.input, !text && { fontSize: 16 }]}
       />
     </Animated.View>
   );

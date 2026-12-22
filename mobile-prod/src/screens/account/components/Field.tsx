@@ -30,12 +30,13 @@ type Props = {
   maxLength?: number;
   returnKeyType?: 'done' | 'next' | 'go';
   onSubmitEditing?: () => void;
+  onBlur?: () => void;
   accessibilityLabel?: string;
 };
 
 /** Поле ввода 44px: Geist 16 (меньше — Safari на iOS увеличивает страницу при фокусе), тонкая рамка */
 export const Field = forwardRef<TextInput, Props>(function Field(
-  { value, onChangeText, placeholder, prefix, framed = true, auth = false, divider = !framed, invalid = false, secureTextEntry, onSubmitEditing, accessibilityLabel, ...input },
+  { value, onChangeText, placeholder, prefix, framed = true, auth = false, divider = !framed, invalid = false, secureTextEntry, onSubmitEditing, onBlur, accessibilityLabel, ...input },
   ref,
 ) {
   const styles = useStyles();
@@ -66,7 +67,7 @@ export const Field = forwardRef<TextInput, Props>(function Field(
         selectionColor={ic.selectionColor}
         cursorColor={ic.cursorColor}
         onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
+        onBlur={() => { setFocused(false); onBlur?.(); }}
         onSubmitEditing={onSubmitEditing ? () => onSubmitEditing() : undefined}
         accessibilityLabel={accessibilityLabel ?? placeholder}
         style={[styles.text, styles.input, auth && styles.authText, { color: c.text }]}
@@ -78,7 +79,8 @@ export const Field = forwardRef<TextInput, Props>(function Field(
       {eye ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={shown ? 'Скрыть пароль' : 'Показать пароль'}
+          accessibilityLabel={(shown ? 'Скрыть' : 'Показать') + (accessibilityLabel === 'Повторите пароль' ? ' повтор пароля' : ' пароль')}
+          disabled={input.editable === false}
           onPress={() => setShown((v) => !v)}
           style={styles.eye}
         >
