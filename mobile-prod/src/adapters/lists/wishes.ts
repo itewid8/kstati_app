@@ -55,7 +55,7 @@ export function linkDomain(link: string): string {
   return host.replace(/^www\./i, '');
 }
 
-/** «ОТ КАРИНЫ», «ОТ МЕНЯ»; получено без дарителя — «ПОЛУЧЕНО» */
+/** Подпись «От меня» или имя дарителя. Если даритель неизвестен — «Получено» */
 export function giftedFrom(w: Wish, s: Pick<Snapshot, 'me' | 'users'>): string {
   if (!w.giftedBy) return 'Получено';
   if (w.giftedBy === s.me.id) return 'От меня';

@@ -1,7 +1,7 @@
 /**
  * «Хочу» — вишлисты людей из групп. Чисто презентационный экран: данные и состояние секций
- * приходят пропсами, действия уходят колбэками. Раскладка как в C-Wishes: «Хочу» прижата к верху
- * (top 150), «Подарено» — к низу (bottom 98, над навигацией). Длинный список прокручивается
+ * приходят пропсами, действия уходят колбэками. Секция «В списке» прижата к верху,
+ * «Подарено» — к низу над навигацией. Длинный список прокручивается
  * внутри своей рамки, шапка секции остаётся на месте.
  */
 import { createDensityStyles, useDensity } from '@/ui/density';
@@ -37,7 +37,7 @@ import { selectAction, type SelectionProps } from './lists/selection';
 
 export type WishPerson = {
   id: ID;
-  /** Подпись вкладки: «Я», «КАРИНА» */
+  /** Подпись вкладки — «Я» или имя участника */
   label: string;
   color: PersonColor;
 };
@@ -61,7 +61,7 @@ export type GiftedRow = {
   action?: string;
   id: ID;
   title: string;
-  /** «ОТ КАРИНЫ» */
+  /** Подпись дарителя после получения */
   from: string;
   /** Галочка (по умолчанию true); false — возвращена, но до нового фокуса остаётся в «Подарено» */
   checked?: boolean;
@@ -211,7 +211,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
   } = props;
   const { c, person, personInk } = useTheme();
 
-  // «＋» на телефоне — в нижней навигации справа от REC; на компьютере нижней навигации нет, он остаётся в шапке
+  // «＋» на телефоне — в нижней навигации перед микрофоном; на компьютере нижней навигации нет, он остаётся в шапке
   const density = useDensity();
   const desktop = useDesktop();
   const actions = useMemo<TopBarAction[]>(
