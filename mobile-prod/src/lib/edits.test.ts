@@ -22,7 +22,10 @@ describe('saveDraftItems', () => {
     const data = { title: 'Кино', kind: null, genres: [], origin: null, year: null };
     const first = saveDraftItems(lists(), [{ key: 'm', type: 'watch', data }], ctx('g1')).lists;
     const item = first.watch[0]!;
-    Object.assign(item, { kpId: 42, poster: 'poster.jpg', description: 'Старый фильм' });
+    Object.assign(item, { kpId: 42, kpIsSeries: true, poster: 'poster.jpg', description: 'Старый фильм', rating: 8 });
+    const remake = saveDraftItems(first, [{ key: 'm', id: item.id, type: 'watch', data: { ...data, year: 2024 } }], ctx('g1')).lists.watch[0]!;
+    assert.equal(remake.year, 2024);
+    for (const key of ['kpId', 'kpIsSeries', 'poster', 'rating', 'description']) assert.ok(!(key in remake), key);
     const renamed = saveDraftItems(first, [{ key: 'm', id: item.id, type: 'watch', data: { ...data, title: 'Новый фильм' } }], ctx('g1')).lists;
     assert.equal(renamed.watch[0]?.kpId, undefined);
     assert.equal(renamed.watch[0]?.poster, undefined);

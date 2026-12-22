@@ -12,11 +12,12 @@ import { same } from './merge';
 import { daysBetween, hhmm, normalizeEnd, peopleOf, shiftIso, toMin } from './span';
 import type { ChangeDraft, ChangePatch, DraftItem, ID, Idea, Task, TaskReminderOverride, Topic, WatchItem, Wish } from './types';
 
-/** При переименовании старый постер и описание нельзя показывать до повторного поиска. */
-function withFilmTitle(item: WatchItem, title: string): WatchItem {
-  if (title === item.title) return item;
+/** При изменении названия или года очищаем данные предыдущего совпадения до повторного поиска. */
+function withFilmTitle(item: WatchItem, title: string, year = item.year): WatchItem {
+  if (title === item.title && year === item.year) return item;
   const next = { ...item, title };
   delete next.kpId;
+  delete next.kpIsSeries;
   delete next.description;
   delete next.rating;
   delete next.poster;
@@ -237,7 +238,7 @@ export function saveDraftItems(lists: Lists, items: readonly DraftItem[], ctx: S
       const wid = it.id;
       if (wid) {
         if (has(watch, wid)) ids.push(wid);
-        watch = watch.map((w) => (w.id === wid ? { ...withFilmTitle(w, it.data.title), ...it.data } : w));
+        watch = watch.map((w) => (w.id === wid ? { ...withFilmTitle(w, it.data.title, it.data.year), ...it.data } : w));
       } else if (currentGroupId) {
         const w: WatchItem = { id: uid(), groupId: currentGroupId, addedBy: meId, watchedAt: null, createdAt: now, ...it.data };
         watch = [w, ...watch];

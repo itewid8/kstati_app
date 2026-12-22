@@ -191,6 +191,16 @@ describe('C-QuickWish', () => {
 });
 
 describe('C-QuickWatch', () => {
+  test('ссылка учитывает исходный тип анимационного сериала и старые записи', () => {
+    const url = (item: Partial<WatchItem>) => {
+      const found = quickView({ ...s, watch: [{ ...watch[0]!, kpId: 123, ...item }] }, colors, { today: '2026-12-23' }, { kind: 'watch', id: 'v1' });
+      return found?.sheet.card.links?.[0];
+    };
+    assert.equal(url({ kind: 'cartoon', kpIsSeries: true }), 'https://www.kinopoisk.ru/series/123/');
+    assert.equal(url({ kind: 'series', kpIsSeries: false }), 'https://www.kinopoisk.ru/film/123/');
+    assert.equal(url({ kind: 'series' }), 'https://www.kinopoisk.ru/series/123/');
+    assert.equal(url({ kind: 'movie' }), 'https://www.kinopoisk.ru/film/123/');
+  });
   test('плитки как в макете; ярлык — вид, подпись — кто добавил и жанр', () => {
     const v = view({ kind: 'watch', id: 'v1' });
     assert.ok(v && v.kind === 'watch');

@@ -11,6 +11,10 @@ test('заметка принимает вложение, фильм прини�
   const film = { id: 'f', title: 'Фильм', kpId: 123, poster: 'https://image.openmoviedb.com/poster.jpg' };
   assert.equal(toWatch(film, 'g')?.poster, film.poster);
   assert.equal(toWatch(film, 'g')?.kpId, 123);
+  assert.equal(toWatch({ ...film, kpIsSeries: false }, 'g')?.kpIsSeries, false);
+  assert.equal(toWatch({ ...film, kpIsSeries: 'false' }, 'g')?.kpIsSeries, undefined);
+  const cdn = 'https://cdnrrviubnyuntopbez5.svc.cdn.yandex.net/get-kinopoisk-image/42/test/300x450';
+  assert.equal(toWatch({ ...film, poster: cdn }, 'g')?.poster, cdn);
   assert.equal(toWatch({ ...film, poster: 'https://image.openmoviedb.com.example.org/img' }, 'g')?.poster, undefined);
 });
 

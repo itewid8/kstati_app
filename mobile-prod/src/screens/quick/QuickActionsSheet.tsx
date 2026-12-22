@@ -6,19 +6,85 @@
  */
 import { createDensityStyles } from '@/ui/density';
 import { memo, useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
-import { LIFT_GAP, MENU_WIDTH, fonts, liftFrame, liftShift, size as S, space, useDesktop, useEscape, useTheme } from '@/ui';
+import { Icon, LIFT_GAP, MENU_WIDTH, fonts, liftFrame, liftShift, size as S, space, useDesktop, useEscape, useTheme } from '@/ui';
 import { QuickCard } from './components/QuickCard';
 import { QuickLift } from './components/QuickLift';
 import { QuickSegments, QuickTiles } from './components/QuickTiles';
+import { FilmPreview, capitalize } from './components/LinkCards';
 import type { QuickActionsSheetProps } from './types';
+import { KIND_LABEL, type WatchItem } from '@/lib/types';
+
+type FilmDetails = { item: WatchItem; group: string; author: string };
 
 const SCRIM_MS = 140;
 const SHEET_MS = 220;
 
-export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickActionsSheetProps) {
+/** Карточка фильма на телефоне: шапка и кнопки закреплены, середина прокручивается. */
+function FilmSheet({ film, deletable, bottomInset = 0, onTile, onClose, onDelete }: QuickActionsSheetProps & { film: FilmDetails }) {
+  const styles = useStyles();
+  const { c, dark } = useTheme();
+  const win = useWindowDimensions();
+  useEscape(onClose, true);
+  const { item, group, author } = film;
+  const watched = Boolean(item.watchedAt);
+  const narrow = win.width < 350;
+  const rows = [
+    ['Группа', group || '—'],
+    ['Кто добавил', author || '—'],
+    ['Статус', watched ? 'Посмотрели' : 'В очереди'],
+  ];
+
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <Animated.View entering={FadeIn.duration(SCRIM_MS)} style={[StyleSheet.absoluteFill, { backgroundColor: dark ? c.scrim : 'rgba(20,20,20,0.23)' }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={StyleSheet.absoluteFill} />
+      </Animated.View>
+      <Animated.View
+        entering={SlideInDown.duration(SHEET_MS)}
+        accessibilityViewIsModal
+        style={[styles.filmSheet, narrow && styles.filmNarrow, { maxHeight: Math.round(win.height * 0.9), backgroundColor: c.bg, paddingBottom: (narrow ? 14 : 17) + bottomInset }]}
+      >
+        <View style={[styles.filmGrabber, { backgroundColor: c.border }]} />
+        <View style={[styles.filmHeader, narrow && { marginBottom: 6 }]}>
+          <Text style={[styles.filmKind, { color: c.muted }]}>{item.kind ? capitalize(KIND_LABEL[item.kind]) : 'Фильм'}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={styles.filmClose}>
+            <Icon name="close" size={22} strokeWidth={1.7} color={c.text} />
+          </Pressable>
+        </View>
+        <ScrollView style={styles.filmScroll}>
+          <FilmPreview item={item} />
+          <View style={[styles.filmFacts, narrow && styles.filmFactsNarrow, { borderColor: c.hair }]}>
+            {rows.map(([label, value]) => (
+              <View key={label} style={[styles.filmFact, narrow && styles.filmFactNarrow]}>
+                <Text style={[styles.filmFactText, { color: c.muted }]}>{label}</Text>
+                <Text style={[styles.filmFactText, styles.filmFactValue, { color: c.text }]}>{value}</Text>
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+        <View style={styles.filmActions}>
+          <Pressable accessibilityRole="button" accessibilityLabel={watched ? 'В очередь' : 'Посмотрели'} onPress={() => onTile?.('watched')} style={[styles.filmButton, { backgroundColor: dark ? '#213f30' : '#dcefe5' }]}>
+            {!watched && <Icon name="check" size={20} strokeWidth={1.9} color={c.success} />}
+            <Text style={[styles.filmButtonLabel, { color: c.success }]}>{watched ? 'В очередь' : 'Посмотрели'}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => onTile?.('edit')} style={[styles.filmButton, { backgroundColor: c.text }]}>
+            <Text style={[styles.filmButtonLabel, { color: c.bg }]}>Изменить</Text>
+          </Pressable>
+        </View>
+        {deletable ? (
+          <Pressable accessibilityRole="button" onPress={onDelete} style={styles.filmDelete}>
+            <Text style={[styles.filmButtonLabel, { color: c.red }]}>Удалить</Text>
+          </Pressable>
+        ) : null}
+      </Animated.View>
+    </View>
+  );
+}
+
+export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickActionsSheetProps & { film?: FilmDetails }) {
   const styles = useStyles();
   const { card, tiles, section, deletable, lift, bottomInset = 0, onTile, onSegment, onClose, onDelete } = props;
   const { c } = useTheme();
@@ -66,6 +132,8 @@ export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickAct
       </View>
     );
   }
+
+  if (props.film) return <FilmSheet {...props} film={props.film} />;
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -122,4 +190,30 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   actions: { flexDirection: 'row', gap: px(8), height: hit(44) },
   button: { flex: 1, borderWidth: S.hairline, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   buttonLabel: { fontFamily: fonts.sans500, fontSize: 14 },
+  filmSheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    paddingTop: px(10),
+    paddingHorizontal: px(17),
+  },
+  filmNarrow: { paddingHorizontal: px(13) },
+  filmFactsNarrow: { marginTop: px(12), paddingVertical: px(5) },
+  filmFactNarrow: { minHeight: px(27), paddingVertical: px(4) },
+  filmGrabber: { alignSelf: 'center', width: 38, height: 4, borderRadius: 2, marginBottom: 3 },
+  filmHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: px(8) },
+  filmKind: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  filmClose: { width: 44, height: 44, marginRight: -9, alignItems: 'center', justifyContent: 'center' },
+  filmScroll: { flexGrow: 0, flexShrink: 1 },
+  filmFacts: { marginTop: px(15), paddingVertical: px(6), borderTopWidth: S.hairline, borderBottomWidth: S.hairline },
+  filmFact: { minHeight: px(29), paddingVertical: px(5), flexDirection: 'row', alignItems: 'flex-start', gap: px(12) },
+  filmFactText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  filmFactValue: { flex: 1, minWidth: 0, textAlign: 'right' },
+  filmActions: { flexDirection: 'row', gap: px(8), marginTop: px(16) },
+  filmButton: { flex: 1, flexDirection: 'row', gap: px(5), minHeight: hit(46), borderRadius: 7, paddingHorizontal: px(6), alignItems: 'center', justifyContent: 'center' },
+  filmButtonLabel: { flexShrink: 1, textAlign: 'center', fontFamily: fonts.sans500, fontSize: 15, lineHeight: 19 },
+  filmDelete: { marginTop: px(5), minHeight: 46, alignItems: 'center', justifyContent: 'center' },
 }));

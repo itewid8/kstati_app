@@ -28,6 +28,8 @@ type Props = {
   children: React.ReactNode;
   /** Ниже прокрутки, всегда на месте (кнопки окна) */
   footer?: React.ReactNode;
+  /** Закреплённая строка над прокручиваемыми полями мобильной формы. */
+  header?: React.ReactNode;
   /**
    * Новые окна: поля 16 по бокам и 10 между блоками (как BottomSheet из src/ui).
    * Без него содержимое во всю ширину — строки со своими отступами (окно групп)
@@ -46,7 +48,7 @@ type Props = {
  * Своё окно (Modal) — клавиатура поднимает его целиком; содержимое прокручивается, footer стоит снизу.
  * Смахнуть вниз из любого места — закрыть (если содержимое не прокручено вниз). Выезжает за 220 мс без пружин.
  */
-export function Sheet({ visible, onClose, children, footer, inset = false, locked = false, compact = false, onClosed }: Props) {
+export function Sheet({ visible, onClose, children, header, footer, inset = false, locked = false, compact = false, onClosed }: Props) {
   const { c, dark } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -180,7 +182,7 @@ export function Sheet({ visible, onClose, children, footer, inset = false, locke
             {
               borderTopColor: c.border,
               backgroundColor: c.bg,
-              maxHeight: height * 0.9,
+              maxHeight: header ? Math.max(0, height - insets.top - 36) : height * 0.9,
               paddingBottom: footer ? bottom : 0,
               transform: [{ translateY }],
             },
@@ -189,6 +191,7 @@ export function Sheet({ visible, onClose, children, footer, inset = false, locke
           ]}
         >
           <View style={[styles.grabber, { backgroundColor: compact ? c.border : c.hair }, compact && styles.compactGrabber]} />
+          {header ? <View style={inset ? styles.footerInset : undefined}>{header}</View> : null}
           <ScrollView
             bounces={false}
             keyboardShouldPersistTaps="handled"

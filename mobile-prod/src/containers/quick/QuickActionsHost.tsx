@@ -160,6 +160,11 @@ export const QuickActionsHost = () => {
       {view && !pick ? (
         <QuickActionsSheet
           {...view.sheet}
+          film={view.kind === 'watch' ? {
+            item: view.item,
+            group: s.groups.find((g) => g.id === view.item.groupId)?.name ?? '—',
+            author: view.item.addedBy === s.me.id ? 'Я' : s.users.find((u) => u.id === view.item.addedBy)?.name ?? '—',
+          } : undefined}
           lift={lift}
           bottomInset={insets.bottom}
           onPromoteNote={view.kind === 'idea' && view.own && !view.idea.topicId ? promoteNote : undefined}

@@ -132,12 +132,17 @@ const recordUndo = (label: string, run: () => void, then?: () => void): Recorded
 export const withUndo = (label: string, run: () => void): void => void recordUndo(label, run);
 
 /** Новое дело без даты в текущей группе; групп нет — сообщение */
-const addTask = (data: TaskDraft): void => {
+const addTask = (data: TaskDraft): boolean => {
+  let created = false;
   withUndo('Добавлено в дела', () => {
     const saved = useStore.getState().saveItems([{ key: uid(), type: 'task', data }]);
+    created = saved.length > 0;
     if (!saved.length) useStore.getState().notice('Нет группы');
   });
+  return created;
 };
+
+export const addWatchTask = (title: string) => addTask(undatedTask(title));
 
 /* ---------- Дело ---------- */
 
@@ -325,7 +330,7 @@ const wishTile = (v: QuickWishView, key: QuickTileKey): void => {
       if (v.link) Linking.openURL(v.link).catch(() => {});
       return;
     case 'toTask':
-      return addTask(undatedTask(giftTaskTitle(wish.title), v.link ?? ''));
+      return void addTask(undatedTask(giftTaskTitle(wish.title), v.link ?? ''));
     case 'edit':
       return openWish(wishKey(wish));
     default:
@@ -341,7 +346,7 @@ const watchTile = (v: QuickWatchView, key: QuickTileKey): void => {
     case 'edit':
       return openItem(item.id);
     case 'toTask':
-      return addTask(undatedTask(item.title));
+      return void addWatchTask(item.title);
     default:
       return;
   }

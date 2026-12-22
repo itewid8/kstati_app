@@ -11,20 +11,22 @@ import { Marquee, fonts, size as S, useTheme } from '@/ui';
 export type UndoToastViewProps = {
   /** «Удалено «Йога»», «Нет группы» */
   label: string;
-  /** Есть — кнопка «Вернуть» */
+  /** Есть — кнопка действия */
   onUndo?: () => void;
+  /** Подпись кнопки, по умолчанию «Вернуть» */
+  actionLabel?: string;
   style?: StyleProp<ViewStyle>;
 };
 
-export const UndoToastView = memo(function UndoToastView({ label, onUndo, style }: UndoToastViewProps) {
+export const UndoToastView = memo(function UndoToastView({ label, onUndo, actionLabel = 'Вернуть', style }: UndoToastViewProps) {
   const styles = useStyles();
   const { c } = useTheme();
   return (
     <View accessibilityRole="alert" style={[styles.toast, { borderColor: c.hair, backgroundColor: c.panel }, style]}>
       <Marquee style={[styles.label, { color: c.text }]}>{label}</Marquee>
       {onUndo ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Вернуть" onPress={onUndo} style={styles.button}>
-          <Text style={[styles.buttonLabel, { color: c.accent }]}>Вернуть</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={actionLabel} onPress={onUndo} style={styles.button}>
+          <Text style={[styles.buttonLabel, { color: c.accent }]}>{actionLabel}</Text>
         </Pressable>
       ) : null}
     </View>

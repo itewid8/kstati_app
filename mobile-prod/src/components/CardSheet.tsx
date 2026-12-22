@@ -8,8 +8,10 @@
  */
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { candidateOptions, changesConfirm, changeView, duplicates, savable } from '@/adapters/lists/cardSheet';
+import { matches } from '@/adapters/lists/watch';
 import type { Snapshot } from '@/adapters/snapshot';
 import { voiceView } from '@/adapters/voice/view';
 import { toPlanGrid, toTabRoute, toTopic } from '@/containers/common/go';
@@ -28,6 +30,8 @@ import { Sheet } from './Sheet';
 import { LinksContainer, refById } from '@/containers/links';
 import { watchRef, wishRef } from '@/lib/linked';
 import type { LinkRef } from '@/lib/types';
+import { Icon, fonts, useDesktop, useTheme } from '@/ui';
+import { Text } from '@/ui/ScaledText';
 
 type ItemsCard = Extract<Card, { items: DraftItem[] }>;
 type ChangesCard = Extract<Card, { changes: ChangeDraft[] }>;
@@ -91,11 +95,33 @@ const ItemsSheet = ({ visible, card, snapshot, taskKey, onTask }: ItemsProps) =>
   const colors = usePersonColors(snapshot);
   const setCard = useStore((st) => st.setCard);
   const update = useCallback((items: DraftItem[]) => setCard({ ...card, items }), [card, setCard]);
-  const dups = useMemo(() => duplicates(card.items, snapshot), [card.items, snapshot]);
+  // Один фильм на мобильном (ручное добавление или правка) — компактное окно с выбором группы
+  const desktop = useDesktop();
+  const single = card.items.length === 1 ? card.items[0] : undefined;
+  const film = !desktop && card.editing && (card.source === 'manual' || card.source === 'edit') && single?.type === 'watch' ? single : null;
+  const existing = film?.id ? snapshot.watch.find((x) => x.id === film.id) : undefined;
+  // Выбор группы привязан к ключу записи: для новой записи он сбрасывается сам
+  const [picked, setPicked] = useState<{ key: string; groupId: string } | null>(null);
+  const wanted = film && picked?.key === film.key ? picked.groupId : snapshot.currentGroupId;
+  const groupId = film?.id ? existing?.groupId ?? null : snapshot.groups.find((g) => g.id === wanted)?.id ?? null;
+  const dups = useMemo(
+    () => duplicates(card.items, film ? { ...snapshot, currentGroupId: groupId } : snapshot),
+    [card.items, snapshot, film, groupId],
+  );
   const { save: toSave, ok } = savable(card.items, dups);
   const many = card.items.length > 1;
 
   const save = useCallback(() => {
+    if (film && !film.id) {
+      const st = useStore.getState();
+      const fresh = pickSnapshot(st);
+      // Группу могли удалить, пока окно открыто: черновик не теряем
+      if (!groupId || !fresh.groups.some((g) => g.id === groupId)) {
+        st.notice(fresh.groups.length ? 'Выберите группу' : 'Нет группы');
+        return;
+      }
+      if (groupId !== fresh.currentGroupId) st.selectGroup(groupId);
+    }
     const created = useStore.getState().saveItems(toSave.map((i): DraftItem => trimmed(i)));
     setCard(null);
     // saveItems возвращает id каждой сохранённой записи. Новые дела и «Смотреть» без группы не сохраняются — не молчим и никуда не уводим
@@ -106,6 +132,13 @@ const ItemsSheet = ({ visible, card, snapshot, taskKey, onTask }: ItemsProps) =>
     if (card.source === 'voice' && created.length > 1) useStore.getState().linkSaved([...created].flatMap(refById));
     for (const i of toSave) track('save', { type: i.type, source: card.source });
     success();
+    if (film) {
+      const st = useStore.getState();
+      const w = st.watch.find((x) => x.id === created[0]);
+      if (w && !matches(w, st.watchFilters, new Date().getFullYear())) {
+        useStore.setState({ undo: { watchId: w.id, label: 'Сохранено вне фильтра', at: Date.now() } });
+      }
+    }
     const first = toSave[0];
     if (!first || card.source === 'edit' || missed) return;
     // Идея — сразу в её тему
@@ -113,7 +146,7 @@ const ItemsSheet = ({ visible, card, snapshot, taskKey, onTask }: ItemsProps) =>
     // Подзадача — в её план
     else if (first.type === 'task' && first.data.parentId) toPlanGrid(first.data.parentId);
     else toTabRoute(TAB_FOR[first.type]);
-  }, [toSave, card.source, setCard]);
+  }, [toSave, card.source, setCard, film, groupId]);
 
   const buttons = useMemo<SheetButton[]>(
     () => [
@@ -156,7 +189,21 @@ const ItemsSheet = ({ visible, card, snapshot, taskKey, onTask }: ItemsProps) =>
   }, [only, snapshot.watch, snapshot.wishes, snapshot.me.id]);
 
   return (
-    <Sheet visible={visible} onClose={close} inset locked={!!task} footer={<SheetButtons buttons={buttons} />}>
+    <Sheet
+      visible={visible}
+      onClose={close}
+      inset
+      compact={!!film}
+      header={film ? <FilmHeader title={film.id ? 'Изменить запись' : 'Добавить запись'} removeId={existing?.id} /> : null}
+      locked={!!task}
+      footer={
+        film ? (
+          <FilmFooter label={toSave.length === 0 ? 'Уже есть' : 'Сохранить'} disabled={!ok || !groupId} onPress={save} />
+        ) : (
+          <SheetButtons buttons={buttons} />
+        )
+      }
+    >
       {card.source === 'voice' && card.transcript ? <Phrase text={card.transcript} onReparse={reparse} /> : null}
       {card.items.map((item) => {
         const text = dups.get(item.key);
@@ -174,14 +221,91 @@ const ItemsSheet = ({ visible, card, snapshot, taskKey, onTask }: ItemsProps) =>
             onChange={(next) => update(card.items.map((x) => (x.key === next.key ? next : x)))}
             onRemove={many ? () => update(card.items.filter((x) => x.key !== item.key)) : undefined}
             onOpenTask={openTask}
+            watchOptions={
+              film
+                ? {
+                    groups: snapshot.groups,
+                    groupId,
+                    onGroup: film.id ? undefined : (id: string) => setPicked({ key: film.key, groupId: id }),
+                  }
+                : undefined
+            }
           />
         );
       })}
       {linkSelf ? <LinksContainer self={linkSelf} /> : null}
+      {existing && film && <FilmTask title={film.data.title.trim()} />}
       <CardTaskEditor item={task} onSave={saveTask} onRemove={removeTask} onClose={closeTask} />
     </Sheet>
   );
 };
+
+function FilmTask({ title }: { title: string }) {
+  const { c } = useTheme();
+  const [added, setAdded] = useState('');
+  const done = title !== '' && added === title;
+  return (
+    <Pressable accessibilityRole="button" disabled={!title || done}
+      onPress={async () => {
+        const { addWatchTask } = await import('@/containers/quick/actions');
+        if (addWatchTask(title)) setAdded(title);
+      }}
+      style={{ minHeight: 44, justifyContent: 'center' }}>
+      <Text style={[filmStyles.saveLabel, { color: done ? c.success : c.accent }]}>{done ? 'Добавлено в дела' : 'В дела'}</Text>
+    </Pressable>
+  );
+}
+
+/** Верх компактного окна фильма: заголовок, корзина (у существующей записи), крестик */
+const FilmHeader = ({ title, removeId }: { title: string; removeId?: string | undefined }) => {
+  const { c } = useTheme();
+  return (
+    <View style={filmStyles.header}>
+      <Text style={[filmStyles.title, { color: c.text }]}>{title}</Text>
+      {removeId ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Удалить"
+          onPress={() => {
+            close();
+            useStore.getState().deleteWatch(removeId);
+          }}
+          style={filmStyles.icon}
+        >
+          <Icon name="trash" size={20} color={c.red} />
+        </Pressable>
+      ) : null}
+      <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={close} style={filmStyles.icon}>
+        <Icon name="close" size={22} color={c.text} />
+      </Pressable>
+    </View>
+  );
+};
+
+/** Единственная кнопка компактного окна фильма */
+const FilmFooter = ({ label, disabled, onPress }: { label: string; disabled: boolean; onPress: () => void }) => {
+  const { c } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[filmStyles.save, { backgroundColor: c.text, opacity: disabled ? 0.4 : 1 }]}
+    >
+      <Text style={[filmStyles.saveLabel, { color: c.bg }]}>{label}</Text>
+    </Pressable>
+  );
+};
+
+const filmStyles = StyleSheet.create({
+  header: { minHeight: 44, marginRight: -8, flexDirection: 'row', alignItems: 'center' },
+  title: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
+  icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  save: { minHeight: 46, borderRadius: 7, marginBottom: 10, alignItems: 'center', justifyContent: 'center' },
+  saveLabel: { fontFamily: fonts.sans500, fontSize: 14 },
+});
 
 /** Название без пробелов по краям */
 const trimmed = (i: DraftItem): DraftItem => {

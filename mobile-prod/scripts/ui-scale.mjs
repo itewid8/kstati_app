@@ -6,7 +6,7 @@ import path from 'node:path';
 const dir = path.resolve(process.argv[2] || 'dist-web');
 const origin = 'https://layout.test';
 
-async function fixture(browser, width, scale, theme, solo = false) {
+async function fixture(browser, width, scale, theme, solo = false, film = false) {
   const height = width === 320 ? 640 : 844;
   const page = await browser.newPage({
     viewport: { width, height }, isMobile: true, hasTouch: true,
@@ -24,7 +24,7 @@ async function fixture(browser, width, scale, theme, solo = false) {
     const file = path.resolve(dir, '.' + (['/ideas', '/home', '/watch'].includes(url.pathname) ? '/index.html' : decodeURIComponent(url.pathname)));
     return file.startsWith(dir + path.sep) ? route.fulfill({ path: file }) : route.abort();
   });
-  await page.addInitScript(({ uiScale, solo }) => {
+  await page.addInitScript(({ uiScale, solo, film }) => {
     const me = { id: 'me', name: 'Автор' };
     const group = { id: 'g', name: 'Длинное название группы для проверки', ownerId: me.id, memberIds: [me.id], adminIds: [], category: 'family' };
     const createdAt = new Date().toISOString();
@@ -52,9 +52,21 @@ async function fixture(browser, width, scale, theme, solo = false) {
     }));
     const state = { session: { token: 'local-only' }, me, users: [me], groups: [group], currentGroupId: group.id,
       watch: location.pathname === '/watch' ? watch : [], tasks, tasksView: 'week', calendarDate: date, ideas, uiScale, compactLists: true };
+    if (film) {
+      group.name = 'Книжный клуб';
+      state.groups.push({ ...group, id: 'g2', name: 'Друзья' });
+      Object.assign(watch[1], {
+        kpId: 5283168, kpIsSeries: false, poster: 'https://image.openmoviedb.com/cover.svg',
+        description: 'Хираяма убирает общественные туалеты в Токио. По дороге на работу он слушает старые кассеты, а в обед фотографирует свет в кронах деревьев. Однажды к нему без предупреждения приезжает племянница.',
+      });
+      Object.assign(watch[2], {
+        kpId: 502838, kpIsSeries: true, poster: 'https://image.openmoviedb.com/missing.jpg',
+        description: 'Сериал о расследовании. '.repeat(20),
+      });
+    }
     if (solo) Object.assign(state, { groups: [], currentGroupId: null, tasks: [] });
     localStorage.setItem('kstati:kstati-state', JSON.stringify({ state, version: 6 }));
-  }, { uiScale: scale, solo });
+  }, { uiScale: scale, solo, film });
   return { page, errors, height };
 }
 
@@ -249,7 +261,7 @@ async function checkHome(browser, width, theme, scale, solo = false) {
           assert.equal((await description.inputValue()).trim(), 'Книга example.org/book');
           await description.fill('');
         }
-        else if (i === 2) await page.getByText('Жанры', { exact: true }).last().waitFor();
+        else if (i === 2) await page.getByText('Жанры · до трёх', { exact: true }).last().waitFor();
         else await page.locator('[contenteditable=true]').last().waitFor();
         if (process.env.SHOTS) {
           await page.waitForTimeout(300);
@@ -435,12 +447,119 @@ async function checkWatch(browser, width, theme) {
   }
 }
 
+async function checkFilm(browser, width, theme) {
+  const { page, errors } = await fixture(browser, width, 100, theme, false, true);
+  const role = (r, name) => page.getByRole(r, { name, exact: typeof name === 'string' }).last();
+  const button = name => role('button', name);
+  const field = name => role('textbox', name);
+  const link = role('link', /Кинопоиске/);
+  const tap = async name => { await button(name).tap(); await page.waitForTimeout(370); };
+  const snap = async tag => {
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'film-' + tag + '-' + width + '-' + theme + '.png') });
+  };
+  const cover = '<svg xmlns="http://www.w3.org/2000/svg" width="92" height="138"><rect width="92" height="138" fill="#146785"/></svg>';
+  await page.route('https://image.openmoviedb.com/cover.svg', r => r.fulfill({ contentType: 'image/svg+xml', body: cover }));
+  await page.addInitScript(() => { window.open = url => { window.lastFilm = url; return null; }; });
+  try {
+    await page.goto(origin + '/watch');
+    await button('В очереди').waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(360);
+    const original = await button(/^Идеальные дни/).boundingBox();
+    await tap(/^Идеальные дни/);
+    await link.waitFor();
+    await snap('detail');
+    const band = await link.boundingBox();
+    const inset = width === 320 ? 13 : 17;
+    assert.equal(band.x, inset);
+    assert.equal(band.width, width - 2 * inset);
+    assert.equal(band.height, width === 320 ? 120 : 138);
+    const title = link.getByText('Идеальные дни', { exact: true });
+    assert.equal((await title.boundingBox()).x, width === 320 ? 105 : 124);
+    assert.equal(await page.getByRole('link', { name: /Кинопоиске/ }).count(), 1);
+    await link.tap({ position: { x: 20, y: 28 } });
+    assert.equal(await page.evaluate(() => window.lastFilm), 'https://www.kinopoisk.ru/film/5283168/');
+    await tap('Изменить');
+    await field('Год').waitFor();
+    await snap('edit');
+    await link.waitFor();
+    assert.equal((await link.boundingBox()).height, 72);
+    await tap('Читать полностью');
+    await button('Свернуть').waitFor();
+    await tap('Свернуть');
+    await field('Год').fill('1972');
+    await link.waitFor({ state: 'hidden' });
+    assert.equal(await page.getByText('7,8', { exact: true }).count(), 0);
+    await field('Год').fill('2023');
+    await link.waitFor();
+    await field('Название').fill('Другой фильм');
+    await link.waitFor({ state: 'hidden' });
+    await tap('Закрыть');
+    assert.deepEqual(await button(/^Идеальные дни/).boundingBox(), original);
+    await tap(/^Шерлок/);
+    await tap('Читать полностью');
+    await snap('long');
+    assert.equal((await link.getByText('Шерлок', { exact: true }).boundingBox()).x, inset);
+    await link.tap();
+    assert.equal(await page.evaluate(() => window.lastFilm), 'https://www.kinopoisk.ru/series/502838/');
+    await page.keyboard.press('Escape');
+    await link.waitFor({ state: 'hidden' });
+    await tap(/^Патерсон/);
+    assert.equal(await link.count(), 0);
+    await snap('plain');
+    await tap('Закрыть');
+    await role('tab', 'Сериалы').tap();
+    await tap('Добавить');
+    await field('Название').fill('Проверка фильтра');
+    assert.equal(await button('Вид: Сериал').getAttribute('aria-selected'), 'true');
+    await tap('Вид: Фильм');
+    await tap('Сохранить');
+    await button('Открыть').waitFor();
+    await snap('notice');
+    await tap('Открыть');
+    await page.getByText('Проверка фильтра', { exact: true }).last().waitFor();
+    await tap('Закрыть');
+    assert.equal(await role('tab', 'Сериалы').getAttribute('aria-selected'), 'true');
+    assert.equal(await button(/^Проверка фильтра/).count(), 0);
+    await role('tab', 'Фильмы').tap();
+    await button(/^Проверка фильтра/).waitFor();
+    await tap(/^Проверка фильтра/);
+    await tap('Изменить');
+    await tap('В дела');
+    await button('Добавлено в дела').waitFor();
+    await tap('Удалить');
+    await button('Вернуть').waitFor();
+    assert.equal(await button(/^Проверка фильтра/).count(), 0);
+    await tap('Вернуть');
+    await button(/^Проверка фильтра/).waitFor();
+    await tap('Добавить');
+    await tap('Группа: Друзья');
+    await tap('Закрыть');
+    await button(/^Книжный клуб/).waitFor();
+    await tap('Добавить');
+    await field('Название').fill('Фильм второй группы');
+    await tap('Группа: Друзья');
+    await tap('Сохранить');
+    await button(/^Друзья/).waitFor();
+    await button(/^Фильм второй группы/).waitFor();
+    assert.equal(await button(/^Идеальные дни/).count(), 0);
+    assert.deepEqual(errors, []);
+    console.log('PASS film', width, theme);
+  } catch (e) {
+    await snap('failed');
+    throw e;
+  } finally {
+    await page.close();
+  }
+}
+
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
   for (const width of [320, 390]) {
     await Promise.all(['light', 'dark'].map(theme => checkHome(browser, width, theme, 100)));
     await Promise.all([checkHome(browser, width, 'light', 110), checkHome(browser, width, 'dark', 75)]);
     await Promise.all(['light', 'dark'].map(theme => checkWatch(browser, width, theme)));
+    await Promise.all(['light', 'dark'].map(theme => checkFilm(browser, width, theme)));
     await Promise.all([75, 80].map(scale => check(browser, width, scale)));
   }
   await checkHome(browser, 320, 'light', 100, true);

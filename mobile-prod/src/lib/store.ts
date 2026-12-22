@@ -69,7 +69,7 @@ const code = () => {
 };
 
 /** Сообщение внизу экрана: с отменой (после удаления) или просто текст (restore нет) */
-export type Undo = { label: string; restore?: () => void; at: number };
+export type Undo = { label: string; restore?: () => void; watchId?: ID; at: number };
 
 /** Сколько висит «ВЕРНУТЬ». Пока висит, правка не уходит на сервер (sync.ts ждёт): вернули — серверу нечего отменять */
 export const UNDO_MS = 5000;

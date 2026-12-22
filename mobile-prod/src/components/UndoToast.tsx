@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Animated, PanResponder, StyleSheet, useWindowDimensions } from 'react-native';
 import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { useBottomSpace } from '@/containers/common/layout';
+import { holdWatch } from '@/containers/quick/quickStore';
 import { UNDO_MS, useStore } from '@/lib/store';
 import { UndoToastView } from '@/screens/sheets';
 import { space } from '@/ui';
@@ -43,13 +44,23 @@ export function UndoToast() {
   );
 
   if (!undo) return null;
+  // «Сохранено вне фильтра»: кнопка открывает запись, а не отменяет действие
+  const watchId = undo.watchId;
+  const open = watchId
+    ? () => {
+        clearUndo();
+        const st = useStore.getState();
+        if (st.watch.some((w) => w.id === watchId)) holdWatch(watchId);
+        else st.notice('Запись недоступна');
+      }
+    : undefined;
   return (
     <Animated.View
       {...pan.panHandlers}
       style={[
         styles.toast,
         {
-          bottom,
+          bottom: watchId ? bottom + 46 : bottom,
           transform: [{ translateX: x }],
           opacity: x.interpolate({ inputRange: [-width, 0, width], outputRange: [0, 1, 0] }),
         },
@@ -57,7 +68,7 @@ export function UndoToast() {
     >
       {/* Каждое новое сообщение проявляется заново (key) */}
       <Reanimated.View key={undo.at} entering={FadeIn.duration(180)}>
-        <UndoToastView label={undo.label} onUndo={undo.restore} />
+        <UndoToastView label={undo.label} onUndo={open ?? undo.restore} actionLabel={open ? 'Открыть' : 'Вернуть'} />
       </Reanimated.View>
     </Animated.View>
   );

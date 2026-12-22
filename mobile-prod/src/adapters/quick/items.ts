@@ -6,6 +6,7 @@
 import { GENRE_LABEL, KIND_LABEL, ORIGIN_LABEL, type ID, type Idea, type Topic, type WatchItem, type Wish } from '@/lib/types';
 import type { QuickSegment, QuickSheetData, QuickTile } from '@/screens/quick/types';
 import { colorOf, userOf, type ColorMap } from '../common/people';
+import { filmUrl } from '@/lib/film';
 import { dateOfStamp, dayMonthShort } from '../common/when';
 import { giftedFrom, giftStatus, linkDomain, safeLink, wishLinks, withoutLinks } from '../lists/wishes';
 import { splitIdea } from './convert';
@@ -88,7 +89,7 @@ export const quickWatchView = (s: QuickSnapshot, colors: ColorMap, target: { id:
         title: item.title, tag: tag || undefined, meta, colors: [colorOf(colors, item.addedBy)],
         description: item.description,
         poster: item.poster,
-        links: [item.kpId ? `https://www.kinopoisk.ru/film/${item.kpId}/` : `https://www.kinopoisk.ru/index.php?kp_query=${encodeURIComponent(item.title)}`],
+        links: [filmUrl(item) ?? `https://www.kinopoisk.ru/index.php?kp_query=${encodeURIComponent(item.title)}`],
       },
       tiles: [
         { key: 'watched', label: item.watchedAt ? 'Вернуть' : 'Посмотрели', primary: true },

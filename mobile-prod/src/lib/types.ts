@@ -251,6 +251,7 @@ export type WatchItem = {
   /** Короткое описание с Кинопоиска */
   description?: string;
   kpId?: number | null;
+  kpIsSeries?: boolean;
   poster?: string;
   /** Точно такого названия на Кинопоиске нет — похоже, имели в виду этот фильм */
   suggestion?: { title: string; year: number | null } | null;

@@ -4,11 +4,11 @@
  */
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { addWishLink, editWishNote, isSeparateLink, LINK_EXISTS, removeWishLink, safeLink, wishLinks } from '@/adapters/lists/wishes';
-import { LinkCards } from '../quick/components/LinkCards';
+import { FilmPreview, LinkCards } from '../quick/components/LinkCards';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { fonts, Icon, useTheme } from '@/ui';
-import { Text } from '@/ui/ScaledText';
-import { GENRE_LABEL, KIND_LABEL, ORIGIN_LABEL, type Genre, type IdeaDraft, type Kind, type Origin, type PersonColor, type TopicDraft, type WatchDraft, type WishDraft } from '@/lib/types';
+import { Text, TextInput } from '@/ui/ScaledText';
+import { GENRE_LABEL, KIND_LABEL, ORIGIN_LABEL, type Genre, type IdeaDraft, type Kind, type Origin, type PersonColor, type TopicDraft, type WatchDraft, type WatchItem, type WishDraft } from '@/lib/types';
 import type { ChipItem } from '../editors/components/ChipGrid';
 import { ChoiceSection } from './components/ChoiceSection';
 import { FieldBlock, FieldBox, FieldInput, FieldLine, FieldText } from './components/FieldRows';
@@ -173,10 +173,82 @@ const KINDS = keysOf<Kind>(KIND_LABEL);
 const GENRES = keysOf<Genre>(GENRE_LABEL);
 const ORIGINS = keysOf<Origin>(ORIGIN_LABEL);
 
-/** Фильм с Кинопоиска (подтягивает сервер): рейтинг, описание, «похоже, имели в виду» */
-export type WatchFilm = { rating: number | null; description: string; suggestion: { title: string; year: number | null } | null };
+/** Сохранённый фильм (данные Кинопоиска подтягивает сервер): постер, рейтинг, описание, «похоже, имели в виду» */
+export type WatchFilm = WatchItem;
 
-export const WatchDraftEditor = memo(function WatchDraftEditor({ head, value, film, onChange }: EditorProps<WatchDraft> & { film?: WatchFilm }) {
+/** Мобильная правка одной записи: группы для выбора; без onGroup видна только текущая */
+export type WatchOptions = {
+  groups: readonly { id: string; name: string }[];
+  groupId: string | null;
+  onGroup?: (id: string) => void;
+};
+
+type WatchChoice<K extends string> = { key: K; label: string; selected: boolean; disabled?: boolean };
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Секция мобильной правки: тонкая линия, заголовок, кнопки рядами. stretch — неполный ряд тянется на всю ширину */
+function WatchSection<K extends string>({ label, items, columns, stretch, onPress }: {
+  label: string;
+  items: readonly WatchChoice<K>[];
+  columns: number;
+  stretch?: boolean;
+  onPress?: (key: K) => void;
+}) {
+  const { c } = useTheme();
+  const rows: WatchChoice<K>[][] = [];
+  for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
+  return (
+    <View style={[watchStyles.section, { borderTopColor: c.hair }]}>
+      <Text style={[watchStyles.label, { color: c.muted }]}>{label}</Text>
+      <View style={watchStyles.rows}>
+        {rows.map((row) => (
+          <View key={row[0]!.key} style={watchStyles.row}>
+            {row.map((item) => {
+              const disabled = !onPress || !!item.disabled;
+              return (
+                <Pressable
+                  key={item.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${label}: ${item.label}`}
+                  accessibilityState={{ selected: item.selected, disabled }}
+                    aria-selected={item.selected}
+                  disabled={disabled}
+                  onPress={() => onPress?.(item.key)}
+                  style={[watchStyles.button, { backgroundColor: item.selected ? c.text : c.alt }, item.disabled ? watchStyles.dimmed : null]}
+                >
+                  <Text style={[watchStyles.buttonText, { color: item.selected ? c.bg : c.text }]}>{item.label}</Text>
+                </Pressable>
+              );
+            })}
+            {stretch ? null : Array.from({ length: columns - row.length }, (_, i) => <View key={`empty-${i}`} style={watchStyles.spacer} />)}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const watchStyles = StyleSheet.create({
+  title: { minHeight: 44, paddingHorizontal: 0, paddingVertical: 8, fontFamily: fonts.sans500, fontSize: 21, lineHeight: 25, letterSpacing: -0.45 },
+  suggestion: { minHeight: 44, justifyContent: 'center' },
+  preview: { paddingTop: 5, paddingBottom: 6 },
+  section: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 10, gap: 10 },
+  label: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
+  rows: { gap: 5 },
+  row: { flexDirection: 'row', gap: 5 },
+  button: { flex: 1, minWidth: 0, minHeight: 44, borderRadius: 6, paddingHorizontal: 4, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, textAlign: 'center' },
+  dimmed: { opacity: 0.4 },
+  spacer: { flex: 1, minWidth: 0 },
+  yearRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  year: { width: 100, height: 46, borderWidth: 1, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 0, textAlign: 'center', fontFamily: fonts.sans500, fontSize: 16 },
+});
+
+type WatchProps = EditorProps<WatchDraft> & { film?: WatchFilm; watchOptions?: WatchOptions };
+
+export const WatchDraftEditor = memo(function WatchDraftEditor({ head, value, film, watchOptions, onChange }: WatchProps) {
+  const { c } = useTheme();
   const set = useCallback((p: Partial<WatchDraft>) => onChange({ ...value, ...p }), [value, onChange]);
   const kinds = useMemo<ChipItem<Kind>[]>(
     () => KINDS.map((k) => ({ key: k, label: KIND_LABEL[k], state: value.kind === k ? 'selected' : 'normal' })),
@@ -202,6 +274,83 @@ export const WatchDraftEditor = memo(function WatchDraftEditor({ head, value, fi
     },
     [value.genres, set],
   );
+  const suggestion = film?.suggestion ?? null;
+  const suggestionText = suggestion ? `«${suggestion.title}»${suggestion.year ? `, ${suggestion.year}` : ''} · исправить` : '';
+  const applySuggestion = () => {
+    if (suggestion) set({ title: suggestion.title, year: suggestion.year ?? value.year });
+  };
+
+  if (watchOptions) {
+    const { groups, groupId, onGroup } = watchOptions;
+    const shownGroups = onGroup ? groups : groups.filter((g) => g.id === groupId);
+    return (
+      <View style={{ marginHorizontal: 3 }}>
+        <TextInput
+          value={value.title}
+          onChangeText={(title) => set({ title })}
+          accessibilityLabel="Название"
+          placeholder="Название"
+          placeholderTextColor={c.muted}
+          autoFocus={head.autoFocus}
+          maxLength={TITLE_MAX}
+          style={[watchStyles.title, { color: c.text }]}
+        />
+        {suggestion ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Исправить на «${suggestion.title}»`} onPress={applySuggestion} style={watchStyles.suggestion}>
+            <Text style={[watchStyles.label, { color: c.muted }]}>{`Возможно: ${suggestionText}`}</Text>
+          </Pressable>
+        ) : null}
+        {film ? (
+          <View style={watchStyles.preview}>
+            <FilmPreview item={film} editing />
+          </View>
+        ) : null}
+        <WatchSection
+          label="Вид"
+          columns={3}
+          stretch
+          items={KINDS.map((k) => ({ key: k, label: capitalize(KIND_LABEL[k]), selected: value.kind === k }))}
+          onPress={(k) => set({ kind: value.kind === k ? null : k })}
+        />
+        {shownGroups.length ? (
+          <WatchSection
+            label="Группа"
+            columns={2}
+            stretch
+            items={shownGroups.map((g) => ({ key: g.id, label: g.name, selected: g.id === groupId }))}
+            onPress={onGroup}
+          />
+        ) : null}
+        <View style={[watchStyles.section, watchStyles.yearRow, { borderTopColor: c.hair }]}>
+          <Text style={[watchStyles.label, { color: c.muted }]}>Год</Text>
+          <TextInput
+            value={value.year ? String(value.year) : ''}
+            onChangeText={(t) => set({ year: Number(t.replace(/\D/g, '').slice(0, 4)) || null })}
+            accessibilityLabel="Год"
+            keyboardType="number-pad"
+            maxLength={4}
+            style={[watchStyles.year, { color: c.text, borderColor: c.hair }]}
+          />
+        </View>
+        <WatchSection
+          label="Жанры · до трёх"
+          columns={3}
+          items={GENRES.map((g) => {
+            const selected = value.genres.includes(g);
+            return { key: g, label: capitalize(GENRE_LABEL[g]), selected, disabled: full && !selected };
+          })}
+          onPress={toggleGenre}
+        />
+        <WatchSection
+          label="Страна"
+          columns={2}
+          items={ORIGINS.map((o) => ({ key: o, label: capitalize(ORIGIN_LABEL[o]), selected: value.origin === o }))}
+          onPress={(o) => set({ origin: value.origin === o ? null : o })}
+        />
+      </View>
+    );
+  }
+
   return (
     <>
       <SheetCard
@@ -212,31 +361,16 @@ export const WatchDraftEditor = memo(function WatchDraftEditor({ head, value, fi
         onRemove={head.onRemove}
         input={{ value: value.title, onChangeText: (title) => set({ title }), accessibilityLabel: 'Название', autoFocus: head.autoFocus, maxLength: TITLE_MAX }}
       />
-      {film && (film.rating || film.description || film.suggestion) ? (
+      {suggestion ? (
         <FieldBox>
-          {film.suggestion ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Исправить на «${film.suggestion.title}»`}
-              onPress={() => set({ title: film.suggestion!.title, year: film.suggestion!.year ?? value.year })}
-            >
-              <FieldLine label="Возможно" first>
-                <FieldText text={`«${film.suggestion.title}»${film.suggestion.year ? `, ${film.suggestion.year}` : ''} · исправить`} />
-              </FieldLine>
-            </Pressable>
-          ) : null}
-          {film.rating ? (
-            <FieldLine label="Рейтинг" first={!film.suggestion}>
-              <FieldText text={`Кинопоиск ${film.rating.toFixed(1)}`} />
+          <Pressable accessibilityRole="button" accessibilityLabel={`Исправить на «${suggestion.title}»`} onPress={applySuggestion}>
+            <FieldLine label="Возможно" first>
+              <FieldText text={suggestionText} />
             </FieldLine>
-          ) : null}
-          {film.description ? (
-            <FieldLine label="Описание" first={!film.suggestion && !film.rating}>
-              <FieldText text={film.description} plain />
-            </FieldLine>
-          ) : null}
+          </Pressable>
         </FieldBox>
       ) : null}
+      {film ? <FilmPreview item={film} editing /> : null}
       <ChoiceSection label="Вид" items={kinds} onPress={(k) => set({ kind: value.kind === k ? null : k })} />
       <ChoiceSection label="Жанры" items={genres} onPress={toggleGenre} />
       <ChoiceSection label="Страна" items={origins} columns={2} onPress={(o) => set({ origin: value.origin === o ? null : o })} />
