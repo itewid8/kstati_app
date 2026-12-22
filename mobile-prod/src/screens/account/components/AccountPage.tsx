@@ -2,6 +2,7 @@ import { createDensityStyles } from '@/ui/density';
 import { memo, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { ScreenTitle, size as S, space, useTheme } from '@/ui';
+import { AccountPage as MenuPage } from './AccountMenu';
 import { AccountHeader } from './AccountHeader';
 import { SaveBar } from './SaveBar';
 
@@ -45,40 +46,45 @@ export const AccountPage = memo(function AccountPage(props: Props) {
   const styles = useStyles();
   const { caption, title, insets, back = true, onBack, headerRight, banner, save, footer, children } = props;
   const { c } = useTheme();
+  const saveBar = save ? (
+    <SaveBar
+      canSave={save.canSave}
+      busy={save.busy}
+      saveLabel={save.label}
+      bottomInset={insets.bottom}
+      onCancel={save.onCancel}
+      onSave={save.onSave}
+    />
+  ) : null;
   return (
     <KeyboardAvoidingView style={[styles.screen, { backgroundColor: c.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      {props.pinned ? <View style={{paddingTop:insets.top}}>
-        <View style={{paddingHorizontal:space.side}}><AccountHeader title={title} onBack={onBack} /></View>
-        {props.pinned}
-      </View> : null}
-      <ScrollView
-        // Непрозрачный фон: на web прозрачный слой прокрутки выключает субпиксельное сглаживание текста
-        style={[styles.screen, { backgroundColor: c.bg }]}
-        contentContainerStyle={[styles.content, { paddingTop: props.pinned || banner ? 0 : insets.top + S.topBarTop, paddingBottom: save ? 24 : insets.bottom + 18 }]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        {props.pinned ? null : back ? (
-          <AccountHeader caption={caption} title={title} onBack={onBack} right={headerRight} />
-        ) : (
-          <>
-            {banner ?? <AccountHeader caption={caption} back={false} right={headerRight} />}
-            <ScreenTitle title={title} style={styles.title} />
-          </>
-        )}
-        <View style={styles.body}>{children}</View>
-        {footer ? <View style={styles.footer}>{footer}</View> : null}
-      </ScrollView>
-      {save ? (
-        <SaveBar
-          canSave={save.canSave}
-          busy={save.busy}
-          saveLabel={save.label}
-          bottomInset={insets.bottom}
-          onCancel={save.onCancel}
-          onSave={save.onSave}
-        />
-      ) : null}
+      {props.pinned ? (
+        <MenuPage title={title} insets={insets} onBack={onBack} pinned={props.pinned} footer={saveBar}>
+          {children}
+        </MenuPage>
+      ) : (
+        <>
+          <ScrollView
+            // Непрозрачный фон: на web прозрачный слой прокрутки выключает субпиксельное сглаживание текста
+            style={[styles.screen, { backgroundColor: c.bg }]}
+            contentContainerStyle={[styles.content, { paddingTop: banner ? 0 : insets.top + S.topBarTop, paddingBottom: save ? 24 : insets.bottom + 18 }]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {back ? (
+              <AccountHeader caption={caption} title={title} onBack={onBack} right={headerRight} />
+            ) : (
+              <>
+                {banner ?? <AccountHeader caption={caption} back={false} right={headerRight} />}
+                <ScreenTitle title={title} style={styles.title} />
+              </>
+            )}
+            <View style={styles.body}>{children}</View>
+            {footer ? <View style={styles.footer}>{footer}</View> : null}
+          </ScrollView>
+          {saveBar}
+        </>
+      )}
     </KeyboardAvoidingView>
   );
 });

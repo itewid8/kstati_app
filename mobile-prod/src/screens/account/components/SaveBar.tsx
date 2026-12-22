@@ -1,12 +1,11 @@
 import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { fonts, size as S, space, useTheme } from '@/ui';
+import { fonts, size as S, useTheme } from '@/ui';
 
-/** Плашка 76px над линией: кнопки 44px с полями 16 (как в окнах редактирования) */
+/** Резерв высоты под плашку: сама она по содержимому — 69 (61 на узком экране), при 110% около 76 */
 export const SAVE_BAR = 76;
-const BUTTON = 44;
 
 type Props = {
   /** Есть что сохранить: иначе «Сохранить» бледная и не нажимается */
@@ -27,18 +26,19 @@ type Props = {
 export const SaveBar = memo(function SaveBar({ canSave, busy = false, saveLabel = 'Сохранить', bottomInset = 0, onCancel, onSave }: Props) {
   const styles = useStyles();
   const { c } = useTheme();
+  const narrow = useWindowDimensions().width <= 365;
   const saveOff = !canSave || busy;
   return (
-    <View style={[styles.bar, { height: SAVE_BAR + S.hairline + bottomInset, paddingBottom: 16 + bottomInset, backgroundColor: c.bg, borderTopColor: c.hair }]}>
+    <View style={[styles.bar, narrow && styles.barNarrow, { backgroundColor: c.panel, borderTopColor: c.hair }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Отмена"
         accessibilityState={{ disabled: busy }}
         disabled={busy}
         onPress={onCancel}
-        style={[styles.button, styles.cancel, { borderColor: c.hair, backgroundColor: c.panel }]}
+        style={[styles.button, styles.cancel, narrow && styles.buttonNarrow, { marginBottom: bottomInset, backgroundColor: c.alt }]}
       >
-        <Text style={[styles.label, { color: c.text }]}>Отмена</Text>
+        <Text numberOfLines={1} style={[styles.label, narrow && styles.labelNarrow, { color: c.text }]}>Отмена</Text>
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -46,25 +46,29 @@ export const SaveBar = memo(function SaveBar({ canSave, busy = false, saveLabel 
         accessibilityState={{ disabled: saveOff, busy }}
         disabled={saveOff}
         onPress={onSave}
-        style={[styles.button, styles.save, { borderColor: c.text, backgroundColor: c.text, opacity: saveOff ? 0.4 : 1 }]}
+        style={[styles.button, styles.save, narrow && styles.buttonNarrow, { marginBottom: bottomInset, backgroundColor: c.text, opacity: saveOff ? 0.5 : 1 }]}
       >
-        <Text style={[styles.label, { color: c.bg }]}>{saveLabel}</Text>
+        <Text numberOfLines={1} style={[styles.label, narrow && styles.labelNarrow, { color: c.bg }]}>{saveLabel}</Text>
       </Pressable>
     </View>
   );
 });
 
-const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   bar: {
-    paddingTop: px(16),
-    paddingHorizontal: px(space.side),
+    paddingTop: px(10),
+    paddingBottom: px(14),
+    paddingHorizontal: px(18),
     borderTopWidth: S.hairline,
     flexDirection: 'row',
     gap: px(8),
   },
-  button: { height: BUTTON, borderWidth: S.hairline, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  label: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20 },
-  /** 1 : 1.6 от основы 15px — как УДАЛИТЬ / СОХРАНИТЬ в окнах редактирования (EditorScaffold) */
-  cancel: { flexGrow: 1, flexShrink: 1, flexBasis: 15 },
-  save: { flexGrow: 1, flexShrink: 1, flexBasis: 15 },
+  barNarrow: { paddingTop: px(8), paddingBottom: px(8), paddingHorizontal: px(13) },
+  button: { minWidth: 0, minHeight: hit(45), paddingHorizontal: px(8), borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  buttonNarrow: { paddingHorizontal: px(6) },
+  label: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 17, letterSpacing: -0.15 },
+  labelNarrow: { fontSize: 13, lineHeight: 16 },
+  /** Ширины 1 : 2.2 */
+  cancel: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
+  save: { flexGrow: 2.2, flexShrink: 1, flexBasis: 0 },
 }));

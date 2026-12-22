@@ -4,14 +4,15 @@
  */
 import { createDensityStyles } from '@/ui/density';
 import { memo, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { hexHue, hueHex } from '@/lib/personColors';
 import { PERSON_COLORS, type Gender, type PaletteKey, type PersonColor } from '@/lib/types';
-import { Icon, SectionBox, fonts, size as S, useTheme } from '@/ui';
+import { Icon, fonts, useTheme } from '@/ui';
 import { AccountPage, type PageInsets } from './components/AccountPage';
+import { avatarTone } from './components/avatarTone';
 import { ErrorLine } from './components/ErrorLine';
 import { Field } from './components/Field';
 import { OptionGrid, type Option } from './components/OptionGrid';
@@ -80,7 +81,9 @@ const GENDERS: Option<GenderKey>[] = [
   { key: 'none', label: 'Не указан' },
 ];
 
-const THUMB = 22;
+const THUMB = 24;
+/** До этой ширины окна — узкий вариант макета */
+const NARROW_WIDTH = 365;
 const HUES = [0, 60, 120, 180, 240, 300, 360];
 /** «Авто» (null) и семь цветов: два ряда по четыре */
 const SWATCHES: (PaletteKey | null)[] = [null, ...PERSON_COLORS];
@@ -89,31 +92,43 @@ const SWATCH_ROWS = [SWATCHES.slice(0, 4), SWATCHES.slice(4)];
 const upper = (s: string) => s.toLocaleUpperCase('ru-RU');
 const firstLetter = (name: string) => upper(Array.from(name.trim())[0] ?? '?');
 
+const useNarrow = () => useWindowDimensions().width <= NARROW_WIDTH;
+
+/** Больше одного видимого знака; составной эмодзи и флаг считаются одним */
+const isMultiSymbol = (s: string) =>
+  Array.from(
+    s
+      .replace(/\u200D(?:[\uD800-\uDBFF][\uDC00-\uDFFF]|.)/g, '')
+      .replace(/\uFE0F|\u20E3|\uD83C[\uDFFB-\uDFFF]/g, '')
+      .replace(/(?:\uD83C[\uDDE6-\uDDFF]){2}/g, 'A'),
+  ).length > 1;
+
 /* ---------- Группа формы: заголовок, подсказка справа, содержимое ---------- */
 
 type GroupProps = {
   title: string;
   hint?: string;
-  /** Скруглить поле ввода внутри */
-  boxed?: boolean;
+  /** Последняя перед разделителем: отступ задаёт он */
+  last?: boolean;
   footer?: ReactNode;
   children: ReactNode;
 };
 
-function Group({ title, hint, boxed = false, footer, children }: GroupProps) {
+function Group({ title, hint, last = false, footer, children }: GroupProps) {
   const styles = useStyles();
+  const narrow = useNarrow();
   const { c } = useTheme();
   return (
-    <View style={styles.group}>
-      <View style={styles.groupHead}>
+    <View style={[styles.group, narrow && styles.groupNarrow, last && styles.groupLast]}>
+      <View style={[styles.groupHead, narrow && styles.groupHeadNarrow]}>
         <Text style={[styles.groupTitle, { color: c.text }]}>{title}</Text>
         {hint ? (
-          <Text numberOfLines={1} style={[styles.groupHint, { color: c.text }]}>
+          <Text numberOfLines={1} style={[styles.groupHint, { color: c.muted }]}>
             {hint}
           </Text>
         ) : null}
       </View>
-      {boxed ? <View style={styles.fieldBox}>{children}</View> : children}
+      {children}
       {footer}
     </View>
   );
@@ -206,10 +221,13 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
     onSave,
   } = props;
   const { c, person } = useTheme();
+  const narrow = useNarrow();
   const [dragHue, setDragHue] = useState<number | null>(null);
   const custom = color?.startsWith('#') ? color : null;
   const shown: PersonColor = dragHue !== null ? hueHex(dragHue) : (color ?? autoColor);
   const letter = symbol.trim() ? upper(symbol.trim()) : firstLetter(name);
+  const shownTone = avatarTone(person(shown), c);
+  const multi = isMultiSymbol(letter);
   const pick = busy ? undefined : onPickColor;
   const colorLabel =
     dragHue !== null || custom ? 'Свой оттенок' : color === null ? 'Авто' : COLOR_NAME[color as PaletteKey];
@@ -218,10 +236,23 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
     <View
       accessible
       accessibilityLabel={`Иконка: ${letter}`}
-      style={[styles.preview, personal && styles.previewSmall]}
+      style={[
+        styles.preview,
+        personal && styles.previewSmall,
+        personal && narrow && styles.previewSmallNarrow,
+        { backgroundColor: shownTone.fill },
+      ]}
     >
-      <View style={[StyleSheet.absoluteFill, styles.tint, { backgroundColor: person(shown) }]} />
-      <Text numberOfLines={1} style={[styles.letter, personal && styles.letterSmall, { color: c.text }]}>
+      <Text
+        numberOfLines={1}
+        style={[
+          styles.letter,
+          personal && styles.letterSmall,
+          personal && narrow && styles.letterSmallNarrow,
+          personal && multi && (narrow ? styles.letterMultiNarrow : styles.letterMulti),
+          { color: shownTone.ink },
+        ]}
+      >
         {letter}
       </Text>
     </View>
@@ -232,15 +263,15 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
       caption={'Профиль'}
       title={personal ? 'Личные данные' : 'Иконка'}
       insets={insets}
-      pinned={personal ? (<View style={[styles.pinned, { borderColor: c.border }]}>
-        <View style={styles.pinnedRow}>
+      pinned={personal ? (<View style={[styles.pinned, narrow && styles.pinnedNarrow, { borderBottomColor: c.hair }]}>
+        <View style={[styles.pinnedRow, narrow && styles.pinnedRowNarrow]}>
           {square}
           <View style={styles.pinnedText}>
-            <Text numberOfLines={1} style={[styles.pinnedName, { color: c.text }]}>
+            <Text numberOfLines={1} style={[styles.pinnedName, narrow && styles.pinnedNameNarrow, { color: c.text }]}>
               {name.trim() || 'Имя'}
             </Text>
             {personal.nick ? (
-              <Text numberOfLines={1} style={[styles.pinnedNick, { color: c.text }]}>
+              <Text numberOfLines={1} style={[styles.pinnedNick, narrow && styles.pinnedNickNarrow, { color: c.muted }]}>
                 @{personal.nick}
               </Text>
             ) : null}
@@ -253,9 +284,10 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
     >
       {personal ? (
         <>
-          <Group title="Имя" boxed>
+          <Group title="Имя">
             <Field
               framed
+              personal
               value={name}
               onChangeText={personal.onChangeName}
               placeholder="Имя"
@@ -270,11 +302,11 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
           <Group
             title="Никнейм"
             hint={NICK_STATE[personal.nickState] ?? 'Необязательно'}
-            boxed
             footer={<ErrorLine text={personal.nickError} />}
           >
             <Field
               framed
+              personal
               value={personal.nick}
               onChangeText={personal.onChangeNick}
               prefix="@"
@@ -290,15 +322,18 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
               returnKeyType="done"
             />
           </Group>
-          <SectionBox title="Пол">
+          <Group title="Пол" last>
             <OptionGrid
               options={GENDERS}
               value={personal.gender ?? 'none'}
               onChange={busy ? undefined : (key: GenderKey) => personal.onChangeGender(key === 'none' ? null : key)}
             />
-          </SectionBox>
-          <View style={[styles.divider, { backgroundColor: c.border }]} />
-          <Text accessibilityRole="header" style={[styles.avatarTitle, { color: c.text }]}>
+          </Group>
+          <View style={[styles.divider, narrow && styles.dividerNarrow, { backgroundColor: c.border }]} />
+          <Text
+            accessibilityRole="header"
+            style={[styles.avatarTitle, narrow && styles.avatarTitleNarrow, { color: c.text }]}
+          >
             Аватар
           </Text>
         </>
@@ -309,9 +344,10 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
         </View>
       )}
 
-      <Group title="Символ" hint="Инициалы или эмодзи" boxed>
+      <Group title="Символ" hint="Инициалы или эмодзи">
         <Field
           framed
+          personal
           value={symbol}
           onChangeText={onChangeSymbol}
           placeholder="Первая буква имени"
@@ -324,11 +360,12 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
       </Group>
 
       <Group title="Цвет" hint={colorLabel}>
-        <View accessibilityRole="radiogroup" style={styles.swatches}>
+        <View accessibilityRole="radiogroup" style={[styles.swatches, narrow && styles.swatchesNarrow]}>
           {SWATCH_ROWS.map((row, index) => (
-            <View key={index} style={styles.swatchRow}>
+            <View key={index} style={[styles.swatchRow, narrow && styles.swatchesNarrow]}>
               {row.map((key) => {
                 const on = color === key;
+                const tone = key === null ? { fill: c.alt, ink: c.text } : avatarTone(person(key), c);
                 return (
                   <Pressable
                     key={key ?? 'auto'}
@@ -336,19 +373,18 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
                     accessibilityLabel={key === null ? 'Авто' : COLOR_NAME[key]}
                     accessibilityState={{ selected: on, checked: on }} aria-checked={on}
                     onPress={pick ? () => pick(key) : undefined}
-                    style={styles.swatch}
+                    style={[styles.swatch, { backgroundColor: tone.fill }]}
                   >
-                    <View style={[StyleSheet.absoluteFill, styles.tint, { backgroundColor: person(key ?? autoColor) }]} />
-                    {on ? <Icon name="check" size={14} color={c.text} strokeWidth={3} /> : null}
+                    {on ? <Icon name="check" size={18} color={tone.ink} strokeWidth={3} /> : null}
                     {key === null ? (
-                      <Text numberOfLines={1} style={[styles.autoText, { color: c.text }]}>
+                      <Text numberOfLines={1} style={[styles.autoText, narrow && styles.smallTextNarrow, { color: tone.ink }]}>
                         Авто
                       </Text>
                     ) : on ? null : (
                       <View style={[styles.dot, { backgroundColor: person(key) }]} />
                     )}
                     {on ? (
-                      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ring, { borderColor: c.text }]} />
+                      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ring, { borderColor: tone.ink }]} />
                     ) : null}
                   </Pressable>
                 );
@@ -357,7 +393,7 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
           ))}
         </View>
         <View style={styles.hueRow}>
-          <Text style={[styles.hueLabel, { color: c.text }]}>Свой оттенок</Text>
+          <Text style={[styles.hueLabel, narrow && styles.smallTextNarrow, { color: c.text }]}>Свой оттенок</Text>
           <Spectrum hue={dragHue ?? hexHue(person(shown))} onDrag={setDragHue} onPick={pick} />
         </View>
       </Group>
@@ -371,53 +407,67 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
 
-  pinned: { paddingHorizontal: px(12), paddingVertical: px(8), gap: px(6), borderBottomWidth: S.border },
-  pinnedRow: { flexDirection: 'row', alignItems: 'center', gap: px(10) },
-  pinnedText: { flex: 1, minWidth: 0 },
-  pinnedName: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 22, letterSpacing: -0.6 },
-  pinnedNick: { fontFamily: fonts.sans600, fontSize: 12, lineHeight: 16, opacity: 0.7 },
-  previewSmall: { width: 60, height: hit(60) },
-  letterSmall: { fontSize: 26, letterSpacing: -1 },
-  tint: { opacity: 0.22 },
-  group: { marginBottom: px(12) },
-  groupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8), marginBottom: px(6) },
-  groupTitle: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18 },
-  groupHint: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 12, lineHeight: 16, opacity: 0.6, textAlign: 'right' },
-  fieldBox: { borderRadius: 8, overflow: 'hidden' },
-  divider: { height: S.border, marginTop: px(12), marginBottom: px(12) },
-  avatarTitle: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 22, letterSpacing: -0.6, marginBottom: px(8) },
+  pinned: { marginHorizontal: px(18), paddingTop: px(9), paddingBottom: px(16), gap: px(6), borderBottomWidth: 1 },
+  pinnedNarrow: { marginHorizontal: px(13), paddingTop: px(6), paddingBottom: px(10) },
+  pinnedRow: { flexDirection: 'row', alignItems: 'center', gap: px(14) },
+  pinnedRowNarrow: { gap: px(12) },
+  pinnedText: { flex: 1, minWidth: 0, gap: px(4) },
+  pinnedName: { fontFamily: fonts.sans600, fontSize: 20, lineHeight: 23, letterSpacing: -0.5 },
+  pinnedNameNarrow: { fontSize: 18, lineHeight: 21 },
+  pinnedNick: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },
+  pinnedNickNarrow: { fontSize: 12, lineHeight: 15 },
+  previewSmall: { width: px(60), height: px(60), borderRadius: 8 },
+  previewSmallNarrow: { width: px(48), height: px(48) },
+  letterSmall: { fontSize: 28, lineHeight: 34, letterSpacing: -1 },
+  letterSmallNarrow: { fontSize: 23, lineHeight: 27 },
+  letterMulti: { fontSize: 22, lineHeight: 27 },
+  letterMultiNarrow: { fontSize: 17, lineHeight: 21 },
+  group: { marginBottom: px(15) },
+  groupNarrow: { marginBottom: px(10) },
+  groupLast: { marginBottom: 0 },
+  groupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8), marginBottom: px(7) },
+  groupHeadNarrow: { marginBottom: px(5) },
+  groupTitle: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18, letterSpacing: -0.2 },
+  groupHint: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16, textAlign: 'right' },
+  divider: { height: 1, marginTop: px(20), marginBottom: px(20) },
+  dividerNarrow: { marginTop: px(12), marginBottom: px(12) },
+  avatarTitle: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 22, letterSpacing: -0.5, marginBottom: px(11) },
+  avatarTitleNarrow: { marginBottom: px(7) },
   identity: { flexDirection: 'row', alignItems: 'center', gap: px(12), marginBottom: px(6) },
   preview: { width: 64, height: hit(64), borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   letter: { fontFamily: fonts.sans600, fontSize: 30, letterSpacing: -1.2 },
   name: { flex: 1, fontFamily: fonts.sans600, fontSize: 32, lineHeight: 34, letterSpacing: -1.6 },
   swatches: { gap: px(8) },
+  swatchesNarrow: { gap: px(6) },
   swatchRow: { flexDirection: 'row', gap: px(8) },
   swatch: {
     flex: 1,
     minWidth: 0,
     height: hit(44),
-    borderRadius: 8,
+    borderRadius: 7,
     overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: px(4),
   },
-  autoText: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 18 },
+  autoText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
+  smallTextNarrow: { fontSize: 13 },
   dot: { width: 16, height: 16, borderRadius: 8 },
-  ring: { borderWidth: 2, borderRadius: 8 },
-  hueRow: { flexDirection: 'row', alignItems: 'center', gap: px(12), marginTop: px(4) },
-  hueLabel: { flexShrink: 0, fontFamily: fonts.sans600, fontSize: 13, lineHeight: 18 },
+  ring: { borderWidth: 2, borderRadius: 7 },
+  hueRow: { minHeight: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(12), marginTop: px(10) },
+  hueLabel: { flexShrink: 0, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
   /** Зона касания 44, сама полоска тонкая */
   stripZone: { flex: 1, minWidth: 0, height: hit(44), justifyContent: 'center' },
-  strip: { height: 10, borderRadius: 5, overflow: 'hidden' },
+  strip: { height: 9, borderRadius: 4.5, overflow: 'hidden' },
   thumb: {
     position: 'absolute',
-    top: (44 - THUMB) / 2,
+    top: '50%',
+    marginTop: -THUMB / 2,
     width: THUMB,
     height: THUMB,
     borderRadius: THUMB / 2,
-    borderWidth: 2,
+    borderWidth: 3,
     borderColor: '#FFFFFF',
   },
 }));

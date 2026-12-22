@@ -5,11 +5,13 @@
  */
 import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { Text } from '@/ui/ScaledText';
 import { CATEGORY_LABEL, type Gender, type GroupCategory, type ID, type PaletteKey, type PersonColor } from '@/lib/types';
-import { fonts, size as S, useTheme } from '@/ui';
+import { fonts, useTheme } from '@/ui';
 import { SnowCap } from '@/ui/winter';
+import { avatarTone } from './components/avatarTone';
 import { EditIcon } from './components/AccountIcons';
 import { AccountPage, MenuCard, MenuRow, MenuSection, MenuSwitch, QuotaCard } from './components/AccountMenu';
 import { ColorSwatches } from './components/ColorSwatches';
@@ -79,6 +81,16 @@ const GENDER_LABEL: Record<Gender, string> = { m: 'Мужской', f: 'Женс
 
 const MAX_STACK = 4;
 
+/** До этой ширины окна включительно — узкие размеры макета */
+const NARROW_WIDTH = 365;
+
+/** Имя длиннее — мельче кегль */
+const LONG_NAME = 18;
+
+function useNarrow(): boolean {
+  return useWindowDimensions().width <= NARROW_WIDTH;
+}
+
 /** Символ аватара или первая буква имени (по кодовым точкам, чтобы не разрезать эмодзи) */
 function symbolOf(name: string, avatar?: string | null): string {
   return avatar || (Array.from(name.trim())[0] ?? '').toLocaleUpperCase('ru-RU');
@@ -102,28 +114,37 @@ function groupMeta(g: ProfileGroup): string {
 
 function AvatarSquare({ me }: { me: ProfileUser }) {
   const styles = useStyles();
+  const narrow = useNarrow();
   const { c, person } = useTheme();
+  const tone = avatarTone(person(me.color), c);
+  const symbol = symbolOf(me.name, me.avatar);
+  // Только буквы и цифры: составной эмодзи — тоже несколько кодовых точек, но один знак
+  const double = /^[\p{L}\p{N}]{2}/u.test(symbol);
   return (
-    <View style={[styles.avatar, { borderColor: c.hair }]}>
-      {/* Прозрачность — отдельным слоем, чтобы буква оставалась контрастной */}
-      <View style={[StyleSheet.absoluteFill, styles.avatarFill, { backgroundColor: person(me.color) }]} />
-      <Text allowFontScaling={false} style={[styles.avatarText, { color: c.text }]}>
-        {symbolOf(me.name, me.avatar)}
+    <View style={[styles.avatar, narrow && styles.avatarNarrow, { backgroundColor: tone.fill }]}>
+      <Text
+        allowFontScaling={false}
+        style={[styles.avatarText, narrow && styles.avatarTextNarrow, double && styles.avatarTextDouble, { color: tone.ink }]}
+      >
+        {symbol}
       </Text>
-      <SnowCap seed={4} width={styles.avatar.width} />
+      <SnowCap seed={4} width={narrow ? styles.avatarNarrow.width : styles.avatar.width} />
     </View>
   );
 }
 
 function MemberStack({ members }: { members: NonNullable<ProfileGroup['members']> }) {
   const styles = useStyles();
+  const narrow = useNarrow();
   const { c, person } = useTheme();
   return (
     <View style={styles.stack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {members.slice(0, MAX_STACK).map((m, i) => (
-        <View key={`${i}-${m.name}`} style={[styles.member, i > 0 && styles.memberOverlap, { backgroundColor: c.bg, borderColor: c.bg }]}>
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: person(m.color), opacity: 0.24, borderRadius: 5 }]} />
-          <Text allowFontScaling={false} style={[styles.memberText, { color: c.text }]}>
+        <View key={`${i}-${m.name}`} style={[styles.member, narrow && styles.memberNarrow, i > 0 && styles.memberOverlap]}>
+          {/* Кольцо цвета фона — слоем за границами квадрата, размер не меняет */}
+          <View style={[styles.memberRing, { backgroundColor: c.bg }]} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: avatarTone(person(m.color), c).fill, borderRadius: 5 }]} />
+          <Text allowFontScaling={false} style={[styles.memberText, narrow && styles.memberTextNarrow, { color: avatarTone(person(m.color), c).ink }]}>
             {symbolOf(m.name, m.avatar)}
           </Text>
         </View>
@@ -132,18 +153,43 @@ function MemberStack({ members }: { members: NonNullable<ProfileGroup['members']
   );
 }
 
-function GroupButton({ sign, label, onPress }: { sign: string; label: string; onPress?: () => void }) {
+const GROUP_ICON_PATH = {
+  plus: 'M12 5v14M5 12h14',
+  hash: 'M4 9h16M4 15h16M10 3L8 21M16 3l-2 18',
+};
+
+function GroupButton({
+  icon,
+  label,
+  wide = false,
+  onPress,
+}: {
+  icon: keyof typeof GROUP_ICON_PATH;
+  label: string;
+  wide?: boolean;
+  onPress?: () => void;
+}) {
   const styles = useStyles();
-  const { c } = useTheme();
+  const narrow = useNarrow();
+  const { c, dark } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [styles.groupButton, { backgroundColor: c.alt }, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.groupButton,
+        wide && styles.groupButtonWide,
+        narrow && styles.groupButtonNarrow,
+        { backgroundColor: dark ? '#2c2e2e' : '#e7e7e0' },
+        pressed && styles.pressed,
+      ]}
     >
-      <Text style={[styles.groupButtonText, { color: c.text }]}>{`${sign} ${label}`}</Text>
+      <Svg width={17} height={17} viewBox="0 0 24 24" fill="none">
+        <Path d={GROUP_ICON_PATH[icon]} stroke={c.text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+      <Text style={[styles.groupButtonText, narrow && styles.groupButtonTextNarrow, { color: c.text }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -183,7 +229,9 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
     onCompact,
   } = props;
   const { c } = useTheme();
+  const narrow = useNarrow();
   const nick = me.nick ? `@${me.nick}` : '';
+  const longName = Array.from(me.name.trim()).length > LONG_NAME;
 
   if (section === 'details') {
     return (
@@ -235,41 +283,46 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
         accessibilityValue={{ text: [me.name, nick, me.email].filter(Boolean).join(', ') }}
         disabled={!onDetails}
         onPress={onDetails}
-        style={({ pressed }) => [styles.identity, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.identity, narrow && styles.identityNarrow, pressed && styles.pressed]}
       >
         <AvatarSquare me={me} />
         <View style={styles.names}>
-          <Text style={[styles.name, { color: c.text }]}>{me.name}</Text>
-          {nick ? <Text style={[styles.subline, { color: c.muted }]}>{nick}</Text> : null}
-          {me.email ? <Text style={[styles.subline, { color: c.muted }]}>{me.email}</Text> : null}
+          <Text style={[styles.name, narrow && styles.nameNarrow, longName && styles.nameLong, { color: c.text }]}>{me.name}</Text>
+          {nick ? <Text style={[styles.subline, narrow && styles.sublineNarrow, { color: c.muted }]}>{nick}</Text> : null}
+          {me.email ? <Text style={[styles.subline, narrow && styles.sublineNarrow, { color: c.muted }]}>{me.email}</Text> : null}
           <View style={styles.editLink}>
             <EditIcon size={13} color={c.accent} />
-            <Text style={[styles.subline, styles.editLinkText, { color: c.accent }]}>Изменить профиль</Text>
+            <Text style={[styles.editLinkText, { color: c.accent }]}>Изменить профиль</Text>
           </View>
         </View>
       </Pressable>
 
-      <View style={styles.block}>
-        <MenuCard>
-          <QuotaCard quota={quota} onPress={onOpenSpend} />
-          <MenuRow label="Настройки приложения" icon="filter" meta="Тема, масштаб, голос и напоминания" onPress={onOpenAppSettings} />
-          <MenuRow
-            label="Недавно удалённые"
-            icon="trash"
-            value={trashCount === undefined ? undefined : String(trashCount)}
-            onPress={onOpenTrash}
-          />
-          <MenuSwitch label="Компактные списки" value={compact} onChange={onCompact} />
-        </MenuCard>
-      </View>
+      <MenuCard>
+        <QuotaCard quota={quota} onPress={onOpenSpend} />
+        <MenuRow
+          kind="settings"
+          label="Настройки приложения"
+          icon="filter"
+          meta="Тема, напоминания и голос"
+          onPress={onOpenAppSettings}
+        />
+        <MenuRow
+          label="Недавно удалённые"
+          icon="trash"
+          value={trashCount === undefined ? undefined : String(trashCount)}
+          onPress={onOpenTrash}
+        />
+        <MenuSwitch label="Компактные списки" value={compact} onChange={onCompact} />
+      </MenuCard>
 
       <MenuSection title="Мои группы" count={groups.length}>
         {groups.length === 0 ? (
-          <Text style={[styles.empty, { color: c.muted }]}>Групп пока нет. Создайте свою или вступите по коду.</Text>
+          <Text style={[styles.empty, { color: c.muted }]}>Создайте группу или попросите у участников код приглашения.</Text>
         ) : (
           groups.map((g, i) => (
             <MenuRow
               key={g.id}
+              kind="group"
               first={i === 0}
               label={g.name}
               meta={groupMeta(g)}
@@ -279,8 +332,8 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
           ))
         )}
         <View style={styles.groupButtons}>
-          <GroupButton sign="+" label="Создать" onPress={onCreateGroup} />
-          <GroupButton sign="#" label="Вступить по коду" onPress={onJoinGroup} />
+          <GroupButton icon="plus" label="Создать" onPress={onCreateGroup} />
+          <GroupButton icon="hash" label="Вступить по коду" wide onPress={onJoinGroup} />
         </View>
       </MenuSection>
 
@@ -294,7 +347,8 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
 });
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  identity: { paddingTop: px(4), flexDirection: 'row', alignItems: 'center', gap: px(16) },
+  identity: { marginTop: px(7), marginBottom: px(21), flexDirection: 'row', alignItems: 'center', gap: px(16) },
+  identityNarrow: { marginTop: px(6), marginBottom: px(16), gap: px(13) },
   pressed: { opacity: 0.6 },
   block: { marginTop: px(18) },
   avatar: {
@@ -302,12 +356,13 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     height: px(76),
     borderRadius: 10,
     flexShrink: 0,
-    borderWidth: S.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarFill: { borderRadius: 10, opacity: 0.28 },
-  avatarText: { fontFamily: fonts.sans600, fontSize: 36 },
+  avatarNarrow: { width: px(62), height: px(62) },
+  avatarText: { fontFamily: fonts.sans600, fontSize: 36, letterSpacing: -0.8 },
+  avatarTextNarrow: { fontSize: 31 },
+  avatarTextDouble: { fontSize: 23 },
   avatarButton: { alignSelf: 'flex-start' },
   editBadge: {
     position: 'absolute',
@@ -319,32 +374,52 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  names: { flex: 1, minWidth: 0, gap: px(3) },
-  name: { fontFamily: fonts.sans500, fontSize: 26, lineHeight: 32, letterSpacing: -0.5 },
-  subline: { fontFamily: fonts.sans400, fontSize: 13, letterSpacing: 0 },
-  editLink: { flexDirection: 'row', alignItems: 'center', gap: px(5), marginTop: px(3) },
-  editLinkText: { flexShrink: 1, fontFamily: fonts.sans500 },
+  names: { flex: 1, minWidth: 0, gap: px(4) },
+  name: { fontFamily: fonts.sans600, fontSize: 26, lineHeight: 30.2, letterSpacing: -0.6 },
+  nameNarrow: { fontSize: 22, lineHeight: 25.5 },
+  nameLong: { fontSize: 20, lineHeight: 23.2, letterSpacing: -0.5 },
+  subline: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16.25, letterSpacing: 0 },
+  sublineNarrow: { fontSize: 12, lineHeight: 15 },
+  editLink: { flexDirection: 'row', alignItems: 'center', gap: px(5), marginTop: px(4) },
+  editLinkText: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 13, lineHeight: 15.6, letterSpacing: 0 },
   stack: { flexDirection: 'row', flexShrink: 0 },
   member: {
     width: px(26),
     height: px(26),
-    borderRadius: 6,
-    borderWidth: 1,
+    borderRadius: 5,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  memberNarrow: { width: px(23), height: px(23) },
   memberOverlap: { marginLeft: -6 },
-  memberText: { fontFamily: fonts.sans600, fontSize: 11 },
+  memberRing: { position: 'absolute', top: -2, right: -2, bottom: -2, left: -2, borderRadius: 7 },
+  memberText: { fontFamily: fonts.sans600, fontSize: 12 },
+  memberTextNarrow: { fontSize: 11 },
   empty: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 19, paddingVertical: px(14) },
-  groupButtons: { flexDirection: 'row', gap: px(8), marginTop: px(8) },
+  groupButtons: { flexDirection: 'row', gap: px(7), marginTop: px(10) },
   groupButton: {
     flexGrow: 1,
     flexShrink: 1,
-    minHeight: hit(44),
+    flexBasis: 0,
+    minWidth: 0,
+    minHeight: hit(45),
     borderRadius: 6,
     paddingHorizontal: px(8),
+    paddingVertical: px(6),
+    flexDirection: 'row',
+    gap: px(7),
     alignItems: 'center',
     justifyContent: 'center',
   },
-  groupButtonText: { fontFamily: fonts.sans500, fontSize: 13, textAlign: 'center' },
+  groupButtonWide: { flexGrow: 1.4 },
+  groupButtonNarrow: { gap: px(5) },
+  groupButtonText: {
+    flexShrink: 1,
+    fontFamily: fonts.sans600,
+    fontSize: 14,
+    lineHeight: 17.2,
+    letterSpacing: -0.15,
+    textAlign: 'center',
+  },
+  groupButtonTextNarrow: { fontSize: 13, lineHeight: 16 },
 }));

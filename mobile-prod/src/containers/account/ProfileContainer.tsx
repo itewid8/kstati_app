@@ -361,8 +361,9 @@ export const ProfileContainer = signedInOnly(function Profile({ section = 'profi
     const base = profileProps(s, colors);
     const users = new Map(s.users.map((u) => [u.id, u]));
     users.set(s.me.id, s.me);
-    return { ...base, groups: base.groups.map((g, i) => ({
-      ...g, members: s.groups[i].memberIds.flatMap((id) => {
+    const members = new Map(s.groups.map((g) => [g.id, g.memberIds]));
+    return { ...base, groups: base.groups.map((g) => ({
+      ...g, members: [...(members.get(g.id) ?? [])].sort((a, b) => Number(b === s.me.id) - Number(a === s.me.id)).flatMap((id) => {
         const u = users.get(id);
         return u ? [{name:u.name, avatar:u.avatar, color:colorOf(colors,id)}] : [];
       }).slice(0,4),
