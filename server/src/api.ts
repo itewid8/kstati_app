@@ -17,7 +17,7 @@ import { createHash, randomInt } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { HttpError, meView, requireUser } from './auth.js';
-import { admit, previewAccess } from './groupAccess.js';
+import { admit, editAccess, previewAccess } from './groupAccess.js';
 import { moveWatch } from './watchMove.js';
 import { lookupFilm, type FilmDeps, type FilmLookup } from './films.js';
 import { giftrev, grev, irev, migrated, PERSON_COLORS, publicUser, TASK_KINDS, trev, urev, type Activity, type Group, type Idea, type Item, type Note, type Store, type Task, type Topic, type User, type WatchItem, type Wish, LINK_TYPES, type Link, type LinkRef } from './store/index.js';
@@ -230,6 +230,7 @@ const Op = z.discriminatedUnion('op', [
   z.object({ op: z.literal('group.create'), group: z.object({ id: Id, name: z.string().trim().min(1).max(40), category: z.enum(CATEGORIES as [string, ...string[]]) }), access: Access.optional() }),
   z.object({ op: z.literal('group.preview'), code: Invite }),
   z.object({ op: z.literal('group.accept'), code: Invite, id: Id, access: Access }),
+  z.object({ op: z.literal('group.access'), id: Id, previous: Access, access: Access }),
   z.object({ op: z.literal('group.update'), id: Id, name: z.string().trim().min(1).max(40).optional(), category: z.enum(CATEGORIES as [string, ...string[]]).optional() }),
   z.object({ op: z.literal('group.join'), code: z.string().trim().min(4).max(12) }),
   z.object({ op: z.literal('group.leave'), id: Id }),
@@ -1048,6 +1049,13 @@ export class Data {
         await this.dropMember(g, op.userId, true, true);
         await this.log(user, { scope: g.id, groupId: g.id, kind: 'member.remove', target: op.userId });
         return {};
+      }
+      case 'group.access': {
+        const g = await this.memberGroup(user, op.id);
+        const saved = await editAccess(s, g, user.id, op.previous, op.access);
+        await s.incr(grev(g.id));
+        await s.incr(trev(user.id));
+        return { group: groupView(saved, user.id) };
       }
       case 'group.mode': {
         const g = await this.memberGroup(user, op.id);

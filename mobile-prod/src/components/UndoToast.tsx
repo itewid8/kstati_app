@@ -8,9 +8,10 @@ import { UndoToastView } from '@/screens/sheets';
 import { space } from '@/ui';
 
 const AWAY_MS = 150;
+const NOTICE_MS = 2200;
 
 /**
- * «УДАЛЕНО · ВЕРНУТЬ» — 5 секунд после удаления или отметки (UNDO_MS), правка тем временем не уходит на сервер; так же — короткие сообщения без кнопки.
+ * «УДАЛЕНО · ВЕРНУТЬ» — 5 секунд после удаления или отметки (UNDO_MS), правка тем временем не уходит на сервер; в карточке группы короткие сообщения выводятся в шапке.
  * Над нижней навигацией; смахнуть влево (или вправо) — убрать сразу
  */
 export function UndoToast() {
@@ -23,7 +24,7 @@ export function UndoToast() {
   useEffect(() => {
     if (!undo) return;
     x.setValue(0);
-    const t = setTimeout(clearUndo, UNDO_MS);
+    const t = setTimeout(clearUndo, undo.groupNotice ? NOTICE_MS : UNDO_MS);
     return () => clearTimeout(t);
   }, [undo, clearUndo, x]);
 
@@ -43,7 +44,7 @@ export function UndoToast() {
     [x, width],
   );
 
-  if (!undo) return null;
+  if (!undo || undo.groupNotice) return null;
   // «Сохранено вне фильтра»: кнопка открывает запись, а не отменяет действие
   const watchId = undo.watchId;
   const film = !!watchId || !!undo.filmEdit;

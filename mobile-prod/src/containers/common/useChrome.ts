@@ -38,7 +38,7 @@ const rec = () => toggleRecording();
 
 /** active — вкладка экрана: её кнопка возвращает к началу вкладки (из плана — к календарю) */
 export function useChrome(active: NavTab): Chrome {
-  const fromGroup = useContext(GroupReturn);
+  const fromGroup = useContext(GroupReturn) !== null;
   const people = useStore(useShallow((s) => ({ me: s.me ?? NO_ME, users: s.users, groups: s.groups })));
   // Колокольчик — только чужое: свои события и скрытый подарок моей хотелки (сюрприз) не в счёт
   const hasNews = useStore((s) => {
@@ -54,8 +54,17 @@ export function useChrome(active: NavTab): Chrome {
   const me = useMemo(() => ({ letter: badge.letter, color: badge.color }), [badge.letter, badge.color]);
 
   // Чужая вкладка — переключение (стек той вкладки сохраняется), своя — к её началу
+  // Из группы — меняем список на месте: история не растёт, «Назад» ведёт в исходную карточку
   const onNavigate = useCallback(
-    (tab: NavTab) => (fromGroup ? toTab(tab) : tab === active ? router.dismissTo(nav.tab(tab)) : router.navigate(nav.tab(tab))),
+    (tab: NavTab) => {
+      if (fromGroup) {
+        if (tab === 'home') toTab(tab);
+        else if (tab !== active) router.setParams({ list: tab });
+        return;
+      }
+      if (tab === active) router.dismissTo(nav.tab(tab));
+      else router.navigate(nav.tab(tab));
+    },
     [active, fromGroup],
   );
 

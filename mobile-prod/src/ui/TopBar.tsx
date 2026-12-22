@@ -1,17 +1,17 @@
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { router } from 'expo-router';
 import { FeedbackShortcut } from '@/ui/FeedbackShortcut';
-import { memo, type ReactNode } from 'react';
+import { memo, useContext, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon, type IconName } from './Icon';
-import { GroupBack } from './GroupReturn';
+import { GroupBack, GroupReturn, groupHeaderTop } from './GroupReturn';
 import { IconButton } from './IconButton';
 import { Marquee } from './Marquee';
 import { size as S, space, type as T } from './tokens';
 import { useTheme } from './useTheme';
 import { useDesktop } from './desktop';
 import { SagGarland } from './winter/Winter';
-import { WINTER } from './winter/season';
+import { WIN, WINTER } from './winter/season';
 
 export type TopBarAction = {
   key: string;
@@ -63,9 +63,10 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
     && all.some((a) => a.key === 'feed') && all.some((a) => a.key === 'me');
   const barH = Math.max(44, px(width < 346 ? 47 : 51));
   // Отступ панели от safe area; экран уже задаёт top: insets.top + 24
-  const barOffset = (barH - S.topBarHeight) / 2;
+  const fromGroup = useContext(GroupReturn) !== null && !desktop;
+  const barOffset = fromGroup ? groupHeaderTop(width) + (44 - S.topBarHeight) / 2 : (barH - S.topBarHeight) / 2;
   return (
-    <View style={[styles.bar, style, winterList && { marginTop: barOffset - 24, gap: 3 }]}>
+    <View style={[styles.bar, style, (winterList || fromGroup) && { marginTop: barOffset - S.topBarTop - WIN.bar, gap: 3 }]}>
       {winter && !desktop ? <View pointerEvents="none" style={{ position: 'absolute', left: -px(space.side), top: winterList ? barH - 2 - barOffset : -24 }}>
         <SagGarland width={width} top={0} />
       </View> : null}

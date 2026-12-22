@@ -71,7 +71,7 @@ const code = () => {
 };
 
 /** Сообщение внизу экрана: с отменой (после удаления) или просто текст (restore нет) */
-export type Undo = { label: string; restore?: () => void; watchId?: ID; filmEdit?: boolean; at: number;
+export type Undo = { label: string; groupNotice?: ID; restore?: () => void; watchId?: ID; filmEdit?: boolean; at: number;
   completion?: { id: ID; occ?: string } };
 
 /** Сколько висит «ВЕРНУТЬ». Пока висит, правка не уходит на сервер (sync.ts ждёт): вернули — серверу нечего отменять */
@@ -313,6 +313,7 @@ type Actions = {
   setGroupCategory: (id: ID, category: GroupCategory) => void;
   /** null — вступили, иначе текст ошибки */
   joinGroup: (code: string, id: ID, access: GroupAccessChoice) => Promise<string | null>;
+  saveGroupAccess: (id: ID, previous: GroupAccessChoice, access: GroupAccessChoice) => Promise<string | null>;
   renameGroup: (id: ID, name: string) => void;
   leaveGroup: (id: ID) => void;
   /** Мой режим в группе: true — «Только выбранные», false — «Все, кроме скрытых» (lib/visibility.ts) */
@@ -417,6 +418,7 @@ type Actions = {
   dropImported: () => number;
   /** Короткое сообщение внизу экрана без кнопки */
   notice: (label: string) => void;
+  notifyGroup: (groupNotice: ID, label: string) => void;
   clearUndo: () => void;
   setMenu: (m: Menu | null) => void;
   /** preferredDay — запомненное число при листании; без него запомненное сбрасывается */
@@ -988,6 +990,39 @@ export const useStore = create<State & Actions>()(
         return sameSession(session) ? errorText(e) : null;
       }
     },
+    saveGroupAccess: async (id, previous, access) => {
+      const { session, me, groups, outbox } = get();
+      if (!me || !groups.some(g => g.id === id && g.memberIds.includes(me.id))) return 'Группа недоступна';
+      if (!DEMO) {
+        if (outbox.some(o => o.op === 'task.put' || o.op === 'item.delete'
+          || (o.op === 'group.create' && o.group.id === id) || (o.op === 'group.mode' && o.id === id))) {
+          syncHooks.kick();
+          return 'Дождитесь синхронизации дел и повторите попытку.';
+        }
+        try {
+          const r = await sendOp<OpResult & { group?: Group }>({ op: 'group.access', id, previous, access });
+          if (!sameSession(session)) return null;
+          if (!r.ok || r.group?.id !== id || !r.group.memberIds.includes(me.id)) {
+            syncHooks.kick();
+            return r.message ?? 'Не удалось сохранить доступ. Попробуйте ещё раз.';
+          }
+        } catch (e) {
+          return sameSession(session) ? errorText(e) : null;
+        }
+      }
+      // Не заменяем группу целиком — за время запроса могли поменяться название и состав.
+      if (!get().groups.some(g => g.id === id && g.memberIds.includes(me.id))) return 'Группа недоступна';
+      applyRemote(() => set({
+        groups: get().groups.map(g => {
+          if (g.id !== id) return g;
+          const others = (g.selectOnly ?? []).filter(uid => uid !== me.id);
+          return { ...g, selectOnly: access.selectOnly ? [...others, me.id] : others };
+        }),
+        tasks: applyAccess(get().tasks, me.id, id, access),
+      }));
+      syncHooks.kick();
+      return null;
+    },
     setGroupCategory: (id, category) => {
       set({ groups: get().groups.map((g) => (g.id === id ? { ...g, category } : g)) });
       get().queue([{ op: 'group.update', id, category }]);
@@ -1454,6 +1489,7 @@ export const useStore = create<State & Actions>()(
       if (held) syncHooks.kick();
     },
     notice: (label) => set({ undo: { label, at: Date.now() } }),
+    notifyGroup: (groupNotice, label) => set({ undo: { label, groupNotice, at: Date.now() } }),
     setMenu: (menu) => set({ menu }),
     setCalendarDate: (calendarDate, preferredDay) => set({ calendarDate, preferredCalendarDay: preferredDay ?? null }),
     setAdmin: (groupId, userId, admin) => {

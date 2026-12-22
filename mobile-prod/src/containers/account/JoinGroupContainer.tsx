@@ -98,7 +98,7 @@ export const JoinGroupContainer = signedInOnly(function JoinGroup({ from }: { fr
     if (typeof res !== 'string' && res.member) {
       st.selectGroup(res.id);
       router.replace(nav.group(res.id));
-      st.notice('Вы уже в этой группе');
+      st.notifyGroup(res.id, 'Вы уже в этой группе');
       return;
     }
     release();
@@ -119,7 +119,7 @@ export const JoinGroupContainer = signedInOnly(function JoinGroup({ from }: { fr
       }
       // Блокировку не снимаем: экран закрывается
       router.replace(nav.group(preview.id));
-      st.notice(`Вы в группе «${preview.name}»`);
+      st.notifyGroup(preview.id, 'Вы в группе');
     },
     [code, preview, begin, release],
   );

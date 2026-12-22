@@ -5,7 +5,7 @@
  */
 import { router } from 'expo-router';
 import { FeedbackShortcut } from '@/ui/FeedbackShortcut';
-import { GroupBack } from '@/ui/GroupReturn';
+import { GroupBack, GroupReturn, groupHeaderTop } from '@/ui/GroupReturn';
 import { createContext, memo, useCallback, useContext, useState, type ComponentType, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -61,11 +61,13 @@ export const CalendarTop = memo(function CalendarTop({ top, groupLabel, me, hasN
   const { c, person, personInk } = useTheme();
   const { width } = useWindowDimensions();
   const desktop = useDesktop();
+  const fromGroup = useContext(GroupReturn) !== null && !desktop;
+  const barTop = fromGroup ? top - WIN.calendar + groupHeaderTop(width) : top;
   return (
     <>
-      {WINTER ? <SagGarland width={width} top={top - WIN.calendar - 2} /> : null}
-      <View style={[styles.side, styles.top, { top }]}>
-        <GroupBack />
+      {WINTER ? <SagGarland width={width} top={fromGroup ? barTop + 43 : top - WIN.calendar - 2} /> : null}
+      <View style={[styles.side, styles.top, { top: barTop }]}>
+        <GroupBack fixedInset />
         <Pressable accessibilityRole="button" accessibilityLabel={`Группа: ${groupLabel}`} onPress={onOpenGroup} style={styles.group}>
           <Text numberOfLines={1} style={[styles.groupLabel, { color: c.text }]}>{groupLabel}</Text>
           <View style={{ width: 14, flexShrink: 0 }}>

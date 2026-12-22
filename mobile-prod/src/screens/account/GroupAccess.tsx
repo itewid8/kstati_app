@@ -10,6 +10,7 @@ import { GroupFrame, GroupLead } from './GroupFrame';
 export type AccessChoice = { selectOnly: boolean; marks: Record<string, boolean> };
 export type AccessRow = { id: string; title: string; detail: string; done: boolean; only: boolean };
 export type FrameProps = {
+  fromGroup?: boolean;
   title: string; insets: { top: number; bottom: number }; onBack?: () => void; onCancel?: () => void;
   submit: string; onSubmit?: () => void; disabled?: boolean; busy?: boolean; status?: string; revealError?: boolean; children: ReactNode;
 };
@@ -18,6 +19,8 @@ export type ReviewProps = {
   onChoice: (choice: AccessChoice) => void;
   initial: AccessChoice; rows: readonly AccessRow[]; busy: boolean; error: string | null;
   onBack: () => void; onCancel: () => void; onConfirm: (choice: AccessChoice) => void;
+  /** Сохранённый доступ существующей группы. Если передан, экран работает как редактор. */
+  editing?: AccessChoice;
 };
 
 const ICON = {
@@ -27,11 +30,19 @@ const ICON = {
   heart: 'M20.7 5.8a5.2 5.2 0 0 0-7.4 0L12 7.1l-1.3-1.3a5.2 5.2 0 0 0-7.4 7.4L12 21l8.7-7.8a5.2 5.2 0 0 0 0-7.4Z',
   lock: 'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3',
   check: 'm4 12 5 5 11-11',
+  note: 'M4 3h16v13l-5 5H4zM15 21v-5h5M8 8h8m-8 4h5',
+  film: 'M4 5h16q2 0 2 2v10q0 2-2 2h-16q-2 0-2-2V7q0-2 2-2ZM10 9v6l5-3z',
 };
 
 const MODES = [
-  { selectOnly: true, title: 'Только выбранные', hint: 'Дела, которые вы отметите или создадите в этой группе.' },
-  { selectOnly: false, title: 'Все, кроме скрытых', hint: 'Прежние и новые дела, включая выполненные. Отдельные дела можно скрыть.' },
+  { selectOnly: true, title: 'Только выбранные', hint: 'Дела, которые вы отметите или создадите в этой группе.', editHint: 'Отмеченные здесь и созданные в группе.' },
+  { selectOnly: false, title: 'Все, кроме скрытых', hint: 'Прежние и новые дела, включая выполненные. Отдельные дела можно скрыть.', editHint: 'Включая выполненные и будущие дела.' },
+];
+
+const OTHER_LISTS = [
+  { icon: ICON.heart, title: 'Хочу', detail: 'Все мои желания' },
+  { icon: ICON.note, title: 'Заметки', detail: 'Только общие темы' },
+  { icon: ICON.film, title: 'Смотреть', detail: 'Фильмы этой группы' },
 ];
 
 function plural(n: number, one: string, few: string, many: string): string {
@@ -44,6 +55,10 @@ function plural(n: number, one: string, few: string, many: string): string {
 
 function isVisible(row: AccessRow, { selectOnly, marks }: AccessChoice): boolean {
   return !row.only && (Object.prototype.hasOwnProperty.call(marks, row.id) ? !!marks[row.id] : !selectOnly);
+}
+
+function visibilityDiffers(rows: readonly AccessRow[], a: AccessChoice, b: AccessChoice): boolean {
+  return rows.some((row) => isVisible(row, a) !== isVisible(row, b));
 }
 
 /** Отметка, совпадающая с режимом, не хранится. Дела «Только я» не меняются. */
@@ -65,24 +80,67 @@ function Icon({ d, color, size = 22 }: { d: string; color: string; size?: number
   );
 }
 
+type ConfirmSheetProps = {
+  visible: boolean; insets: FrameProps['insets']; title: string; text: string;
+  action: string; dismiss: string; busy?: boolean; onAction: () => void; onClose: () => void;
+};
+
+function ConfirmSheet({ visible, insets, title, text, action, dismiss, busy = false, onAction, onClose }: ConfirmSheetProps) {
+  const { c, scheme } = useTheme();
+  const styles = useStyles();
+  const narrow = useWindowDimensions().width <= 365;
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+      <View style={[styles.backdrop, scheme === 'dark' && { backgroundColor: 'rgba(0,0,0,0.6)' }]}>
+        <ScrollView accessibilityViewIsModal style={[styles.dialog, { backgroundColor: c.bg }]} contentContainerStyle={[styles.sheetBody, narrow && styles.sheetNarrow, { paddingBottom: 20 + insets.bottom }]}>
+          <Text accessibilityRole="header" style={[styles.dialogTitle, { color: c.text }]}>{title}</Text>
+          <Text style={[styles.dialogText, { color: c.muted }]}>{text}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: busy, busy }}
+            disabled={busy}
+            onPress={onAction}
+            style={[styles.action, narrow && styles.actionNarrow, styles.actionFirst, { backgroundColor: c.text }]}
+          >
+            <Text style={[styles.actionText, narrow && styles.rowTitleNarrow, { color: c.bg }]}>{action}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={onClose} style={[styles.action, narrow && styles.actionNarrow, { backgroundColor: scheme === 'dark' ? '#2c2e2e' : '#e7e7e0' }]}>
+            <Text style={[styles.actionText, narrow && styles.rowTitleNarrow, { color: c.text }]}>{dismiss}</Text>
+          </Pressable>
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
 type PickerProps = Pick<ReviewProps, 'insets' | 'creating' | 'name' | 'rows' | 'initial'> & {
+  editing: boolean;
   onBack: () => void;
   onApply: (choice: AccessChoice) => void;
 };
 
-function AccessPicker({ insets, creating, name, rows, initial, onBack, onApply }: PickerProps) {
+function AccessPicker({ insets, creating, editing, name, rows, initial, onBack, onApply }: PickerProps) {
   const { c } = useTheme();
   const styles = useStyles();
   const narrow = useWindowDimensions().width <= 365;
   const [draft, setDraft] = useState(initial);
+  const [discarding, setDiscarding] = useState(false);
+  const dirty = editing && visibilityDiffers(rows, draft, initial);
+
+  const requestBack = () => {
+    if (dirty) setDiscarding(true);
+    else onBack();
+  };
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      onBack();
+      if (dirty) setDiscarding(true);
+      else onBack();
       return true;
     });
     return () => subscription.remove();
-  }, [onBack]);
+  }, [dirty, onBack]);
 
   const available = rows.filter((row) => !row.only);
   const selected = rows.filter((row) => isVisible(row, draft)).length;
@@ -95,16 +153,24 @@ function AccessPicker({ insets, creating, name, rows, initial, onBack, onApply }
   return (
     <GroupFrame
       key="picker"
+      fromGroup={editing}
       title="Выбор дел"
       insets={insets}
-      onBack={onBack}
+      onBack={requestBack}
       status={`Выбрано ${selected} из ${rows.length}`}
       submit="Применить"
       onSubmit={() => onApply(draft)}
     >
-      <GroupLead>
-        {`Отметьте дела для группы «${name}». ${creating ? 'Дела увидят те, кого вы пригласите.' : 'Участники увидят их после вашего вступления.'}`}
-      </GroupLead>
+      {editing ? (
+        <View style={styles.pickerLead}>
+          <Text style={[styles.pickerName, { color: c.text }]}>{name}</Text>
+          <Text style={[styles.hint, styles.pickerHint, { color: c.muted }]}>Изменения вступят в силу после сохранения.</Text>
+        </View>
+      ) : (
+        <GroupLead>
+          {`Отметьте дела для группы «${name}». ${creating ? 'Дела увидят те, кого вы пригласите.' : 'Участники увидят их после вашего вступления.'}`}
+        </GroupLead>
+      )}
       {available.length > 0 && (
         <Pressable
           accessibilityRole="button"
@@ -118,7 +184,7 @@ function AccessPicker({ insets, creating, name, rows, initial, onBack, onApply }
       )}
       {sections.map((section, i) => (
         <View key={section.title}>
-          <Text accessibilityRole="header" style={[styles.question, narrow && styles.questionNarrow, i === 0 && styles.first, { color: c.text }]}>{section.title}</Text>
+          <Text accessibilityRole="header" style={[styles.question, narrow && styles.questionNarrow, editing && styles.editQuestion, editing && narrow && styles.editQuestionNarrow, i === 0 && (editing ? styles.editFirst : styles.first), { color: c.text }]}>{section.title}</Text>
           {section.items.map((row, index) => {
             const checked = isVisible(row, draft);
             return (
@@ -131,7 +197,7 @@ function AccessPicker({ insets, creating, name, rows, initial, onBack, onApply }
                 aria-disabled={row.only}
                 disabled={row.only}
                 onPress={() => setDraft((prev) => withMarks(prev, [row], !isVisible(row, prev)))}
-                style={[styles.row, narrow && styles.rowNarrow, styles.taskRow, index > 0 && { borderTopWidth: 1, borderTopColor: c.hair }]}
+                style={[styles.row, narrow && styles.rowNarrow, styles.taskRow, editing && styles.editTaskRow, index > 0 && { borderTopWidth: 1, borderTopColor: c.hair }]}
               >
                 {row.only ? (
                   <Icon d={ICON.lock} color={c.muted} size={21} />
@@ -143,7 +209,7 @@ function AccessPicker({ insets, creating, name, rows, initial, onBack, onApply }
                 <View style={styles.grow}>
                   <View style={styles.taskName}>
                     {row.done && <Icon d={ICON.check} color={c.success} size={16} />}
-                    <Text style={[styles.rowTitle, styles.rowTitleNarrow, { flexShrink: 1, color: c.text }]}>{row.title}</Text>
+                    <Text style={[styles.rowTitle, editing && !narrow ? styles.editTaskTitle : styles.rowTitleNarrow, { flexShrink: 1, color: c.text }]}>{row.title}</Text>
                   </View>
                   <Text style={[styles.hint, narrow && styles.hintNarrow, { color: c.muted }]}>
                     {[row.detail, row.only && 'Только я'].filter(Boolean).join(' · ')}
@@ -154,18 +220,103 @@ function AccessPicker({ insets, creating, name, rows, initial, onBack, onApply }
           })}
         </View>
       ))}
+      <ConfirmSheet
+        visible={discarding}
+        insets={insets}
+        title="Отменить выбор?"
+        text="Новые отметки не будут применены."
+        action="Отменить выбор"
+        dismiss="Продолжить выбор"
+        onAction={() => {
+          setDiscarding(false);
+          onBack();
+        }}
+        onClose={() => setDiscarding(false)}
+      />
     </GroupFrame>
+  );
+}
+
+type EditDetailsProps = {
+  rows: readonly AccessRow[]; selected: number; done: number; busy: boolean; onPick: () => void;
+};
+
+function EditDetails({ rows, selected, done, busy, onPick }: EditDetailsProps) {
+  const { c, dark } = useTheme();
+  const styles = useStyles();
+  const narrow = useWindowDimensions().width <= 365;
+  const hasAvailable = rows.some((row) => !row.only);
+  const hint = selected === 0
+    ? 'Мои дела пока скрыты'
+    : done > 0 ? `Из них выполнено — ${done}` : 'Будут видны группе';
+  const privacy = rows.length === 0
+    ? 'Дел пока нет. Это правило для будущих дел.'
+    : hasAvailable ? 'Дела «Только я» всегда скрыты.' : 'Все дела личные. Группа их не увидит.';
+
+  return (
+    <>
+      {hasAvailable && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: busy }}
+          disabled={busy}
+          onPress={onPick}
+          style={[styles.editSelection, narrow && styles.editSelectionNarrow, { backgroundColor: c.panel, borderColor: c.hair }]}
+        >
+          <Icon d={ICON.checkbox} color={c.accent} size={21} />
+          <View style={styles.grow}>
+            <Text style={[styles.rowTitle, narrow && styles.rowTitleNarrow, styles.editTitle, { color: c.accent }]}>
+              {selected > 0 ? 'Изменить выбор' : 'Выбрать дела'}
+            </Text>
+            <Text style={[styles.hint, narrow && styles.hintNarrow, { color: c.muted }]}>{hint}</Text>
+          </View>
+          <Text style={[styles.editCount, narrow && styles.editCountNarrow, { color: c.accent }]}>{`${selected} из ${rows.length}`}</Text>
+          <Icon d={ICON.chevron} color={c.accent} size={16} />
+        </Pressable>
+      )}
+      <View style={[styles.privacy, narrow && styles.privacyNarrow]}>
+        <Icon d={ICON.lock} color={c.muted} size={16} />
+        <Text style={[styles.privacyText, narrow && styles.privacyTextNarrow, { color: c.muted }]}>{privacy}</Text>
+      </View>
+
+      <View style={[styles.lists, narrow && styles.listsNarrow, { borderTopColor: c.hair }]}>
+        <Text accessibilityRole="header" style={[styles.listsTitle, narrow && styles.listsTitleNarrow, { color: c.text }]}>Остальные списки</Text>
+        {OTHER_LISTS.map((list, index) => (
+          <View key={list.title} style={[styles.listRow, narrow && styles.listRowNarrow]}>
+            <Icon d={list.icon} color={index === 0 ? (dark ? '#ff9bc5' : '#a31f54') : c.text} size={19} />
+            <Text style={[styles.listName, narrow && styles.listNameNarrow, { color: c.text }]}>{list.title}</Text>
+            <Text style={[styles.listMeta, narrow && styles.listMetaNarrow, { color: index === 0 ? c.text : c.muted }]}>{list.detail}</Text>
+          </View>
+        ))}
+      </View>
+    </>
   );
 }
 
 export function GroupAccess(props: ReviewProps) {
   const { insets, creating, name, category, count, rows, busy, error, onBack, onCancel, onConfirm } = props;
-  const { c, scheme } = useTheme();
+  const { c } = useTheme();
   const styles = useStyles();
   const narrow = useWindowDimensions().width <= 365;
-  const { initial: choice, onChoice: setChoice } = props;
+  const { initial: choice, onChoice: setChoice, editing } = props;
   const [step, setStep] = useState<'access' | 'picker'>('access');
   const [confirming, setConfirming] = useState(false);
+  const [leaving, setLeaving] = useState<'back' | 'cancel' | null>(null);
+  const isEditing = editing !== undefined;
+  const dirty = editing !== undefined
+    && (choice.selectOnly !== editing.selectOnly || visibilityDiffers(rows, choice, editing));
+
+  // Пока открыт выбор дел, системную кнопку «Назад» обрабатывает AccessPicker.
+  useEffect(() => {
+    if (!isEditing || step === 'picker') return undefined;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (busy) return true;
+      if (dirty) setLeaving('back');
+      else onBack();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [isEditing, step, busy, dirty, onBack]);
 
   if (step === 'picker') {
     return (
@@ -175,6 +326,7 @@ export function GroupAccess(props: ReviewProps) {
         name={name}
         rows={rows}
         initial={choice}
+        editing={isEditing}
         onBack={() => setStep('access')}
         onApply={(next) => {
           setChoice(next);
@@ -187,8 +339,8 @@ export function GroupAccess(props: ReviewProps) {
   const visible = rows.filter((row) => isVisible(row, choice));
   const selected = visible.length;
   const done = visible.filter((row) => row.done).length;
-  const submit = creating ? 'Создать группу' : 'Вступить в группу';
-  const members = creating ? 'Сначала только вы' : `${count} ${plural(count, 'участник', 'участника', 'участников')}`;
+  const submit = isEditing ? 'Сохранить' : creating ? 'Создать группу' : 'Вступить в группу';
+  const members = creating && !isEditing ? 'Сначала только вы' : `${count} ${plural(count, 'участник', 'участника', 'участников')}`;
   const selectionHint = done > 0
     ? `В том числе ${done} ${plural(done, 'выполненное', 'выполненных', 'выполненных')}`
     : selected > 0 ? 'Изменить выбор' : 'Посмотреть и выбрать дела';
@@ -196,6 +348,24 @@ export function GroupAccess(props: ReviewProps) {
     ? `${creating ? 'После приглашения участники увидят' : 'Участники сразу увидят'} ${selected} ${plural(selected, 'дело', 'дела', 'дел')}.${done ? ' Из них выполнено ' + done + '.' : ''}`
     : '';
 
+  const openingText = isEditing
+    ? [
+        selected > 0 && `Группа увидит ${selected} ${plural(selected, 'дело', 'дела', 'дел')}${done > 0 ? `, из них выполнено — ${done}` : ''}.`,
+        `Новые дела ${selected > 0 ? 'тоже ' : ''}будут видны группе «${name}».`,
+        'Дела «Только я» останутся личными.',
+      ].filter(Boolean).join(' ')
+    : `${summary ? summary + ' ' : ''}Новые дела будут видны группе, если вы их не скроете.`;
+
+  const leave = (target: 'back' | 'cancel') => {
+    setLeaving(null);
+    if (target === 'cancel') onCancel();
+    else onBack();
+  };
+  const requestLeave = (target: 'back' | 'cancel') => {
+    if (busy) return;
+    if (dirty) setLeaving(target);
+    else leave(target);
+  };
   const confirm = () => {
     if (busy) return;
     setConfirming(false);
@@ -203,62 +373,76 @@ export function GroupAccess(props: ReviewProps) {
   };
   const handleSubmit = () => {
     if (busy) return;
-    if (choice.selectOnly) confirm();
-    else setConfirming(true);
+    if (isEditing && !dirty) return;
+    const opensAll = !choice.selectOnly && (editing === undefined || editing.selectOnly);
+    if (opensAll) setConfirming(true);
+    else confirm();
   };
 
   return (
     <GroupFrame
       key="access"
-      title="Доступ к делам"
+      fromGroup={isEditing}
+      title={isEditing ? 'Мои дела' : 'Доступ к делам'}
       insets={insets}
-      onBack={onBack}
-      onCancel={onCancel}
+      onBack={isEditing ? () => requestLeave('back') : onBack}
+      onCancel={isEditing ? () => requestLeave('cancel') : onCancel}
       submit={submit}
       onSubmit={handleSubmit}
-      disabled={busy}
+      disabled={busy || (isEditing && !dirty)}
       busy={busy}
       revealError={!!error}
     >
-      <View style={[styles.group, narrow && styles.groupNarrow, { backgroundColor: c.alt }]}>
-        <View style={[styles.flag, { backgroundColor: c.accentSoft }]}>
-          <Icon d={ICON.group} color={c.accent} size={21} />
+      <View
+        style={isEditing
+          ? [styles.editGroup, narrow && styles.editGroupNarrow, { borderBottomColor: c.hair }]
+          : [styles.group, narrow && styles.groupNarrow, { backgroundColor: c.alt }]}
+      >
+        <View style={[styles.flag, isEditing && styles.editFlag, isEditing && narrow && styles.editFlagNarrow, { backgroundColor: c.accentSoft }]}>
+          <Icon d={ICON.group} color={c.accent} size={isEditing ? (narrow ? 25 : 29) : 21} />
         </View>
         <View style={styles.grow}>
-          <Text style={[styles.groupName, { color: c.text }]}>{name}</Text>
-          <Text style={[styles.meta, { color: c.muted }]}>{`${CATEGORY_LABEL[category]} · ${members}`}</Text>
+          <Text style={[styles.groupName, isEditing && styles.editName, isEditing && narrow && styles.editNameNarrow, { color: c.text }]}>{name}</Text>
+          <Text style={[styles.meta, isEditing && styles.editMeta, isEditing && narrow && styles.editMetaNarrow, { color: c.muted }]}>{`${CATEGORY_LABEL[category]} · ${members}`}</Text>
         </View>
       </View>
 
-      <Text accessibilityRole="header" style={[styles.question, narrow && styles.questionNarrow, { color: c.text }]}>
-        {creating ? 'Что увидят приглашённые?' : 'Что увидят участники?'}
+      <Text
+        accessibilityRole="header"
+        style={[styles.question, narrow && styles.questionNarrow, isEditing && styles.editQuestion, isEditing && narrow && styles.editQuestionNarrow, { color: c.text }]}
+      >
+        {isEditing ? 'Какие дела увидит группа' : creating ? 'Что увидят приглашённые?' : 'Что увидят участники?'}
       </Text>
       <View accessibilityRole="radiogroup">
         {MODES.map((mode, index) => {
           const checked = choice.selectOnly === mode.selectOnly;
+          const hint = isEditing ? mode.editHint : mode.hint;
           return (
             <Pressable
               key={mode.title}
               accessibilityRole="radio"
-              accessibilityLabel={`${mode.title}. ${mode.hint}`}
+              accessibilityLabel={`${mode.title}. ${hint}`}
               accessibilityState={{ checked, disabled: busy }}
               aria-checked={checked}
               disabled={busy}
               onPress={() => setChoice({ ...choice, selectOnly: mode.selectOnly })}
-              style={[styles.row, narrow && styles.rowNarrow, index > 0 && { borderTopWidth: 1, borderTopColor: c.hair }]}
+              style={[styles.row, narrow && styles.rowNarrow, isEditing && styles.editRow, isEditing && narrow && styles.editRowNarrow, index > 0 && { borderTopWidth: 1, borderTopColor: c.hair }]}
             >
-              <View style={[styles.radio, { borderColor: checked ? c.accent : c.muted, borderWidth: checked ? 2 : 1.5 }]}>
+              <View style={[styles.radio, isEditing && styles.editRadio, { borderColor: checked ? c.accent : c.muted, borderWidth: checked ? 2 : 1.5 }]}>
                 {checked && <View style={[styles.dot, { backgroundColor: c.accent }]} />}
               </View>
               <View style={styles.grow}>
-                <Text style={[styles.rowTitle, narrow && styles.rowTitleNarrow, { color: c.text }]}>{mode.title}</Text>
-                <Text style={[styles.hint, narrow && styles.hintNarrow, { color: c.muted }]}>{mode.hint}</Text>
+                <Text style={[styles.rowTitle, narrow && styles.rowTitleNarrow, isEditing && styles.editTitle, { color: c.text }]}>{mode.title}</Text>
+                <Text style={[styles.hint, narrow && styles.hintNarrow, isEditing && styles.editHint, isEditing && narrow && styles.editHintNarrow, { color: c.muted }]}>{hint}</Text>
               </View>
             </Pressable>
           );
         })}
       </View>
 
+      {isEditing ? (
+        <EditDetails rows={rows} selected={selected} done={done} busy={busy} onPick={() => setStep('picker')} />
+      ) : (<>
       {rows.length > 0 && (
         <Pressable
           accessibilityRole="button"
@@ -293,38 +477,85 @@ export function GroupAccess(props: ReviewProps) {
         </View>
       </View>
 
+      </>)}
+
       {error !== null && error !== '' && (
         <Text accessibilityRole="alert" style={[styles.error, { color: c.red }]}>{error}</Text>
       )}
 
-      <Modal visible={confirming} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setConfirming(false)}>
-        <View style={[styles.backdrop, scheme === 'dark' && { backgroundColor: 'rgba(0,0,0,0.6)' }]}>
-          <ScrollView accessibilityViewIsModal style={[styles.dialog, { backgroundColor: c.bg }]} contentContainerStyle={[styles.sheetBody, narrow && styles.sheetNarrow, { paddingBottom: 20 + insets.bottom }]}>
-            <Text accessibilityRole="header" style={[styles.dialogTitle, { color: c.text }]}>Открыть доступ к делам?</Text>
-            <Text style={[styles.dialogText, { color: c.muted }]}>
-              {summary && summary + ' '}Новые дела будут видны группе, если вы их не скроете.
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: busy, busy }}
-              disabled={busy}
-              onPress={confirm}
-              style={[styles.action, narrow && styles.actionNarrow, styles.actionFirst, { backgroundColor: c.text }]}
-            >
-              <Text style={[styles.actionText, narrow && styles.rowTitleNarrow, { color: c.bg }]}>{submit}</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => setConfirming(false)} style={[styles.action, narrow && styles.actionNarrow, { backgroundColor: scheme === 'dark' ? '#2c2e2e' : '#e7e7e0' }]}>
-              <Text style={[styles.actionText, narrow && styles.rowTitleNarrow, { color: c.text }]}>Вернуться к выбору</Text>
-            </Pressable>
-          </ScrollView>
-        </View>
-      </Modal>
+      <ConfirmSheet
+        visible={confirming}
+        insets={insets}
+        title="Открыть доступ к делам?"
+        text={openingText}
+        action={submit}
+        dismiss="Вернуться к выбору"
+        busy={busy}
+        onAction={confirm}
+        onClose={() => setConfirming(false)}
+      />
+      <ConfirmSheet
+        visible={leaving !== null}
+        insets={insets}
+        title="Выйти без сохранения?"
+        text="У группы останется прежний доступ."
+        action="Выйти без сохранения"
+        dismiss="Продолжить выбор"
+        onAction={() => leave(leaving ?? 'back')}
+        onClose={() => setLeaving(null)}
+      />
     </GroupFrame>
   );
 }
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
+  editGroup: {
+    flexDirection: 'row', alignItems: 'center', gap: px(14),
+    paddingTop: px(9), paddingBottom: px(18), borderBottomWidth: 1,
+  },
+  editGroupNarrow: { gap: px(11), paddingTop: px(4), paddingBottom: px(11) },
+  editFlag: { width: px(54), height: px(54), borderRadius: 9 },
+  editFlagNarrow: { width: px(46), height: px(46) },
+  editName: { fontSize: 22, lineHeight: 24.86, letterSpacing: -0.65 },
+  editNameNarrow: { fontSize: 19, lineHeight: 21.47, letterSpacing: -0.5 },
+  editMeta: { fontSize: 14, lineHeight: 17.5, marginTop: px(5) },
+  editMetaNarrow: { fontSize: 13, lineHeight: 16, marginTop: px(3) },
+  editQuestion: { marginBottom: px(5), lineHeight: 21.25, marginTop: px(20) },
+  editQuestionNarrow: { lineHeight: 20, marginTop: px(14) },
+  editTaskRow: { minHeight: hit(57), paddingVertical: px(9) },
+  editTaskTitle: { lineHeight: 18.75 },
+  editFirst: { marginTop: px(4) },
+  editRadio: { marginTop: 0 },
+  editRowNarrow: { minHeight: hit(58), paddingVertical: px(8) },
+  editRow: { minHeight: hit(65), paddingVertical: px(12) },
+  editTitle: { fontFamily: fonts.sans600 },
+  editHintNarrow: { lineHeight: 16.875 },
+  editHint: { marginTop: px(4), lineHeight: 17.55 },
+  editSelection: {
+    flexDirection: 'row', alignItems: 'center', gap: px(11), minHeight: hit(62),
+    marginTop: px(10), paddingVertical: px(10), paddingHorizontal: px(12), borderWidth: 1, borderRadius: 7,
+  },
+  editSelectionNarrow: { marginTop: px(6), gap: px(7), minHeight: hit(56), paddingVertical: px(8), paddingHorizontal: px(10) },
+  editCount: { letterSpacing: -0.55, fontFamily: fonts.mono500, fontSize: 13, lineHeight: 18 },
+  editCountNarrow: { fontSize: 12, lineHeight: 16.5 },
+  privacy: { flexDirection: 'row', alignItems: 'center', gap: px(7), marginTop: px(12) },
+  privacyNarrow: { marginTop: px(9) },
+  privacyTextNarrow: { fontSize: 12, lineHeight: 16.08 },
+  privacyText: { flex: 1, fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17.42, letterSpacing: -0.05 },
+  lists: { marginTop: px(20), paddingTop: px(18), borderTopWidth: 1 },
+  listsNarrow: { marginTop: px(14), paddingTop: px(13) },
+  listsTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 21.25, letterSpacing: -0.38, marginBottom: px(9) },
+  listsTitleNarrow: { marginBottom: px(5), fontSize: 16, lineHeight: 20 },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: px(9), minHeight: px(43) },
+  listRowNarrow: { gap: px(7), minHeight: px(36) },
+  listName: { flexGrow: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18.2 },
+  listNameNarrow: { fontSize: 13, lineHeight: 17 },
+  listMeta: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17, textAlign: 'right' },
+  listMetaNarrow: { fontSize: 12, lineHeight: 16 },
+  pickerLead: { marginTop: px(5), marginBottom: px(3) },
+  pickerHint: { marginTop: px(4), lineHeight: 17.42 },
+  pickerName: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 19.84, letterSpacing: -0.25 },
   group: {
     flexDirection: 'row', alignItems: 'center', gap: px(12),
     marginTop: px(5), padding: px(12), borderRadius: 8,

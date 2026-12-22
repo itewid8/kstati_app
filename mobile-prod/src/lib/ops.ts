@@ -73,6 +73,7 @@ export type Op =
   | { op: 'group.create'; group: { id: string; name: string; category: string }; access?: GroupAccessChoice }
   | { op: 'group.preview'; code: string }
   | { op: 'group.accept'; code: string; id: ID; access: GroupAccessChoice }
+  | { op: 'group.access'; id: ID; previous: GroupAccessChoice; access: GroupAccessChoice }
   | { op: 'group.update'; id: string; name?: string; category?: string }
   | { op: 'group.join'; code: string }
   | { op: 'group.leave'; id: string }

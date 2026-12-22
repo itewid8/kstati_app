@@ -2,14 +2,13 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Platform, Share, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Share, StyleSheet, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
-import { openConfirm, openMenu } from '@/components/ActionMenu';
 import { groupProps, type GroupSnapshot } from '@/adapters/account/group';
-import { useStore, type MenuAction } from '@/lib/store';
-import { canManageGroup, canRemoveMember, hisHer, type GroupCategory, type ID } from '@/lib/types';
+import { useStore } from '@/lib/store';
+import { canManageGroup, canRemoveMember, type GroupCategory, type ID } from '@/lib/types';
+import { CreateGroupScreen } from '@/screens/account/CreateGroupScreen';
 import { GroupScreen, type SharedListKey } from '@/screens/account/GroupScreen';
-import { InputSheet } from '@/ui';
 import { NO_ME, signedInOnly, useClock, useInsets, usePersonColors, type StoreState } from '../common';
 import { backToProfile } from './back';
 import { accountRoutes } from './routes';
@@ -18,64 +17,68 @@ export type GroupContainerProps = { id: ID };
 
 const back = backToProfile;
 
-/** Опасное действие: системный Alert, а в браузере, где он не работает, — карточка подтверждения */
-function confirmDanger(title: string, text: string | undefined, action: string, onConfirm: () => void) {
-  if (Platform.OS === 'web') {
-    openConfirm({ title: text ? `${title}\n${text}` : title, action, onConfirm });
-    return;
-  }
-  Alert.alert(title, text, [
-    { text: 'Отмена', style: 'cancel' },
-    { text: action, style: 'destructive', onPress: onConfirm },
-  ]);
-}
-
-/** Создатель назначает и снимает админов; исключают создатель и админы (canRemoveMember) */
-function memberMenu(groupId: ID, userId: ID) {
+/** Свежее состояние на момент действия: группа и я в ней, иначе null */
+function currentGroup(groupId: ID) {
   const st = useStore.getState();
-  const g = st.groups.find((x) => x.id === groupId);
-  const me = st.me;
-  const u = st.users.find((x) => x.id === userId);
-  if (!g || !me || !u) return;
-  const actions: MenuAction[] = [];
-  if (g.ownerId === me.id && userId !== me.id) {
-    const admin = g.adminIds.includes(userId);
-    actions.push({ label: admin ? 'Снять права админа' : 'Сделать админом', onPress: () => useStore.getState().setAdmin(groupId, userId, !admin) });
-  }
-  if (canRemoveMember(g, me.id, userId)) {
-    actions.push({
-      label: 'Исключить из группы',
-      danger: true,
-      onPress: () =>
-        confirmDanger(
-          `Исключить ${u.name}?`,
-          `Все ${hisHer(u)} дела и фильмы в этой группе удалятся. Хотелки личные — здесь их больше не увидят.`,
-          'Исключить',
-          () => useStore.getState().removeMember(groupId, userId),
-        ),
-    });
-  }
-  if (actions.length) openMenu({ title: u.name, actions });
+  const group = st.groups.find((x) => x.id === groupId);
+  const meId = st.me?.id;
+  if (!group || !meId || !group.memberIds.includes(meId)) return null;
+  return { st, group, meId, manage: canManageGroup(group, meId) };
 }
 
-/** Выход: последний участник удаляет группу; создатель передаёт её первому админу или участнику */
+/** Назначает и снимает админов только создатель. Подтверждение уже показал GroupScreen */
+function setMemberAdmin(groupId: ID, userId: ID, admin: boolean) {
+  const now = currentGroup(groupId);
+  if (!now || now.group.ownerId !== now.meId || userId === now.meId) return;
+  if (!now.group.memberIds.includes(userId) || now.group.adminIds.includes(userId) === admin) return;
+  now.st.setAdmin(groupId, userId, admin);
+  now.st.notifyGroup(groupId, admin ? 'Права предоставлены' : 'Права сняты');
+}
+
+/** Исключают создатель и админы (canRemoveMember). Подтверждение уже показал GroupScreen */
+function removeFromGroup(groupId: ID, userId: ID) {
+  const now = currentGroup(groupId);
+  if (!now || userId === now.meId || !now.group.memberIds.includes(userId)) return;
+  if (!canRemoveMember(now.group, now.meId, userId)) return;
+  now.st.removeMember(groupId, userId);
+  now.st.notifyGroup(groupId, 'Участник исключён');
+}
+
+/** Группа пропадёт из хранилища — экран уйдёт сам (эффект в GroupContainer), второй back() увёл бы ещё на экран */
 function leave(groupId: ID) {
-  const st = useStore.getState();
-  const g = st.groups.find((x) => x.id === groupId);
-  if (!g) return;
-  const last = g.memberIds.length <= 1;
-  confirmDanger(
-    `Выйти из «${g.name}»?`,
-    last
-      ? 'Вы последний участник — группа удалится вместе с делами и «Смотреть». Ваши хотелки останутся.'
-      : g.ownerId === st.me?.id
-        ? 'Группа перейдёт первому админу, а если админов нет — другому участнику.'
-        : undefined,
-    'Выйти',
-    // Группа пропадёт из хранилища — экран уйдёт сам (эффект в GroupContainer), второй back() увёл бы ещё на экран
-    () => useStore.getState().leaveGroup(groupId),
-  );
+  currentGroup(groupId)?.st.leaveGroup(groupId);
 }
+
+async function copyCode(groupId: ID) {
+  const now = currentGroup(groupId);
+  const code = now?.manage ? now.group.inviteCode : undefined;
+  if (!code) return 'Код недоступен';
+  const copied = await Clipboard.setStringAsync(code).catch(() => false);
+  if (!copied) return 'Не удалось скопировать код';
+  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+  return 'Код скопирован';
+}
+
+/** В браузере без navigator.share код копируется; отмена системного окна ничего не копирует */
+async function shareCode(groupId: ID) {
+  const now = currentGroup(groupId);
+  const code = now?.manage ? now.group.inviteCode : undefined;
+  if (!now || !code) return;
+  if (Platform.OS === 'web') {
+    const nav = (globalThis as unknown as { navigator?: { share?: unknown } }).navigator;
+    if (typeof nav?.share !== 'function') {
+      return copyCode(groupId);
+    }
+  }
+  try {
+    await Share.share({ message: `Код группы «${now.group.name}» в «Кстати»: ${code}` });
+  } catch (error) {
+    if ((error as Error)?.name !== 'AbortError') return 'Не удалось поделиться кодом';
+  }
+}
+
+/** Черновик формы: только изменённые поля, остальные берутся из актуальной группы */
+type GroupForm = { id: ID; name?: string; category?: GroupCategory };
 
 /** Только то, что нужно C-Group: лента и напоминания экран не перерисовывают */
 const pickGroup = (s: StoreState): GroupSnapshot => ({
@@ -90,54 +93,67 @@ const pickGroup = (s: StoreState): GroupSnapshot => ({
 });
 
 /**
- * C-Group: настройки группы id. Название (окно ввода) и категория — черновик: снизу появляется ОТМЕНА / СОХРАНИТЬ.
- * Код, участники, списки и выход действуют сразу. Группы не стало (исключили, удалили) — назад
+ * C-Group: карточка группы id. Название и тип меняются в отдельной форме поверх карточки, прокрутка под ней сохраняется.
+ * Подтверждения показывает GroupScreen. Группы не стало (исключили, удалили) — назад
  */
 export const GroupContainer = signedInOnly(function GroupSettings({ id }: GroupContainerProps) {
   const s = useStore(useShallow(pickGroup));
+  const notice = useStore(state => state.undo?.groupNotice === id ? state.undo.label : undefined);
   const { today } = useClock();
   const insets = useInsets();
-  const [renaming, setRenaming] = useState(false);
-  const [draft, setDraft] = useState<{ name?: string; category?: GroupCategory }>({});
+  const [form, setForm] = useState<GroupForm | null>(null);
   const colors = usePersonColors(s);
   const data = useMemo(() => groupProps(s, colors, id, { today }), [s, colors, id, today]);
   const group = s.groups.find((g) => g.id === id);
   const manage = !!group && canManageGroup(group, s.me.id);
-  const code = group?.inviteCode ?? '';
+  // Код приглашения видят только создатель и админы, даже если он остался в устаревшем состоянии
+  const code = (manage && group?.inviteCode) || '';
+  const groupName = group?.name ?? '';
+  const groupCategory = group?.category ?? 'other';
+  const meId = s.me.id;
+  const owner = !!group && group.ownerId === meId;
 
-  const onRename = useCallback(() => setRenaming(true), []);
-  const onCloseRename = useCallback(() => setRenaming(false), []);
-  const onSubmitRename = useCallback((name: string) => {
-    setRenaming(false);
-    if (name) setDraft((d) => ({ ...d, name }));
-  }, []);
-  const onChangeCategory = useCallback((category: GroupCategory) => setDraft((d) => ({ ...d, category })), []);
-  const draftName = draft.name ?? group?.name ?? '';
-  const draftCategory = draft.category ?? group?.category ?? 'other';
-  const dirty = !!group && (draftName !== group.name || draftCategory !== group.category);
+  // Форма относится к одной группе и закрывается при потере прав
+  const editing = manage && form?.id === id;
+  useEffect(() => {
+    if (form && !editing) setForm(null);
+  }, [form, editing]);
+  const saved = useMemo(() => ({ name: groupName, category: groupCategory }), [groupName, groupCategory]);
+  const onRename = useCallback(() => {
+    if (currentGroup(id)?.manage) setForm({ id });
+  }, [id]);
+  const onCloseForm = useCallback(() => setForm(null), []);
+  const onChangeName = useCallback((name: string) => setForm((f) => f && { ...f, name }), []);
+  const onChangeCategory = useCallback((category: GroupCategory) => setForm((f) => f && { ...f, category }), []);
   const onSave = useCallback(() => {
-    const g = useStore.getState().groups.find((x) => x.id === id);
-    if (!g) return;
-    if (draftName && draftName !== g.name) useStore.getState().renameGroup(id, draftName);
-    if (draftCategory !== g.category) useStore.getState().setGroupCategory(id, draftCategory);
-    setDraft({});
-  }, [id, draftName, draftCategory]);
-  const onCopyCode = useCallback(async () => {
-    const copied = await Clipboard.setStringAsync(code).catch(() => false);
-    if (!copied) {
-      useStore.getState().notice('Не удалось скопировать код');
+    if (!form || form.id !== id) return;
+    const now = currentGroup(id);
+    if (!now?.manage) {
+      setForm(null);
       return;
     }
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    useStore.getState().notice('Скопировано');
-  }, [code]);
-  const groupName = group?.name ?? '';
-  const onShareCode = useCallback(() => {
-    Share.share({ message: `Код группы «${groupName}» в «Кстати»: ${code}` }).catch(() => {});
-  }, [code, groupName]);
-  const onOpenMember = useCallback((userId: ID) => memberMenu(id, userId), [id]);
-  const meId = s.me.id;
-  // Те же права, что в memberMenu: без действий строка участника не нажимается
+    const name = (form.name ?? now.group.name).trim();
+    const category = form.category ?? now.group.category;
+    const renamed = name !== now.group.name.trim();
+    const recategorized = category !== now.group.category;
+    if (!name || (!renamed && !recategorized)) return;
+    setForm(null);
+    if (renamed) useStore.getState().renameGroup(id, name);
+    if (recategorized) useStore.getState().setGroupCategory(id, category);
+    now.st.notifyGroup(id, 'Изменения сохранены');
+  }, [form, id]);
+
+  // Кому сервер передаст группу при выходе создателя: первый админ, иначе первый участник
+  const successorId = owner
+    ? (group.adminIds.find((x) => x !== meId) ?? group.memberIds.find((x) => x !== meId))
+    : undefined;
+  const successorName = successorId ? s.users.find((u) => u.id === successorId)?.name : undefined;
+
+  const onCopyCode = useCallback(() => copyCode(id), [id]);
+  const onShareCode = useCallback(() => shareCode(id), [id]);
+  const onSetAdmin = useCallback((userId: ID, admin: boolean) => setMemberAdmin(id, userId, admin), [id]);
+  const onRemove = useCallback((userId: ID) => removeFromGroup(id, userId), [id]);
+  // Те же права, что в setMemberAdmin и removeFromGroup: без действий строка участника не нажимается
   const canOpenMember = useCallback(
     (userId: ID) => !!group && userId !== meId && (group.ownerId === meId || canRemoveMember(group, meId, userId)),
     [group, meId],
@@ -145,7 +161,7 @@ export const GroupContainer = signedInOnly(function GroupSettings({ id }: GroupC
   const onOpenList = useCallback(
     (key: SharedListKey) => {
       useStore.getState().selectGroup(id);
-      router.push({ pathname: '/group/shared', params: { list: key } });
+      router.push({ pathname: '/group/shared', params: { list: key, groupId: id } });
     },
     [id],
   );
@@ -164,26 +180,38 @@ export const GroupContainer = signedInOnly(function GroupSettings({ id }: GroupC
     <View style={styles.screen}>
       <GroupScreen
         {...data}
-        name={draftName}
-        category={draftCategory}
+        name={groupName}
+        category={groupCategory}
         inviteCode={code}
+        memberCount={group?.memberIds.length}
+        notice={notice}
+        successorName={successorName}
         insets={insets}
         onBack={back}
         onRename={manage ? onRename : undefined}
-        onChangeCategory={manage ? onChangeCategory : undefined}
-        // Код приглашения видят только создатель и админы; пока сервер не прислал его, копировать нечего
+        // Пока сервер не прислал код, копировать нечего
         onCopyCode={code ? onCopyCode : undefined}
         onShareCode={code ? onShareCode : undefined}
-        onOpenMember={onOpenMember}
+        onSetAdmin={owner ? onSetAdmin : undefined}
+        onRemove={manage ? onRemove : undefined}
         canOpenMember={canOpenMember}
         onOpenList={onOpenList}
         onOpenShare={onOpenShare}
         onLeave={onLeave}
-        dirty={dirty}
-        onCancel={back}
-        onSave={onSave}
       />
-      <InputSheet visible={renaming} value={draftName} maxLength={40} bottomInset={insets.bottom} onSubmit={onSubmitRename} onClose={onCloseRename} />
+      <Modal visible={editing} animationType="slide" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={onCloseForm}>
+        <CreateGroupScreen
+          editing={saved}
+          name={(editing ? form?.name : undefined) ?? groupName}
+          category={(editing ? form?.category : undefined) ?? groupCategory}
+          insets={insets}
+          onBack={onCloseForm}
+          onCancel={onCloseForm}
+          onChangeName={onChangeName}
+          onChangeCategory={onChangeCategory}
+          onCreate={onSave}
+        />
+      </Modal>
     </View>
   );
 });

@@ -1,5 +1,6 @@
 /**
  * Новая группа: название и категория, снизу «Отмена» / «Далее». Презентационный экран.
+ * С editing — изменение существующей группы: «Отмена» / «Сохранить».
  */
 import { memo } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -16,6 +17,8 @@ export type CreateGroupScreenProps = {
   /** Не показывается, оставлено для совместимости */
   caption?: string;
   insets?: { top: number; bottom: number };
+  /** Сохранённые значения группы: включает режим изменения, onCreate тогда сохраняет */
+  editing?: { name: string; category: GroupCategory };
 
   onBack?: () => void;
   onChangeName?: (name: string) => void;
@@ -27,22 +30,27 @@ export type CreateGroupScreenProps = {
 const NO_INSETS: PageInsets = { top: 0, bottom: 0 };
 
 export const CreateGroupScreen = memo(function CreateGroupScreen(props: CreateGroupScreenProps) {
-  const { name, category, insets = NO_INSETS, onBack, onChangeName, onChangeCategory, onCancel, onCreate } = props;
+  const { name, category, insets = NO_INSETS, editing, onBack, onChangeName, onChangeCategory, onCancel, onCreate } = props;
   const { c, scheme } = useTheme();
   const styles = useStyles();
   const narrow = useWindowDimensions().width <= 365;
-  const ready = name.trim().length > 0;
+  const trimmed = name.trim();
+  const changed = !editing || trimmed !== editing.name.trim() || category !== editing.category;
+  const ready = trimmed.length > 0 && changed;
   return (
     <GroupFrame
-      title="Новая группа"
+      fromGroup={!!editing}
+      title={editing ? 'О группе' : 'Новая группа'}
       insets={insets}
       onBack={onBack}
       onCancel={onCancel}
-      submit="Далее"
+      submit={editing ? 'Сохранить' : 'Далее'}
       onSubmit={onCreate}
       disabled={!ready}
     >
-      <GroupLead>Сначала в группе будете только вы. Код для приглашения появится после создания.</GroupLead>
+      {editing ? null : (
+        <GroupLead>Сначала в группе будете только вы. Код для приглашения появится после создания.</GroupLead>
+      )}
       <Text style={[styles.label, { color: c.text }]}>Название группы</Text>
       <TextInput
         value={name}

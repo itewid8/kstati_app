@@ -63,7 +63,7 @@ export const CreateGroupContainer = signedInOnly(function CreateGroup({ from }: 
       const id = useStore.getState().currentGroupId;
       if (id) router.replace(nav.group(id));
       else backToProfile();
-      st.notice('Группа создана');
+      if (id) st.notifyGroup(id, 'Группа создана');
     },
     [name, category],
   );

@@ -581,6 +581,13 @@ async function scenario(name: string, store: Store) {
   assert.equal((await ops(T1, preview))[0].preview.member, true);
   await ops(T1, { ...accept, access: { selectOnly: false, marks: {} } });
   assert.deepEqual(await visibleToOther(), ['t1'], 'повторное открытие приглашения не меняет доступ');
+  const edit = { op: 'group.access', id: 'g2', previous: accept.access, access: { selectOnly: false, marks: { t1: false } } };
+  assert.equal((await ops(T1, edit))[0].group.inviteCode, '', 'обычный участник не получает код при сохранении');
+  assert.deepEqual(await visibleToOther(), ['t5'], 'все, кроме скрытых, после сохранения');
+  assert.equal((await ops(T1, { ...edit, access: selected }))[0].error, 'access_changed');
+  assert.deepEqual(await visibleToOther(), ['t5'], 'устаревший черновик не меняет доступ');
+  assert.equal((await ops(T1, { ...edit, previous: edit.access, access: accept.access }))[0].ok, true);
+  assert.deepEqual(await visibleToOther(), ['t1'], 'возврат в режим только выбранных');
   // Сам вышел — код не меняется, можно вернуться по нему же
   assert.equal((await ops(T1, { op: 'group.leave', id: 'g2' }))[0].ok, true);
   assert.deepEqual((await ops(T1, preview))[0].preview.marks, { t1: true });
