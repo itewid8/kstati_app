@@ -5,11 +5,12 @@
  * Своя — правится сразу; пока пишут, над клавиатурой — панель (Aa, чек-лист, списки, ГОТОВО).
  * Чужая — только читать. Презентационный экран: текст — пропсами, правки — колбэками.
  */
-import { memo, useCallback, useRef, useState, type Ref, type ReactNode } from 'react';
-import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { memo, useCallback, useEffect, useRef, useState, type Ref, type ReactNode } from 'react';
+import { Image, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Icon, TopBar, size as S, space, useTheme, type TopBarAction } from '@/ui';
 import { NO_FORMAT, NOTE_PANEL, NOTE_TOOL, NoteEditor, NoteToolbar, type NoteEditorHandle, type NoteFormat, type NoteTool } from './components/NoteEditor';
-import { useKeyboardOverlap } from './components/NoteLines';
+import { useNoteKeyboard } from './components/NoteLines';
+import { noteBarBottom } from '../editors/components/revealMath';
 
 export type NoteScreenProps = {
   /** «ЗАМЕТКА · ПОЕЗДКИ» */
@@ -48,7 +49,7 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
   const [linksH, setLinksH] = useState(0);
   const { c } = useTheme();
   const root = useRef<View>(null);
-  const overlap = useKeyboardOverlap(root);
+  const keyboard = useNoteKeyboard(root);
   const local = useRef<NoteEditorHandle>(null);
   const [focused, setFocused] = useState(!!autoFocus);
   const [format, setFormat] = useState<NoteFormat>(NO_FORMAT);
@@ -63,8 +64,14 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
     },
     [editor],
   );
-  // Нажатие на панель в браузере уводит фокус из поля: панель прячется не сразу, курсор возвращается в поле
+  // При переходе фокуса из текста на кнопки не прячем панель раньше следующего onFocus.
   const hide = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (hide.current) clearTimeout(hide.current);
+    },
+    [],
+  );
   const onFocus = useCallback(() => {
     if (hide.current) clearTimeout(hide.current);
     setFocused(true);
@@ -87,8 +94,13 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
   const done = useCallback(() => {
     setStylesOpen(false);
     local.current?.blur();
+    // Фокус мог быть на самой кнопке (Tab): поле тогда не сообщит о потере фокуса
+    setFocused(false);
     onDone?.();
   }, [onDone]);
+  // Браузер: нажатие на панель не забирает фокус у текста, а при переходе на неё клавишей Tab панель остаётся.
+  const barEvents =
+    Platform.OS === 'web' ? { onFocus, onBlur, onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } : undefined;
 
   const [preview, setPreview] = useState<string | null>(null);
   const actions: TopBarAction[] = [];
@@ -98,10 +110,10 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
 
   // Панель — только пока пишут (как на iPhone): над клавиатурой или над нижним краем
   const tools = editable && focused;
-  const barBottom = overlap > 0 ? overlap + KB_GAP : insets.bottom + BAR_PAD;
+  const barBottom = noteBarBottom(keyboard, KB_GAP, insets.bottom + BAR_PAD);
   const barHeight = NOTE_TOOL + (stylesOpen ? NOTE_PANEL : 0);
-  const showLinks = !!links && !tools && overlap === 0;
-  const bottom = tools ? barBottom + barHeight + BAR_PAD : overlap > 0 ? overlap : showLinks ? linksH + insets.bottom + BAR_PAD : 0;
+  const showLinks = !!links && !tools && !keyboard.visible;
+  const bottom = tools ? barBottom + barHeight + BAR_PAD : showLinks ? linksH + insets.bottom + BAR_PAD : keyboard.overlap;
 
   return (
     <View ref={root} style={[styles.screen, { backgroundColor: c.bg }]}>
@@ -152,7 +164,7 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
       {tools ? (
         <>
           <View style={[styles.bar, { height: barBottom + barHeight + BAR_PAD + S.hairline, backgroundColor: c.bg, borderTopColor: c.hair }]} />
-          <View style={[styles.side, { bottom: barBottom }]}>
+          <View {...barEvents} style={[styles.side, { bottom: barBottom }]}>
             <NoteToolbar format={format} stylesOpen={stylesOpen} onToggleStyles={toggleStyles} onTool={onTool} onDone={done} />
           </View>
         </>

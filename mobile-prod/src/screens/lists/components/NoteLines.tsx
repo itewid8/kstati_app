@@ -4,7 +4,7 @@
  *    Ниже строк — пустое место (fill): нажатие туда ставит курсор в конец последней строки, — писать можно,
  *    куда ни ткни. На web (стенд сверки) строки — текстом: поле ввода там не растёт по строкам.
  *  NoteTools — панель: чек-лист, номера, список, заголовок, жирный — значки (вид строки с курсором подсвечен) и «Готово».
- *  useKeyboardOverlap — сколько снизу закрывает клавиатура.
+ *  useNoteKeyboard — открыта ли клавиатура и сколько она закрывает снизу.
  */
 import { memo, useEffect, useRef, useState, type RefObject } from 'react';
 import {
@@ -22,7 +22,7 @@ import {
 import { numberOf, type NoteBlock } from '@/lib/note';
 import type { NoteCaret, NoteTool } from '@/lib/noteEdit';
 import { Checkbox, Icon, fonts, useInputColors, useTheme, type IconName } from '@/ui';
-import { keyboardOverlap } from '../../editors/components/revealMath';
+import { keyboardOverlap, viewportOverlap, type NoteKeyboard, type Viewport } from '../../editors/components/revealMath';
 
 const WEB = Platform.OS === 'web';
 export const NOTE_TOOL = 48;
@@ -35,22 +35,103 @@ export type NoteHandlers = {
   onFocus?: (index: number) => void;
 };
 
-/** Сколько снизу закрывает клавиатура (0 — её нет или окно уже сжато под неё) */
-export function useKeyboardOverlap(root: RefObject<View | null>): number {
-  const [overlap, setOverlap] = useState(0);
-  useEffect(() => {
-    const ios = Platform.OS === 'ios';
-    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
-      const top = e.endCoordinates.screenY;
-      root.current?.measureInWindow((_x, y, _w, h) => setOverlap(keyboardOverlap(y + h, top)));
+// Только нужное из DOM: типов браузера в проекте может не быть
+type WebEvents = {
+  addEventListener?: (type: string, listener: () => void) => void;
+  removeEventListener?: (type: string, listener: () => void) => void;
+};
+type WebWindow = WebEvents & {
+  visualViewport?: (WebEvents & Viewport) | null;
+  ResizeObserver?: new (callback: () => void) => { observe: (element: unknown) => void; disconnect: () => void };
+};
+type WebElement = { getBoundingClientRect?: () => { bottom: number } };
+
+const KEYBOARD_HIDDEN: NoteKeyboard = { overlap: 0, visible: false };
+
+/** Браузер: событий Keyboard нет — сравниваем низ корня с видимой частью страницы */
+function watchViewport(root: RefObject<View | null>, onChange: (next: NoteKeyboard) => void): (() => void) | undefined {
+  const win = globalThis as unknown as WebWindow;
+  const viewport = win.visualViewport;
+  if (!viewport) return undefined;
+  const update = () => {
+    const rect = (root.current as unknown as WebElement | null)?.getBoundingClientRect?.();
+    const overlap = rect ? viewportOverlap(rect.bottom, viewport) : 0;
+    onChange({ overlap, visible: overlap > 0 });
+  };
+  const sources: WebEvents[] = [viewport, win];
+  sources.forEach((s) => {
+    s.addEventListener?.('resize', update);
+    s.addEventListener?.('scroll', update);
+  });
+  const observer = win.ResizeObserver ? new win.ResizeObserver(update) : null;
+  if (root.current) observer?.observe(root.current);
+  update();
+  return () => {
+    sources.forEach((s) => {
+      s.removeEventListener?.('resize', update);
+      s.removeEventListener?.('scroll', update);
     });
-    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setOverlap(0));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
+    observer?.disconnect();
+  };
+}
+
+/** iOS и Android: события клавиатуры и измерение корня в окне */
+function watchKeyboard(root: RefObject<View | null>, onChange: (next: NoteKeyboard) => void): () => void {
+  const ios = Platform.OS === 'ios';
+  let shown = false;
+  // Измерение асинхронное: ответ нужен, только если после него не было нового события
+  let version = 0;
+  const measure = (top: number) => {
+    const mine = ++version;
+    const view = root.current;
+    if (!view) {
+      onChange({ overlap: 0, visible: true });
+      return;
+    }
+    view.measureInWindow((_x, y, _w, h) => {
+      if (mine === version) onChange({ overlap: keyboardOverlap(y + h, top), visible: true });
+    });
+  };
+  // Автофокус при открытии новой заметки может опередить подписку.
+  const current = Keyboard.metrics();
+  if (current) {
+    shown = true;
+    measure(current.screenY);
+  }
+  const subscriptions = [
+    Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      shown = true;
+      measure(e.endCoordinates.screenY);
+    }),
+    Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => {
+      shown = false;
+      version++;
+      onChange(KEYBOARD_HIDDEN);
+    }),
+  ];
+  // Эмодзи, подсказки, поворот: рамка меняется у открытой клавиатуры. При скрытии событие тоже приходит — его не считаем показом
+  if (ios) {
+    subscriptions.push(
+      Keyboard.addListener('keyboardWillChangeFrame', (e) => {
+        if (shown) measure(e.endCoordinates.screenY);
+      }),
+    );
+  }
+  return () => {
+    version++;
+    subscriptions.forEach((s) => s.remove());
+  };
+}
+
+/** Клавиатура: visible — открыта, overlap — сколько закрывает снизу (0 — её нет или окно уже сжато под неё) */
+export function useNoteKeyboard(root: RefObject<View | null>): NoteKeyboard {
+  const [keyboard, setKeyboard] = useState<NoteKeyboard>(KEYBOARD_HIDDEN);
+  useEffect(() => {
+    const onChange = (next: NoteKeyboard) =>
+      setKeyboard((prev) => (prev.overlap === next.overlap && prev.visible === next.visible ? prev : next));
+    return Platform.OS === 'web' ? watchViewport(root, onChange) : watchKeyboard(root, onChange);
   }, [root]);
-  return overlap;
+  return keyboard;
 }
 
 type LineProps = {

@@ -7,7 +7,7 @@
  * Удержание — быстрые действия над поднятой строкой. Прокрутка подменяется (PullScrollView — обновление потягиванием).
  */
 import { memo, useCallback, useMemo, useRef, type ComponentType, type ReactNode } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
+import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
 import type { NoteBlock } from '@/lib/note';
 import type { NoteCaret, NoteTool } from '@/lib/noteEdit';
 import type { ID, PersonColor } from '@/lib/types';
@@ -34,7 +34,7 @@ import {
   useDesktop,
   WIN,
 } from '@/ui';
-import { NOTE_TOOL, NoteLines, NoteTools, useKeyboardOverlap, type NoteHandlers } from '../lists/components/NoteLines';
+import { NOTE_TOOL, NoteLines, NoteTools, useNoteKeyboard, type NoteHandlers } from '../lists/components/NoteLines';
 import { TitleField } from '../lists/components/TitleField';
 import { SwipeDelete } from './components/SwipeDelete';
 
@@ -182,9 +182,10 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
   } = props;
   const { c } = useTheme();
   const root = useRef<View>(null);
-  const overlap = useKeyboardOverlap(root);
-  // Клавиатура открыта (правят текст или название) — снизу панель заметки вместо навигации
-  const typing = overlap > 0 && !!body?.editable;
+  const { overlap, visible } = useNoteKeyboard(root);
+  // Клавиатура открыта (правят текст или название) — снизу панель заметки вместо навигации.
+  // На web строки темы не правятся, только название: панель там не нужна
+  const typing = Platform.OS !== 'web' && visible && !!body?.editable;
 
   const selecting = !!props.selected;
   const picked = useMemo(() => new Set(props.selected ?? []), [props.selected]);

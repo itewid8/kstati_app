@@ -263,6 +263,7 @@ declare module 'react-native' {
   export type EmitterSubscription = { remove(): void };
   export const Keyboard: {
     dismiss(): void;
-    addListener(event: 'keyboardWillShow' | 'keyboardDidShow' | 'keyboardWillHide' | 'keyboardDidHide', cb: (e: KeyboardEvent) => void): EmitterSubscription;
+    metrics(): KeyboardEvent['endCoordinates'] | undefined;
+    addListener(event: 'keyboardWillChangeFrame' | 'keyboardWillShow' | 'keyboardDidShow' | 'keyboardWillHide' | 'keyboardDidHide', cb: (e: KeyboardEvent) => void): EmitterSubscription;
   };
 }
