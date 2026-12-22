@@ -7,7 +7,7 @@ const dir = path.resolve(process.argv[2] || 'dist-web');
 const origin = 'https://layout.test';
 const browser = await chromium.launch({ channel: 'chrome' });
 
-async function checkAuth(width, theme) {
+async function checkAuth(width, theme, finish) {
   const page = await browser.newPage({
     viewport: { width, height: width === 390 ? 720 : 640 }, isMobile: true, hasTouch: true,
     colorScheme: theme, serviceWorkers: 'block',
@@ -17,7 +17,9 @@ async function checkAuth(width, theme) {
   page.on('pageerror', e => errors.push(e.message));
   let sent = 0, verified = 0, signIns = 0;
   const me = { id: 'test', name: 'Тест' };
-  let online = false;
+  let online = !!finish;
+  let prefs = null;
+  let completed = '';
   await page.route('**/*', async route => {
     const req = route.request();
     const url = new URL(req.url());
@@ -25,10 +27,16 @@ async function checkAuth(width, theme) {
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     if (req.method() === 'POST') {
       const reply = (json, status = 200) => route.fulfill({ status, headers, json });
+      if (finish && url.pathname.endsWith('/auth/' + finish)) {
+        const body = req.postDataJSON();
+        if (!body.email || !body.code || !body.password || (finish === 'register' && !body.name)) return route.abort();
+        completed = finish;
+        return reply({ token: 'local-only', me });
+      }
       if (url.pathname.endsWith('/auth/email/code')) { sent++; return reply({ ok: true }); }
       if (url.pathname.endsWith('/auth/email/verify')) {
         verified++;
-        if (verified === 1) return reply({ error: 'code_invalid', message: 'Ошибка тестового кода' }, 400);
+        if (!finish && verified === 1) return reply({ error: 'code_invalid', message: 'Ошибка тестового кода' }, 400);
         if (verified === 3) return reply({ error: 'code_expired', message: 'Срок кода истёк' }, 400);
         return reply({ ok: true });
       }
@@ -40,9 +48,13 @@ async function checkAuth(width, theme) {
       if (url.pathname.endsWith('/sync') && online) {
         await new Promise(resolve => setTimeout(resolve, 580));
         return reply({ me, users: [me], groups: [], revs: { groups: {}, owners: { test: 1 } }, items: {}, tasks: [],
-          wishes: { test: [] }, notes: { test: { topics: [], ideas: [], links: [] } }, prefs: null });
+          wishes: { test: [] }, notes: { test: { topics: [], ideas: [], links: [] } }, prefs });
       }
-      if (url.pathname.endsWith('/ops')) return reply({ results: req.postDataJSON().ops.map(() => ({ ok: true })) });
+      if (url.pathname.endsWith('/ops')) {
+        const { ops } = req.postDataJSON();
+        for (const op of ops) if (op.op === 'prefs') prefs = { reminders: op.reminders, overrides: op.overrides };
+        return reply({ results: ops.map(() => ({ ok: true })) });
+      }
       return route.abort();
     }
     if (url.origin !== origin) return route.abort();
@@ -63,6 +75,24 @@ async function checkAuth(width, theme) {
     await page.goto(origin + '/login');
     await email.waitFor();
     await page.evaluate(() => document.fonts.ready);
+    if (finish) {
+      await tap(finish === 'register' ? 'Создать аккаунт' : 'Забыли пароль?');
+      await email.fill('example@example.com');
+      await tap('Получить код');
+      await code.fill('112233');
+      if (finish === 'register') await page.getByPlaceholder('Как вас называть?').fill('Тест');
+      await page.getByPlaceholder('Придумайте пароль').fill(sample);
+      await page.getByPlaceholder('Ещё раз').fill(sample);
+      await tap(finish === 'register' ? 'Создать аккаунт' : 'Сохранить и войти');
+      await page.waitForURL('**/home');
+      await byText('Личные списки').waitFor();
+      assert.equal(completed, finish);
+      assert.equal(verified, 1);
+      assert.equal(sent, 1);
+      assert.deepEqual(errors, []);
+      console.log('PASS auth', finish, width, theme);
+      return;
+    }
     await page.waitForTimeout(370);
     await snap('login');
     if (width === 390) {
@@ -180,6 +210,7 @@ async function checkAuth(width, theme) {
 
 try {
   for (const width of [390, 320]) await Promise.all(['light', 'dark'].map(theme => checkAuth(width, theme)));
+  await Promise.all([checkAuth(390, 'light', 'register'), checkAuth(320, 'dark', 'reset')]);
 } finally {
   await browser.close();
 }
