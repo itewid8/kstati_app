@@ -89,7 +89,7 @@ describe('wishesProps (C-Wishes)', () => {
     assert.deepEqual(wishesProps(self, colors, { personId: null, collapsed: [] }).gifted.map((w) => w.from), ['Получено']);
   });
 
-  test('чужая подаренная — в «Подарено» (от меня или от другого), неподаренная — в «Хочу»', () => {
+  test('обещания видны участникам в списке, в истории только полученное', () => {
     const list = [
       wish('a', 'k', 'Серьги'),
       wish('b', 'k', 'Книга', { giftedBy: 's', giftedAt: '2026-10-04T10:00:00.000Z' }),
@@ -98,8 +98,19 @@ describe('wishesProps (C-Wishes)', () => {
     ];
     const got = wishesProps(snapshot({ users: USERS, groups: [US, FRIENDS], wishes: list }), colors, { personId: 'k', collapsed: [] });
     assert.equal(got.selectedPersonId, 'k');
-    assert.deepEqual(got.wishes.map((w) => [w.id, w.ownerColor]), [['k/a', 'pink']]);
-    assert.deepEqual(got.gifted.map((w) => [w.id, w.from]), [['k/b', 'От меня'], ['k/c', 'От Димы'], ['k/d', 'Получено']]);
+    assert.deepEqual(got.wishes.map((w) => [w.id, w.ownerColor, w.note, w.own]), [
+      ['k/a', 'pink', '', false],
+      ['k/b', 'pink', 'Подарю я', false],
+      ['k/c', 'pink', 'Подарит Дима', false],
+    ]);
+    assert.deepEqual(got.gifted.map((w) => [w.id, w.from]), [['k/d', 'Получено']]);
+  });
+
+  test('ссылки в строке считаются без повторов и скрыты из описания', () => {
+    const item = wish('a', 's', 'Книга', { link: 'https://example.org/1', note: 'Издание https://example.org/2 https://example.org/1' });
+    const got = wishesProps({ ...s, wishes: [item] }, colors, { personId: null, collapsed: [] });
+    assert.equal(got.wishes[0]?.note, 'Издание');
+    assert.deepEqual(got.wishes[0]?.links, ['https://example.org/1', 'https://example.org/2']);
   });
 
   test('ВСЕ: хотелки всех людей по порядку вкладок; неизвестный человек — снова я', () => {
@@ -115,9 +126,9 @@ describe('wishesProps (C-Wishes)', () => {
     assert.equal(parseWishKey('broken'), null);
   });
 
-  test('isOpenWish: своя — до «получил», чужая — до подарка', () => {
+  test('isOpenWish: до получения независимо от обещания и владельца', () => {
     assert.equal(isOpenWish({ ownerId: 's', receivedAt: null, giftedBy: 'k' }, 's'), true);
-    assert.equal(isOpenWish({ ownerId: 'k', receivedAt: null, giftedBy: 's' }, 's'), false);
+    assert.equal(isOpenWish({ ownerId: 'k', receivedAt: null, giftedBy: 's' }, 's'), true);
     assert.equal(isOpenWish({ ownerId: 'k', receivedAt: '2026-10-01T00:00:00.000Z' }, 's'), false);
   });
 });

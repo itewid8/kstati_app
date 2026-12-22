@@ -1,13 +1,13 @@
 /**
  * Хотелка (C-QuickWish), «Смотреть» (C-QuickWatch) и идея (C-QuickIdea) по удержанию.
- * Хотелка: чужая — ПОДАРЮ / ССЫЛКА / В ДЕЛА без удаления; своя — ПОЛУЧИЛ / ИЗМЕНИТЬ / ССЫЛКА + УДАЛИТЬ.
- * Владелец не видит, что его хотелку подарили: в своей карточке подарок не упоминается.
+ * Хотелка: чужая — Я ПОДАРЮ (ОТМЕНИТЬ) / ССЫЛКА / В ДЕЛА без удаления; своя — УЖЕ У МЕНЯ (ВЕРНУТЬ) / ИЗМЕНИТЬ / ССЫЛКА + УДАЛИТЬ.
+ * До получения владелец не видит, что его хотелку подарят: в своей карточке подарок не упоминается.
  */
 import { GENRE_LABEL, KIND_LABEL, ORIGIN_LABEL, type ID, type Idea, type Topic, type WatchItem, type Wish } from '@/lib/types';
 import type { QuickSegment, QuickSheetData, QuickTile } from '@/screens/quick/types';
 import { colorOf, userOf, type ColorMap } from '../common/people';
 import { dateOfStamp, dayMonthShort } from '../common/when';
-import { linkDomain, safeLink, wishLinks } from '../lists/wishes';
+import { giftedFrom, giftStatus, linkDomain, safeLink, wishLinks } from '../lists/wishes';
 import { splitIdea } from './convert';
 import { off, type QuickEnv, type QuickSnapshot } from './types';
 
@@ -17,22 +17,46 @@ export const NO_TOPIC = 'inbox';
 const nameOf = (s: QuickSnapshot, id: ID) => userOf(s, id)?.name ?? '—';
 const added = (stamp: string) => dayMonthShort(dateOfStamp(stamp));
 
-export type QuickWishView = { kind: 'wish'; sheet: QuickSheetData; wish: Wish; own: boolean; link: string | null };
+/** Заметка без адресов: ссылки в карточке показаны отдельно */
+const withoutUrls = (note: string) =>
+  note
+    .replace(/\(?https?:\/\/\S+/gi, '')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+/** meId — для кого построена карточка: действие сверяет, что пользователь не сменился */
+export type QuickWishView = { kind: 'wish'; sheet: QuickSheetData; wish: Wish; own: boolean; meId: ID; link: string | null };
 
 export const quickWishView = (s: QuickSnapshot, colors: ColorMap, env: QuickEnv, target: { ownerId: ID; id: ID }): QuickWishView | null => {
   const wish = s.wishes.find((w) => w.ownerId === target.ownerId && w.id === target.id);
   if (!wish) return null;
   const own = wish.ownerId === s.me.id;
-  const link = safeLink(wish.link);
+  const links = wishLinks(safeLink(wish.link), wish.note);
+  const link = safeLink(wish.link) || links[0] || null;
+  const received = !!wish.receivedAt;
+  const mine = wish.giftedBy === s.me.id;
+  const taken = !!wish.giftedBy && !mine;
+  const blocked = !own && !received && !taken && !!env.offline;
+  const giftLabel = received ? 'Получено' : mine ? 'Отменить' : taken ? 'Уже дарят' : 'Я подарю';
+  // Своё до получения — ни слова о дарителе
+  const status = own ? (received ? giftedFrom(wish, s) : '') : giftStatus(wish, s);
+  const meta = [
+    nameOf(s, wish.ownerId),
+    status,
+    blocked ? 'Нет сети: выбор подарка недоступен' : '',
+    `добавлено ${added(wish.createdAt)}`,
+  ].filter(Boolean).join(' · ');
   const tiles: QuickTile[] = own
     ? [
-        { key: 'received', label: 'Получил', primary: true, ...off(!!wish.receivedAt) },
+        { key: 'received', label: received ? 'Вернуть' : 'Уже у меня', primary: true },
         { key: 'edit', label: 'Изменить' },
         { key: 'link', label: 'Ссылка', ...off(!link) },
       ]
     : [
-        // Подарить можно, пока никто не подарил и владелец не получил
-        { key: 'gift', label: 'Подарю', primary: true, ...off(!!wish.giftedBy || !!wish.receivedAt) },
+        // Выбрать свободное или отменить свой выбор можно до получения и только в сети
+        { key: 'gift', label: giftLabel, primary: true, ...off(received || taken || blocked) },
         { key: 'link', label: 'Ссылка', ...off(!link) },
         { key: 'toTask', label: 'В дела' },
       ];
@@ -40,14 +64,15 @@ export const quickWishView = (s: QuickSnapshot, colors: ColorMap, env: QuickEnv,
     kind: 'wish',
     wish,
     own,
+    meId: s.me.id,
     link,
     sheet: {
       card: {
         title: wish.title,
-        description: wish.note.trim(),
-        links: wishLinks(link, wish.note),
+        description: withoutUrls(wish.note),
+        links,
         tag: link ? linkDomain(link) : undefined,
-        meta: `${nameOf(s, wish.ownerId)} · добавлено ${added(wish.createdAt)}`,
+        meta,
         colors: [colorOf(colors, wish.ownerId)],
       },
       tiles,

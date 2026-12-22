@@ -64,21 +64,27 @@ const pickWishes = (s: StoreState): WishesSnapshot => ({
   activitySeen: s.activitySeen,
 });
 
-/** Закреплённая раскладка (только id и порядок): заново при новом фокусе экрана и смене ctx */
-export function usePin(ctx: string, top: readonly { id: ID }[], bottom: readonly { id: ID }[]): Pinned | null {
+/**
+ * Закреплённая раскладка (только id и порядок). Без historyOpen — заново при новом фокусе экрана и смене ctx.
+ * С historyOpen — своя на каждый ctx, переживает смену фокуса и сбрасывается при открытии/сворачивании истории;
+ * низ свёрнутой истории не закрепляем: возвращённая запись сразу видна в списке
+ */
+export function usePin(ctx: string, top: readonly { id: ID }[], bottom: readonly { id: ID }[], historyOpen?: boolean): Pinned | null {
   const [focus, setFocus] = useState(0);
   useFocusEffect(useCallback(() => setFocus((n) => n + 1), []));
-  const key = `${focus}|${ctx}`;
-  const [pin, setPin] = useState<(Pinned & { key: string }) | null>(null);
-  const live = pin?.key === key ? pin : null;
+  const era = historyOpen === undefined ? `${focus}|${ctx}` : String(historyOpen);
+  const [pins, setPins] = useState<{ era: string; by: Record<string, Pinned> }>({ era: '', by: {} });
+  const live = pins.era === era ? pins.by[ctx] ?? null : null;
   useEffect(() => {
-    if (!live) return setPin({ key, top: top.map((r) => r.id), bottom: bottom.map((r) => r.id) });
+    const save = (pin: Pinned) => setPins((p) => ({ era, by: { ...(p.era === era ? p.by : {}), [ctx]: pin } }));
+    const low = (rows: readonly { id: ID }[]) => (historyOpen === false ? [] : rows.map((r) => r.id));
+    if (!live) return save({ top: top.map((r) => r.id), bottom: low(bottom) });
     // Состав изменился: новые id — туда, где их уже показывает pinSections, удалённые — прочь, остальное на местах
     const next = pinSections([...top], [...bottom], live, asId, asId);
     const t = next.top.map((r) => r.id);
-    const b = next.bottom.map((r) => r.id);
-    if (!sameIds(t, live.top) || !sameIds(b, live.bottom)) setPin({ key, top: t, bottom: b });
-  }, [live, key, top, bottom]);
+    const b = low(next.bottom);
+    if (!sameIds(t, live.top) || !sameIds(b, live.bottom)) save({ top: t, bottom: b });
+  }, [live, era, ctx, historyOpen, top, bottom]);
   return live;
 }
 
@@ -98,8 +104,8 @@ export const WishesContainer = signedInOnly(function Wishes() {
   const selected = data.selectedPersonId;
   // Вкладка другого человека: открывать его хотелки нельзя
   const other = selected !== meId && selected !== ALL_PEOPLE;
-  // Отметки не двигают строки до нового фокуса, смены человека или открытия/сворачивания «Подарено»
-  const pin = usePin(`${meId}|${selected}|${data.giftedOpen}`, data.wishes, data.gifted);
+  // Отметки не двигают строки до открытия/сворачивания «Подарено», даже после ухода на другую вкладку
+  const pin = usePin(`${meId}|${selected}`, data.wishes, data.gifted, data.giftedOpen);
   const layout = useMemo(() => {
     const find = (key: ID) => s.wishes.find((w) => wishKey(w) === key);
     return pinSections(
@@ -109,7 +115,7 @@ export const WishesContainer = signedInOnly(function Wishes() {
       (key) => {
         const w = find(key);
         if (!w) return undefined;
-        // Сюда попадают только закрытые: своя — уже после «Уже у меня», имя дарителя можно показать
+        // Сюда попадают только полученные владельцем (receivedAt): имя дарителя уже можно показать
         const row = wishRow(w, colors, meId);
         return { ...row, note: [giftedFrom(w, s), row.note].filter(Boolean).join(' · ') };
       },
@@ -122,21 +128,31 @@ export const WishesContainer = signedInOnly(function Wishes() {
     );
   }, [data.wishes, data.gifted, pin, s, meId, colors]);
 
-  // Выбор только своих: получено / вернуть / удалить
+  // Выбор только своих и только из развёрнутых секций, как они показаны: получено / вернуть / удалить
   const pickable = useMemo(
-    () => [...data.wishes, ...data.gifted].map((r) => r.id).filter((k) => parseWishKey(k)?.ownerId === meId),
-    [data.wishes, data.gifted, meId],
+    () =>
+      [...(data.wishesOpen ? layout.top : []), ...(data.giftedOpen ? layout.bottom : [])]
+        .map((r) => r.id)
+        .filter((k) => parseWishKey(k)?.ownerId === meId),
+    [layout, data.wishesOpen, data.giftedOpen, meId],
   );
   const sel = useSelection(pickable);
+  // Секцию могли свернуть уже после выбора: скрытое в действиях не участвует
+  const picked = useMemo(() => (sel.selected ?? []).filter((k) => pickable.includes(k)), [sel.selected, pickable]);
+  const toggleSelect = useCallback(
+    (id: ID) => {
+      if (pickable.includes(id)) sel.toggle(id);
+    },
+    [sel, pickable],
+  );
   const deleteSelected = useCallback(() => {
-    const ids = (sel.selected ?? [])
+    const ids = picked
       .map((k) => parseWishKey(k))
       .filter((r) => r?.ownerId === meId)
       .map((r) => r!.id);
     if (ids.length) useStore.getState().deleteWishesMany(ids);
     sel.cancel();
-  }, [sel, meId]);
-  const picked = sel.selected ?? [];
+  }, [sel, picked, meId]);
   const wst = wishStates(picked);
   const own = picked.filter((k) => parseWishKey(k)?.ownerId === meId);
   const ownClosed = wst.closed.filter((k) => parseWishKey(k)?.ownerId === meId);
@@ -184,11 +200,11 @@ export const WishesContainer = signedInOnly(function Wishes() {
       onOpenSettings={onOpenSettings}
       onNavigate={onNavigate}
       onRec={onRec}
-      selected={sel.selected}
+      selected={sel.selected && picked}
       pickable={pickable}
       allSelected={sel.allSelected}
       onStartSelect={sel.start}
-      onToggleSelect={sel.toggle}
+      onToggleSelect={toggleSelect}
       onSelectAll={sel.selectAll}
       onCancelSelect={sel.cancel}
       onDeleteSelected={deleteSelected}

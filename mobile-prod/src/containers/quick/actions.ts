@@ -288,17 +288,39 @@ const deleteTask = (v: QuickTaskView): void => {
 
 /* ---------- Хотелка, «Смотреть», идея ---------- */
 
+/** Пользователь и желание те же, что в карточке. Владельцу о смене дарителя не сообщаем */
+const wishFresh = (v: QuickWishView): boolean => {
+  const st = useStore.getState();
+  const now = st.wishes.find((w) => w.ownerId === v.wish.ownerId && w.id === v.wish.id);
+  const ok =
+    st.me?.id === v.meId &&
+    !!now &&
+    !!now.receivedAt === !!v.wish.receivedAt &&
+    (v.own || (now.giftedBy ?? null) === (v.wish.giftedBy ?? null));
+  if (!ok) st.notice('Не получилось: желание изменилось');
+  return ok;
+};
+
 const wishTile = (v: QuickWishView, key: QuickTileKey): void => {
   const st = useStore.getState();
   const { wish } = v;
   switch (key) {
-    case 'gift':
-      void st.giftWish(wish.ownerId, wish.id, true).then((err) => {
-        if (err) useStore.getState().notice(err);
+    case 'gift': {
+      const mine = wish.giftedBy === v.meId;
+      // Своё, полученное и выбранное другим не трогаем
+      if (v.own || wish.receivedAt || (wish.giftedBy && !mine) || !wishFresh(v)) return;
+      if (st.net === 'offline') return void st.notice('Нет сети: выбор подарка недоступен');
+      void st.giftWish(wish.ownerId, wish.id, !mine).then((err) => {
+        const cur = useStore.getState();
+        if (err && cur.me?.id === v.meId) cur.notice(err);
       });
       return;
-    case 'received':
-      return withUndo('Получено', () => useStore.getState().setReceived(wish.id, true));
+    }
+    case 'received': {
+      if (!v.own || !wishFresh(v)) return;
+      const next = !wish.receivedAt;
+      return withUndo(next ? 'Получено' : 'Возвращено в желания', () => useStore.getState().setReceived(wish.id, next));
+    }
     case 'link':
       if (v.link) Linking.openURL(v.link).catch(() => {});
       return;

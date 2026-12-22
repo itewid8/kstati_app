@@ -152,15 +152,40 @@ describe('C-QuickWish', () => {
     assert.deepEqual(v.sheet, { ...quickWishFixture.sheet, card: { ...quickWishFixture.sheet.card, description: '', links: ['https://www.ozon.ru/product/1'] } });
     assert.equal(v.link, 'https://www.ozon.ru/product/1');
   });
-  test('своя — ПОЛУЧИЛ / ИЗМЕНИТЬ / ССЫЛКА и УДАЛИТЬ; подарок не виден; ссылка не http — выключена', () => {
+  test('своя — УЖЕ У МЕНЯ / ИЗМЕНИТЬ / ССЫЛКА и УДАЛИТЬ; подарок не виден; ссылка не http — выключена', () => {
     const v = view({ kind: 'wish', ownerId: 's', id: 'w2' });
     assert.ok(v && v.kind === 'wish');
-    assert.deepEqual(labels(v.sheet.tiles), ['Получил', 'Изменить', 'Ссылка']);
+    assert.deepEqual(labels(v.sheet.tiles), ['Уже у меня', 'Изменить', 'Ссылка']);
     assert.equal(v.sheet.tiles[0]?.disabled, undefined);
     assert.equal(v.sheet.tiles[2]?.disabled, true);
     assert.equal(v.sheet.deletable, true);
     assert.equal(v.sheet.card.meta, 'Саня · добавлено 1 окт');
     assert.equal(/КАРИН|ПОДАР/.test(JSON.stringify(v.sheet)), false);
+  });
+  test('обещание меняет только даритель до получения и только в сети', () => {
+    const card = (patch: Partial<Wish>, offline = false) => {
+      const w = { ...wishes[0]!, ...patch };
+      const v = quickView({ ...s, wishes: [w] }, colors, { ...ENV, offline }, { kind: 'wish', ownerId: w.ownerId, id: w.id });
+      assert.ok(v?.kind === 'wish');
+      return v.sheet;
+    };
+    for (const [patch, offline, label, disabled] of [
+      [{}, false, 'Я подарю', false],
+      [{}, true, 'Я подарю', true],
+      [{ giftedBy: 's' }, false, 'Отменить', false],
+      [{ giftedBy: 's' }, true, 'Отменить', true],
+      [{ giftedBy: 'd' }, false, 'Уже дарят', true],
+      [{ giftedBy: 's', receivedAt: '2026-10-07' }, false, 'Получено', true],
+    ] as const) {
+      const first = card(patch, offline).tiles[0];
+      assert.equal(first?.label, label);
+      assert.equal(!!first?.disabled, disabled);
+    }
+    const own = { ownerId: 's', giftedBy: 'k' };
+    assert.deepEqual(card(own), card({ ownerId: 's' }));
+    const received = card({ ...own, receivedAt: '2026-10-07' });
+    assert.match(received.card.meta ?? '', /От Карины/);
+    assert.equal(received.tiles[0]?.label, 'Вернуть');
   });
   test('дело из хотелки', () => assert.equal(giftTaskTitle(' Плед '), 'Купить подарок: Плед'));
 });

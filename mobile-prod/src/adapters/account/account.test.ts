@@ -118,10 +118,10 @@ describe('groupProps (C-Group)', () => {
     assert.deepEqual(members.map(({ id: _, ...m }) => m), fxMembers.map(({ id: _, ...m }) => m));
   });
 
-  test('счётчики: открытые дела (серия — одно, план — по шагам), хотелки без отметки, очередь, идеи открытых тем', () => {
+  test('счётчики: открытые дела (серия — одно, план — по шагам), желания до получения, очередь, идеи открытых тем', () => {
     assert.deepEqual(groupProps(s, colorMap(s), 'g1', CLOCK)?.lists, [
       { key: 'tasks', count: 3 },
-      { key: 'wishes', count: 3 },
+      { key: 'wishes', count: 4 },
       { key: 'watch', count: 1 },
       { key: 'ideas', count: 2 },
     ]);

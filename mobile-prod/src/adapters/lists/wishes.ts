@@ -24,9 +24,8 @@ export function parseWishKey(key: string): { ownerId: ID; id: ID } | null {
   return at > 0 && at < key.length - 1 ? { ownerId: key.slice(0, at), id: key.slice(at + 1) } : null;
 }
 
-/** Ещё не подарена: своя — пока я не отметил «получил»; чужая — пока никто не подарил и владелец не получил */
-export const isOpenWish = (w: Pick<Wish, 'ownerId' | 'receivedAt' | 'giftedBy'>, meId: ID) =>
-  w.ownerId === meId ? !w.receivedAt : !w.receivedAt && !w.giftedBy;
+/** Ещё не получена владельцем — и своя, и чужая; бронь (giftedBy) желание не закрывает. _meId — для прежних вызовов */
+export const isOpenWish = (w: Pick<Wish, 'ownerId' | 'receivedAt' | 'giftedBy'>, _meId?: ID) => !w.receivedAt;
 
 /**
  * Ссылка, которую можно открыть: только http и https (чужая хотелка не должна открывать tel:, intent: и т. п.).
@@ -55,12 +54,13 @@ export function linkDomain(link: string): string {
   return host.replace(/^www\./i, '');
 }
 
-/** Подпись «От меня» или имя дарителя. Если даритель неизвестен — «Получено» */
+/** Подпись после получения: «От меня» или имя дарителя. Дарителя нет — «Получено», нет его имени — «Подарено» */
 export function giftedFrom(w: Wish, s: Pick<Snapshot, 'me' | 'users'>): string {
   if (!w.giftedBy) return 'Получено';
   if (w.giftedBy === s.me.id) return 'От меня';
   const giver = userOf(s, w.giftedBy);
-  return giver ? `От ${genitive(giver.name, giver.gender)}` : 'Подарено';
+  const name = giver?.name?.trim();
+  return giver && name ? `От ${genitive(name, giver.gender)}` : 'Подарено';
 }
 
 /** Подпись действия строки. Бронь своей хотелки не раскрываем: для владельца важен только receivedAt */
@@ -78,8 +78,8 @@ const giftedAt = (w: Wish) => w.receivedAt ?? w.giftedAt ?? '';
 export function giftStatus(w: Wish, s: Pick<Snapshot, 'me' | 'users'>): string {
   if (w.ownerId === s.me.id || w.receivedAt || !w.giftedBy) return '';
   if (w.giftedBy === s.me.id) return 'Подарю я';
-  const giver = userOf(s, w.giftedBy);
-  return giver ? `Подарит ${giver.name}` : 'Уже дарят';
+  const name = userOf(s, w.giftedBy)?.name?.trim();
+  return name ? `Подарит ${name}` : 'Уже дарят';
 }
 
 /** Строка «Хочу»: статус чужой брони (если передан s), иначе описание без URL, иначе домен */
@@ -103,7 +103,7 @@ export function wishRow(w: Wish, colors: ColorMap, meId?: ID, s?: Pick<Snapshot,
 export type Pinned = { top: readonly ID[]; bottom: readonly ID[] };
 
 /**
- * Строки не переезжают между секциями и не меняют порядок до нового фокуса: отмеченная остаётся на месте
+ * Строки не переезжают между секциями и не меняют порядок, пока раскладка закреплена (см. usePin): отмеченная остаётся на месте
  * с актуальной галочкой (checked). Новые встают на своё естественное место, удалённые и скрытые исчезают.
  * asTop/asBottom строят строку для другой секции — только для записей, видимых сейчас (права и фильтры — как в адаптере)
  */
@@ -155,11 +155,11 @@ export function wishesProps(s: WishesSnapshot, colors: ColorMap, ui: WishesUi): 
 
   const wishes: WishRow[] = mine
     // Обещание — ещё не получение: до receivedAt запись остаётся в списке
-    .filter((w) => !w.receivedAt)
+    .filter((w) => isOpenWish(w, meId))
     .map((w) => wishRow(w, colors, meId, s));
 
   const gifted: GiftedRow[] = mine
-    .filter((w) => !!w.receivedAt)
+    .filter((w) => !isOpenWish(w, meId))
     .sort((a, b) => giftedAt(b).localeCompare(giftedAt(a)))
     .map((w) => ({ id: wishKey(w), title: w.title, from: giftedFrom(w, s), action: wishAction(w, meId), own: w.ownerId === meId }));
 

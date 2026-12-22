@@ -12,8 +12,8 @@ export type QuickTarget =
 
 export type QuickSnapshot = Pick<Snapshot, 'me' | 'users' | 'groups' | 'tasks' | 'wishes' | 'watch' | 'topics' | 'ideas'>;
 
-/** Сегодня */
-export type QuickEnv = { today: IsoDate };
+/** Сегодня; offline — нет сети (обещать подарок и отменять нельзя) */
+export type QuickEnv = { today: IsoDate; offline?: boolean };
 
 /** Ряд «ПЕРЕНЕСТИ»: date — окно даты, остальное — сразу */
 export type MoveKey = 'tomorrow' | 'hour' | 'weekend' | 'date';

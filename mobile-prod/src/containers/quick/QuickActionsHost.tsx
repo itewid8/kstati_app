@@ -61,14 +61,15 @@ export const QuickActionsHost = () => {
   const pathname = usePathname();
   const signedIn = useSignedIn();
   const s = useStore(useShallow(pickQuick));
+  const offline = useStore((st) => st.net === 'offline');
   const { today } = useClock();
   const insets = useInsets();
   const colors = usePersonColors(s);
   const [pick, setPick] = useState<DatePick | null>(null);
 
   const view = useMemo(
-    () => (target && signedIn ? quickView(s, colors, { today }, target) : null),
-    [target, signedIn, s, colors, today],
+    () => (target && signedIn ? quickView(s, colors, { today, offline }, target) : null),
+    [target, signedIn, s, colors, today, offline],
   );
   const latest = useRef(view);
   latest.current = view;

@@ -71,7 +71,7 @@ export const quickWishFixture: QuickFixture = {
   sheet: {
     card: { title: 'Наушники Sony WH-1000XM5', tag: 'ozon.ru', meta: 'Карина · добавлено 28 сен', colors: K },
     tiles: [
-      { key: 'gift', label: 'Подарю', primary: true },
+      { key: 'gift', label: 'Я подарю', primary: true },
       { key: 'link', label: 'Ссылка' },
       { key: 'toTask', label: 'В дела' },
     ],

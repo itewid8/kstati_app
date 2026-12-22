@@ -51,7 +51,7 @@ export type WishRow = {
   link?: string | null;
   /** Цвет владельца — полоса слева */
   ownerColor: PersonColor;
-  /** Уже подарена/получена, но до нового фокуса остаётся в «Хочу» */
+  /** Уже получена владельцем, но до открытия «Подарено» остаётся на месте */
   checked?: boolean;
   /** Подпись действия: «Уже у меня», «Я подарю», «Отменить» */
   action?: string;
@@ -70,7 +70,7 @@ export type GiftedRow = {
   title: string;
   /** Подпись дарителя после получения */
   from: string;
-  /** Галочка (по умолчанию true); false — возвращена, но до нового фокуса остаётся в «Подарено» */
+  /** Галочка своей (по умолчанию true); false — возвращена, но до сворачивания остаётся в «Подарено» */
   checked?: boolean;
 };
 
@@ -93,9 +93,9 @@ export type WishesScreenProps = SelectionProps & {
   gifted: GiftedRow[];
   wishesOpen: boolean;
   giftedOpen: boolean;
-  /** Сколько ещё не подарено (по умолчанию wishes.length) */
+  /** Сколько ещё не получено (по умолчанию wishes.length) */
   wishesCount?: number;
-  /** Сколько подарено всего (по умолчанию gifted.length) */
+  /** Сколько получено всего (по умолчанию gifted.length) */
   giftedCount?: number;
   hasNews?: boolean;
   /** Отступы safe area (на телефоне — useSafeAreaInsets) */
@@ -168,7 +168,7 @@ const WishItem = memo(function WishItem({ wish, owner, onToggleGift, onOpenLink,
         <Pressable
           accessibilityRole="link"
           accessibilityLabel={links > 1 ? `Выбрать ссылку, всего ${links}` : 'Открыть ссылку'}
-          onPress={onOpenLink ? () => onOpenLink(wish) : undefined}
+          onPress={onOpenLink && !selecting ? () => onOpenLink(wish) : undefined}
           style={styles.link}
         >
           <Icon name="link" size={18} color={c.muted} />
@@ -198,7 +198,7 @@ const WishItem = memo(function WishItem({ wish, owner, onToggleGift, onOpenLink,
       title={wish.title}
       {...steady}
       checkAtEnd
-      checked={!!wish.checked}
+      checked={wish.own !== false && !!wish.checked}
       checkLabel={wish.action ?? (wish.checked ? 'Вернуть в список' : 'Подарено')}
       onToggle={onToggleGift ? () => onToggleGift(wish.id, !wish.checked) : undefined}
       onPress={onOpenWish ? () => onOpenWish(wish.id) : undefined}
@@ -317,7 +317,24 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
         >
           {gifted.map((g) => (
             <RowMotion key={g.id}>
-              {selecting ? (
+              {g.own === false ? (
+                // Чужая: только просмотр — шеврон вместо галочки, в выборе не участвует
+                <ListRow
+                  title={g.title}
+                  rowSize={56}
+                  rightInset={0}
+                  titleStyle={styles.title}
+                  label={[g.title, g.from].filter(Boolean).join(', ')}
+                  metaContent={g.from ? <Text numberOfLines={1} style={[styles.meta, { color: c.muted }]}>{g.from}</Text> : undefined}
+                  end={<View style={styles.end}><Icon name="chevronRight" size={20} color={c.muted} /></View>}
+                  checkAtEnd
+                  checked={false}
+                  checkLabel={g.action ?? 'Уже получено'}
+                  onPress={!selecting && onOpenWish ? () => onOpenWish(g.id) : undefined}
+                  onLongPress={!selecting && onLongPressWish ? () => onLongPressWish(g.id) : undefined}
+                  style={[styles.row, selecting && styles.off]}
+                />
+              ) : selecting ? (
                 <View style={!canPick(g.id) && styles.off}>
                   <DoneRow
                     title={g.title}
@@ -335,7 +352,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
                 onPress={() => onOpenWish?.(g.id)}
                 onLongPress={onLongPressWish ? () => onLongPressWish(g.id) : undefined}
                 checkLabel={g.action ?? (g.checked === false ? 'Подарено' : 'Вернуть в список')}
-                onToggle={onToggleGift && g.own !== false ? () => onToggleGift(g.id, g.checked === false) : undefined}
+                onToggle={onToggleGift ? () => onToggleGift(g.id, g.checked === false) : undefined}
               />
               )}
             </RowMotion>
