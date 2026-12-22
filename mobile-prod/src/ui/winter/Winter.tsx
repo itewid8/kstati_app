@@ -169,17 +169,18 @@ export const SunkSprite = memo(function SunkSprite({ kind, cell, frac, lip, seed
 
 /* ---------- гирлянда ---------- */
 
-const Lamps = memo(function Lamps({ g, w }: { g: GarlandPath; w: WinterColors }) {
+/** small — лампочки 4×8 на пологом проводе (SagGarland на телефоне): масштаб от центра, поэтому x не меняется */
+const Lamps = memo(function Lamps({ g, w, small = false }: { g: GarlandPath; w: WinterColors; small?: boolean }) {
   const still = reducedMotion();
   return (
     <>
       {g.bulbs.map((b, i) => (
-        <View key={i} pointerEvents="none" style={[styles.bulb, { left: b.x, top: b.y }]}>
+        <View key={i} pointerEvents="none" style={[styles.bulb, { left: b.x, top: small ? b.y * 0.25 - 0.5 : b.y }, small ? styles.bulbSmall : null]}>
           <View style={[styles.socket, { backgroundColor: w.socket }]} />
           <View
             style={[
               styles.lamp,
-              css({ filter: `drop-shadow(0 0 ${w.lampGlow}px ${b.color})` }),
+              css({ filter: `drop-shadow(0 0 ${small ? `calc(${w.lampGlow}px * 1.5)` : `${w.lampGlow}px`} ${b.color})` }),
               // keyframes react-native-web понимает только в StyleSheet.create, задержка — у каждой лампочки своя
               still ? null : [styles.glow, css({ animationDelay: `${b.delay.toFixed(2)}s` })],
             ]}
@@ -223,17 +224,22 @@ export const Garland = memo(function Garland({ hooks, per, top, left = 0 }: Garl
   );
 });
 
-/** Гирлянда провисами под выбором группы на компьютере (две дуги по три лампочки) */
+/** Гирлянда провисами: на компьютере две дуги по три лампочки, на телефоне три пологие (провод y 2–5, лампы до 13.5) */
 export const SagGarland = memo(function SagGarland({ width, top }: { width: number; top: number }) {
   const w = useWinterColors();
-  const g = useMemo(() => garlandSags(width, 2, 3), [width]);
+  const desktop = useDesktop();
+  const g = useMemo(() => garlandSags(width, desktop ? 2 : 3, 3), [width, desktop]);
   if (!WINTER || width <= 0) return null;
   return (
     <View pointerEvents="none" style={[styles.garland, { top, left: 0, width }]}>
       <Svg width={width} height={40} style={styles.visible}>
-        <Path d={g.a} fill="none" stroke={w.wire} strokeWidth={1.5} />
+        {desktop ? (
+          <Path d={g.a} fill="none" stroke={w.wire} strokeWidth={1.5} />
+        ) : (
+          <Path d={g.a} fill="none" stroke={w.wire} strokeWidth={1.2} transform="translate(0 1.5) scale(1 0.25)" vectorEffect="non-scaling-stroke" />
+        )}
       </Svg>
-      <Lamps g={g} w={w} />
+      <Lamps g={g} w={w} small={!desktop} />
     </View>
   );
 });
@@ -371,6 +377,7 @@ const styles = StyleSheet.create({
   garland: { position: 'absolute', height: 40, zIndex: 3, overflow: 'visible' },
   visible: css({ overflow: 'visible', position: 'absolute', left: 0, top: 0 }),
   bulb: { position: 'absolute', width: 6, height: 12 },
+  bulbSmall: { transform: [{ scale: 2 / 3 }] },
   socket: { position: 'absolute', left: 1.5, top: 0, width: 3, height: 3 },
   lamp: { position: 'absolute', left: 0, top: 3, width: 6, height: 9 },
   lampBody: { position: 'absolute', left: 0, top: 0, width: 6, height: 7.5 },
