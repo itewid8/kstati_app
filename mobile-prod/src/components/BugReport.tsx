@@ -1,7 +1,7 @@
 /**
- * Окно отзыва с кнопки-жучка (макет bug-report-mock): шапка «ОТЗЫВ / Ошибка» с «отменить / вернуть» для действий со снимком;
- * блок СНИМОК — рамка вокруг места с проблемой, обрезка (выделить → ОБРЕЗАТЬ), на весь экран, убрать; ОШИБКА / ИДЕЯ;
- * текст (или голосом); свёрнутые «Сведения» — что уйдёт вместе с отзывом; ОТПРАВИТЬ.
+ * Окно «Обратная связь»: сегменты «Ошибка / Предложение»; текст (или голосом);
+ * снимок — свёрнут в превью, по «Изменить» открываются рамка, обрезка, на весь экран, убрать, отменить / вернуть;
+ * свёрнутое «Что получит поддержка» — что уйдёт вместе с отзывом; одна кнопка отправки.
  * Вместе с отчётом уходят сведения (lib/diag.ts): приложение, устройство, экран, состояние, журнал событий, падение.
  * Своё окно-модалка поверх всего; рамка «впекается» в снимок снимком самого превью.
  */
@@ -71,7 +71,7 @@ function appState(): Record<string, unknown> {
 
 type Btn = { label?: string; icon?: IconName; on?: boolean; strong?: boolean; disabled?: boolean; onPress?: () => void; a11y?: string; style?: object };
 
-/** Кнопка-плашка с рамкой: текст моноширинным или значок */
+/** Кнопка-плашка с тонкой рамкой: текст или значок */
 function Tool({ label, icon, on, strong, disabled, onPress, a11y, style }: Btn) {
   const { c } = useTheme();
   return (
@@ -83,14 +83,14 @@ function Tool({ label, icon, on, strong, disabled, onPress, a11y, style }: Btn) 
       onPress={onPress}
       style={[styles.tool, icon && !label ? styles.toolIcon : styles.flex, { borderColor: strong ? c.text : c.border, backgroundColor: on ? c.text : c.panel }, disabled && styles.off, style]}
     >
-      {icon ? <Icon name={icon} size={14} color={on ? c.bg : c.text} /> : null}
+      {icon ? <Icon name={icon} size={18} color={on ? c.bg : c.text} /> : null}
       {label ? <Text style={[styles.toolText, on && styles.toolTextOn, { color: on ? c.bg : c.text }]}>{label}</Text> : null}
     </Pressable>
   );
 }
 
-/** Квадратная кнопка шапки */
-function HeadButton({ icon, size = 40, disabled, onPress, a11y }: { icon: IconName; size?: number; disabled?: boolean; onPress?: () => void; a11y: string }) {
+/** Кнопка-значок без рамки */
+function HeadButton({ icon, size = 44, disabled, onPress, a11y }: { icon: IconName; size?: number; disabled?: boolean; onPress?: () => void; a11y: string }) {
   const { c } = useTheme();
   return (
     <Pressable
@@ -100,38 +100,28 @@ function HeadButton({ icon, size = 40, disabled, onPress, a11y }: { icon: IconNa
       disabled={disabled}
       hitSlop={4}
       onPress={onPress}
-      style={[styles.sq, { width: size, height: size, borderColor: c.border, backgroundColor: c.panel }, disabled && styles.off]}
+      style={[styles.sq, { width: size, height: size }, disabled && styles.off]}
     >
-      <Icon name={icon} size={14} color={c.text} />
+      <Icon name={icon} size={20} color={c.text} />
     </Pressable>
   );
 }
 
-/** Блок с рамкой и тёмной полосой-заголовком (СНИМОК · РАМКА) */
-function Box({ head, aside, children }: { head?: string; aside?: string; children: ReactNode }) {
+/** Скруглённая панель с тонкой рамкой */
+function Box({ children }: { children: ReactNode }) {
   const { c } = useTheme();
-  return (
-    <View style={[styles.box, { borderColor: c.border, backgroundColor: c.panel }]}>
-      {head ? (
-        <View style={[styles.boxHead, { backgroundColor: c.text }]}>
-          <Text style={[styles.boxHeadText, { color: c.bg }]}>{head}</Text>
-          {aside ? <Text style={[styles.boxHeadText, { color: c.bg }]}>{aside}</Text> : null}
-        </View>
-      ) : null}
-      {children}
-    </View>
-  );
+  return <View style={[styles.box, { borderColor: c.border, backgroundColor: c.panel }]}>{children}</View>;
 }
 
 const eventsWord = (n: number) => {
   const d = n % 10;
   const dd = n % 100;
-  if (d === 1 && dd !== 11) return 'СОБЫТИЕ';
-  if (d >= 2 && d <= 4 && (dd < 12 || dd > 14)) return 'СОБЫТИЯ';
-  return 'СОБЫТИЙ';
+  if (d === 1 && dd !== 11) return 'событие';
+  if (d >= 2 && d <= 4 && (dd < 12 || dd > 14)) return 'события';
+  return 'событий';
 };
 
-/** Что уйдёт вместе с отзывом — строками «ЭКРАН / ВЕРСИЯ / …» */
+/** Что уйдёт вместе с отзывом — строками «Экран / Версия / …» */
 function infoRows(ctx: Record<string, unknown>, crash: BugReportDraft['crash']): [string, string][] {
   const app = (ctx.app ?? {}) as { version?: string; build?: string | number };
   const dev = (ctx.device ?? {}) as { os?: string; osVersion?: string; model?: string | null };
@@ -140,14 +130,14 @@ function infoRows(ctx: Record<string, unknown>, crash: BugReportDraft['crash']):
   const route = String(ctx.route ?? '');
   const os = dev.os === 'ios' ? 'iOS' : dev.os === 'android' ? 'Android' : (dev.os ?? '');
   const rows: [string, string][] = [
-    ['ЭКРАН', route || '—'],
-    ['ВЕРСИЯ', `${app.version ?? '—'} (${app.build ?? '—'})`],
-    ['ТЕЛЕФОН', [dev.model, `${os} ${dev.osVersion ?? ''}`.trim()].filter(Boolean).join(' · ')],
-    ['СВЯЗЬ', `${st.net === 'offline' ? 'НЕТ СВЯЗИ' : 'СЕРВЕР ОТВЕЧАЕТ'} · ${st.outbox ?? 0} В ОЧЕРЕДИ`],
-    ['ЖУРНАЛ', `${events} ${eventsWord(events)} · БЕЗ ТЕКСТОВ`],
+    ['Экран', route || '—'],
+    ['Версия', `${app.version ?? '—'} (${app.build ?? '—'})`],
+    ['Телефон', [dev.model, `${os} ${dev.osVersion ?? ''}`.trim()].filter(Boolean).join(' · ')],
+    ['Связь', `${st.net === 'offline' ? 'Нет связи' : 'Сервер отвечает'} · ${st.outbox ?? 0} в очереди`],
+    ['Журнал', `${events} ${eventsWord(events)} · без текстов`],
   ];
-  rows.push(['СОСТОЯНИЕ', 'ВХОД, ГРУППА, ВИД, ДАТА, ТЕМА, ГОЛОС, СЧЁТЧИКИ']);
-  if (crash) rows.push(['ПАДЕНИЕ', crash.message.slice(0, 120)]);
+  rows.push(['Состояние', 'Вход, группа, вид, дата, тема, голос, счётчики']);
+  if (crash) rows.push(['Падение', crash.message.slice(0, 120)]);
   return rows;
 }
 
@@ -173,7 +163,8 @@ export function FeedbackEditor({ draft, close }: { draft: BugReportDraft; close:
   const mounted = useRef(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState(fromSettings);
+  const [info, setInfo] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [zoom, setZoom] = useState(false);
   const preview = useRef<View>(null);
   // Пока идёт диктовка, поле не редактируется — text здесь актуален
@@ -183,7 +174,7 @@ export function FeedbackEditor({ draft, close }: { draft: BugReportDraft; close:
     if (next.length > MAX_TEXT) setError(`Поместилось не всё — предел ${MAX_TEXT} знаков`);
   }, setError);
   const rows = useMemo<[string, string][]>(
-    () => (fromSettings ? [['УСТРОЙСТВО', String(DEVICE)]] : infoRows(collectContext(draft.route, appState()), draft.crash)),
+    () => (fromSettings ? [['Устройство', String(DEVICE)]] : infoRows(collectContext(draft.route, appState()), draft.crash)),
     [draft, fromSettings],
   );
 
@@ -336,30 +327,96 @@ export function FeedbackEditor({ draft, close }: { draft: BugReportDraft; close:
   });
   const shown = crop ?? (mode === 'crop' ? live : null);
   const canCrop = mode === 'crop' && big(crop);
+  // Свёрнутый снимок — то же полноразмерное превью под масштабом: рамка впекается без потери качества
+  const full = box ? { w: box.w + 2, h: box.h + 2 } : null;
+  const thumbK = full ? Math.min(72 / full.w, 64 / full.h) : 1;
+  const thumb = full ? { w: full.w * thumbK, h: full.h * thumbK } : null;
+  const sendLabel = shot && !text.trim() && !draft.crash ? 'Отправить снимок' : 'Отправить';
 
   return (
     <SafeAreaView style={[styles.fill, { backgroundColor: c.bg }]} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.head}>
-          <HeadButton icon="close" a11y="Закрыть" onPress={close} />
-          <View style={styles.flex}>
-            <Text style={[styles.cap, { color: c.muted }]}>{draft.crash ? 'ОТЧЁТ О ПАДЕНИИ' : 'ОТЗЫВ'}</Text>
-            <Text style={[styles.title, { color: c.text }]}>{kind === 'bug' ? 'Ошибка' : 'Идея'}</Text>
-          </View>
-          {draft.shot ? (
-            <>
-              <HeadButton icon="undo" size={36} a11y="Отменить" disabled={hist.at === 0} onPress={undo} />
-              <HeadButton icon="redo" size={36} a11y="Вернуть" disabled={hist.at === hist.list.length - 1} onPress={redo} />
-            </>
-          ) : null}
+          <HeadButton icon="back" a11y="Закрыть" onPress={close} />
+          <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, styles.flex, { color: c.text }]}>
+            {draft.crash ? 'Сбой приложения' : 'Обратная связь'}
+          </Text>
         </View>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" scrollEnabled={!live}>
+          <View style={styles.seg}>
+            <Tool label="Ошибка" style={styles.segItem} on={kind === 'bug'} onPress={() => setKind('bug')} />
+            <Tool label="Предложение" style={styles.segItem} on={kind === 'idea'} onPress={() => setKind('idea')} />
+          </View>
+
+          <Box>
+            <TextInput
+              value={text}
+              onChangeText={setText}
+              multiline
+              editable={!busy && idle}
+              accessibilityLabel="Текст отзыва"
+              maxLength={MAX_TEXT}
+              placeholder={draft.crash ? 'Комментарий — по желанию' : kind === 'bug' ? 'Что произошло и как это повторить?' : 'Что предлагаете?'}
+              placeholderTextColor={c.muted}
+              textAlignVertical="top"
+              underlineColorAndroid="transparent"
+              selectionColor={ic.selectionColor}
+              cursorColor={ic.cursorColor}
+              style={[styles.input, { color: c.text }]}
+            />
+            <View style={styles.inputFoot}>
+              <Text accessibilityLabel={`Знаков: ${text.length} из ${MAX_TEXT}`} style={[styles.count, { color: text.length >= MAX_TEXT ? c.red : c.muted }]}>
+                {`${text.length} / ${MAX_TEXT}`}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={recording ? 'Остановить и распознать' : 'Надиктовать'}
+                disabled={busy || dictation.state === 'working'}
+                onPress={() => void dictation.toggle()}
+                hitSlop={4}
+                style={[styles.mic, recording && { backgroundColor: c.red }]}
+              >
+                {dictation.state === 'working' ? (
+                  <ActivityIndicator size="small" color={c.muted} />
+                ) : recording ? (
+                  <View style={[styles.stop, { backgroundColor: c.bg }]} />
+                ) : (
+                  <Icon name="mic" size={22} color={c.red} />
+                )}
+              </Pressable>
+            </View>
+          </Box>
+
           {draft.shot ? (
-            <Box head="СНИМОК" aside={shot ? (mode === 'frame' ? 'РАМКА' : 'ОБРЕЗКА') : 'УБРАН'}>
-              {shot && box ? (
+            <Box>
+              {editing ? (
+                <View style={[styles.shotHead, { borderBottomColor: c.hair }]}>
+                  <Text style={[styles.label, styles.flex, { color: c.text }]}>Снимок</Text>
+                  <HeadButton icon="undo" size={40} a11y="Отменить" disabled={hist.at === 0} onPress={undo} />
+                  <HeadButton icon="redo" size={40} a11y="Вернуть" disabled={hist.at === hist.list.length - 1} onPress={redo} />
+                  <Pressable accessibilityRole="button" onPress={() => (setCrop(null), setEditing(false))} style={styles.link}>
+                    <Text style={[styles.linkText, { color: c.text }]}>Готово</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+              {shot && box && full && thumb ? (
                 <>
-                  <View style={styles.shotWrap}>
-                    <View style={[styles.shot, { borderColor: c.hair }]}>
+                  <View style={editing ? styles.shotWrap : styles.shotRow}>
+                    <View collapsable={false} style={editing ? null : [styles.thumb, { width: thumb.w, height: thumb.h }]}>
+                    <View
+                      style={[
+                        styles.shot,
+                        { borderColor: c.hair },
+                        !editing && {
+                          position: 'absolute',
+                          left: (thumb.w - full.w) / 2,
+                          top: (thumb.h - full.h) / 2,
+                          width: full.w,
+                          height: full.h,
+                          transform: [{ scale: thumbK }],
+                        },
+                      ]}
+                    >
                       <View ref={preview} collapsable={false} style={{ width: box.w, height: box.h }}>
                         <Image source={{ uri: shot }} style={{ width: box.w, height: box.h }} resizeMode="stretch" />
                         {frame ? <View pointerEvents="none" style={[styles.rect, rectStyle(frame, c.red)]} /> : null}
@@ -382,25 +439,39 @@ export function FeedbackEditor({ draft, close }: { draft: BugReportDraft; close:
                         </>
                       ) : null}
                       {live && mode === 'frame' ? <View pointerEvents="none" style={[styles.rect, rectStyle(live, c.red)]} /> : null}
-                      <View {...draw.panHandlers} style={StyleSheet.absoluteFill} />
+                      {editing ? <View {...draw.panHandlers} style={StyleSheet.absoluteFill} /> : null}
                     </View>
-                  </View>
-                  <View style={[styles.tools, { borderTopColor: c.hair }]}>
-                    <Tool label="РАМКА" on={mode === 'frame'} onPress={() => (setMode('frame'), setCrop(null))} />
-                    <Tool label="ОБРЕЗКА" on={mode === 'crop'} onPress={() => setMode('crop')} />
-                    {canCrop ? (
-                      <Tool label="ОБРЕЗАТЬ" strong style={styles.wide} onPress={() => void applyCrop()} />
-                    ) : (
+                    </View>
+                    {editing ? null : (
                       <>
-                        <Tool icon="expand" a11y="На весь экран" onPress={() => setZoom(true)} />
-                        <Tool icon="trash" a11y="Убрать снимок" onPress={() => push({ shot: null, frame: null })} />
+                        <Text numberOfLines={1} style={[styles.label, styles.flex, { color: c.text }]}>
+                          Снимок
+                        </Text>
+                        <Pressable accessibilityRole="button" accessibilityLabel="Изменить снимок" onPress={() => setEditing(true)} style={styles.link}>
+                          <Text style={[styles.linkText, { color: c.text }]}>Изменить</Text>
+                        </Pressable>
+                        <HeadButton icon="trash" a11y="Убрать снимок" onPress={() => push({ shot: null, frame: null })} />
                       </>
                     )}
                   </View>
+                  {editing ? (
+                    <View style={[styles.tools, { borderTopColor: c.hair }]}>
+                      <Tool label="Рамка" on={mode === 'frame'} onPress={() => (setMode('frame'), setCrop(null))} />
+                      <Tool label="Обрезка" on={mode === 'crop'} onPress={() => setMode('crop')} />
+                      {canCrop ? (
+                        <Tool label="Обрезать" strong style={styles.wide} onPress={() => void applyCrop()} />
+                      ) : (
+                        <>
+                          <Tool icon="expand" a11y="На весь экран" onPress={() => setZoom(true)} />
+                          <Tool icon="trash" a11y="Убрать снимок" onPress={() => push({ shot: null, frame: null })} />
+                        </>
+                      )}
+                    </View>
+                  ) : null}
                 </>
               ) : !shot && lastShot ? (
-                <View style={styles.tools}>
-                  <Tool label="ВЕРНУТЬ СНИМОК" onPress={() => push({ shot: lastShot.shot, frame: lastShot.frame })} />
+                <View style={styles.restore}>
+                  <Tool label="Вернуть снимок" onPress={() => push({ shot: lastShot.shot, frame: lastShot.frame })} />
                 </View>
               ) : (
                 <View style={styles.loading}>
@@ -411,60 +482,9 @@ export function FeedbackEditor({ draft, close }: { draft: BugReportDraft; close:
           ) : null}
 
           <Box>
-            <View style={styles.seg}>
-              <Tool label="ОШИБКА" on={kind === 'bug'} onPress={() => setKind('bug')} />
-              <Tool label="ИДЕЯ" on={kind === 'idea'} onPress={() => setKind('idea')} />
-            </View>
-          </Box>
-
-          <Box>
-            <TextInput
-              value={text}
-              onChangeText={setText}
-              multiline
-              editable={!busy && idle}
-              accessibilityLabel="Текст отзыва"
-              maxLength={MAX_TEXT}
-              placeholder={draft.crash ? 'Комментарий — по желанию' : kind === 'bug' ? 'Что пошло не так' : 'Что предлагаете'}
-              placeholderTextColor={c.muted}
-              textAlignVertical="top"
-              underlineColorAndroid="transparent"
-              selectionColor={ic.selectionColor}
-              cursorColor={ic.cursorColor}
-              style={[styles.input, { color: c.text }]}
-            />
-            <View style={styles.inputFoot}>
-              <Text accessibilityLabel={`Знаков: ${text.length} из ${MAX_TEXT}`} style={[styles.count, { color: text.length >= MAX_TEXT ? c.red : c.muted }]}>
-                {`${text.length} / ${MAX_TEXT}`}
-              </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={recording ? 'Остановить и распознать' : 'Надиктовать'}
-              disabled={busy || dictation.state === 'working'}
-              onPress={() => void dictation.toggle()}
-              hitSlop={6}
-              style={[styles.mic, { backgroundColor: recording ? c.red : c.text }]}
-            >
-              {dictation.state === 'working' ? (
-                <ActivityIndicator size="small" color={c.bg} />
-              ) : recording ? (
-                <View style={[styles.stop, { backgroundColor: c.bg }]} />
-              ) : (
-                <Icon name="mic" size={18} color={c.bg} />
-              )}
-            </Pressable>
-            </View>
-          </Box>
-
-          <Box>
             <Pressable accessibilityRole="button" accessibilityState={{ expanded: info }} onPress={() => setInfo((v) => !v)} style={styles.infoRow}>
-              <Text style={[styles.infoLabel, { color: c.text }]}>Сведения</Text>
-              <View style={styles.infoAside}>
-                <Text numberOfLines={1} style={[styles.infoValue, { color: c.muted }]}>
-                  {info ? 'СВЕРНУТЬ' : rows.map((r) => r[0]).join(' · ')}
-                </Text>
-                <Icon name={info ? 'chevronDown' : 'chevronRight'} size={10} color={c.muted} />
-              </View>
+              <Text style={[styles.label, styles.flex, { color: c.text }]}>Что получит поддержка</Text>
+              <Icon name={info ? 'chevronDown' : 'chevronRight'} size={14} color={c.muted} />
             </Pressable>
             {info
               ? rows.map(([k, v]) => (
@@ -478,7 +498,7 @@ export function FeedbackEditor({ draft, close }: { draft: BugReportDraft; close:
           <Text style={[styles.note, { color: c.muted }]}>
             {fromSettings
               ? 'Отправим тип отзыва, текст и данные устройства. Снимок, журнал и состояние приложения не передаются.'
-              : `Отправим тип отзыва, текст${shot ? ', снимок' : ''}${draft.crash ? ', данные о падении' : ''} и всё, что перечислено в «Сведениях».`}
+              : `Отправим тип отзыва, текст${shot ? ', снимок' : ''}${draft.crash ? ', данные о падении' : ''} и всё, что перечислено в «Что получит поддержка».`}
           </Text>
           {error ? <Text style={[styles.error, { color: c.red }]}>{error}</Text> : null}
         </ScrollView>
@@ -489,16 +509,15 @@ export function FeedbackEditor({ draft, close }: { draft: BugReportDraft; close:
           onClose={() => setZoom(false)}
         />
         <View style={[styles.buttons, { borderTopColor: c.hair }]}>
-          <Pressable accessibilityRole="button" onPress={close} style={[styles.button, { borderColor: c.border, backgroundColor: c.panel }]}>
-            <Text style={[styles.buttonText, { color: c.text }]}>ОТМЕНА</Text>
-          </Pressable>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={sendLabel}
+            accessibilityState={{ disabled: busy || !idle, busy }}
             disabled={busy || !idle}
             onPress={() => void send()}
-            style={[styles.button, { borderColor: c.text, backgroundColor: c.text }, (busy || !idle) && styles.dimmed]}
+            style={[styles.button, { backgroundColor: c.text }, (busy || !idle) && styles.dimmed]}
           >
-            {busy ? <ActivityIndicator size="small" color={c.bg} /> : <Text style={[styles.buttonText, { color: c.bg }]}>ОТПРАВИТЬ</Text>}
+            {busy ? <ActivityIndicator size="small" color={c.bg} /> : <Text style={[styles.buttonText, { color: c.bg }]}>{sendLabel}</Text>}
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -522,45 +541,47 @@ export function BugReport() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   flex: { flex: 1 },
-  head: { height: 40, marginTop: 20, marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  sq: { borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  cap: { fontFamily: fonts.mono400, fontSize: 9, lineHeight: 11, letterSpacing: 0.72 },
-  title: { fontFamily: fonts.sans700, fontSize: 22, lineHeight: 24, letterSpacing: -0.88 },
-  body: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, gap: 8 },
-  box: { borderWidth: S.border },
-  boxHead: { height: 22, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  boxHeadText: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.72 },
+  head: { height: 44, marginTop: 12, marginLeft: 4, marginRight: 16, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  sq: { alignItems: 'center', justifyContent: 'center' },
+  title: { fontFamily: fonts.sans700, fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
+  body: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, gap: 12 },
+  box: { borderWidth: S.hairline, borderRadius: 10, overflow: 'hidden' },
+  label: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
+  link: { minHeight: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
+  linkText: { fontFamily: fonts.sans700, fontSize: 14, lineHeight: 20 },
+  shotHead: { minHeight: 44, paddingLeft: 12, paddingRight: 4, flexDirection: 'row', alignItems: 'center', borderBottomWidth: S.hairline },
+  shotRow: { minHeight: 80, paddingVertical: 8, paddingLeft: 12, paddingRight: 4, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  thumb: { borderRadius: 6, overflow: 'hidden' },
+  restore: { flexDirection: 'row', padding: 8 },
   shotWrap: { padding: 8, alignItems: 'center' },
   shot: { borderWidth: 1, overflow: 'hidden' },
   rect: { position: 'absolute', borderWidth: 2.5 },
   cropRect: { borderWidth: 2 },
   dim: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.45)' },
   handle: { position: 'absolute', width: 10, height: 10, borderWidth: 1.5 },
-  tools: { flexDirection: 'row', gap: 6, padding: 6, borderTopWidth: S.hairline },
-  seg: { flexDirection: 'row', gap: 6, padding: 6 },
-  tool: { height: 32, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  toolIcon: { width: 32 },
+  tools: { flexDirection: 'row', gap: 6, padding: 8, borderTopWidth: S.hairline },
+  seg: { flexDirection: 'row', gap: 8 },
+  segItem: { height: 44 },
+  tool: { height: 40, borderWidth: S.hairline, borderRadius: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  toolIcon: { width: 40 },
   wide: { flex: 1.3 },
-  toolText: { fontFamily: fonts.mono400, fontSize: 9.5, letterSpacing: 0.76 },
-  toolTextOn: { fontFamily: fonts.mono600 },
+  toolText: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
+  toolTextOn: { fontFamily: fonts.sans700 },
   loading: { height: 80, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.35 },
   dimmed: { opacity: 0.4 },
-  input: { minHeight: 104, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 8, fontFamily: fonts.sans400, fontSize: 15, lineHeight: 20 },
-  inputFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 12, paddingRight: 8, paddingBottom: 8 },
-  count: { fontFamily: fonts.mono400, fontSize: 10, letterSpacing: 0.4 },
+  input: { minHeight: 150, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8, fontFamily: fonts.sans400, fontSize: 15, lineHeight: 20 },
+  inputFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 12, paddingRight: 6, paddingBottom: 6 },
+  count: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
   note: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
   mic: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  stop: { width: 12, height: 12 },
-  infoRow: { height: 34, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  infoLabel: { fontFamily: fonts.sans400, fontSize: 13 },
-  infoAside: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  infoValue: { flexShrink: 1, fontFamily: fonts.mono400, fontSize: 10, letterSpacing: 0.6 },
+  stop: { width: 12, height: 12, borderRadius: 2 },
+  infoRow: { minHeight: 46, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
   kv: { flexDirection: 'row', borderTopWidth: S.hairline },
-  kvKey: { width: 84, paddingHorizontal: 8, paddingVertical: 7, borderRightWidth: S.hairline, fontFamily: fonts.mono400, fontSize: 9.5, lineHeight: 13, letterSpacing: 0.38 },
-  kvValue: { flex: 1, paddingHorizontal: 8, paddingVertical: 7, fontFamily: fonts.mono400, fontSize: 9.5, lineHeight: 13, letterSpacing: 0.38 },
-  error: { fontFamily: fonts.mono400, fontSize: 11, letterSpacing: 0.4 },
-  buttons: { flexDirection: 'row', gap: 8, padding: 16, borderTopWidth: S.hairline },
-  button: { flex: 1, height: 44, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: 1.05 },
+  kvKey: { width: 100, paddingLeft: 12, paddingRight: 8, paddingVertical: 8, borderRightWidth: 0, fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
+  kvValue: { flex: 1, paddingLeft: 8, paddingRight: 12, paddingVertical: 8, fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
+  error: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
+  buttons: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: S.hairline },
+  button: { flex: 1, height: 46, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontFamily: fonts.sans700, fontSize: 15, lineHeight: 20 },
 });

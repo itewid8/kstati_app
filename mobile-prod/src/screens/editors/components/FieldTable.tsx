@@ -1,21 +1,50 @@
 /**
- * Таблица полей дела: тонкая рамка, радиус 10, строки ≥ 44px, колонка подписи 100px.
+ * Таблица полей дела: без внешней рамки, тонкие разделители, строки ≥ 44px, слева иконка и подпись (112px), значение справа.
  * Раскрытая строка — фон alt и стрелка вверх справа, под ней ExpandedPanel.
  * Тап по строке закрывает клавиатуру; FieldInputRow — строка, которая правится прямо в ней (описание).
  */
-import { memo, useCallback, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, memo, useCallback, useContext, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon, PersonTag, fonts, size as S, type as T, useInputColors, useTheme } from '@/ui';
 import { useKeyboardTarget } from './keyboard';
 import { ET } from './text';
 import { useWebAutoHeight } from './webAutoHeight';
 
-/** Системная подпись в обычном регистре: «КОНЕЦ» → «Конец». Не для пользовательских данных */
-const sentence = (s: string) => s.toLowerCase().replace(/[a-zа-яё]/, (ch) => ch.toUpperCase());
+/**
+ * Системный текст в обычном регистре: «КОНЕЦ» → «Конец», «+ ПЛАН» → «+ План», «05 · 1 СДЕЛАНО» → «05 · 1 сделано».
+ * Не для пользовательских данных
+ */
+const sentence = (s: string) => s.toLowerCase().replace(/^[^a-zа-яё0-9]*[a-zа-яё]/, (start) => start.toUpperCase());
+
+type IconName = ComponentProps<typeof Icon>['name'];
+
+/** Иконка строки по её системной подписи */
+const FIELD_ICONS: Record<string, IconName | undefined> = {
+  КОГДА: 'calendar',
+  КОНЕЦ: 'calendar',
+  ПОВТОР: 'repeat',
+  КТО: 'people',
+  ВИДНО: 'lock',
+  НАПОМНИТЬ: 'bell',
+  ОПИСАНИЕ: 'note',
+  ПОДЗАДАЧИ: 'list',
+};
+
+/** Строки, где значение целиком собрано приложением. «ВИДНО» сюда не входит: там могут быть названия групп */
+const SYSTEM_VALUE_LABELS: readonly string[] = ['КОГДА', 'КОНЕЦ', 'ПОВТОР', 'НАПОМНИТЬ', 'ПОДЗАДАЧИ'];
+
+/** Значение внутри строки системное — FieldValue показывает его в обычном регистре */
+const SystemValueContext = createContext(false);
+
+/** Место под иконку есть всегда, чтобы подписи стояли на одной линии */
+function FieldIcon({ label, color }: { label: string; color: string }) {
+  const name = FIELD_ICONS[label];
+  return <View style={styles.icon}>{name ? <Icon name={name} size={16} color={color} /> : null}</View>;
+}
 
 export const FieldTable = memo(function FieldTable({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const { c } = useTheme();
-  return <View style={[styles.table, { borderColor: c.hair }, style]}>{children}</View>;
+  return <View style={[{ backgroundColor: c.bg }, style]}>{children}</View>;
 });
 
 /** Справа в строке: «›» — открыть, «×» — очистить, пусто */
@@ -52,7 +81,7 @@ export const FieldRow = memo(function FieldRow({ label, first, expanded, trailin
     <View
       style={[
         styles.row,
-        { backgroundColor: expanded ? c.alt : c.panel },
+        { backgroundColor: expanded ? c.alt : c.bg },
         first ? styles.first : [styles.divided, { borderTopColor: c.hair }],
       ]}
     >
@@ -65,9 +94,12 @@ export const FieldRow = memo(function FieldRow({ label, first, expanded, trailin
         style={styles.main}
       >
         <View style={styles.label}>
-          <Text style={[T.fieldLabel, styles.labelText, { color: expanded ? c.text : c.muted }]}>{sentence(label)}</Text>
+          <FieldIcon label={label} color={expanded ? c.text : c.muted} />
+          <Text style={[T.fieldLabel, styles.labelText, styles.shrink, { color: expanded ? c.text : c.muted }]}>{sentence(label)}</Text>
         </View>
-        <View style={styles.value}>{children}</View>
+        <View style={styles.value}>
+          <SystemValueContext.Provider value={SYSTEM_VALUE_LABELS.includes(label)}>{children}</SystemValueContext.Provider>
+        </View>
         {clear ? null : (
           <View style={styles.trailing}>
             {expanded ? <Icon name="chevronUp" size={12} color={c.text} /> : null}
@@ -124,9 +156,10 @@ export const FieldInputRow = memo(function FieldInputRow({ label, value, empty, 
   }, [setTarget]);
 
   return (
-    <Pressable ref={row} accessible={false} onPress={focus} style={[styles.row, first ? styles.first : [styles.divided, { borderTopColor: c.hair }], { backgroundColor: c.panel }]}>
+    <Pressable ref={row} accessible={false} onPress={focus} style={[styles.row, first ? styles.first : [styles.divided, { borderTopColor: c.hair }], { backgroundColor: c.bg }]}>
       <View style={styles.label}>
-        <Text style={[T.fieldLabel, styles.labelText, { color: c.muted }]}>{sentence(label)}</Text>
+        <FieldIcon label={label} color={c.muted} />
+        <Text style={[T.fieldLabel, styles.labelText, styles.shrink, { color: c.muted }]}>{sentence(label)}</Text>
       </View>
       <View style={styles.value}>
         <TextInput
@@ -162,7 +195,12 @@ export const FieldInputRow = memo(function FieldInputRow({ label, value, empty, 
 /** Значение поля; muted — пустое значение («+ КОНЕЦ», «НЕ ПОВТОРЯЕТСЯ») */
 export const FieldValue = memo(function FieldValue({ text, muted }: { text: string; muted?: boolean }) {
   const { c } = useTheme();
-  return <Text style={[T.fieldValue, styles.valueText, styles.shrink, { color: muted ? c.muted : c.text }]}>{text}</Text>;
+  const system = useContext(SystemValueContext);
+  return (
+    <Text style={[T.fieldValue, styles.valueText, styles.shrink, { color: muted ? c.muted : c.text }]}>
+      {muted || system ? sentence(text) : text}
+    </Text>
+  );
 });
 
 /** Описание — обычный текст 13/17 */
@@ -184,7 +222,9 @@ export const FieldPeople = memo(function FieldPeople({ people }: { people: reado
   return (
     <View style={styles.people}>
       {people.map((p) => (
-        <PersonTag key={p.id} color={p.color} name={p.name} size="md" />
+        <View key={p.id} style={styles.person}>
+          <PersonTag color={p.color} name={p.name} size="md" />
+        </View>
       ))}
     </View>
   );
@@ -203,9 +243,9 @@ export const PanelLabel = memo(function PanelLabel({ text }: { text: string }) {
 });
 
 const styles = StyleSheet.create({
-  table: { borderWidth: S.hairline, borderRadius: 10, overflow: 'hidden' },
+  icon: { width: 16, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   labelText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, letterSpacing: 0 },
-  valueText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18, letterSpacing: 0 },
+  valueText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18, letterSpacing: 0, textAlign: 'right' },
   clear: { width: 44 },
   clearButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'stretch' },
@@ -214,28 +254,31 @@ const styles = StyleSheet.create({
   /** В макете min-height 44 + разделитель 1px сверху (content-box) */
   divided: { minHeight: S.row + S.hairline, borderTopWidth: S.hairline },
   label: {
-    width: 100,
+    width: 112,
     flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 8,
+    gap: 8,
+    paddingHorizontal: 4,
   },
   value: {
     flex: 1,
     minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: 6,
     paddingVertical: 6,
-    paddingHorizontal: 10,
+    paddingHorizontal: 6,
   },
   trailing: { width: 28, alignItems: 'center', justifyContent: 'center' },
   shrink: { flexShrink: 1 },
   /** Без своих отступов (Android — фон EditText, iOS — поля UITextView), до 8 строк — дальше прокрутка внутри */
   input: { flex: 1, minWidth: 0, padding: 0, margin: 0, maxHeight: 17 * 8 },
   /** «+ ОПИСАНИЕ» на месте значения (как FieldValue в обычной строке) */
-  empty: { position: 'absolute', left: 10, right: 10, top: 0, bottom: 0, justifyContent: 'center' },
-  people: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 4, columnGap: 12 },
+  empty: { position: 'absolute', left: 6, right: 6, top: 0, bottom: 0, alignItems: 'flex-end', justifyContent: 'center' },
+  people: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', rowGap: 4, columnGap: 12 },
+  /** Длинное имя не шире колонки значения */
+  person: { maxWidth: '100%' },
   panel: { borderTopWidth: S.hairline, paddingVertical: 10, paddingHorizontal: 8, gap: 8 },
 });

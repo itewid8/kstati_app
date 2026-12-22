@@ -6,7 +6,7 @@ import { memo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { plural } from '@/lib/plans';
 import { CATEGORIES, type GroupCategory, type ID, type PersonColor } from '@/lib/types';
-import { Icon, SectionBox, fonts, pad2, size as S, space, useTheme } from '@/ui';
+import { Icon, SectionBox, fonts, size as S, space, useTheme } from '@/ui';
 import { AccountHeader } from './components/AccountHeader';
 import { CopyIcon, ShareIcon } from './components/AccountIcons';
 import { AccountRow } from './components/AccountRow';
@@ -79,7 +79,7 @@ const LIST_ICON = { tasks: 'calendar', wishes: 'gift', watch: 'play', ideas: 'no
 
 /** «12 ОТКРЫТЫХ», «04 ЖЕЛАНИЯ», «07 В ОЧЕРЕДИ», «09 ЗАМЕТОК» */
 function listSummary({ key, count }: SharedListSummary): string {
-  const n = pad2(count);
+  const n = String(count);
   switch (key) {
     case 'tasks':
       return `${n} ${plural(count, 'ОТКРЫТОЕ', 'ОТКРЫТЫХ', 'ОТКРЫТЫХ')}`;
@@ -141,7 +141,7 @@ const InviteCode = memo(function InviteCode({ code, onCopy, onShare }: InvitePro
   const chars = code.split('');
   const width = gridColumn(chars.length);
   return (
-    <SectionBox title="Код приглашения" count={pad2(chars.length)}>
+    <SectionBox title="Код приглашения" count={String(chars.length)}>
       <View accessible accessibilityLabel={`Код приглашения ${chars.join(' ')}`} style={[styles.code, { backgroundColor: c.panel }]}>
         {chars.map((ch, i) => (
           <View key={i} style={[styles.codeCell, { width }, i > 0 && { borderLeftWidth: S.hairline, borderLeftColor: c.hair }]}>
@@ -255,7 +255,7 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
           {inviteOpen ? <InviteCode code={inviteCode} onCopy={onCopyCode} onShare={onShareCode} /> : null}
 
           {share ? (
-            <SectionBox title="Видимость моих дел" count={pad2(share.visible)}>
+            <SectionBox title="Видимость моих дел" count={String(share.visible)}>
               <AccountRow
                 label={share.selectOnly ? 'Только выбранные' : 'Все, кроме скрытых'}
                 value={share.hidden ? `Скрыто · ${share.hidden}` : undefined}
@@ -282,13 +282,13 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
                 >
                   <Icon name={LIST_ICON[l.key]} size={22} color={c.text} />
                   <Text numberOfLines={1} style={[styles.listLabel, { color: c.text }]}>{LIST_LABEL[l.key]}</Text>
-                  <Text numberOfLines={1} style={[styles.listCount, { color: c.text }]}>{pad2(l.count)}</Text>
+                  <Text numberOfLines={1} style={[styles.listCount, { color: c.text }]}>{String(l.count)}</Text>
                 </Pressable>
               ))}
             </View>
           </SectionBox>
 
-          <SectionBox title="Участники" count={pad2(members.length)}>
+          <SectionBox title="Участники" count={String(members.length)}>
             {members.map((m) => (
               <MemberRow
                 key={m.id}

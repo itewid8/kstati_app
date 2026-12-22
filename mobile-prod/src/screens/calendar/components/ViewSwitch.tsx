@@ -70,9 +70,9 @@ export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, o
           <Icon name="phone" size={18} color={phoneOn ? c.bg : c.muted} />
         </Pressable>
       ) : null}
-      {snow && !desktop && value === 'week' && width >= 340 ? (
+      {snow && !desktop && value === 'week' && width >= 320 ? (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <SunkSprite kind="man" cell={1.5} frac={0.22} lip={3} seed={71} side="right" x={Math.round(width / 2) - 38} />
+          <SunkSprite kind="man" cell={width < 340 ? 1 : 1.5} frac={0.22} lip={3} seed={71} side="right" x={Math.round(width / 2) - (width < 340 ? 31 : 38)} />
         </View>
       ) : null}
     </View>

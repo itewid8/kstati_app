@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { toISODate } from '@/lib/dates';
 import { moment, momentText } from '@/lib/remind';
 import type { ReminderSpec } from '@/lib/types';
-import { SectionBox, fonts, pad2, size as S, useTheme } from '@/ui';
+import { SectionBox, fonts, size as S, useTheme } from '@/ui';
 import { ChipGrid, type ChipItem } from '../editors/components/ChipGrid';
 import { AccountPage, type PageInsets } from './components/AccountPage';
 import { AccountRow } from './components/AccountRow';
@@ -92,7 +92,7 @@ const Block = memo(function Block({ kind, block, onRemove, onAdd, onCustom }: Bl
   const chips: ChipItem<ReminderSpec>[] = block.presets.map((p) => ({ key: p.key, label: p.label, state: p.used ? 'used' : 'normal' }));
   const custom = (rule: CustomRule) => (onCustom && !block.full ? () => onCustom(kind, rule) : undefined);
   return (
-    <SectionBox title={TITLE[kind]} count={pad2(block.rules.length)}>
+    <SectionBox title={TITLE[kind]} count={String(block.rules.length)}>
       {block.rules.length ? (
         <View style={[styles.example, { backgroundColor: c.panel, borderTopColor: c.hair }]}>
           <Text style={[styles.note, { color: c.muted }]}>{EXAMPLE[kind]}</Text>
@@ -133,7 +133,7 @@ const Block = memo(function Block({ kind, block, onRemove, onAdd, onCustom }: Bl
         </View>
       )}
       <View style={[styles.presets, { backgroundColor: c.panel, borderTopColor: c.hair }]}>
-        <ChipGrid items={chips} columns={3} weight="medium" onPress={onAdd ? (spec) => onAdd(kind, spec) : undefined} />
+        <ChipGrid items={chips} columns={2} weight="medium" onPress={onAdd ? (spec) => onAdd(kind, spec) : undefined} />
       </View>
       {kind === 'timed' ? <AccountRow label="Своё: за … до начала" onPress={custom('before')} /> : null}
       <AccountRow label="Своё: за … дней в …" onPress={custom('days')} />
@@ -174,7 +174,7 @@ export const RemindersScreen = memo(function RemindersScreen(props: RemindersScr
 });
 
 const styles = StyleSheet.create({
-  tabs: { flexDirection: 'row', borderWidth: S.hairline },
+  tabs: { borderRadius: 9, overflow: 'hidden', flexDirection: 'row', borderWidth: S.hairline },
   tab: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   example: { paddingHorizontal: 8, paddingVertical: 6, borderTopWidth: S.hairline },
   note: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },

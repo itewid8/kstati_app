@@ -22,7 +22,6 @@ import {
   type SelectAction,
   fonts,
   TopBar,
-  pad2,
   size as S,
   space,
   type as T,
@@ -95,7 +94,7 @@ export type TopicScreenProps = {
   onDeleteSelected?: () => void;
   /** Действия панели выбора (свои у типа) */
   selectActions?: readonly SelectAction[];
-  /** «ВЫБРАТЬ» в шапке заметок / «ВЫБРАТЬ ВСЕ»—«СНЯТЬ ВСЕ» в режиме выбора */
+  /** «Выбрать» в шапке заметок; кнопки «все» на экране нет */
   onStartSelect?: () => void;
   onSelectAll?: () => void;
   allSelected?: boolean;
@@ -193,7 +192,6 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
   const desktop = useDesktop();
   const actions = useMemo<TopBarAction[]>(() => {
     const out: TopBarAction[] = [];
-    if (selecting) return out;
     if (shared !== null && onShare) {
       out.push({
         key: 'share',
@@ -207,7 +205,7 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
     if (onAdd && desktop) out.push({ key: 'add', icon: 'plus', accessibilityLabel: 'Новая заметка', onPress: onAdd });
     if (onMore) out.push({ key: 'more', icon: 'dots', accessibilityLabel: 'Ещё', onPress: onMore });
     return out;
-  }, [desktop, shared, onShare, onAdd, onMore, props.onCopy, c.text, c.bg, selecting, picked, props.onDeleteSelected]);
+  }, [desktop, shared, onShare, onAdd, onMore, props.onCopy, c.text, c.bg]);
 
   // Пустой текст темы при заметках внутри не занимает места: писать — «Далее» в названии
   const hideBody = !!body && ideas.length > 0 && body.active === null && body.blocks.every((b) => !b.text.trim());
@@ -217,7 +215,7 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
   return (
     <View ref={root} style={[styles.screen, { backgroundColor: c.bg }]}>
       <TopBar
-        lead={selecting ? { kind: 'back', label: `ВЫБРАНО ${pad2(picked.size)}`, onBack: props.onCancelSelect } : { kind: 'back', label: 'Все темы', onBack }}
+        lead={{ kind: 'back', label: 'Все темы', onBack }}
         actions={actions} style={[styles.abs, { top: insets.top + S.topBarTop }]} />
       <View style={[styles.abs, styles.title, { top: insets.top + S.titleTop }]}>
         <TitleField
@@ -227,7 +225,7 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
           onNext={body?.editable ? body.onStart : undefined}
           placeholder="Новая тема"
           maxLength={80}
-          textStyle={T.h1}
+          textStyle={styles.titleText}
         />
       </View>
 
@@ -264,19 +262,21 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
                     <Text style={[T.section, { color: c.text }]}>{selecting ? 'Отмена' : 'Выбрать'}</Text>
                   </Pressable>
                 ) : null}
-                <Text style={[T.section, { color: c.text }]}>{pad2(selecting ? picked.size : ideas.length)}</Text>
+                <Text style={[T.section, styles.headCount, { color: c.text }]}>{selecting ? picked.size : ideas.length}</Text>
               </View>
             </View>
             <ListMotion>
               {ideas.map((idea) => (
                 <RowMotion key={idea.id}>
-                  {selecting ? (
-                    <IdeaRow idea={idea} selected={picked.has(idea.id)} onOpen={props.onToggleSelect} />
-                  ) : (
-                    <SwipeDelete onDelete={onDeleteIdea ? () => onDeleteIdea(idea.id) : undefined}>
-                      <IdeaRow idea={idea} onOpen={onOpenIdea} onHold={onHoldIdea} />
-                    </SwipeDelete>
-                  )}
+                  {/* Обёртка одна в обоих режимах: при выборе строки не пересоздаются */}
+                  <SwipeDelete onDelete={!selecting && onDeleteIdea ? () => onDeleteIdea(idea.id) : undefined}>
+                    <IdeaRow
+                      idea={idea}
+                      selected={selecting ? picked.has(idea.id) : undefined}
+                      onOpen={selecting ? props.onToggleSelect : onOpenIdea}
+                      onHold={selecting ? undefined : onHoldIdea}
+                    />
+                  </SwipeDelete>
                 </RowMotion>
               ))}
             </ListMotion>
@@ -315,9 +315,12 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   abs: { position: 'absolute', left: space.side, right: space.side },
   title: { height: S.titleHeight, justifyContent: 'flex-end' },
+  titleText: { fontFamily: fonts.sans600, fontSize: 23, lineHeight: 27 },
   box: { borderRadius: 9 },
   headRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   headAction: { paddingHorizontal: 6, height: 38, justifyContent: 'center', marginRight: 2 },
+  // Место под две цифры: «Выбрать» не сдвигается, когда меняется счёт
+  headCount: { minWidth: 16, textAlign: 'right' },
   scroll: { position: 'absolute', left: 0, right: 0 },
   content: { paddingHorizontal: space.side, paddingBottom: 16, flexGrow: 1 },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.hairline },

@@ -134,7 +134,7 @@ const TopicRow = memo(function TopicRow({ topic, selected, onLongPress, onToggle
         checkLabel="Выбрать"
         onToggle={toggle}
         onPress={toggle}
-        right={<Text style={[T.rowValue, { color: c.text }]}>{topic.count}</Text>}
+        right={<Text style={[T.rowValue, { color: c.text }]}>{topic.count.replace(/^0(?=\d)/, '')}</Text>}
       />
     );
   }
@@ -149,7 +149,7 @@ const TopicRow = memo(function TopicRow({ topic, selected, onLongPress, onToggle
       onToggle={onToggleArchive ? () => onToggleArchive(topic.id, true) : undefined}
       onPress={onOpenTopic ? () => onOpenTopic(topic.id) : undefined}
       onLongPress={onLongPress ? () => onLongPress(topic.id) : undefined}
-      right={<Text style={[T.rowValue, { color: c.text }]}>{topic.count}</Text>}
+      right={<Text style={[T.rowValue, { color: c.text }]}>{topic.count.replace(/^0(?=\d)/, '')}</Text>}
     />
   );
 });

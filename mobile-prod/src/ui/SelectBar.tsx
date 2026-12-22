@@ -15,6 +15,10 @@ export type SelectAction = { label: string; n?: number; onPress?: () => void; da
 
 type Props = { actions: readonly SelectAction[]; onCancel?: () => void; style?: StyleProp<ViewStyle> };
 
+/** «КОПИРОВАТЬ» → «Копировать»; метки в смешанном регистре не трогаем */
+const normalCase = (label: string) =>
+  label === label.toUpperCase() ? label.charAt(0) + label.slice(1).toLowerCase() : label;
+
 export const SelectBar = memo(function SelectBar({ actions, onCancel, style }: Props) {
   const { c } = useTheme();
   return (
@@ -24,18 +28,22 @@ export const SelectBar = memo(function SelectBar({ actions, onCancel, style }: P
       </Pressable>
       {actions.map((a) => {
         const off = a.n === 0;
+        const label = normalCase(a.label);
+        const color = a.danger ? c.red : c.text;
         return (
           <Pressable
             key={a.label}
             accessibilityRole="button"
+            accessibilityLabel={a.n ? `${label} ${a.n}` : label}
             accessibilityState={{ disabled: off }}
             disabled={off}
             onPress={a.onPress}
             style={[styles.button, { borderColor: a.danger ? c.red : c.border, backgroundColor: c.panel }, off && styles.off]}
           >
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.text, { color: a.danger ? c.red : c.text }]}>
-              {a.n ? `${a.label} ${a.n}` : a.label}
-            </Text>
+            <View style={styles.content}>
+              <Text maxFontSizeMultiplier={1.15} style={[styles.text, { color }]}>{label}</Text>
+              {a.n ? <Text maxFontSizeMultiplier={1.15} style={[styles.text, { color }]}>{a.n}</Text> : null}
+            </View>
           </Pressable>
         );
       })}
@@ -46,7 +54,9 @@ export const SelectBar = memo(function SelectBar({ actions, onCancel, style }: P
 const styles = StyleSheet.create({
   bar: { height: S.navHeight + WIN.nav - 10, marginBottom: 6, flexDirection: 'row', gap: 6, alignItems: 'stretch' },
   cancel: { width: 44, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  button: { flex: 1, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  text: { fontFamily: fonts.sans500, fontSize: 11 },
+  button: { flex: 1, minWidth: 0, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
+  // Счётчик — отдельный элемент: при нехватке ширины целиком уходит на вторую строку
+  content: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 3 },
+  text: { maxWidth: '100%', fontFamily: fonts.sans500, fontSize: 11, lineHeight: 14, textAlign: 'center' },
   off: { opacity: 0.4 },
 });
