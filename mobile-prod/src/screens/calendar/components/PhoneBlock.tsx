@@ -4,7 +4,7 @@
  */
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '@/ui/ScaledText';
+import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import type { PhoneBlock as Block } from '@/lib/calendarLayout';
 import { Icon, fonts, tint, useTheme } from '@/ui';
 
@@ -24,6 +24,8 @@ type Props = {
 
 export const PhoneBlock = memo(function PhoneBlock({ block, left, top, title, time, size, onPress }: Props) {
   const { c } = useTheme();
+  const scale = useUiScale();
+  const scaleFont = useFontScaler();
   const box = { left: left + block.x, top: top + block.y, width: block.w, height: block.h };
   if (block.strip) {
     return (
@@ -36,7 +38,9 @@ export const PhoneBlock = memo(function PhoneBlock({ block, left, top, title, ti
       />
     );
   }
-  const lines = Math.max(1, Math.floor((block.h - size.padding - size.time * 1.4) / (size.title * 1.2)));
+  const titleHeight = scaleFont(size.title * 1.2, scale);
+  const timeHeight = scaleFont(size.time, scale) * 1.4;
+  const lines = Math.max(1, Math.floor((block.h - size.padding - timeHeight) / titleHeight));
   return (
     <Pressable
       accessibilityRole="button"
@@ -47,7 +51,7 @@ export const PhoneBlock = memo(function PhoneBlock({ block, left, top, title, ti
       <Text numberOfLines={lines} style={[styles.title, { color: c.muted, fontSize: size.title, lineHeight: size.title * 1.2 }]}>
         {title}
       </Text>
-      {block.h > size.title * 1.2 + size.time * 1.4 + size.padding ? (
+      {block.h > titleHeight + timeHeight + size.padding ? (
         <View style={styles.row}>
           <Icon name="phone" size={size.icon} color={c.muted} />
           <Text numberOfLines={1} style={[styles.time, { color: c.muted, fontSize: size.time }]}>

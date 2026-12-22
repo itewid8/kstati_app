@@ -8,8 +8,7 @@ import { createDensityStyles } from '@/ui/density';
 import { useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Text, useUiScale } from '@/ui/ScaledText';
-import { scaleFont } from '@/lib/uiScale';
+import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import { GRID, MONTH_GRID, dayNo, fitRows, monthCellItems, monthLayout, type IsoDate } from '@/lib/calendarLayout';
 import type { ID, PersonColor } from '@/lib/types';
 import { Hatch, Icon, LONG_PRESS_MS, Marquee, fonts, size as S, space, tint, useLift, useTheme, type LiftTarget } from '@/ui';
@@ -113,7 +112,10 @@ type CellItemProps = {
   onLongPressEvent?: (id: ID, lift: LiftTarget) => void;
 };
 
-const useItemHeight = () => Math.round(scaleFont(CELL_ITEMS.row, useUiScale()));
+function useItemHeight() {
+  const scaleFont = useFontScaler();
+  return Math.round(scaleFont(CELL_ITEMS.row, useUiScale()));
+}
 
 const CellItem = memo(function CellItem({ item, byId, onPress, onLongPressEvent }: CellItemProps) {
   const styles = useStyles();

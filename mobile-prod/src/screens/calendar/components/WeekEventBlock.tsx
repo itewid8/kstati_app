@@ -2,8 +2,7 @@
  * Контур задаётся раскладкой, полосы и заливка показывают участников. */
 import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { Text, useUiScale } from '@/ui/ScaledText';
-import { scaleFont } from '@/lib/uiScale';
+import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import Svg, { ClipPath, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { COLUMN, fitTextLines, textRoom, timeOptions, titlePlan, type ColumnBlock, type TimeRow } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
@@ -39,6 +38,7 @@ const GAP = 0;
 type TitleProps = { maxLines: number; title: string; width: number; color: string; onLayout?: (e: LayoutChangeEvent) => void };
 
 const Title = memo(function Title({ title, width, color, onLayout, maxLines }: TitleProps) {
+  const scaleFont = useFontScaler();
   const size = scaleFont(TITLE_SIZE, useUiScale());
   const plan = useMemo(() => titlePlan(title, width, size, TITLE_TRACKING), [title, width, size]);
   const style = [styles.title, { color }];
@@ -97,12 +97,13 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
   const titleWidth = Math.max(0, textWidth - (done ? CHECK + CHECK_GAP : 0));
 
   const scale = useUiScale();
+  const scaleFont = useFontScaler();
   const monoSize = scaleFont(MONO_SIZE, scale);
   const heights = useMemo(() => [
     Math.round(scaleFont(LINE.title, scale)),
     Math.round(scaleFont(LINE.mono, scale)),
     Math.round(scaleFont(LINE.mono, scale)),
-  ] as const, [scale]);
+  ] as const, [scale, scaleFont]);
   const [titleHeight, monoHeight] = heights;
   const [lines, measure] = useTextLines(heights);
   // Время: целиком, двумя строками (начало / конец) или никак — значки стоят перед первой строкой

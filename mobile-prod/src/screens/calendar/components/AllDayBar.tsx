@@ -6,7 +6,7 @@
  */
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text } from '@/ui/ScaledText';
+import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import { fitTextLines } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
 import { Hatch, Icon, LONG_PRESS_MS, Marquee, fonts, tint, useLift, useTheme, type LiftHandler } from '@/ui';
@@ -67,7 +67,10 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
   const range = !!rangeLabel;
   const height = range ? RANGE_HEIGHT : size.height;
   const lineHeight = size.lineHeight ?? fontSize * LINE;
-  const markSize = Math.round(fontSize);
+  const scale = useUiScale();
+  const scaleFont = useFontScaler();
+  const rowHeight = Math.round(scaleFont(lineHeight, scale));
+  const markSize = Math.round(scaleFont(fontSize, scale));
   const ink = props.done || props.phone ? c.muted : c.text;
   const a11y = [
     props.phone ? `Из телефона: ${title}` : title,
@@ -78,7 +81,7 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
     .filter(Boolean)
     .join(', ');
   const lift = useLift(onLongPress, 'block', () => <AllDayBar {...props} x={0} y={0} onPress={undefined} onLongPress={undefined} />);
-  const fits = fitTextLines(height, [{ lineHeight, lines: 1 }]).height > 0;
+  const fits = fitTextLines(height, [{ lineHeight: rowHeight, lines: 1 }]).height > 0;
   const textStyle = [styles.title, { fontSize, letterSpacing, lineHeight, color: ink }];
   const label = range ? (
     <>
@@ -129,7 +132,7 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
       {fits ? (
         <View style={styles.row}>
           {props.done ? <Icon name="check" size={markSize} color={c.success} /> : null}
-          <EventMarks kind={props.kind} plan={props.plan} repeat={props.repeat} size={markSize} lineHeight={lineHeight} />
+          <EventMarks kind={props.kind} plan={props.plan} repeat={props.repeat} size={markSize} lineHeight={rowHeight} />
           {label}
         </View>
       ) : null}

@@ -6,8 +6,7 @@
  */
 import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Text, useUiScale } from '@/ui/ScaledText';
-import { scaleFont } from '@/lib/uiScale';
+import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import { fitTextLines } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
 import { Hatch, Icon, LONG_PRESS_MS, fonts, useLift, useTheme, type LiftHandler } from '@/ui';
@@ -55,13 +54,14 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
   const ink = done ? c.muted : c.text;
   const a11y = [title, time, note, who, done ? 'сделано' : '', props.hidden ? 'скрыто от группы' : ''].filter(Boolean).join(', ');
   const scale = useUiScale();
+  const scaleFont = useFontScaler();
   const stack = width - TIP - 8 - time.length * scaleFont(FONT, scale) * 0.6 < scaleFont(MIN_TITLE, scale);
   const lift = useLift(onLongPress, 'block', () => <DayEventBlock {...props} x={0} y={0} onPress={undefined} onLongPress={undefined} />);
   const heights = useMemo(() => [
     Math.round(scaleFont(LINE.head, scale)),
     Math.round(scaleFont(LINE.note, scale)),
     Math.round(scaleFont(LINE.who, scale)),
-  ] as const, [scale]);
+  ] as const, [scale, scaleFont]);
   const [headHeight, noteHeight, whoHeight] = heights;
   const [lines, measure] = useTextLines(heights);
   const fit = fitTextLines(height - PAD_TOP, [

@@ -32,7 +32,7 @@ async function check(browser, width, scale) {
     const ideas = Array.from({ length: 18 }, (_, i) => ({
       id: 'n' + i, ownerId: me.id, topicId: null, text: 'Запись ' + i + '\nПодробности', createdAt, updatedAt: createdAt,
     }));
-    const tasks = [{ id: 't', title: 'Прогулка', groupId: group.id, createdBy: me.id, people: [],
+    const tasks = [{ id: 't', title: 'Йога', groupId: group.id, createdBy: me.id, people: [],
       date, time: '09:00', endTime: '10:00', createdAt }];
     const state = { session: { token: 'local-only' }, me, users: [me], groups: [group], currentGroupId: group.id,
       tasks, tasksView: 'week', calendarDate: date, ideas, uiScale, compactLists: true };
@@ -45,9 +45,18 @@ async function check(browser, width, scale) {
     assert.equal(row?.height, scale === 75 ? 38 : 40);
     const mic = await button('Голосовая команда').boundingBox();
     assert.ok(mic && mic.height >= 44 && mic.y + mic.height <= height);
-    // При запуске редактора скрытая вкладка календаря получает размер 0 × 0.
     await page.getByRole('tab', { name: 'Дела', exact: true }).tap();
-    await page.getByText('Прогулка', { exact: true }).first().waitFor();
+    // Измеряем саму надпись в сетке. Крупный заголовок периода менялся и до исправления.
+    const title = page.getByText('Йога', { exact: true }).first();
+    for (const [view, base] of [['Неделя', 9.5], ['День', 12], ['Месяц', 6.5], ['Неделя', 9.5]]) {
+      const tab = page.getByRole('tab', { name: view, exact: true });
+      if (await tab.getAttribute('aria-selected') !== 'true') await tab.tap();
+      await tab.and(page.locator('[aria-selected="true"]')).waitFor();
+      await title.waitFor();
+      const font = await title.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+      assert.equal(font, Math.round(base * scale / 10) / 10, view + ' ' + scale + '%');
+    }
+    // При запуске редактора скрытая вкладка календаря получает размер 0 × 0.
     await page.getByRole('tab', { name: 'Заметки', exact: true }).tap();
     await button('Новая заметка').tap();
     await page.locator('[contenteditable=true]').last().tap();

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { metrics } from '../ui/densityMetrics';
-import { readUiScale, scaleFont, scaleRow, scaleSpace, UI_SCALES } from './uiScale';
+import { readUiScale, scaleCalendarFont, scaleFont, scaleRow, scaleSpace, UI_SCALES } from './uiScale';
 
 test('шкала содержит все варианты по возрастанию', () => {
   assert.deepEqual([...UI_SCALES], [75, 80, 85, 90, 95, 100, 110]);
@@ -20,6 +20,31 @@ test('масштаб списка меняет плотность, сохран�
   assert.deepEqual(UI_SCALES.map(s => scaleRow(40, s)), [38, 38, 38, 38, 38, 40, 44]);
   assert.equal(scaleRow(30, 75), 30);
 });
+test('подписи календаря меняют кегль на каждом шаге шкалы', () => {
+  const expected: [number, number[]][] = [
+    [6.5, [4.9, 5.2, 5.5, 5.9, 6.2, 6.5, 7.2]],
+    [9.5, [7.1, 7.6, 8.1, 8.6, 9, 9.5, 10.5]],
+    [10, [7.5, 8, 8.5, 9, 9.5, 10, 11]],
+    [11, [8.3, 8.8, 9.4, 9.9, 10.5, 11, 12.1]],
+    [12, [9, 9.6, 10.2, 10.8, 11.4, 12, 13.2]],
+  ];
+  for (const [px, sizes] of expected) {
+    const actual = UI_SCALES.map(s => scaleCalendarFont(px, s));
+    assert.deepEqual(actual, sizes);
+    for (let i = 1; i < actual.length; i++) {
+      assert.ok(actual[i]! > actual[i - 1]!, `кегль ${px} не изменился на ${UI_SCALES[i]}%`);
+    }
+  }
+});
+
+test('календарь на 100% возвращает исходное значение, порог scaleFont сохраняется', () => {
+  assert.equal(scaleCalendarFont(12.25, 100), 12.25);
+  assert.equal(scaleFont(12.25, 100), 12.3);
+  assert.equal(scaleFont(6.5, 75), 6.5);
+  assert.equal(scaleFont(11, 75), 10);
+  assert.equal(scaleFont(12, 80), 10);
+});
+
 test('отступы уменьшаются до целых, на 100 и 110 геометрия не меняется', () => {
   assert.deepEqual(UI_SCALES.map(s => scaleSpace(16, s)), [12, 13, 14, 14, 15, 16, 16]);
   for (const s of UI_SCALES) {

@@ -4,9 +4,17 @@ export type UiScale = (typeof UI_SCALES)[number];
 
 export const readUiScale = (value: unknown): UiScale => UI_SCALES.find((s) => s === value) ?? 100;
 
+/** Масштабирование с точностью до одной десятой. */
+const scaleTenths = (px: number, scale: UiScale): number => Math.round((px * scale) / 10) / 10;
+
 export function scaleFont(px: number, scale: UiScale): number {
-  // В месяце есть подписи мельче 10. Их не уменьшаем ещё сильнее.
-  return Math.max(Math.min(10, px), Math.round((px * scale) / 10) / 10);
+  // Вне календаря сохраняем прежний минимум для мелких подписей.
+  return Math.max(Math.min(10, px), scaleTenths(px, scale));
+}
+
+/** Кегль и высота строки в календаре: без порога 10, чтобы мелкие подписи менялись вместе с сеткой. */
+export function scaleCalendarFont(px: number, scale: UiScale): number {
+  return scale === 100 ? px : scaleTenths(px, scale);
 }
 
 /** Отступы и размеры элементов: только уменьшаются, на 100 и 110 геометрия исходная. */
