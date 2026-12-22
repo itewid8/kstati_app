@@ -57,6 +57,15 @@ jobs:
           EXPO_PUBLIC_API_URL: ${{ vars.PUBLIC_URL }}
         run: npx expo export -p web --output-dir dist-web --clear
 
+      - name: Сжатие JavaScript для мобильного веба
+        run: |
+          set -eo pipefail
+          for file in dist-web/_expo/static/js/web/*.js; do
+            gzip -9 -n -c "$file" > "$file.gz"
+            gzip -dc "$file.gz" | cmp - "$file"
+            mv "$file.gz" "$file"
+          done
+
       - name: Страница удаления аккаунта
         run: |
           # Сервер может выкатываться тем же push — ждём, пока страница появится (до 5 минут)
@@ -82,7 +91,9 @@ jobs:
         run: |
           S3="aws --endpoint-url=https://storage.yandexcloud.net s3"
           # Файлы с хешем в имени не меняются — кэш на год; index.html и прочее — всегда свежие
-          $S3 sync dist-web "s3://${{ vars.WEB_BUCKET }}" --delete --exclude "*" --include "_expo/*" --include "assets/*" --cache-control "public,max-age=31536000,immutable"
+          $S3 sync dist-web "s3://${{ vars.WEB_BUCKET }}" --delete --exclude "*" --include "_expo/*" --include "assets/*" --exclude "_expo/static/js/web/*.js" --cache-control "public,max-age=31536000,immutable"
+          # В браузере и Service Worker остаётся тот же JS. Сжимаем только файлы из каталога Expo.
+          $S3 sync dist-web/_expo/static/js/web "s3://${{ vars.WEB_BUCKET }}/_expo/static/js/web" --delete --exclude "*" --include "*.js" --content-type "text/javascript" --content-encoding gzip --cache-control "public,max-age=31536000,immutable"
           $S3 sync dist-web "s3://${{ vars.WEB_BUCKET }}" --delete --exclude "_expo/*" --exclude "assets/*" --cache-control "no-cache"
           # Без расширения: адрес kstati-app.ru/delete-account открывает страницу, а не приложение
           $S3 cp delete-account.html "s3://${{ vars.WEB_BUCKET }}/delete-account" --content-type "text/html; charset=utf-8" --cache-control "no-cache"

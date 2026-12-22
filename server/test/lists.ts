@@ -2,6 +2,11 @@
 import assert from 'node:assert/strict';
 import { applyListEdit, bodyHint, listBody, spokenList } from '../src/lists.js';
 
+assert.deepEqual(spokenList('  Покупки: чай; хлеб\nмолоко а также сыр...'), {
+  title: 'Покупки',
+  items: ['чай', 'хлеб', 'молоко', 'сыр'],
+});
+
 assert.deepEqual(spokenList('Список продуктов: молоко, яйца, хлеб, крупа, макароны и что-нибудь сладенькое'), {
   title: 'Список продуктов',
   items: ['молоко', 'яйца', 'хлеб', 'крупа', 'макароны', 'что-нибудь сладенькое'],

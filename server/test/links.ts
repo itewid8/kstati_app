@@ -4,6 +4,9 @@ import { linkRules } from '../src/linkVoice.js';
 import { normalize } from '../src/parse.js';
 import type { Context } from '../src/types.js';
 
+assert.deepEqual(linkRules('Привяжи  список  продуктов  к  ужину!'), [{ intent: 'link', a: 'список продуктов', b: 'ужину' }]);
+assert.deepEqual(linkRules('А что мне ещё нужно купить с собой в поездку?'), [{ intent: 'query_linked', about: 'поездку', want: 'note' }]);
+
 const ctx: Context = {
   today: '2026-11-14',
   now: '12:00',

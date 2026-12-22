@@ -24,6 +24,8 @@ const ctx: Context = {
   },
 };
 
+assert.deepEqual(quickParse('Купить молоко!!!', { ...ctx, people: [{ id: 'p', name: 'Анна (дом)' }] }), quickParse('Купить молоко', ctx));
+
 type Exp = { type: 'task'; title: string; date: string | null; time: string | null; repeat?: string; end?: string } | { type: 'wish'; title: string };
 
 const yes: [string, Exp][] = [

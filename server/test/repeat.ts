@@ -18,6 +18,8 @@ const cases: [string, object | null, string?][] = [
   ['Через день бассейн', { freq: 'day', every: 2 }],
   ['Оплатить интернет каждое 20 число', { freq: 'month', every: 1, monthDays: [20] }, '2026-10-20'],
   ['Каждый месяц 1 и 15 числа зарплата', { freq: 'month', every: 1, monthDays: [1, 15] }, '2026-10-01'],
+  ['Проверка каждое 1, 15 и 20 числа', { freq: 'month', every: 1, monthDays: [1, 15, 20] }],
+  ['Каждый месяц 1-го и 15-го числа оплата', { freq: 'month', every: 1, monthDays: [1, 15] }],
   ['Платить за квартиру в последний день месяца каждый месяц', { freq: 'month', every: 1, monthDays: [-1] }, '2026-09-30'],
   ['Каждое 8 марта поздравить маму', { freq: 'year', every: 1, months: [3], monthDays: [8] }, '2027-03-08'],
   ['Каждый год 15 мая годовщина', { freq: 'year', every: 1, months: [5], monthDays: [15] }, '2027-05-15'],

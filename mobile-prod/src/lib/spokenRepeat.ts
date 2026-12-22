@@ -51,6 +51,36 @@ const ORD: Record<string, number> = {
   пятнадцат: 15, двадцат: 20, тридцат: 30,
 };
 
+// Списки чисел перед «числ»: «1, 15 и 20 числа», «каждое 5-е число». Один проход по токенам — время линейное
+const DAY_TOKENS = /(кажд\S{0,4}\s+)|(\d{1,2})(?:-?(?:го|е|ое))?|(числ\S{0,4})|([,и])|(\s+)|[\s\S]/gi;
+function dayLists(s: string) {
+  const found: { from: number; to: number; days: number[] }[] = [];
+  let from = 0;
+  let days: number[] = [];
+  let prev: '' | 'each' | 'num' | 'gap' | 'sep' = '';
+  for (const m of s.matchAll(DAY_TOKENS)) {
+    const at = m.index ?? 0;
+    if (m[2]) {
+      // После пробела без «,» или «и» начинается новый список
+      if (prev === '' || prev === 'gap') {
+        from = at;
+        days = [];
+      }
+      days.push(Number(m[2]));
+      prev = 'num';
+    } else if (m[5]) {
+      if (prev === 'num') prev = 'gap';
+    } else if (m[4] && (prev === 'num' || prev === 'gap')) prev = 'sep';
+    else {
+      if (m[3] && days.length) found.push({ from, to: at + m[0].length, days });
+      from = at;
+      days = [];
+      prev = m[1] ? 'each' : '';
+    }
+  }
+  return found;
+}
+
 const UNIT = '(дн\\S*|день|сутки|недел\\S*|месяц\\S*|год\\S*|лет|полгода|квартал\\S*)';
 const unitOf = (w: string): { freq: Repeat['freq']; mul: number } | null => {
   if (/^(дн|день|сутки)/.test(w)) return { freq: 'day', mul: 1 };
@@ -131,17 +161,17 @@ export function spokenRepeat(text: string, today: string): Repeat | null {
   // Число и месяц: «каждое 8 марта», «каждый год 15 мая»
   const dm = t.match(new RegExp(`${B}(\\d{1,2})(?:-?(?:го|е|ое))?\\s+${MONTH_RE}`));
   // «до 1 декабря» — это окончание, а не дата повтора
-  const dmIsEnd = !!dm && new RegExp(`${B}до\\s+${dm[1]}`).test(t);
+  const dmIsEnd = !!dm && /(?:^|[^а-яa-z0-9])до$/.test(t.slice(0, dm.index).trimEnd());
 
   // Числа месяца: «15 числа», «1 и 15 числа», «каждое 5-е число», «первого числа», «в последний день месяца»
   let monthDays: number[] = [];
-  const nums = t.match(/((?:\d{1,2}(?:-?(?:го|е|ое))?(?:\s*(?:,|и)\s*)?)+)\s*числ/);
-  if (nums) monthDays = [...nums[1].matchAll(/\d{1,2}/g)].map((m) => Number(m[0])).filter((d) => d >= 1 && d <= 31);
+  const nums = dayLists(t)[0];
+  if (nums) monthDays = nums.days.filter((d) => d >= 1 && d <= 31);
   else {
-    const ord = t.match(/(перв|втор|трет|четверт|пят|шест|седьм|восьм|девят|десят|пятнадцат|двадцат|тридцат)\S*\s+числ/);
+    const ord = t.match(/(перв|втор|трет|четверт|пят|шест|седьм|восьм|девят|десят|пятнадцат|двадцат|тридцат)[а-я]{0,4}\s+числ/);
     if (ord) monthDays = [ORD[ord[1]]];
   }
-  if (/(последн\S* (?:день|числ)|в конце месяца|конец месяца)/.test(t)) monthDays.push(-1);
+  if (/(последн[а-я]{0,3} (?:день|числ)|в конце месяца|конец месяца)/.test(t)) monthDays.push(-1);
   monthDays = [...new Set(monthDays)].sort((a, b) => a - b);
 
   // Какой повтор получился
@@ -211,12 +241,20 @@ export function firstDate(r: Repeat, said: string | null, today: string): string
 /** Убрать слова о повторе из названия: «Баня каждую субботу» → «Баня» */
 export function stripRepeat(title: string): string {
   const wd = WEEKDAYS.map(([re]) => re).join('|');
-  const out = title
+  const base = title
     .replace(new RegExp(`(?:кажд\\S*|раз в)(?:\\s+(?:\\d{1,3}|${Object.keys(COUNT).join('|')}))?\\s+(?:${UNIT.slice(1, -1)}|${wd})(?:\\s+и\\s+(?:${wd}))?`, 'gi'), ' ')
     .replace(new RegExp(`по\\s+(?:будн\\S*|выходным|рабочим\\s+дням|понедельникам|вторникам|средам|четвергам|пятницам|субботам|воскресеньям)(?:\\s+и\\s+\\S+ам)?`, 'gi'), ' ')
-    .replace(/(ежедневн\S*|еженедельн\S*|ежемесячн\S*|ежегодн\S*|через день)/gi, ' ')
-    // «каждое 20 число», «1 и 15 числа», «в последний день месяца», «каждое 8 марта»
-    .replace(/(?:кажд\S*\s+(?:месяц\S*\s+)?)?(?:\d{1,2}(?:-?(?:го|е|ое))?(?:\s*(?:,|и)\s*)?)+\s*числ\S*(?:\s+каждого\s+месяца)?/gi, ' ')
+    .replace(/(ежедневн\S*|еженедельн\S*|ежемесячн\S*|ежегодн\S*|через день)/gi, ' ');
+  // «каждое 20 число», «1 и 15 числа» («каждый месяц» и «каждого месяца» уже убраны выше)
+  let rest = '';
+  let pos = 0;
+  for (const l of dayLists(base)) {
+    rest += `${base.slice(pos, l.from)} `;
+    pos = l.to;
+  }
+  rest += base.slice(pos);
+  const out = rest
+    // «в последний день месяца», «каждое 8 марта»
     .replace(/(?:в\s+)?(?:последн\S*\s+(?:день|числ\S*)|конц\S*)\s+месяца/gi, ' ')
     .replace(new RegExp(`кажд\\S*\\s+(?:год\\S*\\s+)?\\d{1,2}(?:-?го)?\\s+${MONTH_RE}`, 'gi'), ' ')
     .replace(/(^|\s)кажд\S*(?=\s|$)/gi, ' ')

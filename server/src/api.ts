@@ -835,7 +835,7 @@ export class Data {
         const groupIds = [...new Set(op.topic.groupIds)].filter((g) => mine.has(g));
         // Архив (S2): менять может только владелец — тема пишется только в его идеи. Нет поля — как было
         const archivedAt = op.topic.archivedAt === undefined ? (old?.kind === 'topic' ? (old.archivedAt ?? null) : null) : op.topic.archivedAt;
-        const body = op.topic.body === undefined ? (old?.kind === 'topic' ? (old.body ?? '') : '') : op.topic.body.replace(/\s+$/, '');
+        const body = op.topic.body === undefined ? (old?.kind === 'topic' ? (old.body ?? '') : '') : op.topic.body.trimEnd();
         const t: Topic = {
           kind: 'topic',
           id: op.topic.id,

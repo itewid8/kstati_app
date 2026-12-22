@@ -3,6 +3,7 @@
  * Запись ищем сами по словам фразы и по связям из контекста — модели достаточно понять вид вопроса
  * (а простые формулировки разбирают правила ниже, без модели).
  */
+import { dropTail } from './lists.js';
 import { sameStem, spokenPeriod, titleStems } from './spoken.js';
 import type { Context, ParseResult, RefLite } from './types.js';
 
@@ -111,14 +112,18 @@ export const wantOf = (v: unknown): RefLite['type'] | null => WANT[str(v)] ?? nu
  *   «что связано с ужином», «покажи список к ужину»
  */
 export function linkRules(text: string): Raw[] | null {
-  const t = text.toLowerCase().replace(/ё/g, 'е').replace(/[?!.]+$/, '').trim();
-  let m = /^(?:привяжи|свяжи|прикрепи|соедини)\s+(.+?)\s+(?:к|с|со)\s+(.+)$/.exec(t);
-  if (m) return [{ intent: 'link', a: m[1], b: m[2] }];
-  m = /^(?:а\s+)?(?:что|чего)\s+(?:(?:мне|нам)\s+)?(?:еще\s+)?(?:нужно|надо|осталось|не хватает)?\s*(?:купить|докупить|взять|приготовить)(?:\s+(?:к|на|для|в|с собой в|с собой на)\s+(.+))?$/.exec(t);
+  // Дальше между словами ровно один пробел
+  const t = dropTail(text.toLowerCase().replace(/ё/g, 'е'), '?!.').trim().replace(/\s+/g, ' ');
+  const words = t.split(' ');
+  if (/^(?:привяжи|свяжи|прикрепи|соедини)$/.test(words[0] ?? '')) {
+    const at = words.findIndex((w, i) => i >= 2 && i < words.length - 1 && /^(?:к|с|со)$/.test(w));
+    if (at > 0) return [{ intent: 'link', a: words.slice(1, at).join(' '), b: words.slice(at + 1).join(' ') }];
+  }
+  let m = /^(?:а )?(?:что|чего) (?:(?:мне|нам) )?(?:еще )?(?:(?:нужно|надо|осталось|не хватает) ?)?(?:купить|докупить|взять|приготовить)(?: (?:к|на|для|в|с собой в|с собой на) (.+))?$/.exec(t);
   if (m) return [{ intent: 'query_linked', about: m[1] ?? '', want: 'note' }];
-  m = /^(?:а\s+)?что\s+(?:я|мы)\s+(?:покупал[аи]?|брал[аи]?|готовил[аи]?|заказывал[аи]?)\s+(?:к|на|для|в)\s+(.+)$/.exec(t);
+  m = /^(?:а )?что (?:я|мы) (?:покупал[аи]?|брал[аи]?|готовил[аи]?|заказывал[аи]?) (?:к|на|для|в) (.+)$/.exec(t);
   if (m) return [{ intent: 'query_linked', about: m[1], want: 'note' }];
-  m = /^(?:что\s+(?:связано|прикреплено|привязано)\s+(?:с|со|к)|покажи\s+(?:список|списки|связанное|заметки?)\s+(?:к|для|на))\s+(.+)$/.exec(t);
+  m = /^(?:что (?:связано|прикреплено|привязано) (?:с|со|к)|покажи (?:список|списки|связанное|заметки?) (?:к|для|на)) (.+)$/.exec(t);
   if (m) return [{ intent: 'query_linked', about: m[1], want: /^покажи\s+списк/.test(t) ? 'note' : null }];
   return null;
 }

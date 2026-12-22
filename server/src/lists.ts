@@ -7,7 +7,13 @@
  */
 
 const cap = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
-const clean = (s: string) => s.trim().replace(/[.;!]+$/, '').trim();
+/** Убрать с конца строки все знаки из chars (один проход, без регулярных выражений) */
+export function dropTail(s: string, chars: string): string {
+  let end = s.length;
+  while (end > 0 && chars.includes(s.charAt(end - 1))) end--;
+  return s.slice(0, end);
+}
+const clean = (s: string) => dropTail(s.trim(), '.;!').trim();
 const norm = (s: string) =>
   s
     .toLowerCase()
@@ -25,14 +31,19 @@ export const listBody = (items: readonly string[]): string =>
 
 /** «Название: а, б, в и г» → { title, items }; меньше двух пунктов — не список */
 export function spokenList(text: string): { title: string; items: string[] } | null {
-  const m = /^\s*([^:\n]{2,60}):\s*(.+)$/s.exec(text);
-  if (!m) return null;
-  const items = m[2]!
-    .split(/\s*(?:,|;|\n|\s+и\s+|\s+а также\s+)\s*/i)
+  const colon = text.indexOf(':');
+  if (colon < 0) return null;
+  const title = text.slice(0, colon).trimStart();
+  if (title.length < 2 || title.length > 60 || title.includes('\n')) return null;
+  // Пробелы вокруг пунктов уберёт clean
+  const items = text
+    .slice(colon + 1)
+    .trimStart()
+    .split(/[,;]\s*|\n|\s(?:и|а также)\s+/i)
     .map(clean)
     .filter(Boolean);
   if (items.length < 2) return null;
-  return { title: cap(clean(m[1]!)), items };
+  return { title: cap(clean(title)), items };
 }
 
 type Line = { raw: string; item: string | null; checked: boolean };

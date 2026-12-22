@@ -21,7 +21,50 @@ type Dump = {
   notes: Record<string, Record<string, Note>>;
 };
 
-const empty = (): Dump => ({ users: {}, keys: {}, groups: {}, members: {}, items: {}, wishes: {}, counters: {}, temp: {}, activity: {}, prefs: {}, notes: {} });
+type Dict<T> = Record<string, T>;
+
+/** Словарь без прототипа: ключи вроде constructor и __proto__ — обычные данные. */
+const dict = <T>(src?: Dict<T> | null): Dict<T> => {
+  const out = Object.create(null) as Dict<T>;
+  if (src) Object.assign(out, src);
+  return out;
+};
+
+/** Словарь словарей: без прототипа оба уровня, сами значения не меняются. */
+const nested = <T>(src?: Dict<Dict<T>> | null): Dict<Dict<T>> => {
+  const out = dict<Dict<T>>();
+  for (const [key, inner] of Object.entries(src ?? {})) out[key] = dict<T>(inner);
+  return out;
+};
+
+/** Собственный вложенный словарь по ключу; если его нет — создаёт. */
+const bucket = <T>(root: Dict<Dict<T>>, key: string): Dict<T> => {
+  const own = Object.prototype.hasOwnProperty.call(root, key) ? root[key] : undefined;
+  if (own) return own;
+  const created = dict<T>();
+  root[key] = created;
+  return created;
+};
+
+/** JSON.parse создаёт обычные объекты — пересобираем словари; отсутствующие разделы будут пустыми. */
+const restore = (raw?: Partial<Dump> | null): Dump => {
+  const src: Partial<Dump> = raw ?? {};
+  return {
+    ...src,
+    users: dict<User>(src.users),
+    keys: dict<string>(src.keys),
+    groups: dict<Group>(src.groups),
+    members: dict<string[]>(src.members),
+    items: nested<Item>(src.items),
+    wishes: nested<Wish>(src.wishes),
+    counters: dict<number>(src.counters),
+    temp: dict<{ v: unknown; exp: number }>(src.temp),
+    activity: dict<Activity[]>(src.activity),
+    prefs: dict<Prefs>(src.prefs),
+    notes: nested<Note>(src.notes),
+    ...(src.log ? { log: nested<{ v: unknown; exp: number }>(src.log) } : {}),
+  };
+};
 const clone = <T>(x: T): T => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
 
 export class MemoryStore implements Store {
@@ -29,10 +72,10 @@ export class MemoryStore implements Store {
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private file?: string) {
-    this.d = empty();
+    this.d = restore();
     if (file && existsSync(file)) {
       try {
-        this.d = { ...empty(), ...JSON.parse(readFileSync(file, 'utf8')) };
+        this.d = restore(JSON.parse(readFileSync(file, 'utf8')) as Partial<Dump> | null);
       } catch {
         /* повреждённый файл — начинаем с пустого */
       }
@@ -115,7 +158,8 @@ export class MemoryStore implements Store {
     return clone(this.d.items[groupId]?.[id]) ?? null;
   }
   async putItem(item: Item) {
-    (this.d.items[item.groupId] ??= {})[item.id] = clone(item);
+    const items = bucket(this.d.items, item.groupId);
+    items[item.id] = clone(item);
     this.save();
   }
   async comparePutItem(item: Item, expected: Item | null) {
@@ -126,7 +170,8 @@ export class MemoryStore implements Store {
     } else if (cur === undefined || JSON.stringify(cur) !== JSON.stringify(expected)) {
       return false;
     }
-    (this.d.items[item.groupId] ??= {})[item.id] = clone(item);
+    const items = bucket(this.d.items, item.groupId);
+    items[item.id] = clone(item);
     this.save();
     return true;
   }
@@ -150,7 +195,8 @@ export class MemoryStore implements Store {
     return clone(this.d.notes[ownerId]?.[id]) ?? null;
   }
   async putNote(n: Note) {
-    (this.d.notes[n.ownerId] ??= {})[n.id] = clone(n);
+    const notes = bucket(this.d.notes, n.ownerId);
+    notes[n.id] = clone(n);
     this.save();
   }
   async deleteNote(ownerId: string, id: string) {
@@ -165,7 +211,8 @@ export class MemoryStore implements Store {
     return clone(this.d.wishes[ownerId]?.[id]) ?? null;
   }
   async putWish(w: Wish) {
-    (this.d.wishes[w.ownerId] ??= {})[w.id] = clone(w);
+    const wishes = bucket(this.d.wishes, w.ownerId);
+    wishes[w.id] = clone(w);
     this.save();
   }
   async deleteWish(ownerId: string, id: string) {
@@ -220,7 +267,9 @@ export class MemoryStore implements Store {
   }
 
   async putLog(scope: string, id: string, value: unknown, ttlSec: number) {
-    ((this.d.log ??= {})[scope] ??= {})[id] = { v: clone(value), exp: Date.now() + ttlSec * 1000 };
+    const log = (this.d.log ??= nested<{ v: unknown; exp: number }>());
+    const entries = bucket(log, scope);
+    entries[id] = { v: clone(value), exp: Date.now() + ttlSec * 1000 };
     this.save();
   }
   async listLog<T>(scope: string, after: string, limit: number) {

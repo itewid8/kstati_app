@@ -21,6 +21,9 @@ assert.equal(visibleIn({ createdBy: 'x' }, fam), false, 'владелец не �
 
 /* ---------- сценарий ---------- */
 const store = new MemoryStore();
+// Имена встроенных методов не должны выглядеть как записи хранилища.
+assert.equal(await store.getKey('toString'), null);
+assert.equal(await store.getUser('valueOf'), null);
 const data = new Data(store);
 const now = new Date().toISOString();
 const user = (id: string, name: string): User => ({ id, name, createdAt: now });
@@ -38,6 +41,7 @@ await group('fr', P, [S, P]);
 
 // Старое дело Сани в группе «Семья» (до личного календаря) — лежит в разделе группы
 await store.putItem({ type: 'task', id: 'old1', groupId: 'fam', title: 'Старое', date: '2026-10-30', time: null, createdBy: 's', doneAt: null, createdAt: now, updatedAt: now });
+assert.equal(await store.getItem('fam', 'toString'), null);
 
 const sync = (u: User, groups: Record<string, number> = {}) => data.sync(u, { groups, owners: {}, ideas: {} }) as Promise<any>;
 const ids = (r: any) => (r.tasks as Task[]).map((t) => t.id).sort();

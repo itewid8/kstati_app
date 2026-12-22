@@ -4,6 +4,7 @@
  * считаются там из фразы). Любое сомнение — null, и фразу разбирает YandexGPT: люди, несколько действий, правки,
  * вопросы, фильмы, заметки, планы, подробности через запятую.
  */
+import { dropTail } from './lists.js';
 import { changesRepeat, hasRepeat, stripRepeat } from './repeat.js';
 import { hasChangeVerb, spokenDateRange, spokenPeriod, spokenSpan, spokenTime } from './spoken.js';
 import type { Context } from './types.js';
@@ -48,14 +49,14 @@ const QUESTION = /^(что|чего|какие|какой|какая|какую|
 const PEOPLE = /(?:^|\s)(мы|нам|нас|я|мне|меня|мой|моя|мое|мои|наш\S*|ты|тебе|вы|вам|он|она|они|его|ее|им|ей|ему|вместе|все|всем)(?=\s|$)/;
 const INFINITIVE = /^[а-яё-]+(?:ть|ти|чь|ться|тись|чься)$/i;
 
+const NAME_END = /^(?:а|я|у|ю|е|и|ы|ой|ей|ою|ею|ом|ем|ь)?$/;
 const personStem = (name: string) => norm(name).slice(0, Math.max(3, name.length - 1));
 function namesPerson(text: string, ctx: Context): boolean {
   const words = norm(text).split(/[^а-яa-z]+/).filter((w) => w.length >= 3);
   return [ctx.me, ...ctx.people].some((p) => {
     const s = personStem(p.name);
     // Имя в любом падеже: «Карине», «Димы», «с Машей»; «машину» — не Маша
-    const re = new RegExp(`^${s}(?:а|я|у|ю|е|и|ы|ой|ей|ою|ею|ом|ем|ь)?$`);
-    return s.length >= 3 && words.some((w) => re.test(w));
+    return s.length >= 3 && words.some((w) => w.startsWith(s) && NAME_END.test(w.slice(s.length)));
   });
 }
 
@@ -68,16 +69,15 @@ function nominative(phrase: string): string {
 }
 
 function cleanTitle(s: string): string {
-  return s
-    .replace(/\s{2,}/g, ' ')
-    .replace(/^[\s,.:;!-]+|[\s,.:;!-]+$/g, '')
-    .replace(/(?:\s+(?:в|во|на|к|с|по|до|от|и|а))+$/i, '')
-    .trim();
+  const words = dropTail(s.replace(/\s+/g, ' ').replace(/^[ ,.:;!-]+/, ''), ' ,.:;!-').split(' ');
+  // Повисшие в конце предлоги и союзы
+  while (words.length > 1 && /^(?:в|во|на|к|с|по|до|от|и|а)$/i.test(words[words.length - 1] ?? '')) words.pop();
+  return words.join(' ');
 }
 
 /** Простая команда → действия как у модели, иначе null */
 export function quickParse(input: string, ctx: Context): QuickAction[] | null {
-  const raw = input.trim().replace(/[.!]+$/, '');
+  const raw = dropTail(input.trim(), '.!');
   const t = norm(raw);
   if (!t || t.length > 120 || /[?;]/.test(t)) return null;
   // Открыт план или тема: новое дело станет подзадачей, заметка — в тему; это решает модель
@@ -85,7 +85,7 @@ export function quickParse(input: string, ctx: Context): QuickAction[] | null {
   if (QUESTION.test(t) || SKIP.test(t) || hasChangeVerb(t) || changesRepeat(t) || namesPerson(t, ctx)) return null;
 
   // Хотелка: «хочу новые наушники» — одна вещь, 1–3 слова, без дат и глаголов
-  const w = raw.match(/^(?:я\s+)?хочу\s+(.+)$/i);
+  const w = raw.match(/^(?:я\s+)?хочу\s+(\S.*)$/i);
   if (w) {
     const thing = w[1].trim();
     const words = thing.split(/\s+/);
