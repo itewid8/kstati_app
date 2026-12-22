@@ -25,7 +25,8 @@ import { NO_PHONE_SETTINGS, type PhoneCal, type PhoneCalSettings, type PhoneDraf
 import { uid as newUid } from './ids';
 import type { IncomingNote } from './noteImport';
 import { addToTrash, canRestore, removedEntries, restore as restoreFromTrash, trashKey, type TrashEntry } from './trash';
-import { PERSONAL as PERSONAL_VIEW, newTaskShare as shareFor } from './visibility';
+import { applyAccess, PERSONAL as PERSONAL_VIEW, newTaskShare as shareFor } from './visibility';
+import type { GroupAccessChoice, GroupPreview } from './ops';
 import { applyChangeList, editSeriesOcc, ownTopic, saveDraftItems, skipOcc, syncParent, toggleOcc, type Lists, type SavedIds, type SeriesScope } from './edits';
 import { captureList, isEmptyUndo, revertList, type ListUndo } from './undo';
 import type { Revs } from './remote';
@@ -307,10 +308,11 @@ type Actions = {
   undoActivityRead: (ids: readonly ID[], stamp: number) => void;
 
   selectGroup: (id: ID) => void;
-  createGroup: (name: string, category?: GroupCategory) => void;
+  createGroup: (name: string, category?: GroupCategory, access?: GroupAccessChoice) => void;
+  previewGroup: (code: string) => Promise<GroupPreview | string>;
   setGroupCategory: (id: ID, category: GroupCategory) => void;
   /** null — вступили, иначе текст ошибки */
-  joinGroup: (code: string) => Promise<string | null>;
+  joinGroup: (code: string, id: ID, access: GroupAccessChoice) => Promise<string | null>;
   renameGroup: (id: ID, name: string) => void;
   leaveGroup: (id: ID) => void;
   /** Мой режим в группе: true — «Только выбранные», false — «Все, кроме скрытых» (lib/visibility.ts) */
@@ -931,34 +933,55 @@ export const useStore = create<State & Actions>()(
     },
 
     selectGroup: (id) => set({ currentGroupId: id }),
-    createGroup: (name, category = 'other') => {
+    createGroup: (name, category = 'other', access = { selectOnly: true, marks: {} }) => {
       const me = get().me;
       if (!me) return;
-      // Код приглашения придумывает сервер — появится после синхронизации
-      const g: Group = { id: uid(), name: name.trim(), category, inviteCode: DEMO ? code() : '', memberIds: [me.id], ownerId: me.id, adminIds: [] };
-      set({ groups: [...get().groups, g], currentGroupId: g.id });
-      get().queue([{ op: 'group.create', group: { id: g.id, name: g.name, category } }]);
+      const g: Group = { id: uid(), name: name.trim(), category, inviteCode: DEMO ? code() : '', memberIds: [me.id],
+        ownerId: me.id, adminIds: [], selectOnly: access.selectOnly ? [me.id] : [] };
+      applyRemote(() => set({ groups: [...get().groups, g], currentGroupId: g.id, tasks: applyAccess(get().tasks, me.id, g.id, access) }));
+      get().queue([{ op: 'group.create', group: { id: g.id, name: g.name, category }, access }]);
     },
-    joinGroup: async (c) => {
-      const codeIn = c.trim().toUpperCase();
+    previewGroup: async (c) => {
+      const code = c.trim().toUpperCase();
+      if (!/^[A-Z0-9]{6}$/.test(code)) return 'Код не подошёл';
       if (DEMO) {
-        if (codeIn.length !== 6) return 'Код не подошёл';
-        const me = get().me;
-        if (!me) return 'Нет аккаунта';
-        const g: Group = { id: uid(), name: 'Группа ' + codeIn, category: 'other', inviteCode: codeIn, memberIds: ['u2', me.id], ownerId: 'u2', adminIds: [] };
-        set({ groups: [...get().groups, g], currentGroupId: g.id });
+        const id = 'demo-' + code;
+        return { id, name: 'Группа ' + code, category: 'other', count: 1,
+          member: get().groups.some(g => g.id === id), selectOnly: true, marks: {} };
+      }
+      try {
+        const r = await sendOp<OpResult & { preview?: GroupPreview }>({ op: 'group.preview', code });
+        if (!r.ok || !r.preview) return r.message ?? 'Код не подошёл. Проверьте его у того, кто вас пригласил.';
+        return r.preview;
+      } catch (e) {
+        return failKind(e) === 'retry' ? 'Нет связи. Код остался в поле, попробуйте ещё раз.' : errorText(e);
+      }
+    },
+    joinGroup: async (c, id, access) => {
+      const codeIn = c.trim().toUpperCase();
+      const me = get().me;
+      if (!me) return 'Нет аккаунта';
+      const accept = (g: Group, alreadyMember = false) => applyRemote(() => set({
+        groups: [...get().groups.filter(x => x.id !== g.id), g], currentGroupId: g.id,
+        ...(!alreadyMember && { tasks: applyAccess(get().tasks, me.id, g.id, access) }),
+      }));
+      if (DEMO) {
+        if (id !== 'demo-' + codeIn) return 'Код не подошёл';
+        accept({ id, name: 'Группа ' + codeIn, category: 'other', inviteCode: '', memberIds: ['u2', me.id],
+          ownerId: 'u2', adminIds: [], selectOnly: access.selectOnly ? [me.id] : [] });
         return null;
       }
-      // Вступление проверяет сервер — нужен ответ сразу. Нет связи — окно остаётся с кодом и текстом ошибки
-      if (!get().me) return 'Нет аккаунта';
+      // Не открываем серверные копии дел до применения локальных правок видимости.
+      if (get().outbox.some(o => o.op === 'task.put' || o.op === 'item.delete')) {
+        syncHooks.kick();
+        return 'Дождитесь синхронизации дел и повторите попытку.';
+      }
       const session = get().session;
       try {
-        const r = await sendOp<OpResult & { group?: Group }>({ op: 'group.join', code: codeIn });
-        // Пока ждали ответа, вышли или вошли заново — ни группы, ни ошибки в новый сеанс
+        const r = await sendOp<OpResult & { group?: Group; alreadyMember?: boolean }>({ op: 'group.accept', code: codeIn, id, access });
         if (!sameSession(session)) return null;
-        if (!r.ok || !r.group) return r.message ?? 'Код не подошёл';
-        const g = r.group;
-        set({ groups: [...get().groups.filter((x) => x.id !== g.id), g], currentGroupId: g.id });
+        if (!r.ok || !r.group || r.group.id !== id || !r.group.memberIds.includes(me.id)) return r.message ?? 'Код не подошёл';
+        accept(r.group, r.alreadyMember);
         syncHooks.kick();
         return null;
       } catch (e) {

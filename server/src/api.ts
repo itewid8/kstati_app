@@ -17,6 +17,7 @@ import { createHash, randomInt } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { HttpError, meView, requireUser } from './auth.js';
+import { admit, previewAccess } from './groupAccess.js';
 import { moveWatch } from './watchMove.js';
 import { lookupFilm, type FilmDeps, type FilmLookup } from './films.js';
 import { giftrev, grev, irev, migrated, PERSON_COLORS, publicUser, TASK_KINDS, trev, urev, type Activity, type Group, type Idea, type Item, type Note, type Store, type Task, type Topic, type User, type WatchItem, type Wish, LINK_TYPES, type Link, type LinkRef } from './store/index.js';
@@ -207,6 +208,8 @@ const LinkRefIn = z.object({ type: z.enum(LINK_TYPES), id: Id, owner: Id });
 const LINKS = (owner: string) => `links#${owner}`;
 const LINK_KEEP_SEC = 100 * 365 * 24 * 3600;
 
+const Access = z.object({ selectOnly: z.boolean(), marks: z.record(Id, z.boolean()) });
+const Invite = z.string().trim().regex(/^[a-z0-9]{6}$/i);
 const Op = z.discriminatedUnion('op', [
   z.object({ op: z.literal('task.put'), task: TaskIn, base: TaskIn.nullable().optional() }),
   z.object({ op: z.literal('watch.put'), watch: WatchIn, afterMove: Id.optional() }),
@@ -224,7 +227,9 @@ const Op = z.discriminatedUnion('op', [
   // Связь двух записей разных типов; удалить может тот, кто связал, или участник общей с ним группы
   z.object({ op: z.literal('link.put'), link: z.object({ id: Id, a: LinkRefIn, b: LinkRefIn }) }),
   z.object({ op: z.literal('link.delete'), id: Id, ownerId: Id }),
-  z.object({ op: z.literal('group.create'), group: z.object({ id: Id, name: z.string().trim().min(1).max(40), category: z.enum(CATEGORIES as [string, ...string[]]) }) }),
+  z.object({ op: z.literal('group.create'), group: z.object({ id: Id, name: z.string().trim().min(1).max(40), category: z.enum(CATEGORIES as [string, ...string[]]) }), access: Access.optional() }),
+  z.object({ op: z.literal('group.preview'), code: Invite }),
+  z.object({ op: z.literal('group.accept'), code: Invite, id: Id, access: Access }),
   z.object({ op: z.literal('group.update'), id: Id, name: z.string().trim().min(1).max(40).optional(), category: z.enum(CATEGORIES as [string, ...string[]]).optional() }),
   z.object({ op: z.literal('group.join'), code: z.string().trim().min(4).max(12) }),
   z.object({ op: z.literal('group.leave'), id: Id }),
@@ -957,10 +962,22 @@ export class Data {
           memberIds: [user.id],
           createdAt: now,
         };
-        await s.putGroup(g);
-        await s.addMembership(user.id, g.id);
+        let created = g;
+        if (op.access) {
+          try {
+            created = await admit(s, g, user.id, op.access, true);
+          } catch (error) {
+            // При потере ответа не удалять код уже созданной группы.
+            if ((await s.getGroup(g.id))?.inviteCode !== g.inviteCode) await s.deleteKey(`invite#${g.inviteCode}`);
+            throw error;
+          }
+          await s.incr(trev(user.id));
+        } else {
+          await s.putGroup(g);
+          await s.addMembership(user.id, g.id);
+        }
         await s.incr(grev(g.id));
-        return { group: g };
+        return { group: created };
       }
       case 'group.update': {
         const g = await this.memberGroup(user, op.id);
@@ -972,6 +989,24 @@ export class Data {
         await s.incr(grev(g.id));
         if (renamed) await this.log(user, { scope: g.id, groupId: g.id, title: g.name, kind: 'group.rename' });
         return {};
+      }
+      case 'group.preview':
+      case 'group.accept': {
+        const code = op.code.toUpperCase();
+        const gid = await s.getKey(`invite#${code}`);
+        const g = gid ? await s.getGroup(gid) : null;
+        if (!g || g.inviteCode !== code || (op.op === 'group.accept' && g.id !== op.id)) {
+          throw new HttpError(404, 'bad_code', 'Код не подошёл. Проверьте его у того, кто вас пригласил.');
+        }
+        const member = g.memberIds.includes(user.id);
+        if (!member && g.memberIds.length >= 50) throw new HttpError(409, 'group_full', 'В группе уже 50 человек');
+        if (op.op === 'group.preview') return { preview: await previewAccess(s, g, user.id) };
+        if (member) return { group: groupView(g, user.id), alreadyMember: true };
+        const joined = await admit(s, g, user.id, op.access, false);
+        await s.incr(grev(g.id));
+        await s.incr(trev(user.id));
+        await this.log(user, { scope: g.id, groupId: g.id, kind: 'member.join' });
+        return { group: groupView(joined, user.id) };
       }
       case 'group.join': {
         const gid = await s.getKey(`invite#${op.code.toUpperCase()}`);

@@ -266,6 +266,7 @@ export interface Store {
   getGroup(id: string): Promise<Group | null>;
   getGroups(ids: string[]): Promise<Group[]>;
   putGroup(g: Group): Promise<void>;
+  comparePutGroup(g: Group, expected: Group | null): Promise<boolean>;
   deleteGroup(id: string): Promise<void>;
 
   listMemberships(userId: string): Promise<string[]>;

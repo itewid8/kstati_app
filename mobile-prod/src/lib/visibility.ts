@@ -19,6 +19,20 @@ type Shareable = Pick<Task, 'createdBy' | 'groupId' | 'only' | 'share'>;
 
 export const selectsOnly = (g: Pick<Group, 'selectOnly'>, userId: ID) => (g.selectOnly ?? []).includes(userId);
 
+/** Переносим подтверждённый выбор на локальную копию до ближайшей синхронизации. */
+export function applyAccess(tasks: Task[], owner: ID, group: ID, choice: import('./ops').GroupAccessChoice): Task[] {
+  return tasks.map(t => {
+    if (t.createdBy !== owner || t.only) return t;
+    const mark = Object.prototype.hasOwnProperty.call(choice.marks, t.id) ? choice.marks[t.id]
+      : choice.selectOnly && t.groupId === group ? false : undefined;
+    if (t.share?.[group] === mark) return t;
+    const share = { ...t.share };
+    if (mark === undefined) delete share[group];
+    else share[group] = mark;
+    return { ...t, share };
+  });
+}
+
 export function visibleIn(t: Shareable, g: ModeGroup): boolean {
   if (t.only || !g.memberIds.includes(t.createdBy)) return false;
   const v = t.share?.[g.id];

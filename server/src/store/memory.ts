@@ -131,6 +131,13 @@ export class MemoryStore implements Store {
     this.d.groups[g.id] = clone(g);
     this.save();
   }
+  async comparePutGroup(g: Group, expected: Group | null) {
+    const current = this.d.groups[g.id] ?? null;
+    if (JSON.stringify(current) !== JSON.stringify(expected)) return false;
+    this.d.groups[g.id] = clone(g);
+    this.save();
+    return true;
+  }
   async deleteGroup(id: string) {
     delete this.d.groups[id];
     delete this.d.items[id];

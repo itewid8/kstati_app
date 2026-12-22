@@ -2,7 +2,12 @@
  * Операции изменения данных (POST /ops) и ключ записи для очереди. Чистый модуль: без Expo и хранилища,
  * его подключают и net.ts, и тесты синхронизации.
  */
-import type { ID, Idea, LinkRef, PersonColor, ReminderSettings, Repeat, SeriesOrigin } from './types';
+import type { GroupCategory, ID, Idea, LinkRef, PersonColor, ReminderSettings, Repeat, SeriesOrigin } from './types';
+
+export type GroupAccessChoice = { selectOnly: boolean; marks: Record<ID, boolean> };
+export type GroupPreview = GroupAccessChoice & {
+  id: ID; name: string; category: GroupCategory; count: number; member: boolean;
+};
 
 export type TaskOp = {
   id: string;
@@ -65,7 +70,9 @@ export type Op =
   /** Связь записей; убрать может связавший или участник общей с ним группы */
   | { op: 'link.put'; link: { id: string; a: LinkRef; b: LinkRef } }
   | { op: 'link.delete'; id: string; ownerId: ID }
-  | { op: 'group.create'; group: { id: string; name: string; category: string } }
+  | { op: 'group.create'; group: { id: string; name: string; category: string }; access?: GroupAccessChoice }
+  | { op: 'group.preview'; code: string }
+  | { op: 'group.accept'; code: string; id: ID; access: GroupAccessChoice }
   | { op: 'group.update'; id: string; name?: string; category?: string }
   | { op: 'group.join'; code: string }
   | { op: 'group.leave'; id: string }

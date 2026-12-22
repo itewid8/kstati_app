@@ -160,6 +160,20 @@ export class YdbStore implements Store {
   async putGroup(g: Group) {
     await this.kvPutJson(`group#${g.id}`, g);
   }
+  async comparePutGroup(g: Group, expected: Group | null) {
+    const condition = expected
+      ? { ConditionExpression: '#v = :v', ExpressionAttributeNames: { '#v': 'v' }, ExpressionAttributeValues: { ':v': S(JSON.stringify(expected)) } }
+      : { ConditionExpression: 'attribute_not_exists(#k)', ExpressionAttributeNames: { '#k': 'k' } };
+    try {
+      await this.call('PutItem', {
+        TableName: this.t.kv, Item: { k: S(`group#${g.id}`), v: S(JSON.stringify(g)) }, ...condition,
+      });
+      return true;
+    } catch (e) {
+      if (e instanceof DocApiError && /ConditionalCheckFailed/.test(e.type)) return false;
+      throw e;
+    }
+  }
   async deleteGroup(id: string) {
     for (const it of await this.listItems(id)) await this.deleteItem(id, it.id);
     await this.kvDelete(`group#${id}`);

@@ -564,12 +564,28 @@ async function scenario(name: string, store: Store) {
   assert.equal((await ok('POST', '/sync', {}, T2)).groups.length, 0);
 
   /* ---------- выход последнего и удаление аккаунта ---------- */
-  await ops(T2, { op: 'group.create', group: { id: 'g2', name: 'Друзья', category: 'friends' } });
+  const selected = { selectOnly: true, marks: {} };
+  await ops(T2, { op: 'group.create', group: { id: 'g2', name: 'Друзья', category: 'friends' }, access: selected });
   const g2 = (await ok('POST', '/sync', {}, T2)).groups[0];
-  await ops(T1, { op: 'group.join', code: g2.inviteCode });
+  assert.deepEqual(g2.selectOnly, [masha.me.id]);
+  const preview = { op: 'group.preview', code: g2.inviteCode.toLowerCase() };
+  const accept = { op: 'group.accept', code: g2.inviteCode, id: 'g2', access: { selectOnly: true, marks: { t1: true } } };
+  assert.deepEqual((await ops(T1, preview))[0].preview,
+    { id: 'g2', name: 'Друзья', category: 'friends', count: 1, member: false, ...selected });
+  assert.equal((await ops(T1, { ...accept, id: 'g1' }))[0].error, 'bad_code');
+  assert.deepEqual((await store.getGroup('g2'))?.memberIds, [masha.me.id], 'просмотр и ошибка не меняют членство');
+  assert.equal((await ok('POST', '/sync', {}, T2)).wishes[sasha.me.id], undefined);
+  assert.equal((await ops(T1, accept))[0].group.inviteCode, '');
+  const visibleToOther = async () => (await ok('POST', '/sync', {}, T2)).tasks.filter((t: any) => t.createdBy === sasha.me.id).map((t: any) => t.id).sort();
+  assert.deepEqual(await visibleToOther(), ['t1'], 'при первой синхронизации видны только отмеченные дела');
+  assert.equal((await ops(T1, preview))[0].preview.member, true);
+  await ops(T1, { ...accept, access: { selectOnly: false, marks: {} } });
+  assert.deepEqual(await visibleToOther(), ['t1'], 'повторное открытие приглашения не меняет доступ');
   // Сам вышел — код не меняется, можно вернуться по нему же
   assert.equal((await ops(T1, { op: 'group.leave', id: 'g2' }))[0].ok, true);
-  assert.equal((await ops(T1, { op: 'group.join', code: g2.inviteCode }))[0].ok, true);
+  assert.deepEqual((await ops(T1, preview))[0].preview.marks, { t1: true });
+  assert.equal((await ops(T1, { ...accept, access: { selectOnly: false, marks: { t1: false } } }))[0].ok, true);
+  assert.deepEqual(await visibleToOther(), ['t5'], 'повторное вступление с явным исключением из режима «Все»');
   const mashaId = masha.me.id as string;
   assert.ok((await store.listLog<any>('ratings', '', 50)).some((r) => r.value.userId === mashaId));
   await ok('DELETE', '/me', undefined, T2);
