@@ -35,6 +35,10 @@ type Props = {
   inset?: boolean;
   /** Поверх открыто другое окно (полное окно дела): смахивание не закрывает это */
   locked?: boolean;
+  /** Компактная шторка: скругление и тень вместо рамки, без жука; поля задаёт содержимое */
+  compact?: boolean;
+  /** Окно полностью снято: можно открывать следующий Modal (iOS не показывает два сразу) */
+  onClosed?: () => void;
 };
 
 /**
@@ -42,8 +46,8 @@ type Props = {
  * Своё окно (Modal) — клавиатура поднимает его целиком; содержимое прокручивается, footer стоит снизу.
  * Смахнуть вниз из любого места — закрыть (если содержимое не прокручено вниз). Выезжает за 220 мс без пружин.
  */
-export function Sheet({ visible, onClose, children, footer, inset = false, locked = false }: Props) {
-  const { c } = useTheme();
+export function Sheet({ visible, onClose, children, footer, inset = false, locked = false, compact = false, onClosed }: Props) {
+  const { c, dark } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const desktop = useDesktop();
@@ -56,6 +60,20 @@ export function Sheet({ visible, onClose, children, footer, inset = false, locke
   closeRef.current = onClose;
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
+  const onClosedRef = useRef(onClosed);
+  onClosedRef.current = onClosed;
+  const wasMounted = useRef(false);
+  useEffect(() => {
+    if (mounted) {
+      wasMounted.current = true;
+      return;
+    }
+    if (!wasMounted.current) return;
+    wasMounted.current = false;
+    // iOS: даём системе снять контроллер прежнего Modal
+    const id = setTimeout(() => onClosedRef.current?.(), Platform.OS === 'ios' ? 50 : 0);
+    return () => clearTimeout(id);
+  }, [mounted]);
   const pan = useMemo(() => {
     // Тянуть вниз можно из любого места, когда содержимое не прокручено (иначе палец прокручивает его вверх)
     const grab = (dy: number, dx: number) => !lockedRef.current && dy > 10 && Math.abs(dy) > Math.abs(dx) * 1.5 && scrollY.current <= 0;
@@ -109,7 +127,7 @@ export function Sheet({ visible, onClose, children, footer, inset = false, locke
               {footer ? <View style={[inset ? styles.footerInset : undefined, styles.dialogFooter]}>{footer}</View> : null}
             </Animated.View>
           </View>
-          <BugButton />
+          {compact ? null : <BugButton />}
         </ModalShot>
       </Modal>
     );
@@ -117,13 +135,14 @@ export function Sheet({ visible, onClose, children, footer, inset = false, locke
 
   const translateY = Animated.add(y.interpolate({ inputRange: [0, 1], outputRange: [0, height * 0.6] }), drag);
   const opacity = y.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
-  const bottom = 18 + insets.bottom;
+  const bottom = (compact ? 0 : 18) + insets.bottom;
+  const scrim = compact ? (dark ? '#00000088' : '#171b243e') : c.scrim;
 
   return (
     <Modal transparent visible statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
       <ModalShot>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim, opacity }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: scrim, opacity }]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" style={styles.fill} onPress={onClose} />
         </Animated.View>
         <View style={styles.fill} pointerEvents="box-none" />
@@ -139,9 +158,10 @@ export function Sheet({ visible, onClose, children, footer, inset = false, locke
               paddingBottom: footer ? bottom : 0,
               transform: [{ translateY }],
             },
+            compact && styles.compact,
           ]}
         >
-          <View style={[styles.grabber, { backgroundColor: c.hair }]} />
+          <View style={[styles.grabber, { backgroundColor: compact ? c.border : c.hair }, compact && styles.compactGrabber]} />
           <ScrollView
             bounces={false}
             keyboardShouldPersistTaps="handled"
@@ -155,7 +175,7 @@ export function Sheet({ visible, onClose, children, footer, inset = false, locke
           {footer ? <View style={inset ? styles.footerInset : undefined}>{footer}</View> : null}
         </Animated.View>
       </KeyboardAvoidingView>
-      <BugButton />
+      {compact ? null : <BugButton />}
       </ModalShot>
     </Modal>
   );
@@ -165,6 +185,11 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   sheet: { borderTopWidth: S.border, paddingTop: 8 },
   grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: 10 },
+  compact: {
+    borderTopWidth: 0, paddingTop: 9, borderTopLeftRadius: 17, borderTopRightRadius: 17,
+    shadowColor: '#000', shadowOffset: { width: 0, height: -8 }, shadowOpacity: 0.16, shadowRadius: 24, elevation: 16,
+  },
+  compactGrabber: { width: 38, height: 4, borderRadius: 2, marginBottom: 3 },
   inset: { paddingHorizontal: space.side, gap: 10 },
   footerInset: { paddingHorizontal: space.side },
   center: { alignItems: 'center', justifyContent: 'center' },

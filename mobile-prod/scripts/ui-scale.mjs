@@ -6,11 +6,11 @@ import path from 'node:path';
 const dir = path.resolve(process.argv[2] || 'dist-web');
 const origin = 'https://layout.test';
 
-async function check(browser, width, scale) {
+async function fixture(browser, width, scale, theme, solo = false) {
   const height = width === 320 ? 640 : 844;
   const page = await browser.newPage({
     viewport: { width, height }, isMobile: true, hasTouch: true,
-    colorScheme: width === 320 ? 'light' : 'dark', serviceWorkers: 'block',
+    colorScheme: theme, serviceWorkers: 'block',
   });
   page.setDefaultTimeout(9000);
   const errors = [];
@@ -21,10 +21,10 @@ async function check(browser, width, scale) {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
-    const file = path.resolve(dir, '.' + (url.pathname === '/ideas' ? '/index.html' : decodeURIComponent(url.pathname)));
+    const file = path.resolve(dir, '.' + (['/ideas', '/home'].includes(url.pathname) ? '/index.html' : decodeURIComponent(url.pathname)));
     return file.startsWith(dir + path.sep) ? route.fulfill({ path: file }) : route.abort();
   });
-  await page.addInitScript(uiScale => {
+  await page.addInitScript(({ uiScale, solo }) => {
     const me = { id: 'me', name: 'Автор' };
     const group = { id: 'g', name: 'Длинное название группы для проверки', ownerId: me.id, memberIds: [me.id], adminIds: [], category: 'family' };
     const createdAt = new Date().toISOString();
@@ -36,8 +36,14 @@ async function check(browser, width, scale) {
       date, time: '09:00', endTime: '10:00', createdAt }];
     const state = { session: { token: 'local-only' }, me, users: [me], groups: [group], currentGroupId: group.id,
       tasks, tasksView: 'week', calendarDate: date, ideas, uiScale, compactLists: true };
+    if (solo) Object.assign(state, { groups: [], currentGroupId: null, tasks: [] });
     localStorage.setItem('kstati:kstati-state', JSON.stringify({ state, version: 6 }));
-  }, scale);
+  }, { uiScale: scale, solo });
+  return { page, errors, height };
+}
+
+async function check(browser, width, scale) {
+  const { page, errors, height } = await fixture(browser, width, scale, width === 320 ? 'light' : 'dark');
   try {
     await page.goto(origin + '/ideas');
     const button = name => page.getByRole('button', { name, exact: true }).last();
@@ -118,9 +124,82 @@ async function check(browser, width, scale) {
   }
 }
 
+async function checkHome(browser, width, theme, scale, solo = false) {
+  const { page, errors } = await fixture(browser, width, scale, theme, solo);
+  const button = name => page.getByRole('button', { name, exact: true }).last();
+  const heading = page.getByText('Что добавить?', { exact: true });
+  const names = ['Добавить дело', 'Добавить желание', 'Добавить фильм', 'Добавить заметку'];
+  const snap = async tag => {
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, tag + (solo ? '-solo-' : '-') + width + '-' + theme + '-' + scale + '.png') });
+  };
+  try {
+    await page.goto(origin + '/home');
+    await button('Добавить').waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    if (solo) await button('Вступить по коду').waitFor();
+    await snap('home');
+    const open = async () => {
+      await button('Добавить').tap();
+      await heading.waitFor();
+      await button(names[0]).scrollIntoViewIfNeeded();
+    };
+    await open();
+    await snap('add');
+    const boxes = await Promise.all(names.map(name => button(name).boundingBox()));
+    for (const [i, box] of boxes.entries()) {
+      assert.ok(box && box.width >= 44 && box.height >= 44 && box.y === boxes[0].y);
+      assert.ok(box.x >= (i ? boxes[i - 1].x + boxes[i - 1].width : 0));
+      assert.ok(box.x + box.width <= width);
+      assert.equal(await button(names[i]).locator('svg').count(), 1);
+    }
+    assert.equal(await page.getByText('Закрыть', { exact: true }).count(), 0);
+    if (scale === 100) {
+      const height = page.viewportSize().height;
+      assert.equal(boxes[0].height, 78);
+      assert.equal(boxes[0].x, width === 320 ? 13 : 17);
+      assert.equal(height - boxes[0].y, width === 320 ? 99 : 104);
+      assert.equal(height - (await button('Закрыть').boundingBox()).y, width === 320 ? 159 : 164);
+    }
+    await button('Закрыть').tap();
+    await heading.waitFor({ state: 'hidden' });
+    await open();
+    await page.touchscreen.tap(20, 95);
+    await heading.waitFor({ state: 'hidden' });
+    await open();
+    await page.keyboard.press('Escape');
+    await heading.waitFor({ state: 'hidden' });
+    if (scale === 100) {
+      for (const [i, name] of names.entries()) {
+        await open();
+        await button(name).tap();
+        await heading.waitFor({ state: 'hidden' });
+        if (solo && (i === 0 || i === 2)) await button('Войти по коду').waitFor();
+        else if (i === 0) await page.getByText('Повтор', { exact: true }).last().waitFor();
+        else if (i === 1) await page.getByText('Ссылка', { exact: true }).last().waitFor();
+        else if (i === 2) await page.getByText('Жанры', { exact: true }).last().waitFor();
+        else await page.locator('[contenteditable=true]').last().waitFor();
+        await snap('add-' + i);
+        if (i < 3) await page.goto(origin + '/home');
+      }
+    }
+    assert.deepEqual(errors, []);
+    console.log('PASS home', width, theme, scale, solo ? 'solo' : 'group');
+  } catch (e) {
+    await snap('failed');
+    throw e;
+  } finally {
+    await page.close();
+  }
+}
+
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
-  for (const width of [320, 390]) await Promise.all([75, 80].map(scale => check(browser, width, scale)));
+  for (const width of [320, 390]) {
+    await Promise.all(['light', 'dark'].map(theme => checkHome(browser, width, theme, 100)));
+    await Promise.all([checkHome(browser, width, 'light', 110), checkHome(browser, width, 'dark', 75)]);
+    if (process.env.HOME_ONLY !== '1') await Promise.all([75, 80].map(scale => check(browser, width, scale)));
+  }
+  await checkHome(browser, 320, 'light', 100, true);
 } finally {
   await browser.close();
 }

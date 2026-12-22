@@ -2,15 +2,23 @@
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { useRowHeight, Text, TextInput } from '@/ui/ScaledText';
 import { router, useFocusEffect, usePathname } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { BottomNav, Icon, WIN, WINTER, SagGarland, SnowCap, Snowfall, fonts, type as T, useTheme, type IconName } from '@/ui';
+import { BottomNav, Icon, WIN, WINTER, SagGarland, SnowCap, Snowfall, fonts, type as T, useTheme } from '@/ui';
+import Svg, { Path } from 'react-native-svg';
+import { Sheet } from '@/components/Sheet';
 import { FeedbackShortcut } from '@/ui/FeedbackShortcut';
 import type { HomeEvent, HomeHit, HomeKind, HomeProps } from './types';
 
 const HOLD = 360;
 const HAIR = StyleSheet.hairlineWidth;
-const KINDS: [HomeKind, string, IconName][] = [['task', 'Дело', 'check'], ['wish', 'Желание', 'gift'], ['watch', 'Смотреть', 'play'], ['note', 'Заметка', 'note']];
+/** Вид, подпись, подпись для чтения с экрана в шторке, контур значка 24×24 */
+const KINDS: [HomeKind, string, string, string][] = [
+  ['task', 'Дело', 'Добавить дело', 'M5 4h14q2 0 2 2v13q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM8 2v4m8-4v4M3 9h18M7 13h2m3 0h1m3 0h1M7 17h2m3 0h1'],
+  ['wish', 'Желание', 'Добавить желание', 'M20.7 5.8a5.2 5.2 0 0 0-7.4 0L12 7.1l-1.3-1.3a5.2 5.2 0 0 0-7.4 7.4L12 21l8.7-7.8a5.2 5.2 0 0 0 0-7.4Z'],
+  ['watch', 'Фильм', 'Добавить фильм', 'M4 5h16q2 0 2 2v10q0 2-2 2h-16q-2 0-2-2V7q0-2 2-2ZM10 9v6l5-3z'],
+  ['note', 'Заметка', 'Добавить заметку', 'M4 3h16v13l-5 5H4zM15 21v-5h5M8 8h8m-8 4h5'],
+];
 /** Фильтры поиска; null — все виды */
 const FILTERS: [HomeKind | null, string][] = [[null, 'Все'], ['task', 'Дела'], ['wish', 'Хочу'], ['watch', 'Смотреть'], ['note', 'Заметки']];
 const SECTIONS: [string, boolean][] = [['В названии', false], ['В тексте', true]];
@@ -108,6 +116,72 @@ function Empty({ text }: { text: string }) {
   return <Text style={[s.empty, { color: useTheme().c.muted }]}>{text}</Text>;
 }
 
+/** Цветная плашка вида; plus — размер кружка с плюсом, 0 — без него */
+function KindMark({ kind, path, w, h, icon, plus }: {
+  kind: HomeKind; path: string; w: number; h: number; icon: number; plus: number;
+}) {
+  const s = useStyles();
+  const t = useTheme();
+  const { px } = useDensity();
+  const [soft, ink] = TINT[kind][t.dark ? 1 : 0];
+  return (
+    <View style={[s.qaIcon, { width: px(w), height: px(h), backgroundColor: soft }]}>
+      <Svg width={px(icon)} height={px(icon)} viewBox="0 0 24 24" fill="none">
+        <Path d={path} stroke={ink} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </Svg>
+      {plus ? (
+        <View style={[s.plus, { width: plus, height: plus, borderRadius: plus / 2, backgroundColor: ink, borderColor: t.c.bg }]}>
+          <View style={[s.plusH, { backgroundColor: soft }]} />
+          <View style={[s.plusV, { backgroundColor: soft }]} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Плюс внизу: выбор вида. Редактор открывается, только когда шторка снята */
+function AddSheet({ visible, side, narrow, onClose, onCreate }: {
+  visible: boolean; side: number; narrow: boolean; onClose: () => void; onCreate: HomeProps['onCreate'];
+}) {
+  const s = useStyles();
+  const c = useTheme().c;
+  const { px } = useDensity();
+  const picked = useRef<HomeKind | null>(null);
+  useEffect(() => {
+    if (visible) picked.current = null;
+  }, [visible]);
+  const pick = (kind: HomeKind) => {
+    if (!visible || picked.current) return;
+    picked.current = kind;
+    onClose();
+  };
+  const onClosed = () => {
+    const kind = picked.current;
+    picked.current = null;
+    if (kind) onCreate(kind);
+  };
+  return (
+    <Sheet visible={visible} onClose={onClose} onClosed={onClosed} compact>
+      <View style={{ paddingHorizontal: side, paddingBottom: px(9) + px(narrow ? 12 : 17) }}>
+        <View style={s.addHead}>
+          <Text style={[s.addTitle, narrow && s.addTitleN, { color: c.text }]} accessibilityRole="header" numberOfLines={1}>Что добавить?</Text>
+          <Pressable onPress={onClose} style={(st) => [s.btn, s.addClose, dim(st)]} accessibilityRole="button" accessibilityLabel="Закрыть">
+            <Icon name="close" size={21} color={c.text} />
+          </Pressable>
+        </View>
+        <View style={s.addRow}>
+          {KINDS.map(([kind, label, a11y, path]) => (
+            <Pressable key={kind} onPress={() => pick(kind)} style={(st) => [s.add, dim(st)]} accessibilityRole="button" accessibilityLabel={a11y}>
+              <KindMark kind={kind} path={path} w={narrow ? 40 : 43} h={narrow ? 38 : 40} icon={20} plus={19} />
+              <Text style={[s.qaT, narrow && s.addTN, { color: c.text }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+    </Sheet>
+  );
+}
+
 export function HomeScreen(p: HomeProps) {
   const s = useStyles();
   const t = useTheme(), c = t.c;
@@ -126,6 +200,8 @@ export function HomeScreen(p: HomeProps) {
   const [kind, setKind] = useState<HomeKind | null>(null);
   const [privacy, setPrivacy] = useState(false);
   const [more, setMore] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const closeAdd = useCallback(() => setAdding(false), []);
   const searching = query !== null;
   const q = (query ?? '').trim();
   const { search } = p;
@@ -246,18 +322,11 @@ export function HomeScreen(p: HomeProps) {
               <Text style={[s.date, { color: c.muted }]} numberOfLines={1}>{p.dateLabel}</Text>
             </View>
              {!p.hasGroups && <Head title="Личные списки" />}
-            <View style={s.quick}>
-              {KINDS.filter(([k])=>p.hasGroups||k==='wish'||k==='note').map(([kind, label, icon]) => {
-                const [soft, ink] = TINT[kind][t.dark ? 1 : 0];
+            <View style={[s.quick, { borderBottomColor: c.hair }]}>
+              {KINDS.filter(([k])=>p.hasGroups||k==='wish'||k==='note').map(([kind, label, , path]) => {
                 return (
                   <Pressable key={kind} onPress={() => p.hasGroups ? p.onCreate(kind) : p.onNavigate(kind==='wish'?'wishes':'ideas')} style={(st) => [s.qa, dim(st)]} accessibilityRole="button" accessibilityLabel={p.hasGroups?`Создать: ${label}`:kind==='wish'?'Хочу':'Заметки'}>
-                    <View style={[s.qaIcon, { backgroundColor: soft }]}>
-                      <Icon name={icon} size={20} color={ink} />
-                      {p.hasGroups && <View style={[s.plus, { backgroundColor: ink, borderColor: c.bg }]}>
-                        <View style={[s.plusH, { backgroundColor: soft }]} />
-                        <View style={[s.plusV, { backgroundColor: soft }]} />
-                      </View>}
-                    </View>
+                    <KindMark kind={kind} path={path} w={44} h={38} icon={22} plus={p.hasGroups ? 17 : 0} />
                     <Text style={[s.qaT, narrow && s.qaTN, { color: c.text }]} numberOfLines={1}>{p.hasGroups?label:kind==='wish'?'Хочу':'Заметки'}</Text>
                   </Pressable>
                 );
@@ -321,8 +390,9 @@ export function HomeScreen(p: HomeProps) {
       {!searchPage && <BottomNav active="home" onSelect={(tab) => {
         if (searching) setQuery(null);
         if (tab !== 'home') p.onNavigate(tab);
-      }} onAdd={p.onAdd} onRec={p.onRec}
+      }} onAdd={() => setAdding(true)} onRec={p.onRec}
         style={{ position: 'absolute', left: 0, right: 0, bottom: p.insets.bottom }} />}
+      <AddSheet visible={adding} side={side} narrow={narrow} onClose={closeAdd} onCreate={p.onCreate} />
     </View>
   );
 }
@@ -343,10 +413,17 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   h1Row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: px(12) },
   h1: T.h1,
   date: { ...T.rowMeta, flexShrink: 1, textAlign: 'right' },
-  quick: { flexDirection: 'row', marginTop: px(16), marginBottom: px(6) },
-  qa: { flex: 1, alignItems: 'center', gap: px(6), paddingVertical: px(4) },
-  qaIcon: { width: px(44), height: px(38), borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  plus: { position: 'absolute', right: -6, bottom: -4, width: 17, height: 17, borderRadius: 8.5, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  quick: { flexDirection: 'row', marginHorizontal: -4, paddingTop: px(5), paddingBottom: px(10), borderBottomWidth: HAIR },
+  qa: { flex: 1, minWidth: 0, alignItems: 'center', gap: px(7) },
+  addHead: { flexDirection: 'row', alignItems: 'center', minHeight: px(46), marginBottom: px(15) },
+  addTitle: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 23, lineHeight: 27, letterSpacing: -0.73 },
+  addTitleN: { fontSize: 21, lineHeight: 25 },
+  addClose: { marginRight: -9 },
+  addRow: { flexDirection: 'row', gap: px(6) },
+  add: { flex: 1, minWidth: 0, minHeight: px(78), alignItems: 'center', justifyContent: 'center', gap: px(10) },
+  addTN: { fontSize: 12, lineHeight: 14 },
+  qaIcon: { borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  plus: { position: 'absolute', right: -6, bottom: -4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   plusH: { position: 'absolute', width: 7, height: 1.5, borderRadius: 1 },
   plusV: { position: 'absolute', width: 1.5, height: 7, borderRadius: 1 },
   qaT: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },

@@ -23,7 +23,7 @@ export type HomeProps = {
   search: (query: string, kind?: HomeKind, limit?: number) => HomeHit[];
   onNavigate: (tab: NavTab) => void;
   onPickGroup: () => void; onOpenFeed: () => void; onOpenSettings: () => void;
-  onRec: () => void; onAdd: () => void; onCreate: (kind: HomeKind) => void;
+  onRec: () => void; onCreate: (kind: HomeKind) => void;
   onAllTasks: (tomorrow?: boolean) => void; onOpen: (hit: HomeHit, edit: boolean) => void;
   onToggle: (hit: HomeHit) => void; onEvent: (id: string, edit: boolean) => void;
   onCreateGroup: () => void; onJoinGroup: () => void; onSync: () => void;

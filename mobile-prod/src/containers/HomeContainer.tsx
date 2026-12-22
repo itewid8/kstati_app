@@ -260,18 +260,6 @@ export const HomeContainer = signedInOnly(function HomeContainer() {
     [offerGroup, router, today],
   );
 
-  const onAdd = useCallback(() => {
-    useStore.getState().setMenu({
-      title: 'Добавить',
-      actions: [
-        { label: 'Дело', onPress: () => onCreate('task') },
-        { label: 'Желание', onPress: () => onCreate('wish') },
-        { label: 'Фильм', onPress: () => onCreate('watch') },
-        { label: 'Заметка', onPress: () => onCreate('note') },
-      ],
-    });
-  }, [onCreate]);
-
   const onAllTasks = useCallback((tomorrow = false) => {
     useStore.getState().setCalendarDate(tomorrow ? toISODate(addDays(fromISODate(today), 1)) : today);
     onNavigate('tasks');
@@ -318,7 +306,6 @@ export const HomeContainer = signedInOnly(function HomeContainer() {
       onOpenFeed={onOpenFeed}
       onOpenSettings={onOpenSettings}
       onRec={onRec}
-      onAdd={onAdd}
       onCreate={onCreate}
       onAllTasks={onAllTasks}
       onOpen={onOpen}
