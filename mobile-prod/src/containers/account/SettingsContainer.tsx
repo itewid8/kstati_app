@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
@@ -35,7 +35,8 @@ const VERSION = (() => {
   return `${cfg?.version ?? '0'} (${build ?? '0'})`;
 })();
 
-const editReminders = () => router.push(nav.reminders());
+const editTimedReminders = () => router.push(`${nav.reminders()}?tab=timed` as Href);
+const editAllDayReminders = () => router.push(`${nav.reminders()}?tab=allDay` as Href);
 const openFeedback = () => useBug.getState().open({ route: '/settings/feedback', shot: null });
 const openPhoneCalendars = () => router.push(phoneRoutes.calendars());
 const openNoteImport = () => router.push('/settings/phone-import');
@@ -233,8 +234,8 @@ export function SettingsContainer({ section = 'options' }: { section?: Section |
       onChangeMicMode={onChangeMicMode}
       onChangeLanguage={onChangeLanguage}
       onToggleReminders={onToggleReminders}
-      onEditTimedReminders={editReminders}
-      onEditAllDayReminders={editReminders}
+      onEditTimedReminders={editTimedReminders}
+      onEditAllDayReminders={editAllDayReminders}
       onOpenWidget={OPEN_WIDGET}
       onOpenPhoneCalendars={Platform.OS === 'web' ? undefined : openPhoneCalendars}
       onOpenNoteImport={Platform.OS === 'web' ? undefined : openNoteImport}

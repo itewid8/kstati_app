@@ -326,12 +326,27 @@ const watchTile = (v: QuickWatchView, key: QuickTileKey): void => {
 };
 
 /** Идея в другую тему или «Без темы» (как правка в карточке идеи) */
-const moveIdea = (v: QuickIdeaView, key: string): void => {
+// shown — группы темы, о которых уже предупредили (подтверждение в меню)
+const moveIdea = (v: QuickIdeaView, key: string, shown = ''): void => {
   const st = useStore.getState();
   const topicId = key === NO_TOPIC ? null : key;
   const topic = topicId ? st.topics.find((t) => t.id === topicId) : undefined;
-  if (topicId && !topic) return;
-  const { idea } = v;
+  // Корневая заметка темы переносится отдельной командой в редакторе
+  if (st.topics.some((t) => t.id === v.idea.id)) return void st.notice('Заметку темы можно перенести только в редакторе');
+  const me = st.me?.id;
+  const idea = st.ideas.find((i) => i.id === v.idea.id);
+  if (!me || !idea || idea.ownerId !== me || (topicId && topic?.ownerId !== me)) {
+    return void st.notice('Не перенести: нет прав или запись изменилась');
+  }
+  if (idea.topicId === topicId) return;
+  const seen = topic ? [...topic.groupIds].sort().join() : '';
+  if (topic && seen && seen !== shown) {
+    const names = topic.groupIds.map((id) => st.groups.find((g) => g.id === id)?.name ?? 'другая группа');
+    return void st.setMenu({
+      title: `Перенести в «${topic.title}»? Заметку увидят группы: ${[...new Set(names)].join(', ')}`,
+      actions: [{ label: 'Перенести', danger: true, onPress: () => moveIdea(v, key, seen) }],
+    });
+  }
   withUndo(topic ? `Перенесено в «${topic.title}»` : 'Перенесено в «Без темы»', () =>
     useStore.getState().saveItems([{ key: idea.id, id: idea.id, type: 'idea', data: { title: idea.text, topicId, newTopic: null } }]),
   );
@@ -345,7 +360,9 @@ const ideaTile = (v: QuickIdeaView, key: QuickTileKey): void => {
       return;
     case 'toTask': {
       const { title, note } = splitIdea(idea.text);
-      return addTask(undatedTask(title, note));
+      // Личный черновик в редакторе: дело появится только по «СОХРАНИТЬ»
+      useStore.getState().setEditorSeed({ ...undatedTask(title, note), only: true, share: {} });
+      return void router.push(nav.taskEditor({}));
     }
     case 'copy':
       return toClipboard(notePlain(idea.text));

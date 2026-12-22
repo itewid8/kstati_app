@@ -18,14 +18,18 @@ type Props = {
 };
 
 /**
- * Верхняя панель вложенных экранов: «Назад» 40×40 и рядом — название 18/22 с подписью 13/16 над ним
+ * Верхняя панель вложенных экранов: «Назад» 40×40 и рядом — название 24/28 с подписью 13/16 над ним
  * (или только подпись 14/20, если названия нет — вход, первая группа)
  */
 export const AccountHeader = memo(function AccountHeader({ caption, title, onPressTitle, back = true, onBack, right, style }: Props) {
   const { c } = useTheme();
   const name = title ? (
     <View style={styles.names}>
-      {caption ? <Marquee style={[styles.small, { color: c.muted }]}>{caption}</Marquee> : null}
+      {caption ? (
+        <View style={styles.captionRow}>
+          <Marquee style={[styles.small, { color: c.muted }]}>{caption}</Marquee>
+        </View>
+      ) : null}
       <Marquee style={[styles.title, { color: c.text }]}>
         {title}
       </Marquee>
@@ -58,7 +62,9 @@ const styles = StyleSheet.create({
   bar: { height: S.topBarHeight, flexDirection: 'row', alignItems: 'center', gap: space.barGap + 2 },
   flex: { flex: 1, minWidth: 0 },
   names: { gap: 0 },
+  /** 16 + 28 − 4 = 40: подпись и название помещаются в высоту панели */
+  captionRow: { marginBottom: -4 },
   caption: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20 },
   small: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },
-  title: { fontFamily: fonts.sans600, fontSize: 21, letterSpacing: -0.55, lineHeight: 25 },
+  title: { fontFamily: fonts.sans600, fontSize: 24, letterSpacing: -0.63, lineHeight: 28 },
 });

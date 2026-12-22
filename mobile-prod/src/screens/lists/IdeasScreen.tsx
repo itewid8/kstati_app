@@ -5,12 +5,17 @@
  */
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Text } from '@/ui/ScaledText';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text, useRowHeight } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
 import {
   BottomNav,
-  DoneRow,
+  Checkbox,
+  Icon,
+  LONG_PRESS_MS,
+  Marquee,
+  contextMenu,
+  type IconName,
   SectionBox,
   SelectBar,
   type SelectAction,
@@ -29,7 +34,7 @@ import {
   WIN,
   WINTER,
 } from '@/ui';
-import { AccessoryListRow } from './components/AccessoryListRow';
+import { useStore } from '@/lib/store';
 
 export type IdeasPerson = {
   id: ID;
@@ -103,6 +108,9 @@ export type IdeasScreenProps = {
   /** Выбрать все свои темы / снять выбор */
   selectingNotes?: boolean;
   onSelectAll?: () => void;
+  /** Меню панели выбора: выбрать все / снять выбор */
+  onSelectMore?: () => void;
+  onNewTopic?: () => void;
   /** Все свои темы уже выбраны */
   allSelected?: boolean;
   onArchiveSelected?: () => void;
@@ -134,17 +142,85 @@ type TopicRowProps = {
 /** Системная дата без капса: «СЕГОДНЯ» → «Сегодня», «3 ДНЯ НАЗАД» → «3 дня назад» */
 const formatUpdated = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
 
+type NoteRowProps = {
+  title: string;
+  meta?: string;
+  /** Время или число справа; при выборе на его месте кружок */
+  value?: string;
+  titleIcon?: IconName;
+  titleIconLabel?: string;
+  muted?: boolean;
+  picking: boolean;
+  /** Место архивного флажка — и в режиме выбора, чтобы значение не сдвигалось */
+  checkPlace: boolean;
+  checked?: boolean;
+  hideCheck?: boolean;
+  checkLabel: string;
+  onToggle?: () => void;
+  onPress?: () => void;
+  onLongPress?: () => void;
+};
+
+/** Флажок архива — сосед нажимаемой строки, а не вложенная кнопка */
+function NoteRow(p: NoteRowProps) {
+  const styles = useStyles();
+  const { c } = useTheme();
+  const compact = useStore((s) => s.compactLists);
+  const height = useRowHeight(compact ? S.row : S.row + 12);
+  const circle = p.picking && !p.hideCheck;
+  const on = circle && !!p.checked;
+  const disabled = !p.onPress && !p.onLongPress;
+  return (
+    <View style={[styles.row, { height, borderTopColor: c.hair, backgroundColor: on ? c.alt : c.bg }]}>
+      <Pressable
+        accessibilityRole={circle ? 'checkbox' : 'button'}
+        accessibilityLabel={[p.title, p.titleIcon && p.titleIconLabel, p.meta, p.value].filter(Boolean).join(', ')}
+        accessibilityState={circle ? { checked: on, disabled } : { disabled }}
+        aria-checked={circle ? on : undefined}
+        disabled={disabled}
+        onPress={p.onPress}
+        onLongPress={p.onLongPress}
+        {...contextMenu(p.onLongPress)}
+        delayLongPress={LONG_PRESS_MS}
+        style={styles.rowMain}
+      >
+        <View style={styles.rowText}>
+          <View style={styles.titleLine}>
+            <Marquee style={[T.rowTitle, styles.rowTitle, { color: p.muted ? c.muted : c.text }]}>{p.title}</Marquee>
+            {p.titleIcon ? <Icon name={p.titleIcon} size={11} color={c.muted} /> : null}
+          </View>
+          {p.meta ? <Text numberOfLines={1} style={[T.rowMeta, styles.excerpt, { color: c.muted }]}>{p.meta}</Text> : null}
+        </View>
+        <View style={styles.valueSlot}>
+          {circle ? (
+            <View style={[styles.circle, { borderColor: c.accent }, on && { backgroundColor: c.accent }]}>
+              {on ? <Text maxFontSizeMultiplier={1} style={[styles.tick, { color: c.bg }]}>✓</Text> : null}
+            </View>
+          ) : p.value ? (
+            <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }, p.checkPlace && styles.beforeCheck]}>{p.value}</Text>
+          ) : null}
+        </View>
+      </Pressable>
+      {!p.picking && !p.hideCheck ? (
+        <View style={styles.check}>
+          <Checkbox checked={!!p.checked} onPress={p.onToggle} accessibilityLabel={`${p.checkLabel}: ${p.title}`} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const TopicRow = memo(function TopicRow({ topic, selected, onLongPress, onToggleSelect, onToggleArchive, onOpenTopic }: TopicRowProps) {
-  const { c, person } = useTheme();
   const picking = selected !== undefined;
   const toggle = !topic.readOnly && onToggleSelect ? () => onToggleSelect(topic.id) : undefined;
   const archive = !topic.readOnly && !topic.standalone && !!onToggleArchive && !!topic.ownerColor;
-  const meta = [formatUpdated(topic.updated), topic.last].filter(Boolean).join(' · ');
+  const meta = [topic.standalone ? topic.count : formatUpdated(topic.updated), topic.last].filter(Boolean).join(' · ');
   return (
-    <AccessoryListRow
+    <NoteRow
       title={topic.title}
       meta={meta}
-      strip={topic.ownerColor ? person(topic.ownerColor) : c.hairStrong}
+      picking={picking}
+      checkPlace={archive}
       titleIcon={topic.shared ? 'people' : topic.standalone ? undefined : 'folder'}
       titleIconLabel={topic.shared ? 'Общая тема' : 'Тема'}
       checked={selected}
@@ -153,7 +229,7 @@ const TopicRow = memo(function TopicRow({ topic, selected, onLongPress, onToggle
       onToggle={picking ? toggle : archive ? () => onToggleArchive?.(topic.id, true) : undefined}
       onPress={picking ? toggle : onOpenTopic ? () => onOpenTopic(topic.rootId ?? topic.id) : undefined}
       onLongPress={!topic.readOnly && !picking && onLongPress ? () => onLongPress(topic.id) : undefined}
-      right={topic.count ? <Text style={[T.rowValue, { color: c.text }]}>{topic.count.replace(/^0(?=\d)/, '')}</Text> : null}
+      value={topic.standalone ? formatUpdated(topic.updated) : topic.count.replace(/^0(?=\d)/, '')}
     />
   );
 });
@@ -183,11 +259,15 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
   } = props;
   const { c, person, personInk } = useTheme();
   const selecting = !!props.selected;
+  // Без других авторов «Все» и «Я» показывают одно и то же
+  const hasTabs = people.length > 1;
   const picked = useMemo(() => new Set(props.selected ?? []), [props.selected]);
 
   // «＋» на телефоне — в нижней навигации справа от REC; на компьютере нижней навигации нет, он остаётся в шапке
   const density = useDensity();
   const desktop = useDesktop();
+  // Компактный заголовок ниже на 12 — на столько же подняты вкладки и список
+  const lift = density.px(12);
   const actions = useMemo<TopBarAction[]>(
     () => [
       ...(desktop ? ([{ key: 'add', icon: 'plus', accessibilityLabel: 'Новая заметка', onPress: onNewNote }] satisfies TopBarAction[]) : []),
@@ -218,28 +298,42 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
       <TopBar
         lead={desktop?{ kind: 'title', text: 'Заметки' }:{ kind: 'group',label: props.groupLabel || 'Личное',onPress:props.onPickGroup }}
         actions={actions} snow="buttons" style={[styles.abs, { top: insets.top + S.topBarTop + WIN.bar }]} />
-      {!desktop && <ScreenTitle title="Заметки" style={[styles.abs, { top: insets.top + density.titleTop + WIN.head }]} />}
-      <Tabs
+      {!desktop && <ScreenTitle compact title="Заметки" style={[styles.abs, { top: insets.top + density.titleTop + WIN.head }]} />}
+      {hasTabs ? <Tabs
         items={tabs}
         value={selectedPersonId}
         onChange={onSelectPerson}
-        style={[styles.abs, { top: insets.top + (desktop?S.tabsTopCompact+WIN.tabsCompact:density.tabsTop+WIN.tabs) }]}
-      />
+        style={[styles.abs, { top: insets.top + (desktop?S.tabsTopCompact+WIN.tabsCompact:density.tabsTop+WIN.tabs-lift) }]}
+      /> : null}
 
-      <View style={[styles.abs, { top: insets.top + (desktop?S.contentTopCompact+WIN.contentCompact:density.contentTop+WIN.content), bottom: insets.bottom + density.bottom + WIN.bottom }]}>
+      <View style={[styles.abs, { top: insets.top + (hasTabs
+        ? (desktop ? S.contentTopCompact + WIN.contentCompact : density.contentTop + WIN.content - lift)
+        : (desktop ? S.tabsTopCompact + WIN.tabsCompact : density.tabsTop + WIN.tabs - lift)), bottom: insets.bottom + density.bottom + WIN.bottom }]}>
         <SectionBox
           title="Записи"
           count={String(topics.length)}
-          collapsed={!topicsOpen}
-          onToggle={selecting ? undefined : toggleTopics}
+          collapsed={!topicsOpen && topics.length > 0}
+          onToggle={selecting || !topics.length ? undefined : toggleTopics}
           reserveToggle={selecting}
           secondaryAction={props.onMore ? { label: '•••', accessibilityLabel: 'Меню заметок', onPress: props.onMore, hidden: selecting } : undefined}
           action={selecting
-            ? { label: `Отмена · ${picked.size}`, onPress: props.onCancelSelect ?? (() => {}) }
+            ? { label: 'Отмена', onPress: props.onCancelSelect ?? (() => {}) }
             : props.onStartSelect && ((topicsOpen && topics.some(t => !t.readOnly)) || (archiveOpen && archive.some(a => !a.readOnly))) ? { label: 'Выбрать', onPress: props.onStartSelect } : undefined}
           scrollable
         >
-          {!topics.length ? <Text style={{ color: c.muted, fontSize: 14, paddingVertical: 20, textAlign: 'center' }}>Пока нет заметок</Text> : null}
+          {!topics.length ? (
+            <View style={styles.empty}>
+              <Text style={{ color: c.muted, fontSize: 14, textAlign: 'center' }}>Пока нет заметок</Text>
+              {!selecting && [
+                { label: 'Написать заметку', onPress: onNewNote },
+                { label: 'Создать тему', onPress: props.onNewTopic },
+              ].map((b) => (
+                <Pressable key={b.label} accessibilityRole="button" accessibilityLabel={b.label} onPress={b.onPress} style={[styles.emptyButton, { borderColor: c.border, backgroundColor: c.panel }]}>
+                  <Text style={{ color: c.accent, fontSize: 16 }}>{b.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           {topics.map((t) => (
             <TopicRow
               key={t.id}
@@ -253,7 +347,7 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
           ))}
         </SectionBox>
         <View style={styles.spacer} />
-        <SectionBox
+        {archive.length ? <SectionBox
           title="Архив"
           variant="muted"
           count={String(archiveCount)}
@@ -266,10 +360,13 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
             const toggle = !a.readOnly && !props.selectingNotes && props.onToggleSelect
               ? () => props.onToggleSelect?.(a.id) : undefined;
             return (
-              <DoneRow
+              <NoteRow
+                muted
+                picking={selecting}
+                checkPlace={!a.readOnly}
                 key={a.id}
                 title={a.title}
-                meta={a.month}
+                value={a.month}
                 checked={!selecting || picked.has(a.id)}
                 hideCheck={a.readOnly || (selecting && !toggle)}
                 checkLabel={selecting ? 'Выбрать' : 'Вернуть из архива'}
@@ -278,11 +375,13 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
               />
             );
           })}
-        </SectionBox>
+        </SectionBox> : null}
       </View>
 
       {selecting ? (
         <SelectBar
+          count={picked.size}
+          onMore={props.onSelectMore}
           onCancel={props.onCancelSelect}
           actions={props.selectActions ?? []}
           style={[styles.abs, { bottom: insets.bottom + S.navBottom }]}
@@ -294,8 +393,23 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
   );
 });
 
-const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
+  row: { borderTopWidth: StyleSheet.hairlineWidth },
+  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: px(8), paddingLeft: px(12), paddingRight: px(8) },
+  rowText: { flex: 1, minWidth: 0 },
+  titleLine: { flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  rowTitle: { flexShrink: 1, minWidth: 0, fontSize: 16, lineHeight: 21 },
+  excerpt: { fontSize: 14, lineHeight: 19 },
+  valueSlot: { width: 84, alignItems: 'flex-end' },
+  /** Вся зона нажатия флажка и зазор */
+  beforeCheck: { marginRight: hit(S.checkTap) + px(4) },
+  check: { position: 'absolute', right: px(8), top: 0, bottom: 0, justifyContent: 'center' },
+  /** Центр круга совпадает с центром флажка */
+  circle: { marginRight: (hit(S.checkTap) - 22) / 2, width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  tick: { fontSize: 13, lineHeight: 17 },
+  empty: { padding: px(20), gap: px(12) },
+  emptyButton: { minHeight: 44, borderWidth: 1, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
   /** Зимой между секциями лежит снег */
   spacer: { flexGrow: 1, flexShrink: 0, minHeight: 12 },

@@ -159,6 +159,9 @@ export function draftFromSeed(seed: SeedDraft, s: Pick<Snapshot, 'me' | 'tasks' 
     ...(seed.mine !== undefined && { mine: seed.mine }),
     ...(seed.shared !== undefined && { shared: seed.shared }),
     ...(seed.kind !== undefined && { kind: seed.kind }),
+    // Видимость из seed — только у нового дела
+    ...(!task && seed.only !== undefined && { only: seed.only }),
+    ...(!task && seed.share !== undefined && { share: seed.share }),
   });
 }
 

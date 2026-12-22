@@ -59,6 +59,8 @@ export type GroupScreenProps = {
   onCopyCode?: () => void;
   onShareCode?: () => void;
   onOpenMember?: (id: ID) => void;
+  /** Есть ли действия с участником; false — строка не нажимается */
+  canOpenMember?: (id: ID) => boolean;
   onOpenList?: (key: SharedListKey) => void;
   onOpenShare?: () => void;
   onLeave?: () => void;
@@ -196,6 +198,7 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
     onCopyCode,
     onShareCode,
     onOpenMember,
+    canOpenMember,
     onOpenList,
     onOpenShare,
     onLeave,
@@ -253,6 +256,7 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
         {editing && onChangeCategory ? <CategoryPicker value={category} onChange={onChangeCategory} /> : null}
 
         <View style={styles.sections}>
+          {inviteCode ? (<>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Пригласить по коду"
@@ -264,6 +268,7 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
             <Text style={[styles.actionText, { color: c.accent }]}>{inviteOpen ? 'Скрыть код' : 'Пригласить по коду'}</Text>
           </Pressable>
           {inviteOpen ? <InviteCode code={inviteCode} onCopy={onCopyCode} onShare={onShareCode} /> : null}
+          </>) : null}
 
           {share ? (
             <SectionBox title="Видимость моих дел" count={`Видно ${share.visible} из ${share.visible + share.hidden}`}>
@@ -303,7 +308,7 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
                 color={m.color}
                 symbol={m.avatar || upper(m.name.slice(0, 1))}
                 role={m.role === 'member' ? undefined : ROLE_LABEL[m.role]}
-                onPress={onOpenMember ? () => onOpenMember(m.id) : undefined}
+                onPress={onOpenMember && !m.isMe && (canOpenMember?.(m.id) ?? true) ? () => onOpenMember(m.id) : undefined}
               />
             ))}
           </SectionBox>

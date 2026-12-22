@@ -7,22 +7,27 @@ import { fetchActivity } from '@/lib/sync';
 import type { ID } from '@/lib/types';
 import { ActivityScreen } from '@/screens/lists/ActivityScreen';
 import { backOrTab, nav, openTaskEditor, signedInOnly, toTab, toTopic, useClock, useInsets, usePersonColors, useSnapshot } from '../common';
+import { holdWatch, holdWish } from '../quick/quickStore';
 
 const back = () => backOrTab('tasks');
 
+const GONE = 'Запись больше недоступна';
+
 /**
  * Куда ведёт событие. Лента — корневой экран: во вкладки — toTab / toTopic (лента закрывается, второго (tabs) нет),
- * окна дела и группы — поверх ленты. Хотелки — вишлист ВЛАДЕЛЬЦА хотелки (автор подарка — даритель, а не владелец);
- * дело — его окно (удалённое — день в календаре); «Смотреть» — вкладка группы; участники и название — группа
+ * окна дела и группы — поверх ленты. Хотелки — быстрые действия, ищем у ВЛАДЕЛЬЦА (автор подарка — даритель, а не владелец);
+ * дело — его окно (удалённое — день в календаре); «Смотреть» — быстрые действия, ищем в группе события; участники и название — группа
  */
 function openEvent(id: ID) {
   const st = useStore.getState();
   const e = st.activity.find((x) => x.id === id);
-  if (!e) return;
+  if (!e) return st.notice(GONE);
+  const deleted = e.kind.endsWith('.delete');
   if (e.kind.startsWith('wish.')) {
     const owner = wishOwnerOf(e, st.wishes);
-    st.setWishPerson(owner === st.me?.id ? null : owner);
-    return toTab('wishes');
+    const visible = owner === st.me?.id || st.groups.some((g) => g.memberIds.includes(owner));
+    const w = !deleted && visible ? st.wishes.find((x) => x.id === e.itemId && x.ownerId === owner) : undefined;
+    return w ? holdWish(`${w.ownerId}/${w.id}`) : st.notice(GONE);
   }
   if (e.kind === 'topic.share' && e.itemId) return toTopic(e.itemId);
   if (e.scope === 'self:' + st.me?.id && e.itemId) {
@@ -32,11 +37,14 @@ function openEvent(id: ID) {
     if (e.kind !== 'task.delete' && e.kind.startsWith('task.') && st.tasks.some((t) => t.id === e.itemId && t.createdBy === st.me?.id)) {
       return openTaskEditor(e.itemId);
     }
-    return st.notice('Запись больше недоступна');
+    return st.notice(GONE);
   }
-  if (!e.groupId || !st.groups.some((g) => g.id === e.groupId)) return;
+  if (!e.groupId || !st.groups.some((g) => g.id === e.groupId)) return st.notice(GONE);
+  if (e.kind.startsWith('watch.')) {
+    const w = deleted ? undefined : st.watch.find((x) => x.id === e.itemId && x.groupId === e.groupId);
+    return w ? holdWatch(w.id) : st.notice(GONE);
+  }
   st.selectGroup(e.groupId);
-  if (e.kind.startsWith('watch.')) return toTab('watch');
   if (e.kind.startsWith('task.')) {
     const task = e.kind !== 'task.delete' && e.itemId ? st.tasks.find((t) => t.id === e.itemId) : undefined;
     if (task) return openTaskEditor(task.id);

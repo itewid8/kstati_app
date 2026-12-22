@@ -1,9 +1,9 @@
 /** Строка связанной записи: ярлык типа, название и пояснение; справа — «×» (убрать связь) или галочка выбора */
 import { createDensityStyles } from '@/ui/density';
 import { memo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import type { LinkRow } from '@/adapters/links';
+import { markParts, type LinkRow } from '@/adapters/links';
 import { Icon, Marquee, fonts, size as S, useTheme } from '@/ui';
 
 type Props = {
@@ -15,10 +15,31 @@ type Props = {
   pressLabel?: string;
 };
 
+/** Текст с выделением найденного; с совпадением переносится целиком, без него — обычная бегущая строка */
+function Found({ text, words, field, style }: { text: string; words?: readonly string[]; field?: string; style: StyleProp<TextStyle> }) {
+  const { c } = useTheme();
+  const parts = words ? markParts(text, words) : [];
+  if (!parts.some((p) => p.hit)) return <Marquee style={style}>{text}</Marquee>;
+  return (
+    <Text style={style}>
+      {field ? `${field}: ` : ''}
+      {parts.map((p, i) =>
+        p.hit ? (
+          <Text key={i} style={[style, { color: c.text, backgroundColor: c.alt, textDecorationLine: 'underline' }]}>
+            {p.text}
+          </Text>
+        ) : (
+          p.text
+        ),
+      )}
+    </Text>
+  );
+}
+
 export const LinkRowView = memo(function LinkRowView({ row, onPress, onRemove, right, pressLabel }: Props) {
   const styles = useStyles();
   const { c } = useTheme();
-  const label = `${row.kind}: ${row.title}${row.meta ? `, ${row.meta}` : ''}${row.snippet ? `, в описании: ${row.snippet}` : ''}`;
+  const label = `${row.kind}: ${row.title}${row.meta ? `, ${row.match === 'meta' ? 'в подписи: ' : ''}${row.meta}` : ''}${row.snippet ? `, в описании: ${row.snippet}` : ''}`;
   return (
     <View style={[styles.row, { backgroundColor: c.panel, borderTopColor: c.hair }]}>
       <Pressable
@@ -32,13 +53,11 @@ export const LinkRowView = memo(function LinkRowView({ row, onPress, onRemove, r
           <Text style={[styles.meta, { color: c.muted }]}>{row.kind}</Text>
         </View>
         <View style={styles.text}>
-          <Marquee style={[styles.title, { color: c.text }]}>{row.title}</Marquee>
+          <Found text={row.title} words={row.words} style={[styles.title, { color: c.text }]} />
           {row.snippet ? (
-            <Text numberOfLines={2} style={[styles.meta, { color: c.text }]}>
-              {row.snippet}
-            </Text>
+            <Found text={row.snippet} words={row.words} field="В описании" style={[styles.meta, { color: c.muted }]} />
           ) : null}
-          {row.meta ? <Marquee style={[styles.meta, { color: c.muted }]}>{row.meta}</Marquee> : null}
+          {row.meta ? <Found text={row.meta} words={row.words} field="В подписи" style={[styles.meta, { color: c.muted }]} /> : null}
         </View>
       </Pressable>
       {right}

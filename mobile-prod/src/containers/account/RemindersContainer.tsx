@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
@@ -17,6 +18,7 @@ type Custom = { kind: ReminderKind; rule: CustomRule; replace?: ReminderSpec };
  */
 export function RemindersContainer() {
   const saved = useStore(useShallow((s): RemindersDraft => ({ timed: s.reminders.timed, allDay: s.reminders.allDay })));
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
   const insets = useInsets();
   const [draft, setDraft] = useState<RemindersDraft>(saved);
   const [custom, setCustom] = useState<Custom | null>(null);
@@ -51,6 +53,7 @@ export function RemindersContainer() {
     <View style={styles.screen}>
       <RemindersScreen
         {...data}
+        initialTab={tab === 'allDay' ? 'allDay' : 'timed'}
         insets={insets}
         onBack={backToProfile}
         onAdd={onAdd}
@@ -59,7 +62,7 @@ export function RemindersContainer() {
         onCancel={backToProfile}
         onSave={onSave}
       />
-      <CustomRemindSheet kind={custom?.rule ?? null} bottomInset={insets.bottom} onAdd={onAddCustom} onClose={onCloseCustom} />
+      <CustomRemindSheet kind={custom?.rule ?? null} replace={custom?.replace} bottomInset={insets.bottom} onAdd={onAddCustom} onClose={onCloseCustom} />
     </View>
   );
 }

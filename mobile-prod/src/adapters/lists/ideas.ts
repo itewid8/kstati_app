@@ -60,11 +60,12 @@ export function ideasProps(s: IdeasSnapshot, colors: ColorMap, clock: Pick<Clock
   const row = ({ topic, list, last }: Row): IdeaTopic => {
     const root = list.find(i => isTopicRoot(i, topic));
     const preview = root && notePreview(root.text);
+    const excerpt = preview ? (preview.line || preview.title) : notePreview(topic.body ?? '').title || notePreview(list[0]?.text ?? '').title || '—';
     return {
       id: topic.id,
       title: topic.title,
       updated: relativeDay(dateOfStamp(last), clock.today),
-      last: preview ? (preview.line || preview.title) : notePreview(topic.body ?? '').title || notePreview(list[0]?.text ?? '').title || '—',
+      last: excerpt === topic.title ? '' : excerpt,
       count: pad2(list.length - (root ? 1 : 0)),
       ownerColor: colorOf(colors, topic.ownerId),
       shared: topic.groupIds.length > 0 || topic.ownerId !== meId,
@@ -79,7 +80,7 @@ export function ideasProps(s: IdeasSnapshot, colors: ColorMap, clock: Pick<Clock
       item: {
         id: i.id, standalone: true, title: p.title || 'Без названия',
         updated: relativeDay(dateOfStamp(i.createdAt), clock.today),
-        last: p.line, count: p.checks ?? '', ownerColor: null, shared: false,
+        last: p.line === p.title ? '' : p.line, count: p.checks ?? '', ownerColor: null, shared: false,
       },
     };
   }) : [];

@@ -124,6 +124,12 @@ export const GroupContainer = signedInOnly(function GroupSettings({ id }: GroupC
     Share.share({ message: `Код группы «${groupName}» в «Кстати»: ${code}` }).catch(() => {});
   }, [code, groupName]);
   const onOpenMember = useCallback((userId: ID) => memberMenu(id, userId), [id]);
+  const meId = s.me.id;
+  // Те же права, что в memberMenu: без действий строка участника не нажимается
+  const canOpenMember = useCallback(
+    (userId: ID) => !!group && userId !== meId && (group.ownerId === meId || canRemoveMember(group, meId, userId)),
+    [group, meId],
+  );
   const onOpenList = useCallback(
     (key: SharedListKey) => {
       useStore.getState().selectGroup(id);
@@ -148,6 +154,7 @@ export const GroupContainer = signedInOnly(function GroupSettings({ id }: GroupC
         {...data}
         name={draftName}
         category={draftCategory}
+        inviteCode={code}
         insets={insets}
         onBack={back}
         onRename={manage ? onRename : undefined}
@@ -156,6 +163,7 @@ export const GroupContainer = signedInOnly(function GroupSettings({ id }: GroupC
         onCopyCode={code ? onCopyCode : undefined}
         onShareCode={code ? onShareCode : undefined}
         onOpenMember={onOpenMember}
+        canOpenMember={canOpenMember}
         onOpenList={onOpenList}
         onOpenShare={onOpenShare}
         onLeave={onLeave}

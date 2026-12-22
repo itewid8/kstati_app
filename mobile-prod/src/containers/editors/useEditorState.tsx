@@ -149,19 +149,19 @@ function whenText(d: EditorDraft): string {
 }
 
 /** С чем сливать: дело при открытии окна (у новой подзадачи — сам черновик) и были ли права (на дело или план) */
-export type SaveBase = { draft: EditorDraft; editable: boolean };
+export type SaveBase = { draft: EditorDraft; editable: boolean; /** Чей черновик */ me: ID };
 
 export function saveBase(d: EditorDraft): SaveBase {
   const s = pickSnapshot(useStore.getState());
   const task = s.tasks.find((t) => t.id === (d.id ?? d.parentId));
-  if (!task) return { draft: d, editable: true };
-  return { draft: d.id ? draftFromTask(task, s, d.occ) : d, editable: canEditTask(task, s.groups, s.me.id) };
+  if (!task) return { draft: d, editable: true, me: s.me.id };
+  return { draft: d.id ? draftFromTask(task, s, d.occ) : d, editable: canEditTask(task, s.groups, s.me.id), me: s.me.id };
 }
 
 /** Отпечаток того, с чем сливали: данные снова изменились — перечитываем */
 function seenOf(d: EditorDraft): string {
   const s = pickSnapshot(useStore.getState());
-  return json([s.tasks.find((t) => t.id === (d.id ?? d.parentId)) ?? null, s.groups]);
+  return json([s.tasks.find((t) => t.id === (d.id ?? d.parentId)) ?? null, s.groups, s.me.id]);
 }
 
 /** Слияние со свежими данными. null — сохранять нельзя (сообщение показано, окно остаётся, копий не делаем) */
@@ -173,6 +173,7 @@ function checkSave(base: SaveBase, d: EditorDraft): { merge: DraftMerge; seen: s
     st.notice(text);
     return null;
   };
+  if (s.me.id !== base.me) return fail('Аккаунт изменён — изменения не сохранены');
   if (!d.id) {
     if (!d.parentId) return { merge: { mine: d, theirs: d, conflicts: [] }, seen };
     const plan = s.tasks.find((t) => t.id === d.parentId);

@@ -11,6 +11,7 @@ declare module 'react-native' {
   type Loose = { [key: string]: unknown };
 
   export type ColorValue = string;
+  export const Image: ComponentType<{ source: { uri: string }; style?: unknown; [key: string]: unknown }>;
   export type DimensionValue = number | string;
 
   export type ViewStyle = Loose & {

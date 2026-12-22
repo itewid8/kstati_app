@@ -56,18 +56,26 @@ export function linkDomain(link: string): string {
 }
 
 /** «ОТ КАРИНЫ», «ОТ МЕНЯ»; получено без дарителя — «ПОЛУЧЕНО» */
-function giftedFrom(w: Wish, s: Pick<Snapshot, 'me' | 'users'>): string {
+export function giftedFrom(w: Wish, s: Pick<Snapshot, 'me' | 'users'>): string {
   if (!w.giftedBy) return 'Получено';
   if (w.giftedBy === s.me.id) return 'От меня';
   const giver = userOf(s, w.giftedBy);
   return giver ? `От ${genitive(giver.name, giver.gender)}` : 'Подарено';
 }
 
+/** Подпись действия строки. Бронь своей хотелки не раскрываем: для владельца важен только receivedAt */
+export function wishAction(w: Wish, meId: ID): string {
+  if (w.ownerId === meId) return w.receivedAt ? 'Вернуть' : 'Уже у меня';
+  if (w.receivedAt) return 'Уже получено';
+  if (!w.giftedBy) return 'Я подарю';
+  return w.giftedBy === meId ? 'Отменить' : 'Уже дарят';
+}
+
 /** Когда подарено: отметка владельца или дарителя */
 const giftedAt = (w: Wish) => w.receivedAt ?? w.giftedAt ?? '';
 
 /** Строка «Хочу»: заметка, домен ссылки, полоса владельца (без сведений о подарке) */
-export function wishRow(w: Wish, colors: ColorMap): WishRow {
+export function wishRow(w: Wish, colors: ColorMap, meId?: ID): WishRow {
   const link = safeLink(w.link);
   return {
     id: wishKey(w),
@@ -75,6 +83,7 @@ export function wishRow(w: Wish, colors: ColorMap): WishRow {
     note: [w.note.trim(), link ? linkDomain(link) : ''].filter(Boolean).join(' · '),
     link,
     ownerColor: colorOf(colors, w.ownerId),
+    action: meId ? wishAction(w, meId) : undefined,
   };
 }
 
@@ -134,12 +143,12 @@ export function wishesProps(s: WishesSnapshot, colors: ColorMap, ui: WishesUi): 
 
   const wishes: WishRow[] = mine
     .filter((w) => isOpenWish(w, meId))
-    .map((w) => wishRow(w, colors));
+    .map((w) => wishRow(w, colors, meId));
 
   const gifted: GiftedRow[] = mine
     .filter((w) => !isOpenWish(w, meId))
     .sort((a, b) => giftedAt(b).localeCompare(giftedAt(a)))
-    .map((w) => ({ id: wishKey(w), title: w.title, from: giftedFrom(w, s) }));
+    .map((w) => ({ id: wishKey(w), title: w.title, from: giftedFrom(w, s), action: wishAction(w, meId) }));
 
   const n = people.length;
   return {

@@ -8,14 +8,13 @@
  */
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
+import { Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import type { NoteBlock } from '@/lib/note';
 import type { NoteCaret, NoteTool } from '@/lib/noteEdit';
 import type { ID, PersonColor } from '@/lib/types';
 import {
   BottomNav,
-  Checkbox,
   Icon,
   LONG_PRESS_MS,
   ListMotion,
@@ -50,6 +49,8 @@ export type TopicIdea = {
   checks: string | null;
   /** «28 СЕН» */
   date: string;
+  /** Адреса фото заметки; нет — фото не показываются */
+  photos?: readonly string[];
 };
 
 export type TopicScreenProps = {
@@ -99,6 +100,8 @@ export type TopicScreenProps = {
   /** «Выбрать» в шапке заметок; кнопки «все» на экране нет */
   onStartSelect?: () => void;
   onSelectAll?: () => void;
+  /** «⋯» панели выбора */
+  onSelectMore?: () => void;
   allSelected?: boolean;
   onOpenIdea?: (id: ID) => void;
   onHoldIdea?: (id: ID, lift: LiftTarget) => void;
@@ -124,14 +127,19 @@ type RowProps = {
 const IdeaRow = memo(function IdeaRow(props: RowProps) {
   const styles = useStyles();
   const { idea, selected, onOpen, onHold } = props;
+  const photos = idea.photos ?? [];
+  const thumb = !idea.title.trim() && !idea.line.trim() ? photos[0] : undefined;
+  const name = idea.title.trim() || !photos.length ? idea.title : 'Фото';
   const { c } = useTheme();
   const hold = useCallback<LiftHandler>((lift) => onHold?.(idea.id, lift), [onHold, idea.id]);
   const lift = useLift(onHold ? hold : undefined, 'row', () => <IdeaRow idea={idea} />);
   return (
     <Pressable
       ref={lift.ref}
-      accessibilityRole="button"
-      accessibilityLabel={idea.title}
+      accessibilityRole={selected !== undefined ? 'checkbox' : 'button'}
+      accessibilityState={selected !== undefined ? { checked: selected } : undefined}
+      aria-checked={selected}
+      accessibilityLabel={name}
       onPress={onOpen ? () => onOpen(idea.id) : undefined}
       onLongPress={lift.onLongPress}
       {...lift.menu}
@@ -139,21 +147,27 @@ const IdeaRow = memo(function IdeaRow(props: RowProps) {
       disabled={!onOpen && !lift.onLongPress}
       style={[styles.row, { backgroundColor: selected ? c.alt : c.bg, borderTopColor: c.hair }]}
     >
-      {selected !== undefined ? (
-        <Checkbox checked={selected} onPress={onOpen ? () => onOpen(idea.id) : undefined} accessibilityLabel="Выбрать" emptyFill="none" style={styles.selCheck} />
-      ) : null}
       <View style={styles.rowText}>
         <View style={styles.rowLine}>
           <Text numberOfLines={1} style={[styles.noteTitle, { color: c.text }]}>
-            {idea.title}
+            {name}
           </Text>
-          <Text style={[styles.noteDate, { color: c.muted }]}>{idea.date.toLowerCase()}</Text>
+          <View style={styles.dateSlot}>
+            <Text style={[styles.noteDate, { color: c.muted }, selected !== undefined && styles.hidden]}>{idea.date.toLowerCase()}</Text>
+            {selected !== undefined ? (
+              <View style={[styles.selCircle, { borderColor: c.accent }, selected && { backgroundColor: c.accent }]}>
+                {selected ? <Icon name="check" size={13} color={c.bg} /> : null}
+              </View>
+            ) : null}
+          </View>
         </View>
-        {idea.line || idea.checks ? (
+        {idea.line || idea.checks || photos.length ? (
           <View style={styles.rowLine}>
+            {thumb ? <Image source={{ uri: thumb }} resizeMode="cover" style={styles.thumb} /> : null}
             <Text numberOfLines={1} style={[styles.noteLine, { color: c.muted }]}>
               {idea.line}
             </Text>
+            {photos.length ? <Text style={[styles.noteDate, { color: c.muted }]}>{`${photos.length} фото`}</Text> : null}
             {idea.checks ? (
               <View style={styles.checks}>
                 <View style={[styles.checkBox, { borderColor: c.accent }]}>
@@ -304,7 +318,7 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
                     <Text style={[T.section, { color: c.text }]}>{selecting ? 'Отмена' : 'Выбрать'}</Text>
                   </Pressable>
                 ) : null}
-                <Text style={[T.section, styles.headCount, { color: c.text }]}>{selecting ? picked.size : ideas.length}</Text>
+                <Text style={[T.section, styles.headCount, { color: c.text }]}>{ideas.length}</Text>
               </View>
             </View>
             <ListMotion>
@@ -337,6 +351,8 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
       ) : selecting ? (
         <SelectBar
           onCancel={props.onCancelSelect}
+          count={picked.size}
+          onMore={props.onSelectMore}
           actions={props.selectActions ?? []}
           style={[styles.abs, { bottom: insets.bottom + S.navBottom }]}
         />
@@ -373,14 +389,17 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  // Справа всегда есть место под галочку: в режиме выбора текст не сдвигается
-  row: { borderTopWidth: S.hairline, paddingVertical: px(9), paddingLeft: px(8), paddingRight: px(44) },
-  selCheck: { position: 'absolute', right: 0, top: 12 },
+  // При выборе круг встаёт на место даты (она держит ширину): текст не сдвигается
+  row: { borderTopWidth: S.hairline, paddingVertical: px(9), paddingLeft: px(8), paddingRight: px(8) },
+  dateSlot: { flexShrink: 0, minWidth: 20, alignItems: 'flex-end', justifyContent: 'center' },
+  hidden: { opacity: 0 },
+  selCircle: { position: 'absolute', right: 0, width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: 40, height: 40, borderRadius: 6 },
   rowText: { flex: 1, minWidth: 0, gap: px(3) },
   rowLine: { flexDirection: 'row', alignItems: 'center', gap: px(8) },
-  noteTitle: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20 },
+  noteTitle: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 16, lineHeight: 21 },
   noteDate: { flexShrink: 0, fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
-  noteLine: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 12.5, lineHeight: 16 },
+  noteLine: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
   checks: { flexDirection: 'row', alignItems: 'center', gap: px(4) },
   checkBox: { width: 10, height: 10, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   checksText: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.18, lineHeight: 11 },

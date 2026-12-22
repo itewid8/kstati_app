@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { openMenu } from '@/components/ActionMenu';
 import { NoteShareHelp } from '@/components/NoteShareHelp';
@@ -16,6 +17,10 @@ type Source = { title: string; kind: 'keep' | 'files' | 'share'; from: string | 
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/ideas'));
 const word = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'Заметка' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'Заметки' : 'Заметок');
+const NO_FILES =
+  Platform.OS === 'web'
+    ? 'В веб-версии нельзя прочитать файлы заметок. Откройте «Импорт» в приложении «Кстати» на телефоне и выберите файл там'
+    : 'Выбор файлов появится в новой сборке приложения';
 const dateOf = (iso?: string) => {
   if (!iso) return '';
   const d = new Date(iso);
@@ -34,7 +39,7 @@ export function NoteImportContainer({ tabs, onBack = back }: { tabs?: ReactNode;
   const [loading, setLoading] = useState(false);
   const [help, setHelp] = useState(false);
   const [error, setError] = useState<string | undefined>(() =>
-    noteFilesAvailable() || (inbox && inbox.notes.length > 1) ? undefined : 'Выбор файлов появится в новой сборке приложения',
+    noteFilesAvailable() || (inbox && inbox.notes.length > 1) ? undefined : NO_FILES,
   );
   const hasLabels = !!source?.notes.some((n) => n.labels.length);
   const [destRaw, setDest] = useState<NoteDest | null>(null);
@@ -106,7 +111,7 @@ export function NoteImportContainer({ tabs, onBack = back }: { tabs?: ReactNode;
       }
     } catch (e) {
       logError(e);
-      setError(noteFilesAvailable() ? 'Не получилось прочитать файл' : 'Выбор файлов появится в новой сборке приложения');
+      setError(noteFilesAvailable() ? 'Не получилось прочитать файл' : NO_FILES);
     } finally {
       setLoading(false);
     }

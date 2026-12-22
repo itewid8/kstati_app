@@ -97,10 +97,12 @@ export const TrashScreen = memo(function TrashScreen(props: TrashScreenProps) {
                     accessibilityRole="button"
                     accessibilityLabel={`${d.title}: выбрать все`}
                     onPress={props.onToggleDay ? () => props.onToggleDay!(d.key) : undefined}
-                    style={[styles.day, { backgroundColor: c.bg, borderTopColor: c.hair }]}
+                    style={styles.dayHit}
                   >
+                    <View style={[styles.day, { backgroundColor: c.bg, borderTopColor: c.hair }]}>
                     <Text style={[styles.dayText, { color: c.muted }]}>{d.title}</Text>
                     <Text style={[styles.dayText, { color: c.muted }]}>{String(d.rows.length).padStart(2, '0')}</Text>
+                    </View>
                   </Pressable>
                   {d.rows.map((r, i) => (
                     <Row key={r.key} row={r} first={i === 0} onToggle={props.onToggleRow} />
@@ -139,6 +141,8 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   chip: { height: hit(38), paddingHorizontal: px(10), borderWidth: S.hairline, borderRadius: 8, justifyContent: 'center' },
   chipText: { fontFamily: fonts.sans500, fontSize: 11 },
   empty: { borderWidth: S.hairline, borderRadius: 8, padding: px(12), gap: px(4) },
+  // зона нажатия 36 при видимой полосе 26: низ прозрачно заходит на строку, вёрстка не сдвигается
+  dayHit: { height: 36, marginBottom: -10, zIndex: 1 },
   day: { height: 26, paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline },
   dayText: { fontFamily: fonts.sans500, fontSize: 11 },
   row: { minHeight: hit(52), paddingHorizontal: px(10), paddingVertical: px(6), flexDirection: 'row', alignItems: 'center', gap: px(10) },

@@ -77,15 +77,20 @@ const PressIcon = ({ pressed, children }: { pressed: boolean; children: ReactNod
   return <Animated.View style={anim}>{children}</Animated.View>;
 };
 
+/** Вид кнопки записи вне панели: размеры подложки и иконки */
+type FaceProps = { plateStyle?: StyleProp<ViewStyle>; iconSize?: number };
+/** style — ячейка, contentStyle — её содержимое, children — подпись под микрофоном */
+type RecLook = FaceProps & { style?: StyleProp<ViewStyle>; contentStyle?: StyleProp<ViewStyle>; children?: ReactNode };
+
 /** Микрофон на подложке; on — нажат (удержание), pressed — палец на кнопке */
-const VoiceFace = ({ on, pressed }: { on: boolean; pressed: boolean }) => {
+const VoiceFace = ({ on, pressed, plateStyle, iconSize = ICON }: { on: boolean; pressed: boolean } & FaceProps) => {
   const styles = useStyles();
   const { c } = useTheme();
   const plate = usePlate();
   return (
-    <View style={[styles.plate, plate, { backgroundColor: on ? c.voice : c.voiceSoft }]}>
+    <View style={[styles.plate, plate, plateStyle, { backgroundColor: on ? c.voice : c.voiceSoft }]}>
       <PressIcon pressed={pressed}>
-        <Icon name="mic" size={ICON} color={on ? c.panel : c.voice} />
+        <Icon name="mic" size={iconSize} color={on ? c.panel : c.voice} />
       </PressIcon>
     </View>
   );
@@ -95,7 +100,7 @@ const VoiceFace = ({ on, pressed }: { on: boolean; pressed: boolean }) => {
  * REC в режиме «удерживать» — жест gesture-handler: касание — начало, отпускание — конец,
  * увёл палец влево или вверх на CANCEL_DRAG — отмена сразу, не дожидаясь отпускания. Сдвиг считается на UI-потоке
  */
-const RecHold = memo(function RecHold({ hold }: { hold: RecButtonHandlers }) {
+const RecHold = memo(function RecHold({ hold, style, contentStyle, children, ...look }: { hold: RecButtonHandlers } & RecLook) {
   const styles = useStyles();
   const x = useSharedValue(0);
   const y = useSharedValue(0);
@@ -160,14 +165,33 @@ const RecHold = memo(function RecHold({ hold }: { hold: RecButtonHandlers }) {
 
   return (
     <GestureDetector gesture={gesture}>
-      <View accessible accessibilityRole="button" accessibilityLabel="Голосовая команда" accessibilityHint="Удерживайте и говорите" style={styles.btn}>
-        <View ref={face} style={styles.face}>
-          <VoiceFace on={held} pressed={held} />
+      <View accessible accessibilityRole="button" accessibilityLabel="Голосовая команда" accessibilityHint="Удерживайте и говорите" style={style ?? styles.btn}>
+        <View ref={face} style={contentStyle ?? styles.face}>
+          <VoiceFace on={held} pressed={held} {...look} />
+          {children}
         </View>
       </View>
     </GestureDetector>
   );
 });
+
+/** Кнопка записи (панель и «Домой»): удержание, если его даёт провайдер, иначе нажатие */
+export function RecButton({ onRec, recHeld, ...rest }: { onRec?: () => void; recHeld?: boolean } & RecLook) {
+  const styles = useStyles();
+  const hold = useContext(RecButtonContext);
+  if (hold) return <RecHold hold={hold} {...rest} />;
+  const { style, contentStyle, children, ...look } = rest;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Голосовая команда" onPress={onRec} style={style ?? styles.btn}>
+      {({ pressed }) => (
+        <View style={contentStyle}>
+          <VoiceFace on={pressed || !!recHeld} pressed={pressed} {...look} />
+          {children}
+        </View>
+      )}
+    </Pressable>
+  );
+}
 
 /** Нижняя навигация: один ряд из семи равных кнопок — пять разделов, «＋» и микрофон */
 export const BottomNav = memo(function BottomNav(props: Props) {
@@ -178,7 +202,6 @@ export const BottomNav = memo(function BottomNav(props: Props) {
 const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onAdd, addLabel = 'Добавить', recHeld, style }: Props) {
   const styles = useStyles();
   const { c } = useTheme();
-  const hold = useContext(RecButtonContext);
   const plate = usePlate();
   return (
     <View style={[styles.bar, { backgroundColor: c.panel, borderTopColor: c.hair }, style, styles.edge]}>
@@ -195,8 +218,14 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
             onPress={onSelect ? () => onSelect(key) : undefined}
             style={({ pressed }) => [styles.btn, pressed && styles.pressed]}
           >
-            {on ? <View style={[styles.strip, { backgroundColor: c.accent }]} /> : null}
-            <Icon name={icon} size={ICON} color={on ? c.accent : c.muted} />
+            {({ pressed }) => (
+              <>
+                {on ? <View style={[styles.strip, { backgroundColor: c.accent }]} /> : null}
+                <PressIcon pressed={pressed}>
+                  <Icon name={icon} size={ICON} color={on ? c.accent : c.muted} />
+                </PressIcon>
+              </>
+            )}
           </Pressable>
         );
       })}
@@ -216,13 +245,7 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
           </View>
         )}
       </Pressable>
-      {hold ? (
-        <RecHold hold={hold} />
-      ) : (
-        <Pressable accessibilityRole="button" accessibilityLabel="Голосовая команда" onPress={onRec} style={styles.btn}>
-          {({ pressed }) => <VoiceFace on={pressed || !!recHeld} pressed={pressed} />}
-        </Pressable>
-      )}
+      <RecButton onRec={onRec} recHeld={recHeld} />
     </View>
   );
 });

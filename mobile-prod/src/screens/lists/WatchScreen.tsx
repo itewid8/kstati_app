@@ -196,7 +196,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
 
   // На низких экранах «Посмотрели» уступает место открытой очереди
   const density = useDensity();
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const contentHeight =
     windowHeight - insets.top - density.contentTop - WIN.content - insets.bottom - density.bottom - WIN.bottom;
   const watchedMaxHeight = queueOpen
@@ -221,6 +221,19 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
     [desktop, onAdd, onOpenFeed, onOpenSettings, hasNews, me.letter, me.color, person, personInk],
   );
 
+  // Списки приходят уже отфильтрованными — точное число известно только для активного фильтра
+  const found = queueCount + watchedCount;
+  const narrow = windowWidth < 360;
+  const filterItems = useMemo(
+    () =>
+      FILTERS.map((f): FilterTab<WatchFilter> =>
+        f.key === filter
+          ? { ...f, label: `${f.label}\u00A0${narrow && found > 99 ? '99+' : found}`, flex: (f.flex ?? 1) + (narrow ? 0.5 : 0) }
+          : f,
+      ),
+    [filter, found, narrow],
+  );
+
   const selecting = !!props.selected;
   const picked = useMemo(() => new Set(props.selected ?? []), [props.selected]);
   const toggleQueue = useCallback(() => onToggleSection?.('queue'), [onToggleSection]);
@@ -237,7 +250,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
       />
       <ScreenTitle title="Смотреть" style={[styles.abs, { top: insets.top + density.titleTop + WIN.head }]} />
       <FilterTabs
-        items={FILTERS}
+        items={filterItems}
         value={filter}
         onChange={onChangeFilter}
         onOpenFilters={onOpenFilters}
@@ -249,6 +262,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
         <ListMotion key={filter}>
         <SectionBox
           title="В очереди"
+          titleSize={16}
           count={String(queueCount)}
           collapsed={!queueOpen}
           onToggle={selecting ? undefined : toggleQueue}
@@ -273,6 +287,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
         <View style={styles.spacer} />
         <SectionBox
           title="Посмотрели"
+          titleSize={16}
           variant="muted"
           count={String(watchedCount)}
           collapsed={!watchedOpen}

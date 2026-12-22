@@ -19,16 +19,20 @@ export function SpendContainer() {
   const insets = useInsets();
   const clock = useClock();
   const [days, setDays] = useState(30);
+  const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<SpendData | null | 'error'>(null);
 
   useEffect(() => {
     let live = true;
     setData(null);
-    fetchSpend(days).then((d) => live && setData(d ?? 'error'));
+    fetchSpend(days)
+      .then((d) => live && setData(d ?? 'error'))
+      .catch(() => live && setData('error'));
     return () => {
       live = false;
     };
-  }, [days]);
+  }, [days, clock.today, attempt]);
+  const onRetry = useCallback(() => setAttempt((n) => n + 1), []);
 
   const view = useMemo(() => (data === null || data === 'error' ? data : spendView(data.days, clock.today, data.recent)), [data, clock.today]);
   const periods = useMemo(() => PERIODS.map((p) => ({ ...p, on: p.key === days })), [days]);
@@ -69,7 +73,7 @@ export function SpendContainer() {
 
   return (
     <>
-      <SpendScreen periods={periods} view={view} insets={insets} onBack={back} onPeriod={onPeriod} onRate={onRate} />
+      <SpendScreen periods={periods} view={view} insets={insets} onBack={back} onPeriod={onPeriod} onRate={onRate} onRetry={onRetry} />
       <InputSheet
         visible={!!asking}
         value=""

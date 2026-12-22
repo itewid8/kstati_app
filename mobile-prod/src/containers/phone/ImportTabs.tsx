@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { phoneRoutes } from '@/containers/calendar/usePhone';
 import { NoteImportContainer } from '@/containers/notes/NoteImportContainer';
 import { PhoneImportContainer } from '@/containers/phone/PhoneImportContainer';
+import { useStore } from '@/lib/store';
 import { fonts, size as S, useTheme } from '@/ui';
 
 type ImportTab = 'events' | 'notes';
@@ -23,7 +24,17 @@ export function ImportTabs({ initial = 'events' }: { initial?: ImportTab }) {
     setOpened((cur) => (cur[key] ? cur : { ...cur, [key]: true }));
     setTab(key);
   };
+  // Системный «назад» и жест: убираем только тот пакет, с которым экран открыли
+  useEffect(() => {
+    const incoming = useStore.getState().noteInbox;
+    return () => {
+      const { noteInbox, setNoteInbox } = useStore.getState();
+      if (incoming && incoming.notes.length > 1 && noteInbox === incoming) setNoteInbox(null);
+    };
+  }, []);
   const goBack = () => {
+    const { noteInbox, setNoteInbox } = useStore.getState();
+    if (noteInbox && noteInbox.notes.length > 1) setNoteInbox(null);
     if (router.canGoBack()) router.back();
     else if (initial === 'notes') router.replace('/ideas');
     else router.replace(phoneRoutes.calendars());

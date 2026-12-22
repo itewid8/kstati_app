@@ -75,6 +75,13 @@ export function PhoneImportContainer({ tabs, onBack = back }: { tabs?: ReactNode
     [all, events, hidden, today, st.tasks, st.meId],
   );
 
+  // Список пуст из-за фильтров — не говорим, что событий нет
+  const emptyText = events.some((e) => hidden.has(e.calendarId) && (all || notPast(e, today)))
+    ? 'События есть в скрытых календарях. Включите их в фильтре'
+    : all && !past && events.some((e) => !notPast(e, today))
+      ? 'Есть только прошедшие события. Включите их показ'
+      : EMPTY[period];
+
   const onTransfer = () => {
     const list = items
       .filter((i) => i.state === 'new' && selected.has(i.key))
@@ -104,7 +111,7 @@ export function PhoneImportContainer({ tabs, onBack = back }: { tabs?: ReactNode
       destLabel={destLabel}
       selected={chosen.length}
       allChecked={!!free.length && chosen.length === free.length}
-      emptyText={EMPTY[period]}
+      emptyText={emptyText}
       noCalendars={access === 'granted' && !!cals.length && !onCals.length}
       past={all ? { on: past, count: pastCount } : undefined}
       onTogglePast={() => setPast((v) => !v)}

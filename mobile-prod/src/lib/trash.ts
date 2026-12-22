@@ -22,7 +22,9 @@ export const TRASH_DAYS = 30;
 const MAX = 1000;
 const DAY_MS = 86_400_000;
 
-export const trashKey = (e: Pick<TrashEntry, 'kind' | 'item'>) => `${e.kind}:${e.item.id}`;
+/** Фильм уникален только внутри группы: одинаковый id в другой группе — другая запись */
+const itemKey = (kind: TrashKind, item: { id: ID }) => (kind === 'watch' ? `${(item as WatchItem).groupId}:${item.id}` : item.id);
+export const trashKey = (e: Pick<TrashEntry, 'kind' | 'item'>) => `${e.kind}:${itemKey(e.kind, e.item)}`;
 
 const LIST: Record<TrashKind, keyof TrashLists> = { task: 'tasks', wish: 'wishes', watch: 'watch', topic: 'topics', idea: 'ideas' };
 
@@ -33,8 +35,8 @@ export function removedEntries(before: Partial<TrashLists>, after: TrashLists, n
     const key = LIST[kind];
     const was = before[key] as { id: ID }[] | undefined;
     if (!was) return;
-    const still = new Set((after[key] as { id: ID }[]).map((x) => x.id));
-    for (const item of was) if (!still.has(item.id)) out.push({ kind, item, deletedAt: now, batch } as TrashEntry);
+    const still = new Set((after[key] as { id: ID }[]).map((x) => itemKey(kind, x)));
+    for (const item of was) if (!still.has(itemKey(kind, item))) out.push({ kind, item, deletedAt: now, batch } as TrashEntry);
   });
   return out;
 }
@@ -60,13 +62,12 @@ export function withDependents(trash: readonly TrashEntry[], keys: ReadonlySet<s
 }
 
 /**
- * Можно ли вернуть запись сейчас: не старше 30 дней, есть вход, запись своя (сервер не даст создать чужое);
+ * Есть ли доступ к записи (срок не в счёт): есть вход, запись своя (сервер не даст создать чужое);
  * фильм и групповое дело — только из группы, где я участник; личное дело (@me) — можно
  */
-export function canRestore(e: TrashEntry, meId: ID | undefined, groups: readonly { id: ID; memberIds: ID[] }[], now = Date.now()): boolean {
+function hasAccess(e: TrashEntry, meId: ID | undefined, groups: readonly { id: ID; memberIds: ID[] }[]): boolean {
   if (!meId) return false;
   const me: ID = meId;
-  if (!(now - Date.parse(e.deletedAt) < TRASH_DAYS * DAY_MS)) return false;
   const member = (gid: ID | null | undefined) => !!gid && groups.some((g) => g.id === gid && g.memberIds.includes(me));
   switch (e.kind) {
     case 'watch':
@@ -77,6 +78,16 @@ export function canRestore(e: TrashEntry, meId: ID | undefined, groups: readonly
       return e.item.ownerId === me;
   }
 }
+
+/** Почему нельзя вернуть: нет доступа (важнее срока: название не раскрываем) или истекли 30 дней; можно — null */
+export function restoreBlock(e: TrashEntry, meId: ID | undefined, groups: readonly { id: ID; memberIds: ID[] }[], now = Date.now()): 'access' | 'expired' | null {
+  if (!hasAccess(e, meId, groups)) return 'access';
+  return now - Date.parse(e.deletedAt) < TRASH_DAYS * DAY_MS ? null : 'expired';
+}
+
+/** Можно ли вернуть запись сейчас: есть доступ и не старше 30 дней */
+export const canRestore = (e: TrashEntry, meId: ID | undefined, groups: readonly { id: ID; memberIds: ID[] }[], now = Date.now()): boolean =>
+  restoreBlock(e, meId, groups, now) === null;
 
 /**
  * Вернуть записи keys в списки. ok — можно ли вернуть запись (canRestore): нельзя — остаётся в корзине,
@@ -96,6 +107,7 @@ export function restore(
   const next: TrashLists = { tasks: [...lists.tasks], wishes: [...lists.wishes], watch: [...lists.watch], topics: [...lists.topics], ideas: [...lists.ideas] };
   let count = 0;
   const has = (k: keyof TrashLists, id: ID) => (next[k] as { id: ID }[]).some((x) => x.id === id);
+  const hasWatch = (w: WatchItem) => next.watch.some((x) => x.id === w.id && x.groupId === w.groupId);
   const hasWish = (w: Wish) => next.wishes.some((x) => x.id === w.id && x.ownerId === w.ownerId);
   for (const e of back)
     if (e.kind === 'topic' && !has('topics', e.item.id)) {
@@ -120,7 +132,7 @@ export function restore(
       next.wishes.push(e.item);
       count++;
     }
-    if (e.kind === 'watch' && !has('watch', e.item.id)) {
+    if (e.kind === 'watch' && !hasWatch(e.item)) {
       next.watch.push(e.item);
       count++;
     }

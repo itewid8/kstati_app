@@ -9,13 +9,13 @@ import * as Clipboard from 'expo-clipboard';
 import type { SelectAction } from '@/ui';
 import { copyIdeasMany, moveIdeasMany } from './bulk';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Keyboard, StyleSheet, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { topicProps, type TopicSnapshot } from '@/adapters/lists/topic';
 import { PullScreen, PullScrollView } from '@/components/PullRefresh';
 import { TopicShareSheet } from '@/components/TopicShareSheet';
-import { openMenu } from '@/components/ActionMenu';
+import { openConfirm, openMenu } from '@/components/ActionMenu';
 import { topicMenu } from '@/lib/ideas';
 import { uid } from '@/lib/ids';
 import { notePlain, parseNote, plainLine } from '@/lib/note';
@@ -30,6 +30,10 @@ import { useNoteEditor } from './useNoteEditor';
 import { useUnsavedGuard } from './useUnsavedGuard';
 import { noteRef } from '@/lib/linked';
 import { LinksContainer } from '../links';
+
+/** Полный редактор заметки — грузится только по «Форматировать текст» */
+const loadNoteScreen = () => import('@/screens/lists/NoteScreen').then((m) => ({ default: m.NoteScreen }));
+const NoteScreen = lazy(loadNoteScreen);
 
 const pickTopic = (s: StoreState): TopicSnapshot & { groups: StoreState['groups'] } => ({
   me: s.me ?? NO_ME,
@@ -46,10 +50,17 @@ const hold = (id: ID, lift: LiftTarget) => holdIdea(id, lift);
 /** Название новой темы без названия — первая строка текста */
 const titleOf = (title: string, body: string) => title.trim() || (parseNote(body).map((b) => plainLine(b.text)).find(Boolean) ?? '').slice(0, 80);
 
-export const TopicContainer = signedInOnly(function Topic({ id: routeId }: { id: ID }) {
+export const TopicContainer = signedInOnly(function TopicRoute({ id: routeId }: { id: ID }) {
   const isNew = routeId === NEW_NOTE;
   // Новая тема получает id сразу: с первым словом она уже в списке
   const [id] = useState(() => (isNew ? uid() : routeId));
+  // После форматирования поле темы создаётся заново — из сохранённого текста
+  const [version, setVersion] = useState(0);
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  return <Topic key={version} id={id} isNew={isNew} onReload={reload} />;
+});
+
+function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () => void }) {
   const s = useStore(useShallow(pickTopic));
   const insets = useInsets();
   const { onNavigate, onRec } = useChrome('ideas');
@@ -72,26 +83,79 @@ export const TopicContainer = signedInOnly(function Topic({ id: routeId }: { id:
     titleRef.current = one;
     setTitle(one);
   }, []);
-  const dirty = useCallback(() => editable && (ed.dirty() || titleRef.current !== savedTitle.current), [editable, ed]);
+  // Форматирование: текст при открытии (null — закрыто) и текущий черновик
+  const [format, setFormat] = useState<string | null>(null);
+  const draft = useRef<{ base: string; text: string } | null>(null);
+  const draftDirty = () => !!draft.current && draft.current.text !== draft.current.base;
+  const dirty = useCallback(() => editable && (draftDirty() || ed.dirty() || titleRef.current !== savedTitle.current), [editable, ed]);
   /** Сохранить тему — по ГОТОВО (и перед заметкой внутри): без названия — первая строка текста; пустая не создаётся */
   const commit = useCallback(() => {
     if (!dirty()) return;
-    const body = ed.text();
-    const name = titleOf(titleRef.current, body);
+    const d = draft.current;
+    const body = d ? d.text : ed.text();
+    const name = titleOf(titleRef.current, body) || (d ? (topic?.title ?? '') : '');
+    if (d) d.base = d.text;
     if (name) useStore.getState().putTopic(id, name, body);
     ed.markSaved();
     savedTitle.current = titleRef.current;
-  }, [dirty, ed, id]);
+  }, [dirty, ed, id, topic]);
   const discard = useCallback(() => {
     ed.revert();
     titleRef.current = savedTitle.current;
     setTitle(savedTitle.current);
+    draft.current = null;
+    setFormat(null);
   }, [ed]);
   useUnsavedGuard(dirty, commit, discard);
   const done = useCallback(() => {
     Keyboard.dismiss();
     commit();
   }, [commit]);
+
+  const bodyText = data.bodyText;
+  const canFormat = editable && !!topic && bodyText !== null;
+  const openFormat = useCallback(() => {
+    if (!canFormat) return;
+    loadNoteScreen()
+      .then(() => {
+        // Без правок — исходный текст: разбор по строкам не должен задеть форматирование
+        const text = ed.dirty() ? ed.text() : (bodyText ?? '');
+        draft.current = { base: text, text };
+        setFormat(text);
+      })
+      .catch(() => useStore.getState().notice('Не удалось открыть редактор'));
+  }, [canFormat, ed, bodyText]);
+  const onFormatChange = useCallback((text: string) => {
+    if (draft.current) draft.current.text = text;
+  }, []);
+  const formatDone = useCallback(() => {
+    done();
+    onReload();
+  }, [done, onReload]);
+  const formatBack = useCallback(() => {
+    Keyboard.dismiss();
+    const close = () => {
+      draft.current = null;
+      setFormat(null);
+    };
+    if (!draftDirty()) return close();
+    openMenu({
+      title: 'Сохранить изменения?',
+      actions: [
+        { label: 'Сохранить', onPress: formatDone },
+        { label: 'Не сохранять', onPress: close },
+      ],
+    });
+  }, [formatDone]);
+  // «Назад» Android из форматирования — к теме
+  useEffect(() => {
+    if (format === null) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      formatBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [format, formatBack]);
 
   // Голос, начатый на этом экране, кладёт заметки в эту тему
   const voiceTopic = own && !inbox && topic ? topic.id : null;
@@ -126,8 +190,15 @@ export const TopicContainer = signedInOnly(function Topic({ id: routeId }: { id:
   const cancelSelect = useCallback(() => setSelected(null), []);
   const toggleSelect = useCallback((ideaId: ID) => setSelected((cur) => (cur ? (cur.includes(ideaId) ? cur.filter((x) => x !== ideaId) : [...cur, ideaId]) : cur)), []);
   const deleteSelected = useCallback(() => {
-    if (selected?.length) useStore.getState().deleteIdeas(selected);
-    setSelected(null);
+    if (!selected?.length) return;
+    openConfirm({
+      title: `Удалить выбранные заметки: ${selected.length}?`,
+      action: 'Удалить',
+      onConfirm: () => {
+        useStore.getState().deleteIdeas(selected);
+        setSelected(null);
+      },
+    });
   }, [selected]);
   const hasIdeas = data.ideas.length > 0;
   const allIds = useMemo(() => data.ideas.map((x) => x.id), [data.ideas]);
@@ -146,12 +217,31 @@ export const TopicContainer = signedInOnly(function Topic({ id: routeId }: { id:
           ...(here ? [{ id: null as string | null, title: 'Без темы' }] : []),
           ...st.topics.filter((t) => t.ownerId === st.me?.id && !t.archivedAt && t.id !== here).map((t) => ({ id: t.id as string | null, title: t.title })),
         ];
-        openMenu({ title: `В тему: ${chosen.length}`, actions: targets.map((t) => ({ label: t.title, onPress: () => (moveIdeasMany(chosen, t.id), setSelected(null)) })) });
+        const moveTo = (to: string | null, name: string) => {
+          const move = () => {
+            moveIdeasMany(chosen, to);
+            setSelected(null);
+          };
+          // Тема открыта группам — заметки станут видны их участникам
+          if (to && topicProps(s, colors, to).shared) {
+            openConfirm({ title: `Тема «${name}» открыта группам: их участники увидят заметки (${chosen.length}). Перенести?`, action: 'Перенести', danger: false, onConfirm: move });
+          } else move();
+        };
+        openMenu({ title: `В тему: ${chosen.length}`, actions: targets.map((t) => ({ label: t.title, onPress: () => moveTo(t.id, t.title) })) });
       },
     },
     { label: 'Копировать', n: chosen.length, onPress: () => (copyIdeasMany(chosen), setSelected(null)) },
     { label: 'Удалить', n: chosen.length, danger: true, onPress: deleteSelected },
   ];
+  // Оба действия всегда: с одним меню превратилось бы в окно подтверждения
+  const selectMore = () =>
+    openMenu({
+      title: `Выбрано: ${chosen.length}`,
+      actions: [
+        { label: 'Выбрать все', onPress: () => setSelected(allIds) },
+        { label: 'Снять выбор', onPress: () => setSelected([]) },
+      ],
+    });
   useEffect(() => {
     preloadNote().catch(() => {});
   }, []);
@@ -166,9 +256,18 @@ export const TopicContainer = signedInOnly(function Topic({ id: routeId }: { id:
   }, [selected]);
   const more = useCallback(() => {
     Keyboard.dismiss();
-    if (topic) topicMenu(topic, share, hasIdeas ? startSelect : undefined);
-    else if (inbox && hasIdeas) openMenu({ title: 'Без темы', actions: [{ label: 'Выбрать заметки', onPress: startSelect }] });
-  }, [topic, share, hasIdeas, startSelect, inbox]);
+    if (topic) {
+      const menu = () => topicMenu(topic, share, hasIdeas ? startSelect : undefined);
+      if (!canFormat) return menu();
+      openMenu({
+        title: topic.title,
+        actions: [
+          { label: 'Форматировать текст', onPress: openFormat },
+          { label: 'Другие действия', onPress: menu },
+        ],
+      });
+    } else if (inbox && hasIdeas) openMenu({ title: 'Без темы', actions: [{ label: 'Выбрать заметки', onPress: startSelect }] });
+  }, [topic, share, hasIdeas, startSelect, inbox, canFormat, openFormat]);
   const open = useCallback((ideaId: ID) => router.push(nav.note(ideaId)), []);
   // Тема целиком: название, её текст и заметки внутри (в порядке списка), через пустую строку
   const copy = useCallback(() => {
@@ -193,6 +292,23 @@ export const TopicContainer = signedInOnly(function Topic({ id: routeId }: { id:
   // Название показываем своё (правится), пока темы нет — пустое
   const shownTitle = editable ? title : data.title;
 
+  if (format !== null)
+    return (
+      <View style={styles.fill}>
+        <Suspense fallback={<View style={styles.fill} />}>
+          <NoteScreen
+            caption={shownTitle.trim() || data.title}
+            initial={format}
+            editable={canFormat}
+            insets={insets}
+            onChange={onFormatChange}
+            onDone={formatDone}
+            onBack={formatBack}
+          />
+        </Suspense>
+      </View>
+    );
+
   return (
     <PullScreen>
       <View style={styles.fill}>
@@ -201,7 +317,7 @@ export const TopicContainer = signedInOnly(function Topic({ id: routeId }: { id:
           title={shownTitle}
           caption={isNew && !topic ? 'Тема' : data.caption}
           onChangeTitle={editable ? onChangeTitle : undefined}
-          focusTitle={isNew}
+          focusTitle={isNew && !topic}
           body={
             data.bodyText !== null || isNew
               ? {
@@ -231,6 +347,7 @@ export const TopicContainer = signedInOnly(function Topic({ id: routeId }: { id:
           selectActions={selectActions}
           onStartSelect={((own && topic) || inbox) && hasIdeas ? startSelect : undefined}
           onSelectAll={selectAll}
+          onSelectMore={selectMore}
           allSelected={allSelected}
           onDone={editable ? done : undefined}
           links={links}
@@ -245,6 +362,6 @@ export const TopicContainer = signedInOnly(function Topic({ id: routeId }: { id:
       </View>
     </PullScreen>
   );
-});
+}
 
 const styles = StyleSheet.create({ fill: { flex: 1 } });

@@ -8,7 +8,7 @@
  */
 import { router, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, StyleSheet, View, type TextInput } from 'react-native';
+import { Keyboard, Platform, ScrollView, StyleSheet, View, type TextInput } from 'react-native';
 import { canSaveDraft, draftFromSeed, draftFromTask, draftToItem, emptyDraft, initialUi, reduceDraft, seriesDiff, type EditorDraft, type EditorState } from '@/adapters/editors/draft';
 import { endLabel } from '@/adapters/editors/labels';
 import { taskEditorProps } from '@/adapters/editors/taskEditor';
@@ -22,6 +22,10 @@ import type { ID, Task, TaskKind } from '@/lib/types';
 import { canEditTask } from '@/lib/visibility';
 import type { CustomReminder } from '@/screens/editors/panels/RemindPanel';
 import { TaskEditorScreen, type TaskEditorScreenProps, type TaskField } from '@/screens/editors/TaskEditorScreen';
+import { ET } from '@/screens/editors/components/text';
+import { TopBar, fonts, size as S, space, useTheme } from '@/ui';
+import { useDensity } from '@/ui/density';
+import { Text } from '@/ui/ScaledText';
 import { openPlanEditor } from '../common/go';
 import { LinksContainer } from '../links';
 import { taskRef } from '@/lib/linked';
@@ -61,7 +65,7 @@ function initial(props: TaskEditorContainerProps, today: string): EditorState | 
     seed && (!props.id || seed.id === props.id)
       ? draftFromSeed(seed, s)
       : task
-        ? draftFromTask(task, s, props.occ)
+        ? draftFromTask(task, s, props.occ ?? (task.repeat && task.date ? seriesRef(task, null, today)?.occ : null))
         : props.id
           ? null
           : emptyDraft(s, { date: props.date, time: props.time, parentId: props.parentId });
@@ -79,6 +83,104 @@ function seriesRef(task: Task, occ: IsoDate | null, today: IsoDate): SeriesRef |
   if (occ) return { occ, opened: true };
   const next = nextOpen(task, today);
   return next ? { occ: next, opened: false } : null;
+}
+
+/** Поля для вопроса при выходе */
+const FIELDS: readonly (readonly [string, readonly (keyof EditorDraft)[]])[] = [
+  ['название', ['title']],
+  ['дата', ['date']],
+  ['время', ['time']],
+  ['окончание', ['endDate', 'endTime']],
+  ['повтор', ['repeat']],
+  ['кто', ['people']],
+  ['описание', ['note']],
+  ['напоминания', ['mine', 'shared']],
+  ['тип', ['kind']],
+  ['именинник', ['celebrant']],
+  ['видимость', ['only', 'share']],
+];
+const flat = (v: unknown) => JSON.stringify(typeof v === 'string' ? v.trim() : (v ?? null));
+const changedFields = (d: EditorDraft, from: EditorDraft): string[] =>
+  FIELDS.filter(([, keys]) => keys.some((k) => flat(d[k]) !== flat(from[k]))).map(([name]) => name);
+
+/** Экранная клавиатура в браузере: Keyboard.isVisible() там всегда false */
+function webKeyboard(): boolean {
+  if (Platform.OS !== 'web') return false;
+  const v = window.visualViewport;
+  const tag = document.activeElement?.tagName ?? '';
+  return !!v && (tag === 'INPUT' || tag === 'TEXTAREA') && window.innerHeight - v.height * v.scale > 120;
+}
+
+type RemoveEvent = {
+  preventDefault: () => void;
+  data: { action: Readonly<{ type: string; payload?: object; source?: string; target?: string }> };
+};
+
+/**
+ * Только свой введённый фрагмент: новое поле целиком или единичная вставка между неизменными началом и концом.
+ * Замена, удаление, несколько правок или повтор исходного текста — '' (чужое не показываем)
+ */
+function ownFragment(from: EditorDraft, to: EditorDraft, key: 'title' | 'note'): string {
+  // По символам, а не по UTF-16: эмодзи не режем
+  const a = Array.from(from[key] ?? '');
+  const b = Array.from(to[key] ?? '');
+  let part = b.join('');
+  if (a.join('').trim()) {
+    if (b.length <= a.length) return '';
+    let p = 0;
+    while (p < a.length && a[p] === b[p]) p++;
+    let q = 0;
+    while (q < a.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+    if (p + q !== a.length) return '';
+    part = b.slice(p, b.length - q).join('');
+  }
+  const text = part.trim();
+  const foreign = [from.title, from.note].map((v) => (v ?? '').trim()).filter(Boolean);
+  return foreign.some((v) => v.includes(text) || text.includes(v)) ? '' : text;
+}
+
+/** Запись недоступна: объяснение, «Назад» и, если есть, свои фрагменты для выделения */
+function Unavailable({ reason, title, note, top, onBack }: { reason: string; title: string; note: string; top: number; onBack: () => void }) {
+  const { c } = useTheme();
+  const density = useDensity();
+  const side = density.px(space.side);
+  const own = [['Ваш фрагмент названия', title], ['Ваш фрагмент описания', note]] as const;
+  return (
+    <View style={[styles.fill, { backgroundColor: c.bg }]}>
+      <TopBar
+        lead={{ kind: 'back', label: 'Назад', onBack }}
+        actions={[]}
+        iconSize={S.iconSmall}
+        style={[styles.top, { left: side, right: side, top: top + S.topBarTop }]}
+      />
+      <ScrollView
+        style={{ marginTop: top + density.titleTop }}
+        contentContainerStyle={{ paddingHorizontal: side, paddingBottom: density.px(16), gap: density.px(12) }}
+      >
+        <Text accessibilityRole="header" style={[ET.editorTitle, { fontFamily: fonts.sans600, color: c.text }]}>
+          Запись недоступна
+        </Text>
+        <Text accessibilityRole="alert" style={[ET.description, { color: c.text }]}>{reason}</Text>
+        {own.map(([label, text]) =>
+          text ? (
+            <View key={label} style={{ gap: density.px(4) }}>
+              <Text style={[ET.description, { color: c.muted }]}>{label}</Text>
+              <Text selectable style={[ET.description, { color: c.text }]}>{text}</Text>
+            </View>
+          ) : null,
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** Меню могло открыться до отзыва прав — проверяем в момент нажатия */
+function canChange(id: ID, me: ID): boolean {
+  const s = pickSnapshot(useStore.getState());
+  const task = s.tasks.find((t) => t.id === id);
+  if (s.me.id === me && task && canEditTask(task, s.groups, s.me.id)) return true;
+  useStore.getState().notice('Дело недоступно для изменений');
+  return false;
 }
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -130,8 +232,9 @@ function seriesQuestion(d: EditorDraft, s: Parameters<typeof draftFromTask>[1]):
 }
 
 /** «Завершить повторы»: прошлые разы остаются, будущих больше нет. Последний раз — сегодня, открытый раз или своя дата */
-function endActions(task: Task, occ: IsoDate | null, today: IsoDate, pickDate: () => void): MenuAction[] {
+function endActions(task: Task, occ: IsoDate | null, today: IsoDate, me: ID, pickDate: () => void): MenuAction[] {
   const end = (last: IsoDate) => () => {
+    if (!canChange(task.id, me)) return;
     useStore.getState().endSeries(task.id, last);
     leaveEditor();
   };
@@ -166,6 +269,38 @@ function TaskEditor({ start }: { start: EditorState }) {
   const titleRef = useRef<TextInput>(null);
   const noteRef = useRef<TextInput>(null);
   const [custom, setCustom] = useState<CustomReminder | null>(null);
+  // С чем сравнивать при выходе; у нового дела название и описание из голоса — уже несохранённое
+  const [origin] = useState<EditorDraft>(() => (start.draft.id ? base.draft : { ...start.draft, title: '', note: '' }));
+  /** Выход разрешён без вопроса (сохранили, удалили, открыли план) */
+  const free = useRef(false);
+  const [, wake] = useState(0);
+  // Дело (у новой подзадачи — план) пропало, права отозваны или сменился аккаунт
+  const targetId = draft.id ?? draft.parentId;
+  const target = targetId ? s.tasks.find((t) => t.id === targetId) : undefined;
+  const switched = s.me.id !== base.me;
+  const editable = target ? canEditTask(target, s.groups, s.me.id) || (!draft.id && !base.editable) : !targetId;
+  const revoked =
+    base.editable && !editable && (!draft.id || changedFields(draft, { ...origin, mine: draft.mine }).length > 0);
+  // Выходим сами (удалили, сохранили) — экран недоступности не мелькает
+  const blocked = switched || (!free.current && ((!!targetId && !target) || revoked));
+  // Свой фрагмент — только если запись на месте и аккаунт прежний (отозвано лишь право изменения)
+  const fragment = (k: 'title' | 'note') => (blocked && !switched && target ? ownFragment(origin, draft, k) : '');
+  const lock = useRef(blocked);
+  lock.current = blocked;
+  const exit = useCallback((go: () => void = leaveEditor) => {
+    free.current = true;
+    go();
+  }, []);
+  const freed = useCallback(
+    (a: MenuAction): MenuAction => ({
+      ...a,
+      onPress: () => {
+        const id = latest.current.draft.id;
+        if (id && canChange(id, base.me)) exit(a.onPress);
+      },
+    }),
+    [latest, exit, base],
+  );
   const closeSheet = useCallback(() => setSheet(null), []);
   const closeCustom = useCallback(() => setCustom(null), []);
 
@@ -188,24 +323,26 @@ function TaskEditor({ start }: { start: EditorState }) {
   /** Сохранить и сделать планом: окно плана, поверх — новая подзадача. Не сохранилось (нет группы) — окно остаётся */
   const makePlan = useCallback(() => {
     const d = latest.current.draft;
+    if (d.id && !canChange(d.id, base.me)) return;
     // Без названия — сначала назвать: курсор в заголовок
     if (!canSaveDraft(d)) return titleRef.current?.focus();
     Keyboard.dismiss();
     saveMerged(base, d, (r) => {
       const id = saveDraft(r);
-      if (!id) return notSaved(r);
+      if (!id) return r.id ? exit(() => notSaved(r)) : notSaved(r);
+      free.current = true;
       router.replace(nav.planEditor(id));
       router.push(nav.taskEditor({ parentId: id, date: r.date }));
     });
-  }, [latest, base]);
+  }, [latest, base, exit]);
 
   /** Окно плана: уже открытое ниже (подзадачу открыли из него) — назад к нему, иначе новое */
   const openPlan = useCallback(
     (planId: ID) => {
       Keyboard.dismiss();
-      openPlanEditor(navigation.getState(), planId);
+      exit(() => openPlanEditor(navigation.getState(), planId));
     },
-    [navigation],
+    [navigation, exit],
   );
 
   const onField = useCallback(
@@ -238,31 +375,96 @@ function TaskEditor({ start }: { start: EditorState }) {
     // Слияние с правками, пришедшими, пока окно открыто; конфликт — выбор, без него окно не закрывается
     saveMerged(base, d, (r, recheck) => {
       const ask = seriesQuestion(r, ctx.current.snapshot);
-      if (ask === 'none') return leaveEditor();
+      if (ask === 'none') return exit();
       if (ask) {
         // Выбор серии — как был; данные снова изменились — перечитываем
         const actions = ask.actions.map((a) => ({
           ...a,
           onPress: () => {
-            if (recheck()) a.onPress();
+            if (recheck()) exit(a.onPress);
           },
         }));
         return useStore.getState().setMenu({ ...ask, actions });
       }
       // Новое дело без группы не сохраняется — не закрываем окно молча
-      if (!saveDraft(r)) return notSaved(r);
-      leaveEditor();
+      if (!saveDraft(r)) return r.id ? exit(() => notSaved(r)) : notSaved(r);
+      exit();
     });
-  }, [latest, base]);
+  }, [latest, base, exit]);
+
+  /** Есть изменения — спросить (true); закрыли меню — остаёмся в окне */
+  const askLeave = useCallback(
+    (go: () => void): boolean => {
+      const fields = changedFields(latest.current.draft, origin);
+      if (!fields.length || lock.current) return false;
+      useStore.getState().setMenu({
+        title: `Изменено: ${fields.join(', ')}`,
+        actions: [
+          { label: 'Сохранить', onPress: onSave },
+          { label: 'Не сохранять', danger: true, onPress: () => exit(go) },
+        ],
+      });
+      return true;
+    },
+    [latest, origin, onSave, exit],
+  );
+
+  // В браузере фокус уходит до onPress — клавиатуру запоминаем в начале касания
+  const webUp = useRef(false);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return undefined;
+    const down = () => {
+      webUp.current = webKeyboard();
+    };
+    window.addEventListener('pointerdown', down, true);
+    return () => window.removeEventListener('pointerdown', down, true);
+  }, []);
+
+  const onBack = useCallback(() => {
+    // Каркас уже вызвал dismiss, но isVisible() сбросится только по событию скрытия
+    const up = webUp.current || Keyboard.isVisible();
+    webUp.current = false;
+    if (up) return Keyboard.dismiss();
+    if (!askLeave(leaveEditor)) exit();
+  }, [askLeave, exit]);
+
+  useEffect(() => {
+    const offRemove = navigation.addListener('beforeRemove', (e: RemoveEvent) => {
+      if (free.current || !changedFields(latest.current.draft, origin).length) return;
+      // Сохранить нельзя — выход без вопроса
+      if (lock.current) return;
+      e.preventDefault();
+      if (webKeyboard() || Keyboard.isVisible()) return Keyboard.dismiss();
+      askLeave(() => navigation.dispatch(e.data.action));
+    });
+    // План открылся поверх и закрыт — вопрос при выходе снова нужен
+    const offFocus = navigation.addListener('focus', () => {
+      free.current = false;
+      wake((n) => n + 1);
+    });
+    return () => {
+      offRemove();
+      offFocus();
+    };
+  }, [navigation, latest, origin, askLeave]);
+
+  // Нативный свайп iOS может обойти beforeRemove — с изменениями он выключен
+  const dirty = changedFields(draft, origin).length > 0;
+  useEffect(() => {
+    if (!dirty) return undefined;
+    navigation.setOptions({ gestureEnabled: false });
+    return () => navigation.setOptions({ gestureEnabled: true });
+  }, [navigation, dirty]);
 
   const onDelete = useCallback(() => {
     const d = latest.current.draft;
     const st = useStore.getState();
     const task = d.id ? st.tasks.find((t) => t.id === d.id) : undefined;
-    if (!task) return leaveEditor();
-    if (!task.repeat || !task.date) return removeTask(task.id);
-    st.setMenu({ title: `Удалить «${task.title}»?`, actions: seriesDeleteActions(task, seriesRef(task, d.occ, ctx.current.today), false) });
-  }, [latest]);
+    if (!task) return exit();
+    if (!canChange(task.id, base.me)) return;
+    if (!task.repeat || !task.date) return exit(() => removeTask(task.id));
+    st.setMenu({ title: `Удалить «${task.title}»?`, actions: seriesDeleteActions(task, seriesRef(task, d.occ, ctx.current.today), false).map(freed) });
+  }, [latest, exit, freed, base]);
 
   const onMore = useCallback(() => {
     const d = latest.current.draft;
@@ -275,13 +477,15 @@ function TaskEditor({ start }: { start: EditorState }) {
     else if (!d.repeat) actions.push({ label: 'Сделать планом', onPress: makePlan });
     if (d.date) actions.push({ label: 'Без даты', onPress: () => dispatch({ type: 'clearDate' }) });
     if (task?.repeat && task.date) {
-      const ended = endActions(task, d.occ, ctx.current.today, () => setSheet('until'));
+      const ended = endActions(task, d.occ, ctx.current.today, base.me, () => {
+        if (canChange(task.id, base.me)) setSheet('until');
+      });
       actions.push({ label: 'Завершить повторы', onPress: () => st.setMenu({ title: 'Последний раз', actions: ended }) });
-      actions.push(...seriesDeleteActions(task, seriesRef(task, d.occ, ctx.current.today), true));
+      actions.push(...seriesDeleteActions(task, seriesRef(task, d.occ, ctx.current.today), true).map(freed));
     }
-    else if (task) actions.push({ label: 'Удалить', danger: true, onPress: () => removeTask(task.id) });
+    else if (task) actions.push({ label: 'Удалить', danger: true, onPress: () => { if (canChange(task.id, base.me)) exit(() => removeTask(task.id)); } });
     if (actions.length) st.setMenu({ title: d.title.trim() || 'Дело', actions });
-  }, [dispatch, latest, makePlan, openPlan]);
+  }, [dispatch, latest, makePlan, openPlan, exit, freed, base]);
 
   const onClearEnd = useCallback(() => dispatch({ type: 'clearEnd' }), [dispatch]);
   const onKind = useCallback((kind: TaskKind) => dispatch({ type: 'kind', kind }), [dispatch]);
@@ -293,10 +497,6 @@ function TaskEditor({ start }: { start: EditorState }) {
 
   const data = useMemo(() => taskEditorProps(state.draft, state.ui, s, clock), [state, s, clock]);
   // Чужое дело без прав админа: править можно только свои напоминания (сервер всё равно примет лишь «сделано»)
-  const editable = useMemo(() => {
-    const task = state.draft.id ? s.tasks.find((t) => t.id === state.draft.id) : undefined;
-    return !task || canEditTask(task, s.groups, s.me.id);
-  }, [state.draft.id, s]);
   const remindOnly = useCallback((field: TaskField) => (field === 'remind' ? onField(field) : undefined), [onField]);
   // Связи — у сохранённого дела (у нового ещё нечего связывать)
   const saved = state.draft.id ? s.tasks.find((t) => t.id === state.draft.id) : undefined;
@@ -323,7 +523,7 @@ function TaskEditor({ start }: { start: EditorState }) {
       insets,
       titleRef,
       noteRef,
-      onBack: leaveEditor,
+      onBack,
       onMore,
       onChangeTitle,
       onChangeNote,
@@ -347,8 +547,17 @@ function TaskEditor({ start }: { start: EditorState }) {
         onCelebrantPick: undefined,
       }),
     }),
-    [data, dispatch, clock.today, state.draft.time, handlers, insets, onMore, onChangeTitle, onChangeNote, onField, onClearEnd, onKind, onCelebrantName, onCelebrantPick, onDelete, onSave, editable, remindOnly, links, saved, state.draft.id, state.draft.occ],
+    [data, onBack, dispatch, clock.today, state.draft.time, handlers, insets, onMore, onChangeTitle, onChangeNote, onField, onClearEnd, onKind, onCelebrantName, onCelebrantPick, onDelete, onSave, editable, remindOnly, links, saved, state.draft.id, state.draft.occ],
   );
+
+  if (blocked) {
+    const reason = switched
+      ? 'Аккаунт изменён. Правки прежнего аккаунта скрыты.'
+      : target
+        ? 'Больше нет прав на изменение. Правки не сохранены.'
+        : 'Запись удалена или доступ к ней закрыт. Правки не сохранены.';
+    return <Unavailable reason={reason} title={fragment('title')} note={fragment('note')} top={insets.top} onBack={onBack} />;
+  }
 
   const color = colorOf(colors, draft.people[0] ?? draft.createdBy);
 
@@ -379,4 +588,4 @@ function TaskEditor({ start }: { start: EditorState }) {
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+const styles = StyleSheet.create({ fill: { flex: 1 }, top: { position: 'absolute' } });

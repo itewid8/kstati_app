@@ -7,7 +7,7 @@
  */
 import { createDensityStyles } from '@/ui/density';
 import { memo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { faceColors, headAlpha, WIDGET_OPACITY_MIN, type WidgetPrefs, type WidgetTone } from '@/lib/widgetData';
 import { Toggle } from '../account/components/Toggle';
@@ -29,6 +29,8 @@ export type WidgetSettingsScreenProps = {
   preview: WidgetPreviewData;
   groups: readonly WidgetGroupOption[];
   canSave: boolean;
+  /** Ошибка сохранения: экран остаётся открытым, можно повторить */
+  error?: string;
   insets: { top: number; bottom: number };
   onChange?: (prefs: WidgetPrefs) => void;
   onChangeSize?: (size: WidgetSize) => void;
@@ -50,14 +52,20 @@ const STAGE_PAD = 14;
 const REAL: Record<WidgetSize, readonly [number, number]> = { '1x1': [82, 82], '2x1': [174, 82], '2x2': [174, 182], '4x2': [358, 210], '4x4': [358, 374] };
 const TOP = 60 + STAGE + 8 + 34 + 10;
 const SAVE_BAR = 76;
+const ERROR_SPACE = 40;
+const PLATFORM_NOTE =
+  Platform.OS === 'android'
+    ? 'Это предпросмотр. Сам виджет добавляется на рабочий стол Android.'
+    : 'Это предпросмотр. Виджет на рабочем столе пока доступен только в приложении для Android.';
 
 export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: WidgetSettingsScreenProps) {
   const styles = useStyles();
-  const { prefs, size, preview, groups, canSave, insets, onChange, onChangeSize, onCancel, onSave } = props;
+  const { prefs, size, preview, groups, canSave, error, insets, onChange, onChangeSize, onCancel, onSave } = props;
   const { c } = useTheme();
   const set = (patch: Partial<WidgetPrefs>) => onChange?.({ ...prefs, ...patch });
   const toggleGroup = (id: string) =>
     set({ groups: prefs.groups.includes(id) ? prefs.groups.filter((g) => g !== id) : [...prefs.groups, id] });
+  const errorSpace = error ? ERROR_SPACE : 0;
   const transparency = Math.round((1 - prefs.opacity) * 100);
   const headTransparency = Math.round((1 - headAlpha(prefs)) * 100);
   // Место внутри рамки превью (без её линии)
@@ -71,8 +79,9 @@ export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: Wi
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView
         style={[styles.screen, { backgroundColor: c.bg }]}
-        contentContainerStyle={[styles.form, { paddingTop: insets.top + TOP + 12, paddingBottom: insets.bottom + SAVE_BAR + 16 }]}
+        contentContainerStyle={[styles.form, { paddingTop: insets.top + TOP + 12, paddingBottom: insets.bottom + SAVE_BAR + errorSpace + 16 }]}
       >
+        <Text style={[styles.note, { color: c.muted }]}>{PLATFORM_NOTE}</Text>
         <Section title="Кнопка записи">
           <View style={styles.toggleRow}>
             <Text style={[styles.label, { color: c.text }]}>Показывать</Text>
@@ -159,7 +168,12 @@ export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: Wi
         </View>
       </View>
 
-      <View style={[styles.saveBar, { height: insets.bottom + SAVE_BAR + 1, backgroundColor: c.bg, borderTopColor: c.hair }]}>
+      <View style={[styles.saveBar, { height: insets.bottom + SAVE_BAR + errorSpace + 1, backgroundColor: c.bg, borderTopColor: c.hair }]}>
+        {error ? (
+          <Text accessibilityRole="alert" accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.note, styles.error, { color: c.text }]}>
+            {error}
+          </Text>
+        ) : null}
         <View style={[styles.saveRow, { bottom: insets.bottom + 16 }]}>
           <Pressable
             accessibilityRole="button"
@@ -174,7 +188,7 @@ export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: Wi
             onPress={onSave}
             style={[styles.saveBtn, { flexGrow: 1, flexBasis: 14, borderColor: c.hair, backgroundColor: c.text, opacity: canSave ? 1 : 0.4 }]}
           >
-            <Text style={[styles.saveText, { color: c.bg }]}>Сохранить</Text>
+            <Text style={[styles.saveText, { color: c.bg }]}>{error ? 'Повторить' : 'Сохранить'}</Text>
           </Pressable>
         </View>
       </View>
@@ -297,5 +311,7 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   saveBar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: 1 },
   saveRow: { position: 'absolute', left: 16, right: 16, height: hit(44), flexDirection: 'row', gap: px(8) },
   saveBtn: { borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  note: { fontFamily: fonts.sans400, fontSize: 11, lineHeight: 16 },
+  error: { marginTop: 10, marginHorizontal: 16 },
   saveText: { fontFamily: fonts.sans600, fontSize: 13 },
 }));

@@ -18,23 +18,25 @@ export const wishRows: WishRow[] = [
     title: 'Наушники с шумоподавлением',
     note: 'Sony WH-1000XM5 · ozon.ru',
     link: 'https://www.ozon.ru/product/sony-wh-1000xm5',
+    action: 'Уже у меня',
     ownerColor: 'blue',
   },
-  { id: 'w2', title: 'Шерстяной плед', note: 'серый, 140×200', link: null, ownerColor: 'blue' },
+  { id: 'w2', title: 'Шерстяной плед', note: 'серый, 140×200', action: 'Уже у меня', link: null, ownerColor: 'blue' },
   {
     id: 'w3',
     title: 'Ручная кофемолка',
     note: 'Timemore C2 · ozon.ru',
     link: 'https://www.ozon.ru/product/timemore-c2',
+    action: 'Уже у меня',
     ownerColor: 'blue',
   },
-  { id: 'w4', title: 'Билеты на «Щелкунчика»', note: 'декабрь · на двоих', link: null, ownerColor: 'blue' },
+  { id: 'w4', title: 'Билеты на «Щелкунчика»', note: 'декабрь · на двоих', action: 'Уже у меня', link: null, ownerColor: 'blue' },
 ];
 
 export const giftedRows: GiftedRow[] = [
-  { id: 'g1', title: 'Кроссовки для бега', from: 'От Карины' },
-  { id: 'g2', title: 'Набор для пуэра', from: 'От Димы' },
-  { id: 'g3', title: '«Мастер и Маргарита»', from: 'От Лены' },
+  { id: 'g1', title: 'Кроссовки для бега', action: 'Вернуть', from: 'От Карины' },
+  { id: 'g2', title: 'Набор для пуэра', action: 'Вернуть', from: 'От Димы' },
+  { id: 'g3', title: '«Мастер и Маргарита»', action: 'Вернуть', from: 'От Лены' },
 ];
 
 export function wishesFixture(scheme: Scheme): WishesScreenProps {

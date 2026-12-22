@@ -9,17 +9,19 @@ type Props = {
   title: string;
   /** Справа, прижато к низу строки (переключатель вида) */
   right?: ReactNode;
+  /** Компактный заголовок списка 19/24, строка ниже на 12 */
+  compact?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
 /** Заголовок экрана 40/42 */
-export const ScreenTitle = memo(function ScreenTitle({ title, right, style }: Props) {
+export const ScreenTitle = memo(function ScreenTitle({ title, right, compact, style }: Props) {
   const styles = useStyles();
   const { c } = useTheme();
   return (
-    <View style={[styles.row, style]}>
+    <View style={[styles.row, compact && styles.compactRow, style]}>
       {/* Без numberOfLines: при letterSpacing −2 обрезка по рамке текста срезает хвост последней буквы */}
-      <Text accessibilityRole="header" style={[T.h1, { color: c.text }]}>
+      <Text accessibilityRole="header" style={[T.h1, compact && styles.compactTitle, { color: c.text }]}>
         {title}
       </Text>
       {right}
@@ -29,4 +31,6 @@ export const ScreenTitle = memo(function ScreenTitle({ title, right, style }: Pr
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   row: { height: px(S.titleHeight), flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  compactRow: { height: px(S.titleHeight - 12) },
+  compactTitle: { fontSize: 19, lineHeight: 24, letterSpacing: -0.4 },
 }));

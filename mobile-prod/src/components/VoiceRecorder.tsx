@@ -3,7 +3,6 @@ import {
   RecordingPresets,
   setAudioModeAsync,
   useAudioRecorder,
-  useAudioRecorderState,
   type RecordingOptions,
 } from 'expo-audio';
 import { useEffect, useRef } from 'react';
@@ -21,11 +20,11 @@ export const RECORD_OPTIONS: RecordingOptions = {
 
 const SPEECH_DB = -40; // громче — считаем речью
 const SILENCE_STOP_MS = 2000; // после речи 2 с тишины — автостоп
+const METER_MS = 100; // период опроса громкости
 
 /** Невидимый компонент: держит микрофон и отдаёт управление в lib/voice.ts */
 export function VoiceRecorder() {
   const rec = useAudioRecorder(RECORD_OPTIONS);
-  const state = useAudioRecorderState(rec, 100);
   const phase = useStore((s) => s.voice);
   const spoke = useRef(false);
   const lastLoud = useRef(0);
@@ -59,19 +58,28 @@ export function VoiceRecorder() {
     return () => registerRecorder(null);
   }, [rec]);
 
-  // Уровень звука и автостоп по тишине
-  const db = state.metering;
+  // Уровень звука и автостоп по тишине: опрос по таймеру, чтобы ровная тишина не останавливала отсчёт
   useEffect(() => {
-    if (phase !== 'recording' || typeof db !== 'number') return;
-    useVoiceLevel.setState({ level: Math.max(0, Math.min(1, (db + 60) / 60)) });
-    const now = Date.now();
-    if (db > SPEECH_DB) {
-      spoke.current = true;
-      lastLoud.current = now;
-    } else if (spoke.current && now - lastLoud.current > SILENCE_STOP_MS) {
-      stopRecording();
-    }
-  }, [db, phase]);
+    if (phase !== 'recording') return;
+    spoke.current = false;
+    lastLoud.current = Date.now();
+    const timer = setInterval(() => {
+      // Фаза могла смениться до очистки эффекта (отмена, ручная остановка)
+      if (useStore.getState().voice !== 'recording') return;
+      const { isRecording, metering: db } = rec.getStatus();
+      if (!isRecording || typeof db !== 'number') return;
+      useVoiceLevel.setState({ level: Math.max(0, Math.min(1, (db + 60) / 60)) });
+      const now = Date.now();
+      if (db > SPEECH_DB) {
+        spoke.current = true;
+        lastLoud.current = now;
+      } else if (spoke.current && now - lastLoud.current > SILENCE_STOP_MS) {
+        clearInterval(timer);
+        stopRecording();
+      }
+    }, METER_MS);
+    return () => clearInterval(timer);
+  }, [rec, phase]);
 
   return null;
 }

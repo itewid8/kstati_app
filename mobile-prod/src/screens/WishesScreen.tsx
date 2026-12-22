@@ -6,7 +6,7 @@
  */
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
 import {
@@ -52,9 +52,13 @@ export type WishRow = {
   ownerColor: PersonColor;
   /** Уже подарена/получена, но до нового фокуса остаётся в «Хочу» */
   checked?: boolean;
+  /** Подпись действия: «Уже у меня», «Я подарю», «Отменить» */
+  action?: string;
 };
 
 export type GiftedRow = {
+  /** Подпись действия для галочки */
+  action?: string;
   id: ID;
   title: string;
   /** «ОТ КАРИНЫ» */
@@ -123,6 +127,7 @@ const WishItem = memo(function WishItem({ wish, onToggleGift, onOpenLink, onOpen
   onToggleSelect?: (id: ID) => void;
 }) {
   const styles = useStyles();
+  const { c } = useTheme();
   if (selected !== undefined) {
     const toggle = canSelect && onToggleSelect ? () => onToggleSelect(wish.id) : undefined;
     return (
@@ -144,12 +149,22 @@ const WishItem = memo(function WishItem({ wish, onToggleGift, onOpenLink, onOpen
       meta={wish.note}
       checkAtEnd
       checked={!!wish.checked}
-      checkLabel={wish.checked ? 'Вернуть в список' : 'Подарено'}
+      checkLabel={wish.action ?? (wish.checked ? 'Вернуть в список' : 'Подарено')}
       onToggle={onToggleGift ? () => onToggleGift(wish.id, !wish.checked) : undefined}
       onPress={onOpenWish ? () => onOpenWish(wish.id) : undefined}
       onLongPress={onLongPressWish ? (lift) => onLongPressWish(wish.id, lift) : undefined}
       rightInset={6}
-      right={wish.link ? <RowLinkButton onPress={onOpenLink ? () => onOpenLink(wish) : undefined} /> : null}
+      right={
+        <View style={styles.right}>
+          {wish.link ? <RowLinkButton onPress={onOpenLink ? () => onOpenLink(wish) : undefined} /> : null}
+          {wish.action && onToggleGift ? (
+            // Для скринридера то же действие уже есть у галочки
+            <Pressable accessible={false} focusable={false} onPress={() => onToggleGift(wish.id, !wish.checked)} style={styles.action}>
+              <Text numberOfLines={1} style={{ color: c.text, fontSize: 12 }}>{wish.action}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      }
     />
   );
 });
@@ -226,6 +241,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
         <ListMotion key={selectedPersonId}>
         <SectionBox
           title="В списке"
+          titleSize={16}
           count={String(wishesCount)}
           collapsed={!wishesOpen}
           onToggle={selecting ? undefined : toggleWishes}
@@ -254,6 +270,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
         <View style={styles.spacer} />
         <SectionBox
           title="Подарено"
+          titleSize={16}
           variant="muted"
           count={String(giftedCount)}
           collapsed={!giftedOpen}
@@ -278,7 +295,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
                 checked={g.checked ?? true}
                 onPress={() => onOpenWish?.(g.id)}
                 onLongPress={onLongPressWish ? () => onLongPressWish(g.id) : undefined}
-                checkLabel={g.checked === false ? 'Подарено' : 'Вернуть в список'}
+                checkLabel={g.action ?? (g.checked === false ? 'Подарено' : 'Вернуть в список')}
                 onToggle={onToggleGift ? () => onToggleGift(g.id, g.checked === false) : undefined}
               />
               )}
@@ -313,4 +330,6 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   gifted: { flexShrink: 0, maxHeight: '45%' },
   nav: { position: 'absolute', left: px(space.side), right: px(space.side) },
   off: { opacity: 0.4 },
+  right: { flexDirection: 'row', alignItems: 'center' },
+  action: { paddingVertical: 10, paddingHorizontal: 4 },
 }));

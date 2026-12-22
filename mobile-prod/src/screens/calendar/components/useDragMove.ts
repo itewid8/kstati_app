@@ -147,7 +147,9 @@ export function useCalendarTouch(opts: TouchOpts) {
       const c = s.card!;
       const { view, width, height, top, bottom } = o.current;
       const dest = view === 'month' && s.moved ? monthDrop(s.cur, x, y, { width, height, top, bottom }) : null;
-      const cancel = y >= height - bottom || y < top || (view === 'month' && s.moved && !dest);
+      // День и неделя: над шапкой — отмена. Полоса дней (день) и all-day остаются целью, в неделе подписи дней для дела со временем — тоже шапка
+      const head = top + (view === 'week' && !c.bar ? HEAD : MONTH_GRID.weekdaysTop);
+      const cancel = y >= height - bottom || y < top || (s.moved && (view === 'month' ? !dest : y < head));
       // Удержание без сдвига >SLOP: ни края, ни полосы дат, ни смены времени; в зоне отмены край не листает
       const zone: Edge = !s.moved || cancel ? 0 : x < EDGE ? -1 : x > width - EDGE ? 1 : 0;
       // Только что перелистнули, палец у того же края или ещё не дальше зоны разблокировки — крайний столбец нового периода

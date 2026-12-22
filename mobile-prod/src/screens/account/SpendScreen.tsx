@@ -21,6 +21,8 @@ export type SpendScreenProps = {
   onPeriod?: (days: number) => void;
   /** Оценка разбора команды: 👍 — good, 👎 — нет (контейнер спросит, что хотели) */
   onRate?: (id: string, good: boolean) => void;
+  /** Повторная загрузка текущего периода после ошибки */
+  onRetry?: () => void;
 };
 
 const NO_INSETS = { top: 0, bottom: 0 };
@@ -29,7 +31,7 @@ const BARS_H = 96;
 /** Подпись периода обычным регистром */
 const sentence = (s: string) => s.charAt(0).toLocaleUpperCase('ru-RU') + s.slice(1).toLocaleLowerCase('ru-RU');
 
-export const SpendScreen = memo(function SpendScreen({ periods, view, insets = NO_INSETS, onBack, onPeriod, onRate }: SpendScreenProps) {
+export const SpendScreen = memo(function SpendScreen({ periods, view, insets = NO_INSETS, onBack, onPeriod, onRate, onRetry }: SpendScreenProps) {
   const styles = useStyles();
   const { c } = useTheme();
   const v = view && view !== 'error' ? view : null;
@@ -59,6 +61,15 @@ export const SpendScreen = memo(function SpendScreen({ periods, view, insets = N
         {view === 'error' ? (
           <View style={[styles.box, { borderColor: c.hair, backgroundColor: c.panel }]}>
             <Text style={[styles.title, { color: c.text }]}>Нет связи с сервером</Text>
+            {onRetry ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={onRetry}
+                style={[styles.chip, { alignSelf: 'flex-start', borderColor: c.accent, backgroundColor: c.alt }]}
+              >
+                <Text style={[styles.chipText, { color: c.text }]}>Повторить</Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
 

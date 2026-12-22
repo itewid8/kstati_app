@@ -47,7 +47,13 @@ export function AuthContainer() {
   const [devCode, setDevCode] = useState('');
   const [sentAt, setSentAt] = useState(0);
   const [now, setNow] = useState(Date.now());
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusyState] = useState(false);
+  // Ref обновляется сразу: «назад» до перерисовки тоже видит, что идёт запрос
+  const busyRef = useRef(false);
+  const setBusy = (v: boolean) => {
+    busyRef.current = v;
+    setBusyState(v);
+  };
   const [error, setError] = useState('');
 
   const purpose = mode === 'reset' ? 'reset' : 'register';
@@ -70,6 +76,7 @@ export function AuthContainer() {
   };
 
   const switchTo = (m: AuthMode) => {
+    if (busyRef.current) return;
     setMode(m);
     setStep('email');
     setCode('');
@@ -164,12 +171,15 @@ export function AuthContainer() {
   useEffect(() => {
     if (!hasStepBack) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      stepBackRef.current?.();
+      // Пока идёт запрос, «назад» поглощается: ответ не должен перебросить с другого шага
+      if (!busyRef.current) stepBackRef.current?.();
       return true;
     });
     return () => sub.remove();
   }, [hasStepBack]);
-  const onBack = useCallback(() => stepBackRef.current?.(), []);
+  const onBack = useCallback(() => {
+    if (!busyRef.current) stepBackRef.current?.();
+  }, []);
 
   const edit = (set: (t: string) => void) => (t: string) => {
     set(t);
@@ -188,7 +198,7 @@ export function AuthContainer() {
           resendIn={left}
           busy={busy}
           insets={insets}
-          onBack={() => go('email')}
+          onBack={onBack}
           onChangeCode={onCode}
           onResend={askCode}
           onLogin={() => switchTo('login')}

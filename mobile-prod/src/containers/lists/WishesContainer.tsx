@@ -6,7 +6,7 @@ import { useSelection } from '../common/useSelection';
 import type { SelectAction } from '@/ui';
 import { giftMany, setReceivedMany, wishStates } from './bulk';
 import { emptyDraft } from '@/components/CardSheet';
-import { ALL_PEOPLE, WISH_SECTIONS, parseWishKey, pinSections, safeLink, wishKey, wishRow, wishesProps, type Pinned, type WishesSnapshot } from '@/adapters/lists/wishes';
+import { ALL_PEOPLE, WISH_SECTIONS, parseWishKey, pinSections, safeLink, wishKey, wishRow, wishesProps, giftedFrom, wishAction, type Pinned, type WishesSnapshot } from '@/adapters/lists/wishes';
 import { useStore } from '@/lib/store';
 import type { ID } from '@/lib/types';
 import { WishesScreen, type WishRow, type WishSection } from '@/screens/WishesScreen';
@@ -24,8 +24,10 @@ function toggleGift(key: string, gifted: boolean) {
   if (!ref || !meId) return;
   if (ref.ownerId === meId) return st.setReceived(ref.id, gifted);
   const w = st.wishes.find((x) => x.ownerId === ref.ownerId && x.id === ref.id);
-  if (!w || w.receivedAt) return;
-  if (gifted ? !!w.giftedBy : w.giftedBy !== meId) return;
+  if (!w) return;
+  if (w.receivedAt) return st.notice('Желание уже получено');
+  if (w.giftedBy && w.giftedBy !== meId) return st.notice('Уже дарит другой человек. Отменить может только он');
+  if (gifted === !!w.giftedBy) return;
   void st.giftWish(ref.ownerId, ref.id, gifted).then((err) => {
     if (err) useStore.getState().notice(err);
   });
@@ -45,6 +47,12 @@ export function openWish(key: string) {
   const w = st.wishes.find((x) => x.ownerId === ref.ownerId && x.id === ref.id);
   if (!w) return;
   st.setCard({ source: 'edit', editing: true, items: [{ key: w.id, id: w.id, type: 'wish', data: { title: w.title, note: w.note, link: w.link } }] });
+}
+
+/** Удержание: своя — правка, чужая — просмотр (в том числе на вкладке «Все») */
+function longPressWish(key: string) {
+  if (parseWishKey(key)?.ownerId === useStore.getState().me?.id) openWish(key);
+  else holdWish(key);
 }
 
 const toggleSection = (section: WishSection) => useStore.getState().toggleSection(WISH_SECTIONS[section]);
@@ -103,15 +111,18 @@ export const WishesContainer = signedInOnly(function Wishes() {
       pin,
       (key) => {
         const w = find(key);
-        return w && wishRow(w, colors);
+        if (!w) return undefined;
+        // Сюда попадают только закрытые: своя — уже после «Уже у меня», имя дарителя можно показать
+        const row = wishRow(w, colors, meId);
+        return { ...row, note: [giftedFrom(w, s), row.note].filter(Boolean).join(' · ') };
       },
       (key) => {
         const w = find(key);
         // Возвращённая остаётся внизу без подписи: «от кого» своей хотелки не раскрываем
-        return w && { id: key, title: w.title, from: '' };
+        return w && { id: key, title: w.title, from: '', action: wishAction(w, meId) };
       },
     );
-  }, [data.wishes, data.gifted, pin, s.wishes, colors]);
+  }, [data.wishes, data.gifted, pin, s, meId, colors]);
 
   // Выбор: свои — получено / удалить; чужие — подарю (если сервер умеет); из «Подарено» — вернуть
   const pickable = useMemo(
@@ -131,7 +142,10 @@ export const WishesContainer = signedInOnly(function Wishes() {
   const wst = wishStates(picked);
   const own = picked.filter((k) => parseWishKey(k)?.ownerId === meId);
   const ownClosed = wst.closed.filter((k) => parseWishKey(k)?.ownerId === meId);
-  const otherClosed = wst.closed.filter((k) => parseWishKey(k)?.ownerId !== meId);
+  // Из чужих возвращаем только свою бронь
+  const otherClosed = wst.closed.filter((k) =>
+    s.wishes.some((w) => wishKey(w) === k && w.ownerId !== meId && w.giftedBy === meId && !w.receivedAt),
+  );
   const selectActions: SelectAction[] = [
     ...(wst.mineOpen.length || (!wst.othersOpen.length && !wst.closed.length)
       ? [{ label: 'Получено', n: wst.mineOpen.length, onPress: () => (setReceivedMany(wst.mineOpen, true), sel.cancel()) }]
@@ -141,7 +155,7 @@ export const WishesContainer = signedInOnly(function Wishes() {
       ? [
           {
             label: 'Вернуть',
-            n: wst.closed.length,
+            n: ownClosed.length + otherClosed.length,
             onPress: () => {
               if (ownClosed.length) setReceivedMany(ownClosed, false);
               if (otherClosed.length) void giftMany(otherClosed, false);
@@ -171,7 +185,7 @@ export const WishesContainer = signedInOnly(function Wishes() {
       onToggleGift={toggleGift}
       onOpenLink={openLink}
       onOpenWish={holdWish}
-      onLongPressWish={other ? holdWish : openWish}
+      onLongPressWish={longPressWish}
       onToggleSection={toggleSection}
       onAdd={onAdd}
       groupLabel={groupLabel} onPickGroup={onPickGroup} onOpenFeed={onOpenFeed}

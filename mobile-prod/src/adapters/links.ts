@@ -13,7 +13,7 @@ export type LinkData = LinkWorld & { links: readonly Link[]; users: readonly Use
  * Строка связанной записи: что это, название, пояснение. linkId — у уже связанной (для «убрать»).
  * match — где нашлось при поиске (нет — в названии), snippet — фрагмент описания с найденным словом
  */
-export type LinkRow = { key: string; ref: LinkRef; kind: string; title: string; meta: string; linkId?: ID; match?: 'body' | 'meta'; snippet?: string };
+export type LinkRow = { key: string; ref: LinkRef; kind: string; title: string; meta: string; linkId?: ID; match?: 'body' | 'meta'; snippet?: string; /** Слова запроса для выделения */ words?: readonly string[] };
 
 /** Фильтр окна выбора: все записи или один тип */
 export type LinkFilter = 'all' | LinkRef['type'];
@@ -67,6 +67,24 @@ export function linkRows(self: LinkRef, d: LinkData): LinkRow[] {
 
 const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е');
 
+/** Делит текст на части: hit — совпало со словом запроса (слова уже нормализованы и не пустые) */
+export function markParts(text: string, words: readonly string[]): { text: string; hit: boolean }[] {
+  // Посимвольно, чтобы позиции совпадали с исходным текстом
+  const low = text.split('').map((ch) => (norm(ch).length === 1 ? norm(ch) : ch)).join('');
+  const on = new Array<boolean>(text.length).fill(false);
+  for (const w of words) {
+    if (!w) continue;
+    for (let i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + 1)) on.fill(true, i, i + w.length);
+  }
+  const parts: { text: string; hit: boolean }[] = [];
+  on.forEach((hit, i) => {
+    const last = parts[parts.length - 1];
+    if (last && last.hit === hit) last.text += text.charAt(i);
+    else parts.push({ text: text.charAt(i), hit });
+  });
+  return parts;
+}
+
 /** Фрагмент текста вокруг найденного слова, по возможности с начала слова */
 function snippetOf(text: string, word: string): string {
   const at = norm(text).indexOf(word);
@@ -104,8 +122,12 @@ export function linkCandidates(self: LinkRef, d: LinkData, query: string, today:
     const [title, body, meta] = [norm(r.title), norm(text), norm(r.meta)];
     if (!words.every((w) => title.includes(w) || body.includes(w) || meta.includes(w))) continue;
     const missing = words.filter((w) => !title.includes(w));
-    const hit = missing.find((w) => body.includes(w));
-    out.push(!missing.length ? r : hit ? { ...r, match: 'body', snippet: snippetOf(text, hit) } : { ...r, match: 'meta' });
+    // Каждое слово, найденное только в описании, попадает во фрагмент
+    const snippet = missing
+      .filter((w) => body.includes(w))
+      .reduce((s, w) => (norm(s).includes(w) ? s : `${s} ${snippetOf(text, w)}`.trim()), '');
+    const found: LinkRow = words.length ? { ...r, words } : r;
+    out.push(!missing.length ? found : snippet ? { ...found, match: 'body', snippet } : { ...found, match: 'meta' });
     if (!filter && out.length >= limit) break;
   }
   if (out.length <= limit) return out;

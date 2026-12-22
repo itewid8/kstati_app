@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { ALL_IDEAS, IDEAS_SECTIONS, ideasProps, type IdeasSnapshot } from '@/adapters/lists/ideas';
-import { openMenu } from '@/components/ActionMenu';
+import { plural } from '@/adapters/common/ru';
+import { openConfirm, openMenu } from '@/components/ActionMenu';
 import { noteImportRoute } from '@/components/ShareHost';
 import { deleteTopicsAsk } from '@/lib/ideas';
 import type { SelectAction } from '@/ui';
@@ -97,8 +98,15 @@ export const IdeasContainer = signedInOnly(function Ideas() {
     if (!selected?.length) return;
     const ids = selected.filter(canPick);
     if (isNote(selected[0]!)) {
-      useStore.getState().deleteIdeas(ids.filter(isNote));
-      setSelected(null);
+      const n = ids.length;
+      openConfirm({
+        title: `Удалить ${n} ${plural(n, 'заметку', 'заметки', 'заметок')}?`,
+        action: 'Удалить',
+        onConfirm: () => {
+          useStore.getState().deleteIdeas(ids.filter(canPick));
+          setSelected(null);
+        },
+      });
     } else deleteTopicsAsk(ids, () => setSelected(null));
   }, [selected, canPick, isNote]);
   const data = useMemo(() => ideasProps(s, colors, { today }, { personId, collapsed }), [s, colors, today, personId, collapsed]);
@@ -110,13 +118,39 @@ export const IdeasContainer = signedInOnly(function Ideas() {
     openMenu({
       title: 'Переместить в тему',
       actions: movable.map(t => ({ label: t.title, onPress: () => {
+        const run = () => {
         const st = useStore.getState();
         if (st.me?.id === s.me.id && st.topics.some(x => x.id === t.id && x.ownerId === s.me.id)) {
           moveIdeasMany(selected.filter(canPick), t.id);
         }
         setSelected(null);
+        };
+        const n = selected.length;
+        if (useStore.getState().topics.find(x => x.id === t.id)?.groupIds.length) {
+          openConfirm({
+            title: `Перенести ${n} ${plural(n, 'заметку', 'заметки', 'заметок')} в общую тему «${t.title}»? Содержимое увидят все, кому открыта тема.`,
+            action: 'Перенести',
+            danger: false,
+            onConfirm: run,
+          });
+        } else run();
       } })),
     });
+  };
+  // Только видимое: свёрнутые разделы и чужие записи не выбираются
+  const selectMore = () => {
+    const rows = data.topicsOpen ? data.topics.filter(t => !t.readOnly) : [];
+    const notes = rows.filter(t => t.standalone).map(t => t.id).filter(canPick);
+    const topics = [
+      ...rows.filter(t => !t.standalone).map(t => t.id),
+      ...(data.archiveOpen ? data.archive.filter(a => !a.readOnly).map(a => a.id) : []),
+    ].filter(canPick);
+    const actions = [
+      ...(selectingNotes !== false && notes.length ? [{ label: 'Выбрать все заметки', onPress: () => setSelected(notes) }] : []),
+      ...(selectingNotes !== true && topics.length ? [{ label: 'Выбрать все темы', onPress: () => setSelected(topics) }] : []),
+      ...(selected?.length ? [{ label: 'Снять выбор', onPress: () => setSelected([]) }] : []),
+    ];
+    if (actions.length) openMenu({ title: 'Выбор', actions });
   };
   const addNote = () => {
     setPersonId(ALL_IDEAS);
@@ -156,6 +190,8 @@ export const IdeasContainer = signedInOnly(function Ideas() {
       onToggleSection={toggleSection}
       onNewNote={addNote}
       onMore={more}
+      onNewTopic={newTopic}
+      onSelectMore={selectMore}
       onOpenNote={openNote}
       onHoldNote={holdIdea}
       groupLabel={groupLabel} onPickGroup={onPickGroup} onOpenFeed={onOpenFeed}

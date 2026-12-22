@@ -16,7 +16,7 @@ async function check(browser, width, colorScheme, mode) {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
-    const file = path.join(dir, url.pathname === '/ideas/trip' ? 'index.html' : decodeURIComponent(url.pathname));
+    const file = path.join(dir, route.request().isNavigationRequest() ? 'index.html' : decodeURIComponent(url.pathname));
     if (!file.startsWith(dir + '/')) return route.abort();
     return route.fulfill({ path: file });
   });
@@ -29,10 +29,41 @@ async function check(browser, width, colorScheme, mode) {
     const topic = { id: 'trip', title: mode === 'long' ? 'Маршрут по городу и поездка за город '.repeat(2) : 'Поездка',
       ownerId: mode === 'shared' ? guest.id : me.id, groupIds: [group.id], createdAt,
       body: mode === 'empty' ? '' : mode === 'long' ? 'План дня '.repeat(32) : standard };
-    const state = { session: { token: 'local-only' }, me, users: [me, guest], groups: [group], currentGroupId: group.id, topics: [topic], ideas: [], theme };
+    const ideas = mode === 'roundtrip' ? [
+      { id: 'n1', text: standard, ownerId: me.id, topicId: null, createdAt, updatedAt: createdAt },
+    ] : [];
+    const state = { session: { token: 'local-only' }, me, users: [me, guest], groups: [group], currentGroupId: group.id, topics: [topic], ideas, theme };
     localStorage.setItem(key, JSON.stringify({ state, version: 6 }));
   }, { key, mode, standard, theme: colorScheme });
   try {
+    if (mode === 'roundtrip') {
+      await page.goto(origin + '/ideas');
+      const title = page.getByText('План', { exact: true }).first();
+      await title.waitFor({ timeout: 9000 });
+      const position = await title.boundingBox();
+      await page.getByText('Выбрать', { exact: true }).last().tap();
+      await page.getByRole('checkbox', { name: /^План/ }).first().tap();
+      assert.deepEqual(await title.boundingBox(), position);
+      await page.getByRole('button', { name: /^Отмена/ }).last().tap();
+      await page.getByRole('button', { name: /^План/ }).first().tap();
+      const editor = page.locator('[contenteditable=true]').last();
+      await editor.waitFor();
+      const more = page.getByRole('button', { name: 'Ещё', exact: true }).last();
+      await more.tap();
+      await page.getByText('Сделать темой', { exact: true }).last().tap();
+      const open = page.getByRole('button', { name: 'Открыть тему' });
+      await open.waitFor();
+      await more.tap();
+      await page.getByText('Вернуть в заметки', { exact: true }).last().tap();
+      await open.waitFor({ state: 'hidden' });
+      await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).state.ideas[0].topicId == null, key);
+      const state = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).state, key);
+      assert.equal(state.ideas[0].text, standard);
+      assert.deepEqual(state.topics.map(t => t.id), ['trip']);
+      assert.deepEqual(errors, []);
+      console.log('PASS', mode, width, colorScheme);
+      return;
+    }
     await page.goto(origin + '/ideas/trip');
     await page.getByText('Все темы', { exact: true }).last().waitFor({ timeout: 9000 });
     const lines = page.locator('textarea');
@@ -106,7 +137,7 @@ async function check(browser, width, colorScheme, mode) {
   const browser = await chromium.launch({ channel: 'chrome' });
   try {
     for (const width of [320, 390]) for (const theme of ['light', 'dark']) {
-      await Promise.all(['list', 'empty', 'long', 'shared'].map(mode => check(browser, width, theme, mode)));
+      await Promise.all(['list', 'empty', 'long', 'shared', 'roundtrip'].map(mode => check(browser, width, theme, mode)));
     }
   } finally {
     await browser.close();

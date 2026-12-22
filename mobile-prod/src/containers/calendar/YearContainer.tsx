@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { dayInMonth, monthAnchor } from '@/adapters/calendar/events';
+import { useCallback, useMemo } from 'react';
+import { dayInMonth } from '@/adapters/calendar/events';
 import { yearProps } from '@/adapters/calendar/year';
 import { toISODate } from '@/lib/dates';
 import { useStore } from '@/lib/store';
@@ -18,11 +18,6 @@ const shift = (n: number) => () => {
 export const prevYear = shift(-1);
 export const nextYear = shift(1);
 const goToday = () => useStore.getState().setCalendarDate(toISODate(new Date()));
-const openMonth = (month: number) => {
-  const s = useStore.getState();
-  s.setCalendarDate(monthAnchor(parts(s.calendarDate).y, month, toISODate(new Date())));
-  s.setTasksView('month');
-};
 
 /** C-Year: год s.calendarDate. Разы дел за год считаются заново только при смене дел, группы, людей, года или дня */
 export const YearContainer = ({ onScrollY }: { onScrollY?: (y: number) => void }) => {
@@ -34,6 +29,24 @@ export const YearContainer = ({ onScrollY }: { onScrollY?: (y: number) => void }
   const month = useStore((s) => parts(s.calendarDate).m);
   const hidden = useStore((s) => s.calendarHidden);
   const data = useMemo(() => yearProps(snap, { today }, colors, { year }, hidden), [snap, today, colors, year, hidden]);
+  const { days } = data;
+  /** Выбранный месяц сохраняет день; другой — первая занятая дата с учётом фильтра, без дел — первое число */
+  const openMonth = useCallback((m: number) => {
+    const s = useStore.getState();
+    const cur = parts(s.calendarDate);
+    if (cur.y !== year || cur.m !== m) {
+      let date = dayInMonth(year, m, 1);
+      for (let d = 1; d <= 31; d++) {
+        const iso = dayInMonth(year, m, d);
+        if (days[iso]) {
+          date = iso;
+          break;
+        }
+      }
+      s.setCalendarDate(date);
+    }
+    s.setTasksView('month');
+  }, [days, year]);
   return (
     <YearScreen
       {...chrome}

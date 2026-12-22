@@ -68,6 +68,24 @@ describe('недавно удалённые', () => {
     assert.equal(canRestore(grp!, 'me', groups, now), true);
   });
 
+  test('фильмы с одинаковым id в разных группах — разные записи', () => {
+    const after = { ...empty(), watch: [film('film', 'g2')] };
+    const one = removedEntries({ watch: [film('film', 'g'), film('film', 'g2')] }, after, NOW, 'p1');
+    assert.deepEqual(one.map(trashKey), ['watch:g:film'], 'удалён только фильм группы g');
+    const back = restore(after, one, new Set(['watch:g:film']));
+    assert.equal(back.count, 1);
+    assert.deepEqual(back.lists.watch.map((w) => w.groupId), ['g2', 'g'], 'в другой группе сохранился');
+    assert.equal(back.trash.length, 0);
+
+    const other = removedEntries(after, empty(), NOW, 'p2');
+    const both = addToTrash(one, other, Date.parse(NOW));
+    assert.deepEqual(both.map(trashKey), ['watch:g2:film', 'watch:g:film'], 'в корзине не вытесняют друг друга');
+    const single = restore(empty(), both, new Set(['watch:g:film']));
+    assert.equal(single.count, 1);
+    assert.deepEqual(single.lists.watch.map((w) => w.groupId), ['g']);
+    assert.deepEqual(single.trash.map(trashKey), ['watch:g2:film']);
+  });
+
   test('недоступное остаётся в корзине, остальное возвращается отдельно, без дублей', () => {
     const now = Date.parse(NOW);
     const ok = (e: TrashEntry) => canRestore(e, 'me', [], now);
@@ -77,14 +95,14 @@ describe('недавно удалённые', () => {
       NOW,
       'p',
     );
-    const lost = restore(empty(), trash, new Set(['watch:film']), ok);
+    const lost = restore(empty(), trash, new Set(['watch:g:film']), ok);
     assert.equal(lost.count, 0);
     assert.equal(lost.lists.watch.length, 0);
     assert.equal(lost.trash.length, trash.length);
-    const r = restore(empty(), trash, new Set(['watch:film', 'wish:w', 'topic:t']), ok);
+    const r = restore(empty(), trash, new Set(['watch:g:film', 'wish:w', 'topic:t']), ok);
     assert.equal(r.count, 1);
     assert.deepEqual(r.lists.wishes.map((w) => w.id), ['w']);
-    assert.deepEqual(r.trash.map(trashKey), ['watch:film', 'topic:t', 'idea:i'], 'заметка чужой темы через тему не вернулась');
+    assert.deepEqual(r.trash.map(trashKey), ['watch:g:film', 'topic:t', 'idea:i'], 'заметка чужой темы через тему не вернулась');
     const again = restore({ ...empty(), wishes: [wish('w')] }, trash, new Set(['wish:w']), ok);
     assert.equal(again.count, 0);
     assert.equal(again.lists.wishes.length, 1);

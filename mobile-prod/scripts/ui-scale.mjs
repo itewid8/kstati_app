@@ -41,8 +41,8 @@ async function check(browser, width, scale) {
   try {
     await page.goto(origin + '/ideas');
     const button = name => page.getByRole('button', { name, exact: true }).last();
-    const row = await button('Запись 0').boundingBox();
-    assert.equal(row?.height, scale === 75 ? 38 : 40);
+    const row = await button(/^Запись 0(?:,|$)/).boundingBox();
+    assert.equal(row?.height, scale === 75 ? 37 : 39);
     const mic = await button('Голосовая команда').boundingBox();
     assert.ok(mic && mic.height >= 44 && mic.y + mic.height <= height);
     await page.getByRole('tab', { name: 'Дела', exact: true }).tap();

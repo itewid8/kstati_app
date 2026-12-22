@@ -45,6 +45,8 @@ export type RemindersScreenProps = {
   timed: ReminderBlock;
   allDay: ReminderBlock;
   canSave: boolean;
+  /** Вкладка при открытии */
+  initialTab?: ReminderKind;
   insets?: PageInsets;
 
   onBack?: () => void;
@@ -146,9 +148,9 @@ const Block = memo(function Block({ kind, block, onRemove, onAdd, onCustom }: Bl
 
 export const RemindersScreen = memo(function RemindersScreen(props: RemindersScreenProps) {
   const styles = useStyles();
-  const { timed, allDay, canSave, insets = NO_INSETS, onBack, onRemove, onAdd, onCustom, onCancel, onSave } = props;
+  const { timed, allDay, canSave, initialTab = 'timed', insets = NO_INSETS, onBack, onRemove, onAdd, onCustom, onCancel, onSave } = props;
   const { c } = useTheme();
-  const [tab, setTab] = useState<ReminderKind>('timed');
+  const [tab, setTab] = useState<ReminderKind>(initialTab);
   const blocks: Record<ReminderKind, ReminderBlock> = { timed, allDay };
   return (
     <AccountPage caption="Настройки" title="Напоминания" insets={insets} onBack={onBack} save={{ canSave, onCancel, onSave }}>

@@ -197,6 +197,8 @@ export const UntilSheet = memo(function UntilSheet({ visible, until, from, today
 
 type CustomRemindSheetProps = {
   kind: CustomReminder | null;
+  /** Правило, которое правят: его значение подставляется при открытии */
+  replace?: ReminderSpec;
   bottomInset: number;
   onAdd: (spec: ReminderSpec) => void;
   onClose: () => void;
@@ -207,17 +209,30 @@ const DAYS = 5;
 const AT: TimeValue = { hour: 20, minute: 0 };
 const MAX_DAYS = 60;
 
+/** Значения окна из правила; чего в правиле нет или не помещается в колесо — по умолчанию */
+function initialRemind(spec?: ReminderSpec): { before: TimeValue; days: number; at: TimeValue } {
+  const m = /^m(\d+)$/.exec(spec ?? '');
+  const d = /^d(\d+)\D+(\d{1,2}):?(\d{2})$/.exec(spec ?? '');
+  const total = m ? Number(m[1]) : 0;
+  return {
+    before: total > 0 && total < 24 * 60 ? { hour: Math.floor(total / 60), minute: total % 60 } : BEFORE,
+    days: d ? Number(d[1]) : DAYS,
+    at: d ? { hour: Number(d[2]), minute: Number(d[3]) } : AT,
+  };
+}
+
 /** «За 1 ч 30 мин до начала» — часы и минуты колесом; «за 5 дней в 20:00» — дни и время */
-export const CustomRemindSheet = memo(function CustomRemindSheet({ kind, bottomInset, onAdd, onClose }: CustomRemindSheetProps) {
+export const CustomRemindSheet = memo(function CustomRemindSheet({ kind, replace, bottomInset, onAdd, onClose }: CustomRemindSheetProps) {
   const [before, setBefore] = useState(BEFORE);
   const [days, setDays] = useState(DAYS);
   const [at, setAt] = useState(AT);
   useEffect(() => {
     if (!kind) return;
-    setBefore(BEFORE);
-    setDays(DAYS);
-    setAt(AT);
-  }, [kind]);
+    const init = initialRemind(replace);
+    setBefore(init.before);
+    setDays(init.days);
+    setAt(init.at);
+  }, [kind, replace]);
 
   const minutes = before.hour * 60 + before.minute;
   const spec = kind === 'before' ? specM(minutes) : specD(days, timeText(at));

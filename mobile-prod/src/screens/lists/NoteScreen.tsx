@@ -7,10 +7,13 @@
  */
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useEffect, useRef, useState, type Ref, type ReactNode } from 'react';
-import { Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Icon, TopBar, size as S, space, useTheme, type TopBarAction } from '@/ui';
+import { BackHandler, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
+import { fonts, Icon, TopBar, size as S, space, useTheme, type TopBarAction } from '@/ui';
 import { NO_FORMAT, NoteEditor, NoteToolbar, type NoteEditorHandle, type NoteFormat, type NoteTool } from './components/NoteEditor';
 import { useNoteKeyboard } from './components/NoteLines';
+import { NoteSketch } from './components/NoteSketch';
+import { NoteTools } from './components/NoteTools';
 import { noteBarBottom } from '../editors/components/revealMath';
 
 export type NoteScreenProps = {
@@ -21,6 +24,12 @@ export type NoteScreenProps = {
   photos?: string[];
   onAddPhoto?: () => void;
   onRemovePhoto?: (index: number) => void;
+  onReplacePhoto?: (index: number) => void;
+  /** Отменить / повторить удаление фото (не правки текста) */
+  onUndoPhoto?: () => void;
+  onRedoPhoto?: () => void;
+  /** Новое значение — поле создаётся заново с текстом initial */
+  revision?: number;
   /** Своя заметка: правится, есть панель */
   editable: boolean;
   /** Новая заметка — курсор сразу в названии */
@@ -33,6 +42,8 @@ export type NoteScreenProps = {
   /** Скопировать текст заметки */
   onCopy?: () => void;
   onDone?: () => void;
+  /** Сохранить рисунок (JPEG, base64); без него рисование недоступно */
+  onSketchSave?: (jpeg: string) => void;
   /** Блок «Связи» (у сохранённой заметки) — внизу экрана, пока заметку не пишут */
   links?: ReactNode;
 };
@@ -105,6 +116,59 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
   const barEvents =
     Platform.OS === 'web' ? { onFocus, onBlur, onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } : undefined;
 
+  // Браузер: кнопки фото не забирают фокус у текста
+  const keepFocus = Platform.OS === 'web' ? { onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } : undefined;
+
+  // Дополнительные окна живут отдельно от фокуса: клавиатура может скрыться, окно остаётся
+  const [extras, setExtras] = useState(false);
+  const [sketch, setSketch] = useState(false);
+  const sketchNext = useRef(false);
+  const after = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (after.current) clearTimeout(after.current);
+    },
+    [],
+  );
+  // Следующий шаг — когда прошлое окно уже закрылось (iOS не открывает Modal поверх закрывающегося)
+  const later = useCallback((run: () => void) => {
+    if (after.current) clearTimeout(after.current);
+    after.current = setTimeout(run, Platform.OS === 'web' ? 0 : 300);
+  }, []);
+  const openExtras = useCallback(() => {
+    if (after.current) clearTimeout(after.current);
+    sketchNext.current = false;
+    setStylesOpen(false);
+    setExtras(true);
+  }, []);
+  const closeExtras = useCallback(() => {
+    setExtras(false);
+    // Панель могла закрыться ради рисунка: тогда курсор вернётся после него
+    if (!sketchNext.current) later(() => local.current?.focus());
+  }, [later]);
+  const openSketch = useCallback(() => {
+    sketchNext.current = true;
+    setExtras(false);
+    later(() => {
+      sketchNext.current = false;
+      setSketch(true);
+    });
+  }, [later]);
+  const closeSketch = useCallback(() => {
+    setSketch(false);
+    later(() => local.current?.focus());
+  }, [later]);
+  // Android «Назад» закрывает окно, а не заметку
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !editable || (!extras && !sketch)) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (sketch) closeSketch();
+      else closeExtras();
+      return true;
+    });
+    return () => sub.remove();
+  }, [editable, extras, sketch, closeExtras, closeSketch]);
+
   const [preview, setPreview] = useState<string | null>(null);
   const actions: TopBarAction[] = [];
   if (editable && props.onAddPhoto) actions.push({ key: 'photo', icon: 'photo', accessibilityLabel: 'Добавить фото', onPress: props.onAddPhoto });
@@ -123,7 +187,7 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
       <TopBar lead={{ kind: 'back', label: caption, onBack }} actions={actions} style={[styles.side, { top: insets.top + S.topBarTop }]} />
       <View style={[styles.body, { top: insets.top + TOP, bottom }]}>
         {props.photos?.length ? (
-          <View style={styles.photos}>
+          <View {...keepFocus} style={styles.photos}>
             {props.photos.map((photo, index) => (
               <View key={index} style={styles.thumbnail}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Открыть фото ${index + 1}`} onPress={() => setPreview(photo)} style={StyleSheet.absoluteFill}>
@@ -142,11 +206,31 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
                   <Image resizeMode="contain" style={StyleSheet.absoluteFill} source={{ uri: 'data:image/jpeg;base64,' + preview }} />
                   <View style={[styles.remove, { top: insets.top + 12, right: 12, height: 44, width: 44 }]}><Icon name="close" color="#fff" size={23} /></View>
                 </Pressable>
+                {editable && props.onReplacePhoto ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel="Заменить фото" onPress={() => props.onReplacePhoto?.(props.photos?.indexOf(preview) ?? -1)} style={[styles.replace, { bottom: insets.bottom + 16 }]}>
+                    <Text style={[styles.photoLabel, { color: '#fff' }]}>Заменить фото</Text>
+                  </Pressable>
+                ) : null}
               </Modal>
             ) : null}
           </View>
         ) : null}
+        {editable && (props.onUndoPhoto || props.onRedoPhoto) ? (
+          <View {...keepFocus} style={styles.photoSteps}>
+            {props.onUndoPhoto ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Отменить удаление фото" onPress={props.onUndoPhoto} style={styles.photoStep}>
+                <Text style={[styles.photoLabel, { color: c.accent }]}>Вернуть фото</Text>
+              </Pressable>
+            ) : null}
+            {props.onRedoPhoto ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Повторить удаление фото" onPress={props.onRedoPhoto} style={styles.photoStep}>
+                <Text style={[styles.photoLabel, { color: c.accent }]}>Удалить снова</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
         <NoteEditor
+          key={`editor-${props.revision ?? 0}`}
           ref={setEditor}
           initial={initial}
           editable={editable}
@@ -168,9 +252,21 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
         <>
           <View style={[styles.bar, { height: barBottom + barHeight + BAR_PAD + S.hairline, backgroundColor: c.bg, borderTopColor: c.hair }]} />
           <View {...barEvents} style={[styles.side, { bottom: barBottom }]}>
-            <NoteToolbar format={format} stylesOpen={stylesOpen} onToggleStyles={toggleStyles} onTool={onTool} onDone={done} />
+            <NoteToolbar format={format} stylesOpen={stylesOpen} onToggleStyles={toggleStyles} onTool={onTool} onDone={done} onExtras={openExtras} />
           </View>
         </>
+      ) : null}
+      {editable && extras && local.current ? (
+        <NoteTools editor={local.current} onClose={closeExtras} canSketch={!!props.onSketchSave} onSketch={openSketch} />
+      ) : null}
+      {editable && sketch && props.onSketchSave ? (
+        <NoteSketch
+          onSave={(jpeg: string) => {
+            props.onSketchSave?.(jpeg);
+            closeSketch();
+          }}
+          onCancel={closeSketch}
+        />
       ) : null}
     </View>
   );
@@ -180,6 +276,10 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   photos: { flexDirection: 'row', gap: px(8), paddingBottom: px(10) },
   thumbnail: { width: '30%', maxWidth: px(100), aspectRatio: 1 },
   photo: { width: '100%', height: '100%', borderRadius: 10 },
+  photoSteps: { flexDirection: 'row', flexWrap: 'wrap', columnGap: px(20) },
+  photoStep: { minHeight: 44, justifyContent: 'center' },
+  photoLabel: { fontFamily: fonts.sans600, fontSize: 15 },
+  replace: { position: 'absolute', alignSelf: 'center', minHeight: 44, paddingHorizontal: 20, borderRadius: 22, justifyContent: 'center', backgroundColor: 'rgba(60,60,60,0.9)' },
   full: { flex: 1, backgroundColor: 'rgba(0,0,0,0.94)' },
   remove: { position: 'absolute', right: 3, top: 3, width: 28, height: 28, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', alignItems: 'center' },
   screen: { flex: 1 },

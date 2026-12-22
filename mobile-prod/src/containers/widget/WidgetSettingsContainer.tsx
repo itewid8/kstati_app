@@ -42,6 +42,7 @@ export function WidgetSettingsContainer({ widgetId }: Props) {
   const tasks = useStore((s) => s.tasks);
   const theme = useStore((s) => s.theme);
   const file = useMemo(() => (me ? widgetFile({ me, users, groups: allGroups, tasks }, theme, new Date()) : null), [me, users, allGroups, tasks, theme]);
+  const [error, setError] = useState<string | undefined>();
   const [size, setSize] = useState<WidgetSize>('4x2');
   const preview = useMemo((): WidgetPreviewData => {
     const now = Date.now();
@@ -70,6 +71,7 @@ export function WidgetSettingsContainer({ widgetId }: Props) {
   );
 
   const onSave = useCallback(() => {
+    setError(undefined);
     try {
       writePrefsFile(widgetId !== undefined ? withWidgetPrefs(readPrefsFile(), widgetId, prefs) : withSharedPrefs(prefs));
       updateWidget();
@@ -77,6 +79,8 @@ export function WidgetSettingsContainer({ widgetId }: Props) {
       else reloadWidgets();
     } catch (e) {
       console.warn('Настройки виджета не сохранены', e);
+      setError('Не получилось сохранить настройки. Попробуйте ещё раз');
+      return;
     }
     close(true);
   }, [prefs, widgetId, close]);
@@ -88,7 +92,8 @@ export function WidgetSettingsContainer({ widgetId }: Props) {
       size={size}
       onChangeSize={setSize}
       groups={groups}
-      canSave={!samePrefs(prefs, initial)}
+      canSave={!!error || !samePrefs(prefs, initial)}
+      error={error}
       insets={insets}
       onChange={setPrefs}
       onCancel={() => close(false)}
