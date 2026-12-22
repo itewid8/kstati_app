@@ -8,10 +8,11 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Text } from '@/ui/ScaledText';
+import { previewSymbol, graphemes } from '@/adapters/account/avatar';
 import { CATEGORY_LABEL, type Gender, type GroupCategory, type ID, type PaletteKey, type PersonColor } from '@/lib/types';
 import { fonts, useTheme } from '@/ui';
 import { SnowCap } from '@/ui/winter';
-import { avatarTone } from './components/avatarTone';
+import { avatarTone, profileColor } from './components/avatarTone';
 import { EditIcon } from './components/AccountIcons';
 import { AccountPage, MenuCard, MenuRow, MenuSection, MenuSwitch, QuotaCard } from './components/AccountMenu';
 import { ColorSwatches } from './components/ColorSwatches';
@@ -54,6 +55,8 @@ export type ProfileScreenProps = {
   onJoinGroup?: () => void;
   onOpenAppSettings?: () => void;
   onChangePassword?: () => void;
+  /** false — пароля ещё нет (вход через VK): предлагаем задать */
+  hasPassword?: boolean;
   onLogout?: () => void;
   onDeleteAccount?: () => void;
   /** Записей в очереди отправки и среди отклонённых (правки одной записи — одна); 0 или нет — строки нет */
@@ -91,11 +94,6 @@ function useNarrow(): boolean {
   return useWindowDimensions().width <= NARROW_WIDTH;
 }
 
-/** Символ аватара или первая буква имени (по кодовым точкам, чтобы не разрезать эмодзи) */
-function symbolOf(name: string, avatar?: string | null): string {
-  return avatar || (Array.from(name.trim())[0] ?? '').toLocaleUpperCase('ru-RU');
-}
-
 function membersLabel(n: number): string {
   const mod10 = n % 10;
   const mod100 = n % 100;
@@ -115,11 +113,10 @@ function groupMeta(g: ProfileGroup): string {
 function AvatarSquare({ me }: { me: ProfileUser }) {
   const styles = useStyles();
   const narrow = useNarrow();
-  const { c, person } = useTheme();
-  const tone = avatarTone(person(me.color), c);
-  const symbol = symbolOf(me.name, me.avatar);
-  // Только буквы и цифры: составной эмодзи — тоже несколько кодовых точек, но один знак
-  const double = /^[\p{L}\p{N}]{2}/u.test(symbol);
+  const { c } = useTheme();
+  const tone = avatarTone(profileColor(me.color), c);
+  const symbol = previewSymbol(me.avatar ?? '', me.name);
+  const double = graphemes(symbol).length === 2;
   return (
     <View style={[styles.avatar, narrow && styles.avatarNarrow, { backgroundColor: tone.fill }]}>
       <Text
@@ -136,26 +133,33 @@ function AvatarSquare({ me }: { me: ProfileUser }) {
 function MemberStack({ members }: { members: NonNullable<ProfileGroup['members']> }) {
   const styles = useStyles();
   const narrow = useNarrow();
-  const { c, person } = useTheme();
+  const { c } = useTheme();
   return (
     <View style={styles.stack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {members.slice(0, MAX_STACK).map((m, i) => (
-        <View key={`${i}-${m.name}`} style={[styles.member, narrow && styles.memberNarrow, i > 0 && styles.memberOverlap]}>
-          {/* Кольцо цвета фона — слоем за границами квадрата, размер не меняет */}
-          <View style={[styles.memberRing, { backgroundColor: c.bg }]} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: avatarTone(person(m.color), c).fill, borderRadius: 5 }]} />
-          <Text allowFontScaling={false} style={[styles.memberText, narrow && styles.memberTextNarrow, { color: avatarTone(person(m.color), c).ink }]}>
-            {symbolOf(m.name, m.avatar)}
-          </Text>
-        </View>
-      ))}
+      {members.slice(0, MAX_STACK).map((m, i) => {
+        const tone = avatarTone(profileColor(m.color), c);
+        const symbol = previewSymbol(m.avatar ?? '', m.name);
+        return (
+          <View key={`${i}-${m.name}`} style={[styles.member, narrow && styles.memberNarrow, i > 0 && styles.memberOverlap]}>
+            <View style={[styles.memberRing, { backgroundColor: c.bg }]} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: tone.fill, borderRadius: 5 }]} />
+            <Text allowFontScaling={false} numberOfLines={1} style={[
+              styles.memberText, narrow && styles.memberTextNarrow,
+              graphemes(symbol).length === 2 ? { fontSize: 10 } : null,
+              { color: tone.ink },
+            ]}>
+              {symbol}
+            </Text>
+          </View>
+        );
+      })}
     </View>
   );
 }
 
 const GROUP_ICON_PATH = {
-  plus: 'M12 5v14M5 12h14',
-  hash: 'M4 9h16M4 15h16M10 3L8 21M16 3l-2 18',
+  plus: 'M4 12h16M12 4v16',
+  hash: 'M9 4 6 20M18 4l-3 16M4 9h17M3 15h17',
 };
 
 function GroupButton({
@@ -212,6 +216,7 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
     onJoinGroup,
     onOpenAppSettings,
     onChangePassword,
+    hasPassword,
     onLogout,
     onDeleteAccount,
     syncIssues,
@@ -267,10 +272,24 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
   if (section === 'security') {
     return (
       <AccountPage title="Аккаунт" insets={insets} onBack={onBack}>
-        <MenuCard>
-          <MenuRow first label="Сменить пароль" icon="lock" onPress={onChangePassword} />
-          <MenuRow label="Удалить аккаунт" icon="trash" arrow={false} danger onPress={onDeleteAccount} />
-        </MenuCard>
+        <View style={styles.signIn}>
+          <Text accessibilityRole="header" style={[styles.signInTitle, narrow && styles.signInTitleNarrow, { color: c.text }]}>
+            Вход
+          </Text>
+          {me.email ? <MenuRow first label="Почта" meta={me.email} arrow={false} /> : null}
+          <MenuRow
+            first={!me.email}
+            label={hasPassword === false ? 'Задать пароль' : 'Сменить пароль'}
+            icon="lock"
+            onPress={onChangePassword}
+          />
+        </View>
+        <MenuSection title="Удаление аккаунта">
+          <Text style={[styles.deleteHint, { color: c.muted }]}>
+            Пропадут ваши хотелки и записи, в том числе добавленные в группы. Действие необратимо.
+          </Text>
+          <MenuRow first label="Удалить аккаунт" icon="trash" danger onPress={onDeleteAccount} />
+        </MenuSection>
       </AccountPage>
     );
   }
@@ -287,11 +306,13 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
       >
         <AvatarSquare me={me} />
         <View style={styles.names}>
-          <Text style={[styles.name, narrow && styles.nameNarrow, longName && styles.nameLong, { color: c.text }]}>{me.name}</Text>
+          <Text style={[styles.name, narrow && styles.nameNarrow, longName && styles.nameLong, longName && narrow && styles.nameLongNarrow, { color: c.text }]}>{me.name}</Text>
           {nick ? <Text style={[styles.subline, narrow && styles.sublineNarrow, { color: c.muted }]}>{nick}</Text> : null}
           {me.email ? <Text style={[styles.subline, narrow && styles.sublineNarrow, { color: c.muted }]}>{me.email}</Text> : null}
           <View style={styles.editLink}>
-            <EditIcon size={13} color={c.accent} />
+            <Svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={c.accent} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="m4 15-1 6 6-1L21 8q1-1 0-2l-3-3q-1-1-2 0Zm10-10 5 5M3 21h7" />
+            </Svg>
             <Text style={[styles.editLinkText, { color: c.accent }]}>Изменить профиль</Text>
           </View>
         </View>
@@ -351,6 +372,10 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   identityNarrow: { marginTop: px(6), marginBottom: px(16), gap: px(13) },
   pressed: { opacity: 0.6 },
   block: { marginTop: px(18) },
+  signIn: { marginTop: px(6) },
+  signInTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 20.4, letterSpacing: -0.45, marginBottom: px(10) },
+  signInTitleNarrow: { fontSize: 16, lineHeight: 19.2, marginBottom: px(6) },
+  deleteHint: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, letterSpacing: -0.09, marginBottom: px(8) },
   avatar: {
     width: px(76),
     height: px(76),
@@ -378,6 +403,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   name: { fontFamily: fonts.sans600, fontSize: 26, lineHeight: 30.2, letterSpacing: -0.6 },
   nameNarrow: { fontSize: 22, lineHeight: 25.5 },
   nameLong: { fontSize: 20, lineHeight: 23.2, letterSpacing: -0.5 },
+  nameLongNarrow: { fontSize: 18, lineHeight: 21 },
   subline: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16.25, letterSpacing: 0 },
   sublineNarrow: { fontSize: 12, lineHeight: 15 },
   editLink: { flexDirection: 'row', alignItems: 'center', gap: px(5), marginTop: px(4) },

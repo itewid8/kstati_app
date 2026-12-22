@@ -3,12 +3,15 @@
  * Снизу ОТМЕНА / СОХРАНИТЬ. Презентационный экран.
  */
 import { memo, useCallback, useRef } from 'react';
-import type { TextInput } from 'react-native';
-import { SectionBox } from '@/ui';
-import { AccountPage, type PageInsets } from './components/AccountPage';
+import { KeyboardAvoidingView, Platform, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
+import { fonts, useTheme } from '@/ui';
+import { createDensityStyles } from '@/ui/density';
+import { Text } from '@/ui/ScaledText';
+import { AccountPage } from './components/AccountMenu';
 import { ErrorLine } from './components/ErrorLine';
 import { Field } from './components/Field';
-import { STRENGTH_LABEL, StrengthMeter, type Strength } from './components/StrengthMeter';
+import { SaveBar } from './components/SaveBar';
+import { STRENGTH_LABEL, type Strength } from './components/StrengthMeter';
 
 export type PasswordScreenProps = {
   /** Есть текущий пароль — нужно ввести его */
@@ -20,7 +23,7 @@ export type PasswordScreenProps = {
   error?: string | null;
   canSave: boolean;
   busy?: boolean;
-  insets?: PageInsets;
+  insets?: { top: number; bottom: number };
 
   onBack?: () => void;
   onChangeOld?: (text: string) => void;
@@ -30,7 +33,27 @@ export type PasswordScreenProps = {
   onSave?: () => void;
 };
 
-const NO_INSETS: PageInsets = { top: 0, bottom: 0 };
+const NO_INSETS = { top: 0, bottom: 0 };
+
+/** До этой ширины окна включительно — узкие размеры макета */
+const NARROW_WIDTH = 365;
+
+/** Подпись поля и короткая подсказка справа */
+function FieldHead({ label, hint, hintColor }: { label: string; hint?: string; hintColor?: string }) {
+  const styles = useStyles();
+  const { c } = useTheme();
+  const narrow = useWindowDimensions().width <= NARROW_WIDTH;
+  return (
+    <View style={[styles.head, narrow && styles.headNarrow]}>
+      <Text style={[styles.label, { color: c.text }]}>{label}</Text>
+      {hint ? (
+        <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: hintColor ?? c.muted }]}>
+          {hint}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
 
 export const PasswordScreen = memo(function PasswordScreen(props: PasswordScreenProps) {
   const {
@@ -55,60 +78,116 @@ export const PasswordScreen = memo(function PasswordScreen(props: PasswordScreen
   const toNew = useCallback(() => newRef.current?.focus(), []);
   const toRepeat = useCallback(() => repeatRef.current?.focus(), []);
   const mismatch = repeat.length > 0 && !password.startsWith(repeat);
+  const styles = useStyles();
+  const { c } = useTheme();
+  const narrow = useWindowDimensions().width <= NARROW_WIDTH;
+  const ratio = password ? (strength + 1) / 3 : 0;
+  const strengthColor = ratio < 0.5 ? c.red : ratio < 1 ? c.warn : c.success;
+  const fieldStyle = [styles.field, narrow && styles.fieldNarrow];
 
   return (
-    <AccountPage caption="Профиль" title="Пароль" insets={insets} onBack={onBack} save={{ canSave, busy, onCancel, onSave }}>
-      {hasOld ? (
-        <SectionBox title="Текущий пароль">
+    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+      <AccountPage
+        title={hasOld ? 'Сменить пароль' : 'Задать пароль'}
+        insets={insets}
+        onBack={onBack}
+        footer={<SaveBar canSave={canSave} busy={busy} onCancel={onCancel} onSave={onSave} bottomInset={insets.bottom} />}
+      >
+        <Text style={[styles.note, styles.noteTop, { color: c.muted }]}>Используйте не меньше 8 символов. Избегайте простых сочетаний и повторов.</Text>
+
+        {hasOld ? (
+          <View style={fieldStyle}>
+            <FieldHead label="Текущий пароль" />
+            <Field
+              personal
+              framed
+              accessibilityLabel="Текущий пароль"
+              value={old}
+              onChangeText={onChangeOld}
+              secureTextEntry
+              autoComplete="current-password"
+              textContentType="password"
+              autoFocus
+              editable={!busy}
+              returnKeyType="next"
+              onSubmitEditing={toNew}
+            />
+          </View>
+        ) : null}
+
+        <View style={fieldStyle}>
+          <FieldHead label="Новый пароль" hint={password ? STRENGTH_LABEL[strength] : undefined} hintColor={strengthColor} />
           <Field
-            framed={false}
-            value={old}
-            onChangeText={onChangeOld}
-            placeholder="Текущий пароль"
+            ref={newRef}
+            personal
+            framed
+            accessibilityLabel="Новый пароль"
+            value={password}
+            onChangeText={onChangePassword}
             secureTextEntry
-            autoComplete="current-password"
-            textContentType="password"
-            autoFocus
+            autoComplete="new-password"
+            textContentType="newPassword"
+            autoFocus={!hasOld}
             editable={!busy}
             returnKeyType="next"
-            onSubmitEditing={toNew}
+            onSubmitEditing={toRepeat}
           />
-        </SectionBox>
-      ) : null}
+          {/* Оценка уже названа словом в подписи — полосу от скринридера прячем */}
+          <View
+            style={[styles.track, { backgroundColor: c.hair }]}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <View style={[styles.fill, { width: `${Math.round(ratio * 100)}%`, backgroundColor: strengthColor }]} />
+          </View>
+        </View>
 
-      <SectionBox title="Новый пароль" count={password ? STRENGTH_LABEL[strength] : undefined}>
-        <Field
-          ref={newRef}
-          framed={false}
-          value={password}
-          onChangeText={onChangePassword}
-          placeholder="Новый пароль"
-          secureTextEntry
-          autoComplete="new-password"
-          textContentType="newPassword"
-          autoFocus={!hasOld}
-          editable={!busy}
-          returnKeyType="next"
-          onSubmitEditing={toRepeat}
-        />
-        {password ? <StrengthMeter strength={strength} /> : null}
-        <Field
-          ref={repeatRef}
-          framed={false}
-          value={repeat}
-          onChangeText={onChangeRepeat}
-          placeholder="Повторите пароль"
-          secureTextEntry
-          autoComplete="new-password"
-          textContentType="newPassword"
-          editable={!busy}
-          invalid={mismatch}
-          returnKeyType="done"
-          onSubmitEditing={canSave && !busy ? onSave : undefined}
-        />
-      </SectionBox>
+        <View style={fieldStyle}>
+          <FieldHead label="Повторите пароль" hint={mismatch ? 'Не совпадает' : undefined} hintColor={c.red} />
+          <Field
+            ref={repeatRef}
+            personal
+            framed
+            accessibilityLabel="Повторите пароль"
+            value={repeat}
+            onChangeText={onChangeRepeat}
+            secureTextEntry
+            autoComplete="new-password"
+            textContentType="newPassword"
+            editable={!busy}
+            invalid={mismatch}
+            returnKeyType="done"
+            onSubmitEditing={canSave && !busy ? onSave : undefined}
+          />
+        </View>
 
-      <ErrorLine text={mismatch ? 'Пароли не совпадают' : error} />
-    </AccountPage>
+        <Text style={[styles.note, styles.noteBottom, { color: c.muted }]}>
+          После сохранения на других устройствах понадобится повторный вход.
+        </Text>
+        <ErrorLine text={error} />
+      </AccountPage>
+    </KeyboardAvoidingView>
   );
 });
+
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+  root: { flex: 1 },
+  note: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, letterSpacing: -0.09 },
+  noteTop: { marginTop: px(16) },
+  noteBottom: { marginTop: px(15) },
+  field: { marginTop: px(14) },
+  fieldNarrow: { marginTop: px(9) },
+  head: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: px(8),
+    marginBottom: px(6),
+  },
+  headNarrow: { marginBottom: px(4) },
+  label: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 14, lineHeight: 20, letterSpacing: -0.2 },
+  hint: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 12.5, lineHeight: 17 },
+  track: { height: 4, borderRadius: 3, marginTop: px(8), overflow: 'hidden' },
+  fill: { height: 4, borderRadius: 3 },
+}));

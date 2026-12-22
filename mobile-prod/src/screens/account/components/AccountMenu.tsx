@@ -6,20 +6,25 @@ import Svg, { Path } from 'react-native-svg';
 import { fonts, Icon, useTheme } from '@/ui';
 
 const glyphs = {
-  waves: 'M2 10v4M7 5v14M12 2v20M17 7v10M22 10v4',
+  waves: 'M3 10v4m4.5-8v12M12 3v18m4.5-14v10m4.5-7v4',
+  filter: 'M4 6h3m5 0h8M4 12h9m5 0h2M4 18h3m5 0h8M7 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M7 18a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',
+  lock: 'M7 10V7a5 5 0 0 1 10 0v3M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM12 14v3',
+  exit: 'M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5m-1-9h12m-5-5 5 5-5 5',
+  widget: 'M3 3h8v8H3Zm12 0h6v8h-6ZM3 15h8v6H3Zm12 0h6v6h-6Z',
+  theme: 'M12 2a10 10 0 1 0 0 20q3-1 1-4t2-4h3q4 0 4-4c0-5-6-8-10-8Zm-5 9v.1M10 7v.1M15 7v.1M18 10v.1',
+  info: 'M22 12A10 10 0 1 1 2 12a10 10 0 0 1 20 0M12 17v-5h-1M12 7.5v.4',
+  chart: 'M4 19v-5m5 5V7m5 12v-9m5 9V4',
+  mic: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6',
+  edit: 'm4 15-1 6 6-1L21 8q1-1 0-2l-3-3q-1-1-2 0Zm10-10 5 5M3 21h7',
+  trash: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+  next: 'm9 5 7 7-7 7',
   cloud: 'M7 18H6a4.5 4.5 0 0 1-.3-9A6.5 6.5 0 0 1 18.2 10 4 4 0 0 1 18 18h-1M8.5 14l2.5 2.5 5-5',
   queued: 'M7 18H6a4.5 4.5 0 0 1-.3-9A6.5 6.5 0 0 1 18.2 10 4 4 0 0 1 18 18h-1M12 20V11M8.5 14.5 12 11l3.5 3.5',
   offline: 'M3 3l18 18M5.8 9a4.5 4.5 0 0 0 .2 9h9M9 5q6-3 9 5a4 4 0 0 1 3 6',
-  exit: 'M10 3H4v18h6M9 12h12m-5-5 5 5-5 5',
-  theme: 'M12 21a9 9 0 1 1 9-9c0 2-1 3-3 3h-3a2 2 0 0 0-2 3c1 2 .5 3-1 3ZM7 11h.3M9 7.6h.3M13.4 7h.3M17 10h.3',
-  info: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.5',
-  chart: 'M4 20V9m8 11V4m8 16v-7',
-  widget: 'M3 4h18v16H3zM3 10h18M11 10v10',
   feedback: 'M3 4h18v13H9l-6 4zM8 9h8m-8 4h5',
   mail: 'M2 5h20v14H2zM3 6l9 7 9-7',
-  edit: 'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4',
 };
-type Glyph = keyof typeof glyphs | 'filter' | 'trash' | 'lock' | 'mic' | 'bell' | 'calendar' | 'note' | 'bug' | 'help';
+type Glyph = keyof typeof glyphs | 'bell' | 'calendar' | 'note' | 'bug' | 'help';
 function Mark({ name, color, size = 21, strokeWidth }: { name: Glyph; color: string; size?: number; strokeWidth?: number }) {
   const { px } = useDensity();
   if (!(name in glyphs)) return <Icon name={name as Exclude<Glyph, keyof typeof glyphs>} color={color} size={size} strokeWidth={strokeWidth ?? 1.75} />;
@@ -78,7 +83,7 @@ export function AccountPage({ title, insets, onBack, status, onSync, pinned, foo
         style={{ flex: 1 }}
         contentContainerStyle={{
           paddingHorizontal: px(narrow ? 13 : 18),
-          paddingTop: px(pinned ? (narrow ? 10 : 14) : 4),
+          paddingTop: px(pinned ? (narrow ? 9 : 14) : 4),
           paddingBottom: px(20) + (footer ? 0 : (insets?.bottom ?? 0)),
         }}
         showsVerticalScrollIndicator={false}
@@ -141,7 +146,7 @@ export function MenuRow({ label, icon, meta, value, onPress, right, arrow = !!on
       </View>
       {value ? <Text style={[s.value, { color: c.muted }]}>{value}</Text> : null}
       {right}
-      {arrow && <Icon name="chevronRight" color={c.muted} size={15} strokeWidth={2.1} />}
+      {arrow && <Mark name="next" color={c.muted} size={15} strokeWidth={2.1} />}
     </>
   );
   const base = [s.line, s.row, { minHeight, borderTopColor: c.hair, borderTopWidth: first ? 0 : 1 }];
@@ -240,7 +245,7 @@ export function QuotaCard({
           </View>
           {onPress && (
             <View style={{ marginTop: px(2) }}>
-              <Icon name="chevronRight" size={15} strokeWidth={2.1} color={c.muted} />
+              <Mark name="next" size={15} strokeWidth={2.1} color={c.muted} />
             </View>
           )}
         </View>
@@ -294,7 +299,7 @@ const createStyles = (narrow: boolean) => {
     title: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: pick(17, 16), lineHeight: pick(17, 16) * 1.2, letterSpacing: -0.45 },
     count: { fontFamily: fonts.mono500, fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'] },
     card: { margin: -1, borderWidth: 1, borderRadius: px(9), paddingHorizontal: px(pick(13, 10)) },
-    row: { minHeight: hit(50), gap: px(pick(11, 8)), paddingVertical: px(8) },
+    row: { minHeight: hit(pick(50, 48)), gap: px(pick(11, 8)), paddingVertical: px(8) },
     slot: { width: px(24), alignItems: 'center' },
     copy: { flex: 1, minWidth: 0, gap: px(3) },
     label: { fontFamily: fonts.sans500, fontSize: pick(15, 14), lineHeight: pick(15, 14) * 1.28, letterSpacing: -0.18 },

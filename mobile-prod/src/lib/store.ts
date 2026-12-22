@@ -106,7 +106,7 @@ export type TasksView = 'list' | 'day' | 'week' | 'month' | 'year';
 
 /** Меню действий по долгому нажатию */
 export type MenuAction = { label: string; danger?: boolean; onPress: () => void };
-export type Menu = { title: string; actions: MenuAction[] };
+export type Menu = { title: string; actions: MenuAction[]; accountMessage?: string };
 
 export type NickStatus = 'free' | 'taken' | 'invalid' | 'same';
 

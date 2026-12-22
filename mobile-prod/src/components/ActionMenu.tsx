@@ -1,17 +1,20 @@
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useState } from 'react';
 import { useStore, type Menu } from '@/lib/store';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AccountDialog } from '@/screens/account/components/AccountDialog';
 import { ActionSheet } from '@/screens/sheets';
 import { Sheet } from './Sheet';
 
 /** Меню действий (долгое нажатие, «⋯», выбор «этот раз / вся серия»); одно действие — окно подтверждения */
 export function ActionMenu() {
+  const { bottom } = useSafeAreaInsets();
   const menu = useStore((s) => s.menu);
   const setMenu = useStore((s) => s.setMenu);
   // Держим последнее меню, чтобы окно не «пустело» во время закрытия
   const [shown, setShown] = useState<Menu | null>(menu);
   useEffect(() => {
-    if (menu) setShown(menu);
+    if (menu && !menu.accountMessage) setShown(menu);
   }, [menu]);
 
   const close = useCallback(() => setMenu(null), [setMenu]);
@@ -24,6 +27,24 @@ export function ActionMenu() {
     [setMenu, shown],
   );
 
+  if (menu?.accountMessage && menu.actions.length === 1) {
+    const [action] = menu.actions;
+    return (
+      <AccountDialog
+        mode="confirm"
+        title={menu.title}
+        message={menu.accountMessage}
+        label={action.label}
+        bottom={bottom}
+        onStay={close}
+        onConfirm={() => {
+          if (useStore.getState().menu !== menu) return;
+          close();
+          action.onPress();
+        }}
+      />
+    );
+  }
   return (
     <Sheet visible={!!menu} onClose={close} inset>
       {shown ? <ActionSheet title={shown.title} actions={shown.actions} onAction={run} onClose={close} /> : null}

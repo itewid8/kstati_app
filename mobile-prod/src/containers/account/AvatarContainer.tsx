@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Keyboard } from 'react-native';
+import { useNavigation } from 'expo-router';
 import { useShallow } from 'zustand/react/shallow';
-import { autoColor, lookOf, lookPatch, type LookDraft } from '@/adapters/account/avatar';
+import { autoColor, isSymbolValid, lookOf, lookPatch, type LookDraft } from '@/adapters/account/avatar';
 import { useStore, type NickStatus } from '@/lib/store';
 import type { Gender, PersonColor } from '@/lib/types';
 import { AvatarScreen } from '@/screens/account/AvatarScreen';
@@ -69,7 +71,55 @@ function Avatar({ color, personal = false }: AvatarProps) {
   const nickState: NickState = !nickChanged ? 'same' : !nick ? 'empty' : checked?.nick === nick ? checked.status : 'checking';
   const nickOk = nickState === 'same' || nickState === 'free' || nickState === 'empty';
 
-  const canSave = (profileChanged || Object.keys(patch).length > 0) && (!nameChanged || name.trim().length > 0) && nickOk;
+  /** Прежний символ не проверяется: старое длинное значение не мешает другим правкам */
+  const symbolOk = patch.avatar == null || isSymbolValid(patch.avatar);
+  const changed = profileChanged || Object.keys(patch).length > 0;
+  const canSave = changed && (!nameChanged || name.trim().length > 0) && nickOk && symbolOk;
+
+  const navigation = useNavigation();
+  const dirty = personal && changed;
+  /** Отложенный уход: пока задан, открыта панель подтверждения */
+  const [exit, setExit] = useState<(() => void) | null>(null);
+  /** Уход уже решён: второй раз не уходим и beforeRemove не перехватываем */
+  const left = useRef(false);
+  const leave = useCallback((go: () => void) => {
+    if (left.current) return;
+    left.current = true;
+    setExit(null);
+    go();
+  }, []);
+  const requestLeave = useCallback(
+    (go: () => void) => {
+      if (!dirty) return leave(go);
+      // Идёт запись: при успехе экран закроется сам, при отказе останется
+      if (saving.current) return;
+      Keyboard.dismiss();
+      setExit(() => go);
+    },
+    [dirty, leave],
+  );
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', (e) => {
+        if (!dirty || left.current || !useStore.getState().me) return;
+        e.preventDefault();
+        requestLeave(() => navigation.dispatch(e.data.action));
+      }),
+    [navigation, dirty, requestLeave],
+  );
+  // Экран мог остаться в стеке: после возврата уход снова доступен
+  useEffect(
+    () =>
+      navigation.addListener('focus', () => {
+        left.current = false;
+      }),
+    [navigation],
+  );
+  useEffect(() => {
+    if (personal) navigation.setOptions({ gestureEnabled: !dirty });
+  }, [navigation, personal, dirty]);
+  const onBack = useCallback(() => requestLeave(backToProfile), [requestLeave]);
+  const onCancel = useCallback(() => leave(backToProfile), [leave]);
 
   const editFields = useCallback((next: FieldsDraft) => {
     setFields((f) => ({ ...f, ...next }));
@@ -88,7 +138,7 @@ function Avatar({ color, personal = false }: AvatarProps) {
     setError(null);
   }, []);
   const uid = s.me.id;
-  const onSave = useCallback(async () => {
+  const save = useCallback(async (go: () => void) => {
     if (!canSave || saving.current) return;
     /** Профиль той же сессии; null — пользователь вышел или сменился */
     const sameMe = () => {
@@ -97,6 +147,7 @@ function Avatar({ color, personal = false }: AvatarProps) {
     };
     if (!sameMe()) return;
     saving.current = true;
+    setExit(null);
     setBusy(true);
     setError(null);
     try {
@@ -115,12 +166,13 @@ function Avatar({ color, personal = false }: AvatarProps) {
         if (!sameMe()) return;
         if (err) return setError(err);
       }
-      if (alive.current) backToProfile();
+      if (alive.current) leave(go);
     } finally {
       saving.current = false;
       setBusy(false);
     }
-  }, [canSave, uid, profileChanged, name, nick, gender, draft]);
+  }, [canSave, uid, profileChanged, name, nick, gender, draft, leave]);
+  const onSave = useCallback(() => save(backToProfile), [save]);
 
   return (
     <AvatarScreen
@@ -141,14 +193,16 @@ function Avatar({ color, personal = false }: AvatarProps) {
       color={draft.color}
       autoColor={auto}
       symbol={draft.symbol}
+      symbolInvalid={!symbolOk}
+      leave={exit ? { onSave: () => save(exit), onDiscard: () => leave(exit), onStay: () => setExit(null) } : undefined}
       canSave={canSave}
       busy={busy}
       error={error}
       insets={insets}
-      onBack={backToProfile}
+      onBack={onBack}
       onPickColor={onPickColor}
       onChangeSymbol={onChangeSymbol}
-      onCancel={backToProfile}
+      onCancel={onCancel}
       onSave={onSave}
     />
   );

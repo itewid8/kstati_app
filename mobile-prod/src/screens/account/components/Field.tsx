@@ -57,7 +57,7 @@ export const Field = forwardRef<TextInput, Props>(function Field(
         auth && styles.auth,
         personal && styles.personal,
         personal && narrow && styles.personalNarrow,
-        framed && { borderColor: invalid ? c.red : focused ? c.accent : auth || personal ? c.border : c.hair },
+        framed && { borderColor: invalid ? c.red : focused ? c.accent : auth ? c.border : c.hair },
         divider && { borderTopWidth: S.hairline, borderTopColor: c.hair },
       ]}
     >

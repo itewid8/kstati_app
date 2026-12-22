@@ -40,7 +40,11 @@ export const PasswordContainer = signedInOnly(function ChangePassword() {
     try {
       const r = await request<{ token?: unknown }>('/me/password', { token, body: { ...(hasOld && { old }), password } });
       // Сервер отозвал все прежние входы (и этот) — дальше работаем с новым токеном из ответа
-      if (typeof r?.token === 'string') useStore.setState({ session: { token: r.token } });
+      const current = useStore.getState();
+      if (!current.me || current.session?.token !== token) return;
+      if (typeof r?.token === 'string') {
+        useStore.setState({ session: { token: r.token }, me: { ...current.me, hasPassword: true } });
+      }
       setBusy(false);
       useStore.getState().notice('Пароль изменён');
       backToProfile();

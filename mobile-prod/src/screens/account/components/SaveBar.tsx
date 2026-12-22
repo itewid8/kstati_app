@@ -25,7 +25,7 @@ type Props = {
  */
 export const SaveBar = memo(function SaveBar({ canSave, busy = false, saveLabel = 'Сохранить', bottomInset = 0, onCancel, onSave }: Props) {
   const styles = useStyles();
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   const narrow = useWindowDimensions().width <= 365;
   const saveOff = !canSave || busy;
   return (
@@ -36,7 +36,7 @@ export const SaveBar = memo(function SaveBar({ canSave, busy = false, saveLabel 
         accessibilityState={{ disabled: busy }}
         disabled={busy}
         onPress={onCancel}
-        style={[styles.button, styles.cancel, narrow && styles.buttonNarrow, { marginBottom: bottomInset, backgroundColor: c.alt }]}
+        style={[styles.button, styles.cancel, narrow && styles.buttonNarrow, { marginBottom: bottomInset, backgroundColor: dark ? '#2c2e2e' : '#e7e7e0' }]}
       >
         <Text numberOfLines={1} style={[styles.label, narrow && styles.labelNarrow, { color: c.text }]}>Отмена</Text>
       </Pressable>
@@ -69,6 +69,6 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   label: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 17, letterSpacing: -0.15 },
   labelNarrow: { fontSize: 13, lineHeight: 16 },
   /** Ширины 1 : 2.2 */
-  cancel: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
-  save: { flexGrow: 2.2, flexShrink: 1, flexBasis: 0 },
+  cancel: { flexBasis: '31%' },
+  save: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
 }));

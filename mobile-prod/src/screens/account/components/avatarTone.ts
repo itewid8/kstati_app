@@ -1,4 +1,11 @@
+import type { PaletteKey, PersonColor } from '@/lib/types';
 import type { Palette } from '@/ui/tokens';
+
+const shades: Record<PaletteKey, string> = {
+  blue: '#316bd6', pink: '#d94378', green: '#19864d', yellow: '#e2ac10',
+  orange: '#e37222', violet: '#7851d6', teal: '#09888c',
+};
+export const profileColor = (key: PersonColor) => shades[key as PaletteKey] ?? key;
 
 const hexNumber = (color: string) => {
   const hex = color.replace('#', '');

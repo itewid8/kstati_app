@@ -1,3 +1,4 @@
+import { isSymbolValid, previewSymbol } from './avatar';
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Group, Idea, Topic, User, WatchItem, Wish } from '@/lib/types';
@@ -9,6 +10,13 @@ import { colorMap } from '../common/people';
 import { groupProps, roleOf } from './group';
 import { profileProps } from './profile';
 import { remindersSummary, settingsProps, voiceLangOf } from './settings';
+
+test('Аватар допускает две буквы или один составной символ', () => {
+  for (const symbol of ['', ' АБ ', 'ab', 'Я1', '👍🏽', '🇧🇷', '👩‍💻', '👨‍👩‍👧']) assert.ok(isSymbolValid(symbol), symbol);
+  for (const symbol of ['АБВ', 'А!', '⭐🌍', 'текст']) assert.equal(isSymbolValid(symbol), false, symbol);
+  assert.equal(previewSymbol(' аа ', 'Имя'), 'АА');
+  assert.equal(previewSymbol('', '👩‍💻 тест'), '👩‍💻');
+});
 
 describe('profileProps (C-Profile)', () => {
   test('совпадает с макетом', () => {

@@ -43,7 +43,7 @@ let leaving = false;
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 type MenuAction = { label: string; onPress: () => void; danger?: true };
 /** Действие меню срабатывает только в той сессии, в которой меню открыли: устаревшее меню после смены входа ничего не делает */
-const menu = (title: string, actions: MenuAction[]) => {
+const menu = (title: string, actions: MenuAction[], accountMessage?: string) => {
   const session = useStore.getState().session;
   const guarded = actions.map(
     (a): MenuAction => ({
@@ -53,7 +53,7 @@ const menu = (title: string, actions: MenuAction[]) => {
       },
     }),
   );
-  useStore.getState().setMenu({ title, actions: guarded });
+  useStore.getState().setMenu({ title, actions: guarded, accountMessage });
 };
 const LOGOUT_NOT_SAVED = 'Выход не записался на телефон: после перезапуска приложения аккаунт может открыться снова';
 
@@ -153,7 +153,11 @@ function logout() {
   const s = useStore.getState();
   const queued = new Set([...s.outbox.map(supersedeKey), ...s.quarantine.filter((q) => q.state !== 'done').map((q) => supersedeKey(q.op))]).size;
   const rejected = s.quarantine.filter((q) => q.state === 'done').length;
-  if (!queued && !rejected) return menu('Выйти из аккаунта?', [{ label: 'Выйти', onPress: plainLogout, danger: true }]);
+  if (!queued && !rejected) return menu(
+    'Выйти из аккаунта?',
+    [{ label: 'Выйти', onPress: plainLogout, danger: true }],
+    'На этом устройстве локальные данные будут удалены. Записи, которые успели сохраниться на сервере, вернутся после входа.',
+  );
   const parts = [queued ? `не отправлено изменений: ${queued}` : '', rejected ? `отклонено сервером: ${rejected}` : '']
     .filter(Boolean)
     .join('; ');
@@ -255,10 +259,10 @@ function askDelete(prefix = '') {
   if (!s.session) return;
   const snap = snapshot(s);
   menu(
-    `${prefix}Удалить аккаунт? Удалятся аккаунт, ваши хотелки и всё, что вы добавили в группы: ваши дела и записи пропадут у всех участников. Отменить нельзя`,
+    `${prefix}Удалить аккаунт навсегда?`,
     [
       {
-        label: 'Удалить аккаунт',
+        label: 'Удалить навсегда',
         danger: true,
         onPress: () => {
           const now = useStore.getState();
@@ -268,6 +272,7 @@ function askDelete(prefix = '') {
         },
       },
     ],
+    'Ваши записи исчезнут и у других участников групп. Восстановить их через корзину нельзя.',
   );
 }
 
@@ -379,6 +384,7 @@ export const ProfileContainer = signedInOnly(function Profile({ section = 'profi
   return (
     <ProfileScreen
       {...data}
+      hasPassword={s.me.hasPassword}
       insets={insets}
       section={section}
       onBack={section === 'profile' ? back : backToProfile}
