@@ -67,16 +67,17 @@ const pickWishes = (s: StoreState): WishesSnapshot => ({
 /**
  * Закреплённая раскладка (только id и порядок). Без historyOpen — заново при новом фокусе экрана и смене ctx.
  * С historyOpen — своя на каждый ctx, переживает смену фокуса и сбрасывается при открытии/сворачивании истории;
- * низ свёрнутой истории не закрепляем: возвращённая запись сразу видна в списке
+ * низ свёрнутой истории не закрепляем: возвращённая запись сразу видна в списке.
+ * single — помнить только текущий ctx: его смена сбрасывает раскладку
  */
-export function usePin(ctx: string, top: readonly { id: ID }[], bottom: readonly { id: ID }[], historyOpen?: boolean): Pinned | null {
+export function usePin(ctx: string, top: readonly { id: ID }[], bottom: readonly { id: ID }[], historyOpen?: boolean, single = false): Pinned | null {
   const [focus, setFocus] = useState(0);
   useFocusEffect(useCallback(() => setFocus((n) => n + 1), []));
   const era = historyOpen === undefined ? `${focus}|${ctx}` : String(historyOpen);
   const [pins, setPins] = useState<{ era: string; by: Record<string, Pinned> }>({ era: '', by: {} });
   const live = pins.era === era ? pins.by[ctx] ?? null : null;
   useEffect(() => {
-    const save = (pin: Pinned) => setPins((p) => ({ era, by: { ...(p.era === era ? p.by : {}), [ctx]: pin } }));
+    const save = (pin: Pinned) => setPins((p) => ({ era, by: { ...(p.era === era && !single ? p.by : {}), [ctx]: pin } }));
     const low = (rows: readonly { id: ID }[]) => (historyOpen === false ? [] : rows.map((r) => r.id));
     if (!live) return save({ top: top.map((r) => r.id), bottom: low(bottom) });
     // Состав изменился: новые id — туда, где их уже показывает pinSections, удалённые — прочь, остальное на местах
@@ -84,7 +85,7 @@ export function usePin(ctx: string, top: readonly { id: ID }[], bottom: readonly
     const t = next.top.map((r) => r.id);
     const b = low(next.bottom);
     if (!sameIds(t, live.top) || !sameIds(b, live.bottom)) save({ top: t, bottom: b });
-  }, [live, era, ctx, historyOpen, top, bottom]);
+  }, [live, era, ctx, historyOpen, single, top, bottom]);
   return live;
 }
 

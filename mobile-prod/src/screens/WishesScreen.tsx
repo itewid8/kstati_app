@@ -10,6 +10,7 @@ import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-nat
 import Svg, { Path } from 'react-native-svg';
 import { Text } from '@/ui/ScaledText';
 import { Icon } from '@/ui/Icon';
+import { SelectMark } from '@/ui/SelectBar';
 import type { ID, PersonColor } from '@/lib/types';
 import {
   BottomNav,
@@ -188,18 +189,20 @@ const WishItem = memo(function WishItem({ wish, owner, onToggleGift, onOpenLink,
     </View>
   );
   if (selected !== undefined) {
-    const toggle = canSelect && onToggleSelect ? () => onToggleSelect(wish.id) : undefined;
+    const mine = wish.own !== false && !!canSelect;
+    const toggle = mine && onToggleSelect ? () => onToggleSelect(wish.id) : undefined;
     return (
       <ListRow
         title={wish.title}
         {...steady}
         checkAtEnd
+        end={wish.own === false ? steady.end : <SelectMark title={wish.title} selected={selected} done={!!wish.checked} onPress={toggle} />}
         checked={selected}
         checkLabel="Выбрать"
         onToggle={toggle}
         onPress={toggle}
         right={right}
-        style={[styles.row, !canSelect && styles.off]}
+        style={[styles.row, !mine && styles.off]}
       />
     );
   }
@@ -276,6 +279,16 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
   const picked = useMemo(() => new Set(props.selected ?? []), [props.selected]);
   const pickSet = useMemo(() => (props.pickable ? new Set(props.pickable) : null), [props.pickable]);
   const canPick = useCallback((id: ID) => !pickSet || pickSet.has(id), [pickSet]);
+  const available = [...(wishesOpen ? wishes : []), ...(giftedOpen ? gifted : [])].filter((w) => w.own !== false && canPick(w.id));
+  const allSelected = available.length > 0 && available.every((w) => picked.has(w.id));
+  const clearSelection = () => {
+    const ids = [...picked];
+    if (props.onSelectMany) props.onSelectMany(ids);
+    else ids.forEach((id) => props.onToggleSelect?.(id));
+  };
+  const headerAction = selecting
+    ? props.onCancelSelect ? { label: 'Отмена', onPress: props.onCancelSelect } : undefined
+    : selectAction(props, available.length > 0);
   const toggleWishes = useCallback(() => onToggleSection?.('wishes'), [onToggleSection]);
   const toggleGifted = useCallback(() => onToggleSection?.('gifted'), [onToggleSection]);
 
@@ -294,7 +307,9 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
           count={String(wishesCount)}
           collapsed={!wishesOpen}
           onToggle={selecting ? undefined : toggleWishes}
-          action={selectAction(props, wishes.some((w) => canPick(w.id)) || (giftedOpen && gifted.some((g) => canPick(g.id))))}
+          action={wishesOpen ? headerAction : undefined}
+          steady
+          reserveToggle
           scrollable
 
         >
@@ -321,7 +336,11 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
           variant="muted"
           count={String(giftedCount)}
           collapsed={!giftedOpen}
-          onToggle={toggleGifted}
+          // Когда «Отмена» стоит в этой шапке, секцию не сворачиваем: иначе из выбора не выйти
+          onToggle={selecting && !wishesOpen ? undefined : toggleGifted}
+          action={!wishesOpen && giftedOpen ? headerAction : undefined}
+          steady
+          reserveToggle
           scrollable
           style={styles.gifted}
         >
@@ -345,15 +364,28 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
                   style={[styles.row, selecting && styles.off]}
                 />
               ) : selecting ? (
-                <View style={!canPick(g.id) && styles.off}>
-                  <DoneRow
-                    title={g.title}
-                    meta={g.from}
-                    checked={picked.has(g.id)}
-                    checkLabel="Выбрать"
-                    onToggle={canPick(g.id) && props.onToggleSelect ? () => props.onToggleSelect!(g.id) : undefined}
-                  />
-                </View>
+                <ListRow
+                  title={g.title}
+                  rowSize={56}
+                  rightInset={3}
+                  titleStyle={styles.title}
+                  label={[g.title, g.from].filter(Boolean).join(', ')}
+                  metaContent={g.from ? <Text numberOfLines={1} style={[styles.meta, { color: c.muted }]}>{g.from}</Text> : undefined}
+                  end={
+                    <SelectMark
+                      title={g.title}
+                      selected={picked.has(g.id)}
+                      done={g.checked ?? true}
+                      onPress={canPick(g.id) && props.onToggleSelect ? () => props.onToggleSelect?.(g.id) : undefined}
+                    />
+                  }
+                  checkAtEnd
+                  checked={picked.has(g.id)}
+                  checkLabel="Выбрать"
+                  onToggle={canPick(g.id) && props.onToggleSelect ? () => props.onToggleSelect?.(g.id) : undefined}
+                  onPress={canPick(g.id) && props.onToggleSelect ? () => props.onToggleSelect?.(g.id) : undefined}
+                  style={[styles.row, !canPick(g.id) && styles.off]}
+                />
               ) : (
               <DoneRow
                 title={g.title}
@@ -375,7 +407,16 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
         <SelectBar
           onCancel={props.onCancelSelect}
           actions={props.selectActions ?? []}
-          style={[styles.nav, { bottom: insets.bottom + S.navBottom }]}
+          count={picked.size}
+          steady={{
+            doneLabel: 'Уже у меня',
+            undoLabel: 'В «Хочу»',
+            allLabel: 'Выбрать все свои',
+            allSelected,
+            onSelectAll: props.onSelectAll,
+            onClear: clearSelection,
+          }}
+          style={desktop ? [styles.nav, { bottom: insets.bottom + S.navBottom }] : [styles.dock, { bottom: insets.bottom }]}
         />
       ) : (
         <BottomNav active="wishes" onSelect={onNavigate} onRec={onRec} onAdd={onAdd} addLabel="Добавить" style={[styles.nav, { bottom: insets.bottom + S.navBottom }]} />
@@ -395,6 +436,8 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   /** «Подарено» не выше ~5 строк, дальше прокрутка */
   gifted: { flexShrink: 0, maxHeight: '45%' },
   nav: { position: 'absolute', left: px(space.side), right: px(space.side) },
+  /** Панель выбора на телефоне — от края до края */
+  dock: { position: 'absolute', left: 0, right: 0 },
   off: { opacity: 0.4 },
   right: { flexDirection: 'row', alignItems: 'center' },
   /** Текст начинается у левого края разделителя */

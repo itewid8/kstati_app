@@ -7,29 +7,136 @@ import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
+import { useStore } from '@/lib/store';
 import { Icon } from './Icon';
-import { fonts } from './tokens';
+import { fonts, size as S } from './tokens';
 import { WIN } from './winter/season';
 import { useTheme } from './useTheme';
 
 /** n — к скольким применится (нет — без числа, например «ПЕРЕНЕСТИ…» с выбором) */
 export type SelectAction = { label: string; n?: number; onPress?: () => void; danger?: boolean };
 
+/** Панель из трёх кнопок: «Выбрано N», смена статуса, «Удалить» */
+export type SteadySelect = {
+  /** «Посмотрели», «Уже у меня» */
+  doneLabel: string;
+  /** «В очередь», «В «Хочу»» */
+  undoLabel: string;
+  /** По умолчанию «Выбрать все» */
+  allLabel?: string;
+  allSelected?: boolean;
+  onSelectAll?: () => void;
+  onClear?: () => void;
+};
+
 type Props = { actions: readonly SelectAction[]; onCancel?: () => void; style?: StyleProp<ViewStyle>;
   /** Единый счётчик слева вместо «×»; числа в действиях не повторяются */
   count?: number;
   /** «⋯» справа (вместе с count) */
   onMore?: () => void;
+  /** Вид на всю ширину с тремя кнопками; число выбранных — в count */
+  steady?: SteadySelect;
 };
 
 /** «КОПИРОВАТЬ» → «Копировать»; метки в смешанном регистре не трогаем */
 const normalCase = (label: string) =>
   label === label.toUpperCase() ? label.charAt(0) + label.slice(1).toLowerCase() : label;
 
-export const SelectBar = memo(function SelectBar({ actions, onCancel, style, count, onMore }: Props) {
+/** Действие возвращает запись в исходный список */
+const isUndo = (a: SelectAction) => /очеред|хочу|верн|списо/i.test(a.label);
+
+function SteadyBar({ actions, style, count, steady }: { actions: readonly SelectAction[]; style?: StyleProp<ViewStyle>; count: number; steady: SteadySelect }) {
+  const styles = useStyles();
+  const { c } = useTheme();
+  const { doneLabel, undoLabel, allLabel = 'Выбрать все', allSelected, onSelectAll, onClear } = steady;
+  const setMenu = useStore.getState().setMenu;
+  const enabled = (a: SelectAction) => count > 0 && (a.n === undefined || a.n > 0);
+  const labelOf = (a: SelectAction) => (isUndo(a) ? undoLabel : doneLabel);
+
+  const active = actions.filter((a) => !a.danger && enabled(a));
+  const single = active[0];
+  const mixed = active.length > 1;
+  const danger = actions.find((a) => a.danger);
+  const canDelete = !!danger && enabled(danger);
+
+  const pickActions = [
+    ...(onSelectAll && !(allSelected && count > 0) ? [{ label: allLabel, onPress: () => onSelectAll() }] : []),
+    ...(onClear && count > 0 ? [{ label: 'Снять выделение', onPress: () => onClear() }] : []),
+  ];
+  const changeStatus = () => {
+    if (mixed) {
+      setMenu({
+        title: 'Изменить статус',
+        actions: active.map((a) => ({ label: `${labelOf(a)} · ${a.n ?? count}`, onPress: () => a.onPress?.() })),
+      });
+    } else single?.onPress?.();
+  };
+  const remove = () => {
+    if (!danger || !canDelete) return;
+    setMenu({
+      title: 'Переместить в корзину?',
+      actions: [{ label: `В корзину · ${danger.n ?? count}`, danger: true, onPress: () => danger.onPress?.() }],
+    });
+  };
+  const undo = !mixed && !!single && isUndo(single);
+  const buttons = [
+    { key: 'count', icon: 'dots' as const, label: `Выбрано ${count}`, color: c.accent, off: !pickActions.length, onPress: () => setMenu({ title: 'Выбор записей', actions: pickActions }) },
+    { key: 'status', icon: undo ? ('undo' as const) : ('check' as const), label: mixed ? 'Изменить статус' : single ? labelOf(single) : doneLabel, color: c.accent, off: !single, onPress: changeStatus },
+    { key: 'delete', icon: 'trash' as const, label: 'Удалить', color: c.red, off: !canDelete, onPress: remove },
+  ];
+  return (
+    <View style={[styles.steadyBar, { backgroundColor: c.panel, borderTopColor: c.hair }, style]}>
+      {buttons.map((b) => (
+        <Pressable
+          key={b.key}
+          accessibilityRole="button"
+          accessibilityLabel={b.label}
+          accessibilityState={{ disabled: b.off }}
+          disabled={b.off}
+          onPress={b.onPress}
+          style={[styles.steadyButton, b.off && styles.off]}
+        >
+          <Icon name={b.icon} size={20} color={b.color} />
+          <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[styles.steadyText, { color: b.color }]}>{b.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Круг выбора в конце строки; done — мини-галочка поверх круга, место не занимает */
+export function SelectMark({ title, selected, done, onPress }: { title: string; selected: boolean; done?: boolean; onPress?: () => void }) {
+  const styles = useStyles();
+  const { c } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={`Выбрать: ${title}`}
+      accessibilityState={{ checked: selected, disabled: !onPress }}
+      aria-checked={selected}
+      disabled={!onPress}
+      onPress={onPress}
+      style={styles.mark}
+    >
+      <View style={styles.markBox}>
+        <View style={[styles.circle, { borderColor: selected ? c.accent : c.muted, backgroundColor: selected ? c.accent : 'transparent' }]}>
+          {selected ? <Icon name="check" size={12} color={c.bg} /> : null}
+        </View>
+        {done ? (
+          <View pointerEvents="none" style={[styles.mini, { backgroundColor: c.success }]}>
+            <Icon name="check" size={8} color={c.bg} />
+          </View>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+export const SelectBar = memo(function SelectBar({ actions, onCancel, style, count, onMore, steady }: Props) {
   const styles = useStyles();
   const { c } = useTheme();
   const compact = count !== undefined;
+  if (steady) return <SteadyBar actions={actions} style={style} count={count ?? 0} steady={steady} />;
   return (
     <View style={[styles.bar, style]}>
       {compact ? (
@@ -85,4 +192,12 @@ const useStyles = createDensityStyles(({ nav, px, hit }) => StyleSheet.create({
   content: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: px(3) },
   text: { maxWidth: '100%', fontFamily: fonts.sans500, fontSize: 11, lineHeight: 14, textAlign: 'center' },
   off: { opacity: 0.4 },
+  steadyBar: { height: nav + WIN.nav, borderTopWidth: 1, flexDirection: 'row', alignItems: 'stretch' },
+  steadyButton: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 3, paddingHorizontal: 2 },
+  steadyText: { maxWidth: '100%', fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16, textAlign: 'center' },
+  /** Та же зона, что у галочки ListRow */
+  mark: { width: hit(S.rowAction), height: 44, marginRight: -3, alignItems: 'center', justifyContent: 'center' },
+  markBox: { width: 20, height: 20 },
+  circle: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  mini: { position: 'absolute', right: -4, bottom: -4, width: 12, height: 12, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
 }));

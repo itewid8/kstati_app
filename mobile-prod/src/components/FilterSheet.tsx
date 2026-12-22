@@ -44,14 +44,13 @@ export function filterLabel(key: FilterKey, value: string, year: number): string
 const chunk = (values: readonly string[], n: number): string[][] =>
   Array.from({ length: Math.ceil(values.length / n) }, (_, i) => values.slice(i * n, (i + 1) * n));
 
-/** С этой длины жанр не помещается в три столбца на 320 */
-const LONG_LABEL = 9;
-const isLong = (g: string) => (FILTER_META.genre.labels[g] ?? '').length >= LONG_LABEL;
-const GENRES = Object.keys(GENRE_LABEL);
+/** Короткие жанры — в три столбца в этом порядке, остальные — в два */
+const GENRES = Object.keys(GENRE_LABEL) as Genre[];
+const SHORT_GENRES: Genre[] = ['comedy', 'drama', 'action', 'thriller', 'detective', 'horror'];
 
 const SECTIONS: readonly { key: FilterKey; rows: string[][] }[] = [
   { key: 'kind', rows: chunk(Object.keys(KIND_LABEL), 3) },
-  { key: 'genre', rows: [...chunk(GENRES.filter((g) => !isLong(g)), 3), ...chunk(GENRES.filter(isLong), 2)] },
+  { key: 'genre', rows: [...chunk(SHORT_GENRES, 3), ...chunk(GENRES.filter((g) => !SHORT_GENRES.includes(g)), 2)] },
   { key: 'origin', rows: chunk(Object.keys(ORIGIN_LABEL), 2) },
   { key: 'fresh', rows: [['new', 'old']] },
 ];
@@ -73,7 +72,8 @@ export function FilterSheet({
   onApply: (f: WatchFilters) => void;
   onClose: () => void;
 }) {
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
+  const optionBg = dark ? c.alt : '#E8E7DF';
   const [draft, setDraft] = useState(filters);
   // Новый черновик — при каждом открытии, до первого кадра
   const [wasVisible, setWasVisible] = useState(visible);
@@ -98,17 +98,17 @@ export function FilterSheet({
   };
 
   const footer = (
-    <View style={styles.footer}>
+    <View style={[styles.footer, { borderTopColor: c.hair }]}>
       {!count && active ? (
         <Text style={[styles.empty, { color: c.muted }]}>Ничего не найдено. Снимите часть фильтров.</Text>
       ) : null}
-      <View style={styles.row}>
+      <View style={[styles.row, { gap: 8 }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled: !active }}
           disabled={!active}
           onPress={() => setDraft(emptyFilters)}
-          style={[styles.action, { flex: 38, backgroundColor: c.alt }]}
+          style={[styles.action, { flex: 38, backgroundColor: c.alt, opacity: active ? 1 : 0.5 }]}
         >
           <Text style={[styles.actionText, { color: active ? c.text : c.muted }]}>Сбросить</Text>
         </Pressable>
@@ -151,7 +151,7 @@ export function FilterSheet({
                         accessibilityRole="button"
                         accessibilityState={{ selected: on }}
                         onPress={() => toggle(key, v)}
-                        style={[styles.option, { backgroundColor: on ? c.text : c.alt }]}
+                        style={[styles.option, { backgroundColor: on ? c.text : optionBg }]}
                       >
                         <Text style={[styles.optionText, { color: on ? c.bg : c.text }]}>{filterLabel(key, v, year)}</Text>
                       </Pressable>
@@ -170,14 +170,14 @@ export function FilterSheet({
 const styles = StyleSheet.create({
   body: { paddingHorizontal: 17 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontFamily: fonts.sans500, fontSize: 22 },
+  title: { fontFamily: fonts.sans600, fontSize: 22 },
   close: { width: 44, height: 44, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
-  section: { paddingVertical: 12, gap: 5 },
+  section: { paddingVertical: 8, gap: 5 },
   label: { fontFamily: fonts.sans400, fontSize: 13, marginBottom: 3 },
   row: { flexDirection: 'row', gap: 5 },
   option: { flex: 1, minHeight: 44, borderRadius: 7, paddingHorizontal: 4, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
   optionText: { fontFamily: fonts.sans400, fontSize: 13, textAlign: 'center' },
-  footer: { paddingHorizontal: 17, paddingTop: 10, gap: 8 },
+  footer: { paddingHorizontal: 17, paddingTop: 10, paddingBottom: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth },
   empty: { fontFamily: fonts.sans400, fontSize: 13, textAlign: 'center' },
   action: { height: 46, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
   actionText: { fontFamily: fonts.sans500, fontSize: 13 },

@@ -1,5 +1,5 @@
 import { GroupGate } from '../account/OnboardingContainer';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { useSelection } from '../common/useSelection';
@@ -7,7 +7,7 @@ import type { SelectAction } from '@/ui';
 import { setWatched, watchStates } from './bulk';
 import { emptyDraft } from '@/components/CardSheet';
 import { FilterSheet, filterLabel, withField, type FilterKey } from '@/components/FilterSheet';
-import { kindsOf, queueRow, segmentOf, watchProps, type WatchSnapshot } from '@/adapters/lists/watch';
+import { historyRow, kindsOf, queueRow, segmentOf, watchProps, type WatchSnapshot } from '@/adapters/lists/watch';
 import { pinSections } from '@/adapters/lists/wishes';
 import { usePin } from './WishesContainer';
 import type { Snapshot } from '@/adapters/snapshot';
@@ -127,7 +127,7 @@ export const WatchContainer = signedInOnly(function Watch() {
   const onOpenFilters = useCallback(() => setFiltersOpen(true), []);
   const onCloseFilters = useCallback(() => setFiltersOpen(false), []);
   // Отметки не двигают строки до смены секции, пользователя, группы или фильтров
-  const pin = usePin(`${s.me.id}|${listKey}`, data.queue, data.watched, historyOpen);
+  const pin = usePin(`${s.me.id}|${listKey}`, data.queue, data.watched, historyOpen, true);
   const layout = useMemo(() => {
     const find = (id: ID) => s.watch.find((w) => w.id === id);
     return pinSections(
@@ -140,18 +140,17 @@ export const WatchContainer = signedInOnly(function Watch() {
       },
       (id) => {
         const w = find(id);
-        return w && { id, title: w.title, date: '' };
+        return w && historyRow(w);
       },
     );
   }, [data.queue, data.watched, pin, s.watch, colors]);
   // Выбор и «все» — только по видимым строкам
   const pickable = useMemo(() => (historyOpen ? layout.bottom.map((w) => w.id) : layout.top.map((q) => q.id)), [historyOpen, layout]);
   const sel = useSelection(pickable);
-  const cancelRef = useRef(sel.cancel);
-  cancelRef.current = sel.cancel;
+  const { cancel } = sel;
   useEffect(() => {
-    cancelRef.current();
-  }, [listKey, historyOpen]);
+    cancel();
+  }, [listKey, historyOpen, cancel]);
   const selected = useMemo(() => sel.selected && sel.selected.filter((id) => pickable.includes(id)), [sel.selected, pickable]);
   const picked = selected ?? [];
   const deleteSelected = () => {
@@ -160,9 +159,13 @@ export const WatchContainer = signedInOnly(function Watch() {
   };
   const ws = watchStates(picked);
   const selectActions: SelectAction[] = [
-    ws.queue.length || !ws.watched.length
-      ? { label: 'Посмотрели', n: ws.queue.length, onPress: () => (setWatched(ws.queue, true), sel.cancel()) }
-      : { label: 'В очередь', n: ws.watched.length, onPress: () => (setWatched(ws.watched, false), sel.cancel()) },
+    // Закреплённые строки дают смешанный выбор — нужны оба действия; без выбора — действие раздела
+    ...(ws.queue.length || (!ws.watched.length && !historyOpen)
+      ? [{ label: 'Посмотрели', n: ws.queue.length, onPress: () => (setWatched(ws.queue, true), sel.cancel()) }]
+      : []),
+    ...(ws.watched.length || (!ws.queue.length && historyOpen)
+      ? [{ label: 'В очередь', n: ws.watched.length, onPress: () => (setWatched(ws.watched, false), sel.cancel()) }]
+      : []),
     { label: 'Удалить', n: picked.length, danger: true, onPress: deleteSelected },
   ];
   const setFilters = useStore((st) => st.setWatchFilters);

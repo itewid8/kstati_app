@@ -5,7 +5,7 @@
 import { GENRE_LABEL, KIND_LABEL, ORIGIN_LABEL, type Kind, type WatchFilters, type WatchItem as Item } from '@/lib/types';
 import type { WatchFilter, WatchItem, WatchScreenProps, WatchedItem } from '@/screens/lists/WatchScreen';
 import { colorOf, meBadge, type ColorMap } from '../common/people';
-import { dateOfStamp, dayMonth } from '../common/when';
+import { dateOfStamp } from '../common/when';
 import type { Clock, DataOf, Snapshot } from '../snapshot';
 
 export type WatchUi = { filters: WatchFilters; collapsed: readonly string[] };
@@ -59,6 +59,22 @@ export const queueRow = (w: Item, colors: ColorMap): WatchItem => ({
   addedByColor: colorOf(colors, w.addedBy),
 });
 
+const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+
+/** «14 декабря» */
+function historyDate(at: string): string {
+  const [, month, day] = dateOfStamp(at).split('-');
+  return `${Number(day)} ${MONTHS[Number(month) - 1] ?? ''}`.trim();
+}
+
+/** Строка истории; у возвращённой в очередь записи даты нет */
+export const historyRow = (w: Item): WatchedItem => ({
+  id: w.id,
+  title: w.title,
+  date: w.watchedAt ? historyDate(w.watchedAt) : '',
+  ...rowDetails(w),
+});
+
 export type WatchSnapshot = Pick<Snapshot, 'me' | 'groups' | 'currentGroupId' | 'watch' | 'activity' | 'activitySeen'>;
 
 export function watchProps(s: WatchSnapshot, colors: ColorMap, clock: Pick<Clock, 'today'>, ui: WatchUi): DataOf<WatchScreenProps> {
@@ -74,7 +90,7 @@ export function watchProps(s: WatchSnapshot, colors: ColorMap, clock: Pick<Clock
   const watched: WatchedItem[] = items
     .flatMap((w) => (w.watchedAt ? [{ w, at: w.watchedAt }] : []))
     .sort((a, b) => b.at.localeCompare(a.at))
-    .map(({ w, at }) => ({ id: w.id, title: w.title, date: dayMonth(dateOfStamp(at)), ...rowDetails(w) }));
+    .map(({ w }) => historyRow(w));
 
   return {
     groupLabel: group?.name ?? '',

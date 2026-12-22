@@ -50,8 +50,10 @@ export function BugButton() {
   const { c } = useTheme();
   const signedIn = useStore((s) => !!s.session);
   const enabled = useStore((s) => s.bugButton);
-  // При правке желания кнопка перекрывала бы поля и крестик ссылки
-  const editingWish = useStore((s) => !!s.card && 'items' in s.card && s.card.editing && s.card.items.some((item) => item.type === 'wish'));
+  // При правке желания или фильма кнопка перекрывала бы поля ввода
+  const editingCard = useStore(
+    (s) => !!s.card && 'items' in s.card && s.card.editing && s.card.items.some((item) => item.type === 'wish' || item.type === 'watch'),
+  );
   const pos = useStore((s) => s.bugPos);
   const capturing = useBug((s) => s.capturing);
   const reporting = useBug((s) => !!s.report);
@@ -126,7 +128,7 @@ export function BugButton() {
     });
   }, [xy]);
 
-  if (!signedIn || !enabled || capturing || reporting || editingWish) return null;
+  if (!signedIn || !enabled || capturing || reporting || editingCard) return null;
   return (
     <Animated.View
       {...responder.panHandlers}

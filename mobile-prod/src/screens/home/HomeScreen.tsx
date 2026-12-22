@@ -3,7 +3,7 @@ import { createDensityStyles, useDensity } from '@/ui/density';
 import { useRowHeight, Text, TextInput } from '@/ui/ScaledText';
 import { router, useFocusEffect, usePathname } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, PixelRatio, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BackHandler, PixelRatio, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { BottomNav, Icon, WIN, WINTER, SagGarland, SnowCap, Snowfall, fonts, type as T, useTheme } from '@/ui';
 import { PixelSprite, useSnowman } from '@/ui/winter/Winter';
 import Svg, { Path } from 'react-native-svg';
@@ -131,13 +131,17 @@ function KindMark({ kind, path, w, h, icon, plus }: {
   // Обводка снаружи цветного круга; браузер округляет её вниз до физических пикселей
   const ratio = PixelRatio.get();
   const outer = plus + (2 * Math.floor(1.5 * ratio)) / ratio;
+  // На web рамку снаружи добавляет сам браузер
+  const plusSize = Platform.OS === 'web'
+    ? { width: plus, height: plus, boxSizing: 'content-box' as const }
+    : { width: outer, height: outer };
   return (
     <View style={[s.qaIcon, { width: px(w), height: px(h), backgroundColor: soft }]}>
       <Svg width={px(icon)} height={px(icon)} viewBox="0 0 24 24" fill="none">
         <Path d={path} stroke={ink} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" fill="none" />
       </Svg>
       {plus ? (
-        <View style={[s.plus, { width: outer, height: outer, borderRadius: outer / 2, backgroundColor: ink, borderColor: t.c.bg }]}>
+        <View style={[s.plus, { ...plusSize, borderRadius: outer / 2, backgroundColor: ink, borderColor: t.c.bg }]}>
           <Text style={[s.plusT, plus < 19 && s.plusTS, { color: t.c.bg }]} maxFontSizeMultiplier={1}>+</Text>
         </View>
       ) : null}
@@ -435,12 +439,12 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   quick: { flexDirection: 'row', marginHorizontal: -4, paddingTop: px(5), paddingBottom: px(10), marginBottom: 3, borderBottomWidth: HAIR },
   qa: { flex: 1, minWidth: 0, minHeight: px(63), alignItems: 'center', justifyContent: 'center', gap: px(7) },
   addHead: { flexDirection: 'row', alignItems: 'center', minHeight: px(46), marginBottom: px(15) },
-  addTitle: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 23, lineHeight: 27, letterSpacing: -0.73 },
-  addTitleN: { fontSize: 21, lineHeight: 25 },
+  addTitle: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 23, lineHeight: 27.14, letterSpacing: -0.73 },
+  addTitleN: { fontSize: 21, lineHeight: 24.78 },
   addClose: { marginRight: -9 },
   addRow: { flexDirection: 'row', gap: px(6) },
   add: { flex: 1, minWidth: 0, minHeight: px(78), alignItems: 'center', justifyContent: 'center', gap: px(10) },
-  addT: { fontFamily: fonts.sans600, lineHeight: 15.6, letterSpacing: -0.16 },
+  addT: { fontFamily: fonts.sans600, lineHeight: 15.6, letterSpacing: -0.16, paddingHorizontal: 2, marginHorizontal: -2, maxWidth: '106%' },
   addTN: { fontSize: 12, lineHeight: 14.4 },
   qaIcon: { borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   plus: { position: 'absolute', right: -6, bottom: -4, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },

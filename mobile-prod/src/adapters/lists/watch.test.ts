@@ -79,6 +79,22 @@ describe('watchProps (C-Watch)', () => {
     assert.equal(hasExtraFilters({ ...emptyFilters, fresh: ['new'] }), true);
   });
 
+  test('условия одного поля дополняют друг друга, разные поля пересекаются в обеих секциях', () => {
+    const state = snapshot({ watch: [
+      item('В очереди', { kind: 'series', genres: ['drama'], year: 2025, origin: 'ru' }),
+      item('В истории', { kind: 'movie', genres: ['scifi', 'comedy'], year: 2026, origin: 'ru', watchedAt: '2026-12-14T12:00:00Z' }),
+      item('Без года', { kind: 'movie', genres: ['drama'], origin: 'ru' }),
+      item('Другая страна', { kind: 'movie', genres: ['drama'], year: 2026, origin: 'foreign' }),
+      item('Другая группа', { groupId: 'g2', kind: 'movie', genres: ['drama'], year: 2026, origin: 'ru' }),
+      item('Другое', { kind: 'cartoon', genres: ['drama'], year: 2025, origin: 'ru' }),
+    ] });
+    const filtered = watchProps(state, colorMap(state), { today: '2026-12-22' }, {
+      filters: { kind: ['movie', 'series'], genre: ['drama', 'scifi'], fresh: ['new'], origin: ['ru'] }, collapsed: [],
+    });
+    assert.deepEqual(filtered.queue.map(w => w.title), ['В очереди']);
+    assert.deepEqual(filtered.watched.map(w => [w.title, w.date]), [['В истории', '14 декабря']]);
+  });
+
   test('«новое» — этого и прошлого года', () => {
     // В макете самое новое — 2024: при сегодня 2026 «новых» нет
     assert.deepEqual(watchProps(s, colors, CLOCK, { filters: { ...emptyFilters, fresh: ['new'] }, collapsed: [] }).queue, []);

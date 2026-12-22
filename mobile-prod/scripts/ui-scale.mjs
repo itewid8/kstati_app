@@ -21,7 +21,7 @@ async function fixture(browser, width, scale, theme, solo = false) {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
-    const file = path.resolve(dir, '.' + (['/ideas', '/home'].includes(url.pathname) ? '/index.html' : decodeURIComponent(url.pathname)));
+    const file = path.resolve(dir, '.' + (['/ideas', '/home', '/watch'].includes(url.pathname) ? '/index.html' : decodeURIComponent(url.pathname)));
     return file.startsWith(dir + path.sep) ? route.fulfill({ path: file }) : route.abort();
   });
   await page.addInitScript(({ uiScale, solo }) => {
@@ -34,8 +34,24 @@ async function fixture(browser, width, scale, theme, solo = false) {
     }));
     const tasks = [{ id: 't', title: 'Йога', groupId: group.id, createdBy: me.id, people: [],
       date, time: '09:00', endTime: '10:00', createdAt }];
+    const watch = [
+      ['Разделение', 'series', 2022, ['thriller','scifi'], 8.1],
+      ['Идеальные дни', 'movie', 2023, ['drama'], 7.8],
+      ['Шерлок', 'series', 2010, ['detective','drama'], 8.8],
+      ['Остров собак', 'cartoon', 2018, ['adventure','comedy'], 8.2],
+      ['Северный рейс', 'show', 2025, ['adventure'], 7.6],
+      ['Медведь', 'series', 2022, ['comedy'], 7.7],
+      ['Патерсон', 'movie', 2016, ['romance'], 7.2],
+      ...Array.from({ length: 4 }, (_, i) => ['Запись ' + i, 'series', null, [], null]),
+      ['Архивный фильм', 'movie', 2019, ['drama'], 8.3],
+      ['Запись в истории', 'movie', 2012, ['comedy'], null],
+    ].map(([title, kind, year, genres, rating], i) => ({
+      id: 'f' + i, groupId: group.id, addedBy: me.id, title, kind, year, genres, rating,
+      origin: 'foreign', createdAt: new Date(Date.now() - i * 60000).toISOString(),
+      watchedAt: i >= 11 ? '2026-12-14T10:00:00.000Z' : null,
+    }));
     const state = { session: { token: 'local-only' }, me, users: [me], groups: [group], currentGroupId: group.id,
-      tasks, tasksView: 'week', calendarDate: date, ideas, uiScale, compactLists: true };
+      watch: location.pathname === '/watch' ? watch : [], tasks, tasksView: 'week', calendarDate: date, ideas, uiScale, compactLists: true };
     if (solo) Object.assign(state, { groups: [], currentGroupId: null, tasks: [] });
     localStorage.setItem('kstati:kstati-state', JSON.stringify({ state, version: 6 }));
   }, { uiScale: scale, solo });
@@ -174,6 +190,30 @@ async function checkHome(browser, width, theme, scale, solo = false) {
     assert.equal(await page.getByText('Закрыть', { exact: true }).count(), 0);
     if (scale === 100) {
       const height = page.viewportSize().height;
+      // Типографика icon-dock. У статического шрифта Expo насыщенность входит в имя семейства.
+      const narrow = width === 320;
+      for (const [i, text] of ['Что добавить?', 'Дело', 'Желание', 'Фильм', 'Заметка'].entries()) {
+        const node = i ? button(names[i - 1]).getByText(text, { exact: true }) : heading;
+        const m = await node.evaluate(el => {
+          const css = getComputedStyle(el);
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const b = range.getBoundingClientRect();
+          return { family: css.fontFamily, size: parseFloat(css.fontSize), line: parseFloat(css.lineHeight),
+            spacing: parseFloat(css.letterSpacing), smooth: css.webkitFontSmoothing,
+            x: b.x, y: b.y, width: b.width, cropped: el.scrollWidth > el.clientWidth };
+        });
+        assert.match(m.family, /Geist_600SemiBold/);
+        assert.equal(m.smooth, 'antialiased');
+        assert.equal(m.size, i ? (narrow ? 12 : 13) : (narrow ? 21 : 23));
+        assert.ok(Math.abs(m.line - m.size * (i ? 1.2 : 1.18)) < 0.01);
+        assert.equal(m.spacing, i ? -0.16 : -0.73);
+        assert.equal(m.cropped, false);
+        if (i) assert.ok(Math.abs(m.x + m.width / 2 - boxes[i-1].x - boxes[i-1].width / 2) < 0.1);
+        else assert.equal(m.x, narrow ? 13 : 17);
+        const baseline = i ? (narrow ? 44.2 : 48.8) : (narrow ? 151.39 : 157.56);
+        assert.ok(Math.abs(height - m.y - baseline) < 0.3, JSON.stringify({ text, m, height }));
+      }
       assert.equal(boxes[0].height, 78);
       assert.equal(boxes[0].x, width === 320 ? 13 : 17);
       assert.equal(height - boxes[0].y, width === 320 ? 99 : 104);
@@ -228,11 +268,130 @@ async function checkHome(browser, width, theme, scale, solo = false) {
   }
 }
 
+async function checkWatch(browser, width, theme) {
+  const { page, errors, height } = await fixture(browser, width, 100, theme);
+  const role = (r, name) => page.getByRole(r, { name, exact: typeof name === 'string' }).last();
+  const button = name => role('button', name);
+  const row = title => button(new RegExp('^' + title));
+  const cb = title => role('checkbox', new RegExp(title));
+  const tap = async name => { await button(name).tap(); await page.waitForTimeout(320); };
+  const snap = async tag => {
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'watch-' + tag + '-' + width + '-' + theme + '.png') });
+  };
+  const first = 'Разделение', next = 'Идеальные дни';
+  const pos = async title => {
+    const { x, y } = await row(title).boundingBox();
+    return [x, y];
+  };
+  try {
+    await page.goto(origin + '/watch');
+    await button('В очереди').waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(400);
+    await snap('queue');
+    assert.ok((await button('Посмотрели').boundingBox()).y > height - 145);
+    assert.equal(await row('Архивный фильм').count(), 0);
+    const at = await pos(first);
+    const below = await pos(next);
+    assert.equal(below[1] - at[1], 56);
+    await cb(first).tap();
+    await page.waitForTimeout(350);
+    assert.deepEqual(await pos(first), at);
+    assert.deepEqual(await pos(next), below);
+    await role('tab', 'Домой').tap();
+    await page.waitForTimeout(400);
+    await role('tab', 'Смотреть').tap();
+    await page.waitForTimeout(400);
+    assert.deepEqual(await pos(first), at);
+    await tap('Посмотрели');
+    await snap('history');
+    await row('Архивный фильм').waitFor();
+    await page.getByText('14 декабря', { exact: true }).first().waitFor();
+    assert.equal(await row(next).count(), 0);
+    await cb(first).tap();
+    await page.waitForTimeout(350);
+    await row(first).waitFor();
+    await tap('В очереди');
+    assert.deepEqual(await pos(first), at);
+    await tap('Выбрать');
+    await row(first).tap();
+    await page.waitForTimeout(260);
+    await snap('pick');
+    assert.deepEqual(await pos(first), at);
+    await tap(/^Отмена/);
+    // На последней строке список не прокручивается после отметки и восстанавливается после истории.
+    const last = 'Запись 3';
+    await row(last).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(250);
+    const end = await pos(last);
+    await cb(last).tap();
+    await page.waitForTimeout(350);
+    assert.deepEqual(await pos(last), end);
+    await cb(last).tap();
+    await page.waitForTimeout(350);
+    await tap('Посмотрели');
+    await tap('В очереди');
+    assert.deepEqual(await pos(last), end);
+    await row(first).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(250);
+    await tap('Фильтры');
+    await snap('filters');
+    await tap('Драма');
+    await button('Показать · 3').waitFor();
+    await tap('Закрыть');
+    assert.deepEqual(await pos(first), at);
+    await tap('Фильтры');
+    await button('Показать · 13').waitFor();
+    await tap('Драма');
+    await tap('Фильм');
+    await button('Показать · 2').waitFor();
+    await tap('Стендап');
+    await button('Показать · 2').waitFor();
+    await tap('Фильм');
+    assert.ok(await button('Нет совпадений').isDisabled());
+    await tap('Сбросить');
+    await tap('Драма');
+    await tap('Показать · 3');
+    await snap('filtered');
+    assert.equal(await row(first).count(), 0);
+    await row(next).waitFor();
+    await tap('Убрать фильтр: Драма');
+    await row(first).waitFor();
+    // Обход старого фильтра не должен возвращать уже отмеченную запись из истории.
+    await cb(first).tap();
+    await page.waitForTimeout(350);
+    await role('tab', 'Фильмы').tap();
+    await role('tab', 'Всё').tap();
+    await page.waitForTimeout(350);
+    assert.equal(await row(first).count(), 0);
+    await tap('Посмотрели');
+    await cb(first).tap();
+    await page.waitForTimeout(350);
+    await tap('В очереди');
+    await role('tab', 'Фильмы').tap();
+    await row(next).waitFor();
+    assert.equal(await row('Остров собак').count(), 0);
+    await role('tab', 'Сериалы').tap();
+    await row(first).waitFor();
+    await tap('Добавить');
+    await snap('new');
+    await page.getByRole('textbox', { name: 'Название' }).last().waitFor();
+    assert.deepEqual(errors, []);
+    console.log('PASS watch', width, theme);
+  } catch (e) {
+    await snap('failed');
+    throw e;
+  } finally {
+    await page.close();
+  }
+}
+
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
   for (const width of [320, 390]) {
     await Promise.all(['light', 'dark'].map(theme => checkHome(browser, width, theme, 100)));
     await Promise.all([checkHome(browser, width, 'light', 110), checkHome(browser, width, 'dark', 75)]);
+    await Promise.all(['light', 'dark'].map(theme => checkWatch(browser, width, theme)));
     await Promise.all([75, 80].map(scale => check(browser, width, scale)));
   }
   await checkHome(browser, 320, 'light', 100, true);

@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle
 import { Text } from '@/ui/ScaledText';
 import { Icon } from './Icon';
 import { Marquee } from './Marquee';
-import { size as S, type as T } from './tokens';
+import { fonts, size as S, type as T } from './tokens';
 import { useTheme } from './useTheme';
 import { SnowCap } from './winter/Winter';
 
@@ -26,6 +26,8 @@ type Props = {
   secondaryAction?: { label: string; accessibilityLabel?: string; onPress: () => void; hidden?: boolean };
   /** Без onToggle сохранить место шеврона, чтобы шапка не сдвигалась */
   reserveToggle?: boolean;
+  /** Шапка 46, заголовок 16/500 цветом текста, шеврон свёрнутой секции у правого края */
+  steady?: boolean;
   /** Тело прокручивается внутри рамки, шапка остаётся на месте (секции во flex-колонке) */
   scrollable?: boolean;
   /** Зимой (веб) — сугроб на верхней рамке; число — зерно рисунка */
@@ -46,6 +48,7 @@ export const SectionBox = memo(function SectionBox({
   action,
   secondaryAction,
   reserveToggle = false,
+  steady = false,
   scrollable = false,
   snow,
   decor,
@@ -55,13 +58,14 @@ export const SectionBox = memo(function SectionBox({
   const styles = useStyles();
   const { c } = useTheme();
   const inverted = variant === 'inverted';
-  const ink = inverted ? c.text : c.muted;
+  const ink = inverted || steady ? c.text : c.muted;
+  const chevron = <Icon name={collapsed ? 'chevronDown' : 'chevronUp'} size={16} color={ink} />;
   const heading = (
     <>
-      <Marquee ellipsis={false} style={[T.sectionTitle, styles.title, { color: ink }]}>{title}</Marquee>
+      <Marquee ellipsis={false} style={[T.sectionTitle, styles.title, steady && styles.steadyTitle, { color: ink }]}>{title}</Marquee>
       {count != null ? <Text style={[T.rowMeta, { color: c.muted }]}>{count}</Text> : null}
       {onToggle ? (
-        <Icon name={collapsed ? 'chevronDown' : 'chevronUp'} size={16} color={ink} />
+        steady && collapsed ? <View style={styles.edge}>{chevron}</View> : chevron
       ) : reserveToggle ? <View style={styles.togglePlace} /> : null}
     </>
   );
@@ -80,6 +84,7 @@ export const SectionBox = memo(function SectionBox({
       ) : (
         <View style={[styles.toggle, !reserveToggle && !action && !secondaryAction && styles.spread]}>{heading}</View>
       )}
+      {steady && !action && !secondaryAction ? null : (
       <View style={styles.right}>
         {action ? (
           <Pressable accessibilityRole="button" accessibilityLabel={action.label} hitSlop={{ top: 10, bottom: 10, left: 8, right: 4 }} onPress={action.onPress} style={[styles.action, { borderColor: ink }]}>
@@ -110,9 +115,10 @@ export const SectionBox = memo(function SectionBox({
           )
         ) : null}
       </View>
+      )}
     </>
   );
-  const headerStyle = [styles.header, { borderTopColor: c.hair, borderTopWidth: inverted ? 0 : StyleSheet.hairlineWidth }];
+  const headerStyle = [styles.header, steady && styles.steadyHeader, { borderTopColor: c.hair, borderTopWidth: inverted ? 0 : StyleSheet.hairlineWidth }];
   return (
     <View
       style={[
@@ -153,6 +159,9 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   },
   /** Длинное название сжимается до счётчика и едет */
   title: { flexShrink: 1 },
+  steadyHeader: { height: hit(46) },
+  steadyTitle: { fontFamily: fonts.sans500, fontSize: 16, lineHeight: 22 },
+  edge: { marginLeft: 'auto' },
   toggle: { flex: 1, minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', gap: px(6) },
   spread: { justifyContent: 'space-between' },
   right: { flexDirection: 'row', alignItems: 'center', gap: px(6) },

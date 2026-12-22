@@ -3,9 +3,9 @@
  * всё место; свёрнутая «Посмотрели» прижата к низу. Прокрутка у каждой секции своя. Галочка в строке — быстрая отметка «посмотрели».
  */
 import { createDensityStyles, useDensity } from '@/ui/density';
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, type ComponentProps, type ReactNode } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Marquee } from '@/ui/Marquee';
+import { SelectMark } from '@/ui/SelectBar';
 import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
 import {
@@ -118,6 +118,40 @@ function displayMeta(meta: string): string {
     .join(' · ');
 }
 
+/** Метаданные в одну строку: что не поместилось целиком, уходит в «+N» */
+function ShortMeta({ text }: { text: string }) {
+  const styles = useStyles();
+  const { c } = useTheme();
+  const [room, setRoom] = useState(0);
+  const [full, setFull] = useState(0);
+  const shown = useMemo(() => {
+    if (!room || !full || full <= room + 0.5) return text;
+    const parts = text.split(/ · |, /);
+    if (parts.length < 2) return text;
+    // Средняя ширина знака из реального замера, с небольшим запасом
+    const unit = (full / text.length) * 1.06;
+    for (let k = parts.length - 1; k > 1; k--) {
+      const short = `${parts.slice(0, k).join(' · ')} +${parts.length - k}`;
+      if (short.length * unit <= room) return short;
+    }
+    return `${parts[0]} +${parts.length - 1}`;
+  }, [text, room, full]);
+  return (
+    <View style={styles.metaRest} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
+      <Text numberOfLines={1} style={[T.rowMeta, styles.metaText, { color: c.muted }]}>{shown}</Text>
+      <View
+        pointerEvents="none"
+        aria-hidden
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={styles.measure}
+      >
+        <Text numberOfLines={1} onLayout={(e) => setFull(e.nativeEvent.layout.width)} style={[T.rowMeta, styles.metaText]}>{text}</Text>
+      </View>
+    </View>
+  );
+}
+
 const FILTERS: ReadonlyArray<FilterTab<WatchFilter>> = [
   { key: 'all', label: 'Всё' },
   { key: 'movies', label: 'Фильмы' },
@@ -144,7 +178,7 @@ function Section({ open, children, ...head }: SectionProps) {
   }, [open]);
   return (
     <View style={open ? styles.open : styles.closed}>
-      <SectionBox {...head} collapsed={!open} reserveToggle style={styles.closed} />
+      <SectionBox {...head} steady collapsed={!open} reserveToggle style={styles.closed} />
       <ScrollView
         ref={scroll}
         style={[styles.open, { backgroundColor: c.bg }, !open && styles.hidden]}
@@ -193,10 +227,8 @@ const QueueRow = memo(function QueueRow({ item, side, checked, onToggleWatched, 
       titleStyle={styles.rowTitle}
       metaContent={meta || item.rating ? (
         <View style={styles.meta}>
-          {item.rating ? <Text style={[T.rowMeta, styles.metaText, { color: dark ? '#ffbf76' : '#985500' }]}>{`КП ${item.rating}`}</Text> : null}
-          <View style={styles.metaRest}>
-            {meta ? <Marquee style={[T.rowMeta, styles.metaText, { color: c.muted }]}>{meta}</Marquee> : null}
-          </View>
+          {item.rating ? <Text numberOfLines={1} style={[T.rowMeta, styles.metaText, styles.rating, { color: dark ? '#ffbf76' : '#985500' }]}>{`КП ${item.rating}`}</Text> : null}
+          {meta ? <ShortMeta text={meta} /> : null}
         </View>
       ) : null}
       rowSize={56}
@@ -209,24 +241,9 @@ const QueueRow = memo(function QueueRow({ item, side, checked, onToggleWatched, 
       onPress={selecting ? pick : open}
       onLongPress={!selecting && onLongPressItem ? (lift) => onLongPressItem(item.id, lift) : undefined}
       right={
-        <>
-          {selecting && checked ? <Icon name="check" size={14} color={c.muted} /> : null}
-          {side ? <Text numberOfLines={1} style={[T.rowValue, styles.side, { color: c.muted }]}>{side}</Text> : null}
-        </>
+        side ? <Text numberOfLines={1} style={[T.rowValue, styles.side, { color: c.muted }]}>{side}</Text> : null
       }
-      end={selecting ? (
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityLabel={`Выбрать: ${item.title}`}
-          accessibilityState={{ checked: selected }} aria-checked={selected}
-          onPress={pick}
-          style={styles.pick}
-        >
-          <View style={[styles.circle, { borderColor: selected ? c.accent : c.muted, backgroundColor: selected ? c.accent : 'transparent' }]}>
-            {selected ? <Icon name="check" size={12} color={c.bg} /> : null}
-          </View>
-        </Pressable>
-      ) : undefined}
+      end={selected !== undefined ? <SelectMark title={item.title} selected={selected} done={checked} onPress={pick} /> : undefined}
     />
   );
 });
@@ -290,6 +307,13 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
     <Text style={[styles.empty, { color: c.muted }]}>{tags.length ? 'По этим фильтрам ничего нет' : text}</Text>
   );
   const picked = useMemo(() => new Set(props.selected ?? []), [props.selected]);
+  const visible = [...(queueOpen ? queue : []), ...(watchedOpen ? watched : [])];
+  const allSelected = visible.length > 0 && visible.every((item) => picked.has(item.id));
+  const clearSelection = () => {
+    const ids = [...picked];
+    if (props.onSelectMany) props.onSelectMany(ids);
+    else ids.forEach((id) => props.onToggleSelect?.(id));
+  };
   const toggleQueue = useCallback(() => onToggleSection?.('queue'), [onToggleSection]);
   const toggleWatched = useCallback(() => onToggleSection?.('watched'), [onToggleSection]);
 
@@ -333,7 +357,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
             </ScrollView>
             {props.onResetFilters ? (
               <Pressable accessibilityRole="button" accessibilityLabel="Сбросить" disabled={selecting} onPress={props.onResetFilters} style={styles.reset}>
-                <Text style={[styles.tagText, { color: c.muted }]}>Сбросить</Text>
+                <Text style={[styles.tagText, { color: c.accent }]}>Сбросить</Text>
               </Pressable>
             ) : null}
           </View>
@@ -393,7 +417,15 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
         <SelectBar
           onCancel={props.onCancelSelect}
           actions={props.selectActions ?? []}
-          style={[styles.abs, { bottom: insets.bottom + S.navBottom }]}
+          count={picked.size}
+          steady={{
+            doneLabel: 'Посмотрели',
+            undoLabel: 'В очередь',
+            allSelected,
+            onSelectAll: props.onSelectAll,
+            onClear: clearSelection,
+          }}
+          style={desktop ? [styles.abs, { bottom: insets.bottom + S.navBottom }] : [styles.dock, { bottom: insets.bottom }]}
         />
       ) : (
         <BottomNav active="watch" onSelect={onNavigate} onRec={onRec} onAdd={onAdd} addLabel="Добавить" style={[styles.abs, { bottom: insets.bottom + S.navBottom }]} />
@@ -402,8 +434,10 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
   );
 });
 
-const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   screen: { flex: 1 },
+  /** Панель выбора на телефоне — от края до края */
+  dock: { position: 'absolute', left: 0, right: 0 },
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
   /** Открытая секция забирает свободную высоту и прижимает «Посмотрели» к низу */
   open: { flex: 1, minHeight: 0 },
@@ -413,12 +447,12 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   row: { paddingLeft: 0 },
   rowTitle: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
   meta: { flexDirection: 'row', gap: px(8) },
-  metaRest: { flex: 1, minWidth: 0 },
+  metaRest: { flex: 1, minWidth: 0, overflow: 'hidden' },
+  rating: { flexShrink: 0 },
+  /** Невидимый замер полной строки, на раскладку не влияет */
+  measure: { position: 'absolute', left: 0, top: 0, width: 1000, flexDirection: 'row', opacity: 0 },
   metaText: { fontSize: 13, lineHeight: 17 },
   side: { flexShrink: 0, fontSize: 13 },
-  /** Та же зона, что у галочки ListRow */
-  pick: { width: hit(32), height: 44, marginRight: -3, alignItems: 'center', justifyContent: 'center' },
-  circle: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   tags: { height: 40, flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(8) },
   tagScroll: { flex: 1, minWidth: 0 },
   tagList: { alignItems: 'center', gap: px(6) },
