@@ -64,7 +64,9 @@ export function startFakeDocApi(opts: { pageSize?: number; latencyMs?: number } 
     },
     DeleteItem: (b) => {
       const t = tables.get(b.TableName)!;
-      t.rows.delete(keyOf(t, b.Key));
+      const k = keyOf(t, b.Key);
+      if (!cond(b.ConditionExpression, t.rows.get(k), b.ExpressionAttributeNames, b.ExpressionAttributeValues)) throw { type: 'ConditionalCheckFailedException' };
+      t.rows.delete(k);
       return {};
     },
     BatchGetItem: (b) => {

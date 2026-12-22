@@ -315,7 +315,8 @@ export function registerAuth(app: FastifyInstance, store: Store) {
       await store.putTemp(`ticket#${ticket}`, { userId: user.id, appChallenge: st.appChallenge } satisfies VkTicket, 120);
       return back({ ticket });
     } catch (e) {
-      req.log.error(e);
+      if (config.isProd) req.log.error('Ошибка входа VK ID');
+      else req.log.error(e);
       return back({ error: 'vk_failed' });
     }
   });

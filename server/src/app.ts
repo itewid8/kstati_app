@@ -1,7 +1,7 @@
 /**
  * Сборка HTTP-сервера. Отдельно от запуска (index.ts), чтобы тесты могли гонять запросы без сети.
  */
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { LogController, type FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { Data, registerData } from './api.js';
 import { toOggOpus } from './audio.js';
@@ -76,7 +76,8 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   const parse = deps.parse ?? parseText;
   const toOgg = deps.toOgg ?? toOggOpus;
 
-  const app = Fastify({ logger: { level: config.isProd ? 'info' : 'warn' }, bodyLimit: 2 * 1024 * 1024,
+  // В URL авторизации есть одноразовые параметры. Стандартный журнал Fastify выводит URL целиком.
+  const app = Fastify({ logController: new LogController({ disableRequestLogging: config.isProd }), logger: { level: config.isProd ? 'info' : 'warn' }, bodyLimit: 2 * 1024 * 1024,
     // Адрес клиента — последний в X-Forwarded-For: его дописывает сама платформа (Serverless Containers),
     // а всё левее мог прислать клиент. trustProxy: true брал бы первый — подставной, и лимит обходился бы
     trustProxy: (_addr: string, hop: number) => hop === 0,
@@ -119,6 +120,9 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
 
   /* ---------- сжатие: JSON и страницы от 4 КБ — gzip, если клиент его принимает; меньшие почти не сжимаются, а процессор тратят ---------- */
   app.addHook('onSend', async (req, reply, payload) => {
+    reply.header('x-content-type-options', 'nosniff');
+    reply.header('referrer-policy', 'no-referrer');
+    if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store');
     if (typeof payload !== 'string' || payload.length < 4096 || reply.getHeader('content-encoding')) return payload;
     if (!/\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) return payload;
     if (!/json|html|text/.test(String(reply.getHeader('content-type') ?? ''))) return payload;
@@ -131,19 +135,25 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   });
 
   app.setErrorHandler((err, req, reply) => {
+    if (err instanceof Error && 'code' in err) {
+      if (err.code === 'FST_ERR_CTP_BODY_TOO_LARGE') return reply.code(413).send({ error: 'too_large' });
+      if (err.code === 'FST_ERR_CTP_INVALID_JSON_BODY' || err.code === 'FST_ERR_CTP_EMPTY_JSON_BODY') return reply.code(400).send({ error: 'bad_request' });
+    }
     if (err instanceof z.ZodError) return reply.code(400).send({ error: 'bad_request', message: err.issues[0]?.message, details: err.issues.slice(0, 5) });
     if (err instanceof HttpError) return reply.code(err.status).send({ error: err.code, message: err.message });
     if (err instanceof YandexError) {
-      req.log.error({ service: err.service, status: err.status }, err.message);
+      req.log.error({ service: err.service, status: err.status }, 'Ошибка внешнего сервиса');
       return reply.code(502).send({ error: 'upstream', service: err.service });
     }
-    req.log.error(err);
+    if (config.isProd) req.log.error('Ошибка обработки запроса');
+    else req.log.error(err);
     return reply.code(500).send({ error: 'server' });
   });
 
   // feedback — настроена ли отправка отзывов (без самих ключей): удобно проверить после выкладки
   app.get('/health', async () => ({
     ok: true,
+    notePhotos: true,
     model: config.model,
     db: config.db,
     feedback: { email: !!config.feedbackEmail },
@@ -286,7 +296,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
         ...(body.screenshot ? [{ name: `screen-${id}.jpg`, type: 'image/jpeg', base64: body.screenshot }] : []),
         ...(context ? [{ name: `context-${id}.json`, type: 'application/json', base64: Buffer.from(JSON.stringify(context, null, 2)).toString('base64') }] : []),
       ];
-      await sendMail(config.feedbackEmail, subject, text, files).catch((e) => req.log.error({ err: errText(e) }, 'Отзыв не отправлен письмом'));
+      await sendMail(config.feedbackEmail, subject, text, files).catch(() => req.log.error('Отзыв не отправлен письмом'));
     }
     return { ok: true, issue: null };
   });

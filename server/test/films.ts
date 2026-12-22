@@ -21,6 +21,9 @@ assert.equal(pickFilm('мусор', 'Дюна', null), null);
 assert.equal(pickFilm(docs, 'Брат', null)?.description, 'Демобилизованный Данила едет в Петербург');
 assert.deepEqual(searchResult(docs, 'Дюнна', null), { film: null, suggest: { title: 'Дюна', year: 1984 } }, 'опечатка — подсказка');
 
+const poster = 'https://avatars.mds.yandex.net/get-kinopoisk-image/1/test/300x450';
+assert.equal(pickFilm([{...docs[0], poster: {previewUrl: poster}}], 'Дюна', null)?.poster, poster);
+assert.equal(pickFilm([{...docs[0], poster: {url: 'https://example.org/poster.jpg'}}], 'Дюна', null)?.poster, undefined);
 const store = new MemoryStore();
 let calls = 0;
 const fake = (async () => {

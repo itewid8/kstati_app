@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
+import { logMetrics } from '../src/log.js';
 import { buildApp } from '../src/app.js';
 import { config } from '../src/config.js';
 import { normalize } from '../src/parse.js';
@@ -40,6 +41,22 @@ const CANNED: Record<string, Record<string, unknown>[]> = {
 };
 
 async function scenario(name: string, store: Store) {
+  // Одна проверка для памяти и Document API. Параллельные операции основаны на одной версии.
+  const stamp = '2026-12-21T12:00:00.000Z';
+  const original = {
+    type: 'task' as const, groupId: 'cas', id: 'cas1', title: 'Original', createdBy: 'qa', date: null,
+    time: null, doneAt: null, createdAt: stamp, updatedAt: stamp,
+  };
+  const changed = { ...original, title: 'Changed' };
+  assert.equal(await store.comparePutItem(original, null), true);
+  assert.equal(await store.comparePutItem(original, null), false);
+  assert.equal(await store.comparePutItem(changed, original), true);
+  assert.equal(await store.comparePutItem(original, original), false);
+  assert.equal(await store.compareDeleteItem(original), false);
+  assert.equal((await store.getItem('cas', 'cas1'))?.title, 'Changed');
+  assert.equal(await store.compareDeleteItem(changed), true);
+  assert.equal(await store.getItem('cas', 'cas1'), null);
+
   const parsed: string[] = [];
   const sttLangs: (string | undefined)[] = [];
   let lastCtx: Context | null = null;
@@ -62,6 +79,23 @@ async function scenario(name: string, store: Store) {
 
   // Адрес клиента: блок v2 идёт со своего, чтобы не упереться в защиту от перебора (120 запросов в минуту)
   let ip = '127.0.0.1';
+  const metrics = logMetrics({
+    ts: stamp, source: 'voice', model: 'private-model', userId: 'private-id',
+    transcript: 'private-text', raw: 'private-raw', error: 'private-error', app: 'private-app',
+    tokens: { input: 2, output: 1, total: 3 }, costRub: 0.5,
+  });
+  assert.equal(JSON.stringify(metrics).includes('private-'), false);
+  assert.equal(metrics.tokens?.input, 2);
+  assert.equal(metrics.hasError, true);
+  const health = await app.inject({ method: 'GET', url: '/health' });
+  assert.equal(health.json().notePhotos, true);
+  assert.equal(health.headers['referrer-policy'], 'no-referrer');
+  const noAuth = await app.inject({ method: 'GET', url: '/stats/spend' });
+  assert.equal(noAuth.statusCode, 401);
+  assert.equal(noAuth.headers['cache-control'], 'no-store');
+  const invalid = await app.inject({ method: 'POST', url: '/sync', headers: { 'content-type': 'application/json' }, payload: '{' });
+  assert.equal(invalid.statusCode, 400);
+
   const call = async (method: string, url: string, body?: unknown, token?: string, headers: Record<string, string> = {}) => {
     const r = await app.inject({ method: method as any, url, payload: body as any, remoteAddress: ip, headers: { ...headers, ...(token && { authorization: `Bearer ${token}` }) } });
     return { status: r.statusCode, json: r.body ? JSON.parse(r.body) : null, headers: r.headers };
@@ -255,21 +289,38 @@ async function scenario(name: string, store: Store) {
   assert.ok(feed1.some((e) => e.kind === 'member.join' && e.actor === masha.me.id), 'Саша видит, что Маша вступила');
   assert.ok(feed1.some((e) => e.kind === 'group.rename' && e.title === 'Наше'));
   assert.ok(feed1.some((e) => e.kind === 'task.add' && e.title === 'Забрать посылку'));
+  // Домой добавляет мои действия к общей ленте по запросу. Для старых версий лента не меняется.
+  const SA = sasha.me.id as string;
+  const MA = masha.me.id as string;
+  const ownFeed = async (token: string) => (await ok('GET', '/activity?own=1', undefined, token)).events as any[];
+  const combined = await ownFeed(T1);
+  assert.equal(combined.filter((e) => e.kind === 'task.add' && e.actor === SA && e.title === 'Ужин у родителей').length, 1);
+  assert.equal(new Set(combined.map((e) => e.id)).size, combined.length);
+  assert.ok(combined.some((e) => e.kind === 'member.join' && e.actor === MA));
+  assert.deepEqual((await ok('GET', '/activity?own=1&since=' + encodeURIComponent(combined[0].id), undefined, T1)).events, []);
   const later = (await ok('GET', '/activity?since=' + encodeURIComponent(feed2[0].id), undefined, T2)).events;
   assert.equal(later.length, 0, 'since отсекает уже виденное');
 
   /* ---------- идеи: личные темы, открытие группе только на чтение ---------- */
+  // Тестовый JPEG 1×1. Не используются файлы устройства или внешние сервисы.
+  const photo = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAAPwA//9k=';
   const ir = await ops(
     T1,
     { op: 'topic.put', topic: { id: 'tp1', title: 'Идеи для приложения', groupIds: [] } },
     { op: 'topic.put', topic: { id: 'tp2', title: 'Подарки Маше', groupIds: [] } },
-    { op: 'idea.put', idea: { id: 'i1', topicId: 'tp1', text: 'Погода в виджете' } },
+    { op: 'idea.put', idea: { id: 'i1', topicId: 'tp1', text: 'Погода в виджете', photos: [photo] } },
     { op: 'idea.put', idea: { id: 'i2', topicId: 'tp2', text: 'Кофемолка' } },
     { op: 'idea.put', idea: { id: 'i3', topicId: null, text: 'Просто мысль' } },
     { op: 'idea.put', idea: { id: 'i4', topicId: null, text: '   ' } },
   );
   assert.deepEqual(ir.map((x) => x.ok), [true, true, true, true, true, false], 'пустая идея отклоняется');
+  for (const photos of [['/9j/AAAA'], [photo.repeat(400)], [photo, photo, photo, photo]]) {
+    assert.equal((await ops(T1, { op: 'idea.put', idea: { id: 'i1', topicId: 'tp1', text: 'Ошибка', photos } }))[0].ok, false);
+  }
+  const update = { id: 'i1', topicId: 'tp1', text: 'Погода в виджете' };
+  await ops(T1, { op: 'idea.put', idea: update });
   const n1 = await ok('POST', '/sync', { ideas: {} }, T1);
+  assert.deepEqual(n1.notes[sasha.me.id].ideas.find((i: any) => i.id === 'i1').photos, [photo], 'старый клиент не удаляет фото');
   assert.deepEqual(n1.notes[sasha.me.id].topics.map((t: any) => t.id).sort(), ['tp1', 'tp2']);
   assert.deepEqual(n1.notes[sasha.me.id].ideas.map((i: any) => i.id).sort(), ['i1', 'i2', 'i3']);
   const n2 = await ok('POST', '/sync', { ideas: {} }, T2);
@@ -280,12 +331,20 @@ async function scenario(name: string, store: Store) {
   assert.deepEqual(n3.notes[sasha.me.id].topics.map((t: any) => [t.id, t.groupIds]), [['tp1', ['g1']]]);
   assert.deepEqual(n3.notes[sasha.me.id].ideas.map((i: any) => i.id), ['i1'], 'видны только идеи открытой темы');
   assert.deepEqual((await ok('POST', '/sync', { ideas: n3.ideaRevs }, T2)).notes, {}, 'без изменений — без содержимого');
+  assert.deepEqual(n3.notes[sasha.me.id].ideas[0].photos, [photo]);
+  await ops(T1, { op: 'idea.put', idea: { ...update, photos: [] } });
+  const afterPhotoRemoval = await ok('POST', '/sync', { ideas: n3.ideaRevs }, T2);
+  assert.equal(afterPhotoRemoval.notes[sasha.me.id].ideas[0].photos, undefined, 'удаление вложения видно участнику');
   // Маша писать в тему Саши не может: её идея остаётся у неё, без темы
   await ops(T2, { op: 'idea.put', idea: { id: 'i9', topicId: 'tp1', text: 'Моя идея' } });
   const n4 = await ok('POST', '/sync', { ideas: {} }, T2);
   assert.deepEqual(n4.notes[masha.me.id].ideas.map((i: any) => [i.id, i.topicId]), [['i9', null]]);
   assert.deepEqual(n4.notes[sasha.me.id].ideas.map((i: any) => i.id), ['i1'], 'тема Саши не изменилась');
   // В ленте — момент, когда тему открыли группе
+  const personalEvents = (await ownFeed(T1)).filter((e) => e.kind.startsWith('idea.'));
+  assert.ok(personalEvents.some((e) => e.kind === 'idea.add' && e.itemId === 'i1'));
+  assert.ok(personalEvents.every((e) => e.scope === 'self:' + SA && e.actor === SA && !e.title && !e.groupId));
+  assert.ok(!(await ownFeed(T2)).some((e) => e.kind.startsWith('idea.') && e.actor === SA));
   const feedI = (await ok('GET', '/activity', undefined, T2)).events as any[];
   assert.ok(feedI.some((e) => e.kind === 'topic.share' && e.title === 'Идеи для приложения'));
   assert.equal(feedI.filter((e) => e.kind === 'topic.share').length, 1, 'повторное сохранение темы в ленту не попадает');
@@ -319,8 +378,6 @@ async function scenario(name: string, store: Store) {
   /* ================= подарки, архив тем, голос ================= */
   const H2 = { 'x-kstati-app': 'ru.kstati.app/1.0.0(1)' };
   ip = '127.0.0.2';
-  const SA = sasha.me.id as string;
-  const MA = masha.me.id as string;
   const wishOf = async (token: string, owner: string, id: string, headers?: Record<string, string>) =>
     ((await ok('POST', '/sync', {}, token, headers)).wishes[owner] as any[]).find((w) => w.id === id);
   const WISH_KEYS = ['createdAt', 'id', 'link', 'note', 'ownerId', 'receivedAt', 'title', 'updatedAt'];
@@ -339,6 +396,8 @@ async function scenario(name: string, store: Store) {
   assert.equal(own.updatedAt, w1Before.updatedAt);
   assert.ok(!(await ok('GET', '/activity', undefined, T1)).events.some((e: any) => e.kind === 'wish.done'), 'и в ленте владельца нет');
   const giftFeed = await store.listActivity(`u:${SA}`, '', 50);
+  assert.ok(!(await ownFeed(T1)).some((e) => e.kind === 'wish.done' && e.itemId === 'w1' && e.actor === MA));
+  assert.equal((await ownFeed(T2)).filter((e) => e.kind === 'wish.done' && e.itemId === 'w1' && e.actor === MA).length, 1);
   assert.ok(giftFeed.some((e) => e.kind === 'wish.done' && e.actor === MA), 'остальные увидят в ленте «отметила как подаренную»');
   // Даритель видит, кто подарил
   const giftNew = await wishOf(T2, SA, 'w1', H2);

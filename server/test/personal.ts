@@ -64,6 +64,13 @@ assert.deepEqual(ids(await sync(K)), ['old1', 't1'], 'личное дело ни
 rs = await sync(S);
 assert.deepEqual(ids(rs), ['old1', 't1', 't2'], 'владелец видит все свои');
 assert.equal(rs.tasks.find((t: any) => t.id === 't2').only, true);
+// Домой: моё дело в двух группах показывается один раз, личное — только мне и без заголовка в журнале.
+const feed = (await data.activity(S, '', true)).events;
+assert.equal(feed.filter((e) => e.itemId === 't1' && e.kind === 'task.add').length, 1);
+const privateEvent = feed.find((e) => e.itemId === 't2');
+assert.equal(privateEvent?.scope, 'self:s');
+assert.equal(privateEvent?.title, undefined);
+for (const peer of [K, P]) assert.ok(!(await data.activity(peer, '', true)).events.some((e) => e.itemId === 't2'));
 // Скрыть от «Семьи»
 await put(S, { id: 't3', groupId: PERSONAL, title: 'Подарок Карине', share: { fam: false } });
 assert.ok(!ids(await sync(K)).includes('t3'), 'Карина подарок не видит');
@@ -148,6 +155,43 @@ assert.deepEqual((await ex1(S)).ext, EXT, 'без поля «откуда» не
 await put(S, { id: 'ex1', groupId: PERSONAL, title: 'Стоматолог', ext: null });
 assert.equal((await ex1(S)).ext, undefined, 'null — убрать');
 
+/* ---------- исключение серии ---------- */
+{
+  const M = user('m', 'Маша');
+  await store.putUser(M);
+  await group('sx', S, [S, M]);
+  const so = async (who: User, id: string) => (await sync(who)).tasks.find((t: Task) => t.id === id);
+  const ORIG = { id: 'ser1', date: '2026-11-05' };
+  // Серии ещё нет на сервере — ссылка всё равно принимается
+  await put(S, { id: 'so1', groupId: 'fr', title: 'Встреча (перенос)', seriesOrigin: ORIG });
+  assert.deepEqual((await so(S, 'so1')).seriesOrigin, ORIG, 'владелец получает ссылку');
+  assert.equal(await store.getItem('u:s', 'ser1'), null, 'серия не создаётся');
+  assert.ok(await so(P, 'so1'), 'Петя видит дело');
+  assert.equal((await so(P, 'so1')).seriesOrigin, undefined, 'чужим ссылка не отдаётся');
+  const gi = await data.groupItems(P, 'fr');
+  assert.ok(gi.some((t) => t.id === 'so1'));
+  assert.ok(!gi.some((t) => t.id === 'so1' && 'seriesOrigin' in t), 'и в голосовом контексте');
+  // Админ не снимает и не подменяет
+  await put(P, { id: 'so1', ownerId: 's', groupId: 'fr', title: 'Админ', seriesOrigin: null });
+  assert.deepEqual((await so(S, 'so1')).seriesOrigin, ORIG, 'админ не снимает');
+  await put(P, { id: 'so1', ownerId: 's', groupId: 'fr', title: 'Админ', seriesOrigin: { id: 'other', date: '2026-01-01' } });
+  assert.deepEqual((await so(S, 'so1')).seriesOrigin, ORIG, 'админ не подменяет');
+  // Старый клиент без поля
+  await put(S, { id: 'so1', groupId: 'fr', title: 'Без поля' });
+  assert.deepEqual((await so(S, 'so1')).seriesOrigin, ORIG, 'без поля не стирается');
+  // Участник (не админ)
+  await put(S, { id: 'so2', groupId: 'sx', title: 'Йога (перенос)', seriesOrigin: ORIG });
+  await put(M, { id: 'so2', ownerId: 's', groupId: 'sx', title: 'x', doneAt: now, seriesOrigin: null });
+  assert.deepEqual((await so(S, 'so2')).seriesOrigin, ORIG, 'участник не затирает');
+  assert.equal((await so(M, 'so2')).seriesOrigin, undefined, 'участнику не отдаётся');
+  // Ссылка на себя
+  await put(S, { id: 'so3', groupId: PERSONAL, title: 'Сам', seriesOrigin: { id: 'so3', date: '2026-11-05' } });
+  assert.equal((await so(S, 'so3')).seriesOrigin, undefined, 'ссылка на себя не сохраняется');
+  // Снятие
+  await put(S, { id: 'so1', groupId: 'fr', title: 'Встреча', seriesOrigin: null });
+  assert.equal((await so(S, 'so1')).seriesOrigin, undefined, 'null — убрать');
+}
+
 /* ---------- только изменённые дела ---------- */
 {
   // Все дела «давно» (иначе в запас 10 минут попадёт всё)
@@ -171,4 +215,34 @@ assert.equal((await ex1(S)).ext, undefined, 'null — убрать');
   assert.notEqual(d3.tasksSig, full.tasksSig);
 }
 
-console.log('✓ личный календарь: видимость, режимы, права, перенос, тип дела, откуда перенесено, только изменённое');
+console.log('✓ личный календарь: видимость, режимы, права, перенос, тип дела, откуда перенесено, исключение серии, только изменённое');
+
+{
+  // Два клиента одной встречи. Первый меняет время, второй ещё видит старое.
+  await group('team', S, [S, K], [K.id]);
+  const initial = { id: 'offline', groupId: 'team', ownerId: S.id, title: 'Встреча', note: '', date: '2026-12-21', time: '15:30', doneAt: null };
+  const edit = (u: User, base: typeof initial | null, task: typeof initial) =>
+    data.apply(u, { op: 'task.put', base, task });
+  const read = async () => (await sync(S)).tasks.find((t: Task) => t.id === initial.id) as Task | undefined;
+  const moved = { ...initial, time: '17:30' };
+  await edit(S, null, initial);
+  await edit(S, null, initial);
+  await edit(S, initial, moved);
+  const note = { ...initial, note: 'Текст' };
+  await edit(K, initial, note);
+  await edit(K, initial, note);
+  assert.equal((await read())?.time, moved.time);
+  assert.equal((await read())?.note, note.note);
+  await assert.rejects(edit(K, initial, { ...initial, time: '16:00' }), { code: 'task_conflict' });
+  await assert.rejects(data.apply(S, { op: 'item.delete', id: initial.id, groupId: 'team', ownerId: S.id, base: initial }), { code: 'task_conflict' });
+  assert.equal((await read())?.time, moved.time);
+  const current = { ...note, time: moved.time };
+  const simultaneous = await Promise.allSettled([edit(S, current, { ...current, note: 'А' }), edit(K, current, { ...current, note: 'Б' })]);
+  assert.equal(simultaneous.filter((r) => r.status === 'fulfilled').length, 1);
+  await group('team', S, [S, K]);
+  await assert.rejects(edit(K, current, { ...current, title: 'После смены роли' }), { code: 'forbidden' });
+  await data.apply(S, { op: 'item.delete', id: initial.id, groupId: 'team', ownerId: S.id });
+  await assert.rejects(edit(S, current, note), { code: 'task_missing' });
+  assert.equal(await read(), undefined);
+  console.log('✓ синхронизация двух клиентов, повторы, конкуренция, смена прав и удаление');
+}

@@ -52,7 +52,7 @@ export async function sendMail(to: string, subject: string, text: string, files:
   if (!mailConfigured()) {
     // На рабочем сервере текст письма (там коды входа) в журнал не пишем
     if (config.isProd) {
-      console.warn(`Почта не настроена: письмо «${subject.replace(/\d{6}/g, '······')}» не отправлено`);
+      console.warn('Почта не настроена, письмо не отправлено');
       return;
     }
     const att = files.length ? `\n  Вложения: ${files.map((f) => f.name).join(', ')}` : '';
@@ -64,7 +64,8 @@ export async function sendMail(to: string, subject: string, text: string, files:
     const sent = await post({ FromEmailAddress: `${FROM_NAME} <${config.mailFrom}>`, Destination: { ToAddresses: [to] }, Content: { Raw: { Data: b64raw(raw) } } }).then(
       () => true,
       (e: unknown) => {
-        console.error(`Письмо с вложениями не отправлено: ${e instanceof Error ? e.message : String(e)}`);
+        if (config.isProd) console.error('Письмо с вложениями не отправлено');
+        else console.error(`Письмо с вложениями не отправлено: ${e instanceof Error ? e.message : String(e)}`);
         return false;
       },
     );

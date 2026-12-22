@@ -87,6 +87,8 @@ export type Task = {
   celebrant?: Celebrant;
   /** Перенесено из календаря телефона: календарь, событие, отпечаток содержимого (видно только владельцу) */
   ext?: { cal: string; id: string; h: string };
+  /** Исключение из серии: id исходной серии и день исключения (видно только владельцу, прав не даёт) */
+  seriesOrigin?: { id: string; date: string };
   parentId?: string | null;
   /** Группа, в которой дело создали; null — в личном календаре */
   home?: string | null;
@@ -113,6 +115,7 @@ export type WatchItem = {
   kpId?: number | null;
   /** Короткое описание с Кинопоиска */
   description?: string;
+  poster?: string;
   /** Точно такого названия нет — похоже, имели в виду этот фильм */
   suggestion?: { title: string; year: number | null } | null;
   /** Когда искали в ПоискКино; нет — ещё не искали (старые записи дополняются через /watch/enrich) */
@@ -163,6 +166,7 @@ export type Topic = {
 };
 
 export type Idea = {
+  photos?: string[];
   kind: 'idea';
   id: string;
   ownerId: string;
@@ -209,10 +213,15 @@ export type ActivityKind =
   | 'member.leave'
   | 'member.remove'
   | 'group.rename'
-  | 'topic.share';
+  | 'topic.share'
+  /** Личные заметки — только в приватной ленте автора, без текста */
+  | 'idea.add'
+  | 'idea.edit'
+  | 'idea.delete';
 
 /**
- * Запись ленты. scope — чья лента: id группы (дела, «Смотреть», участники) или «u:<id>» (хотелки человека).
+ * Запись ленты. scope — чья лента: id группы (дела, «Смотреть», участники), «u:<id>» (хотелки человека)
+ * или внутренний приватный scope автора (api.ts, selfScope; клиенту — «self:<id>»).
  * id — «время#случайное»: по нему записи идут по порядку.
  */
 export type Activity = {
@@ -260,6 +269,13 @@ export interface Store {
   listItems(groupId: string): Promise<Item[]>;
   getItem(groupId: string, id: string): Promise<Item | null>;
   putItem(item: Item): Promise<void>;
+  /**
+   * Атомарно записать дело, если текущее значение равно expected (сравнение сериализованного JSON).
+   * expected null — только создать, если записи ещё нет. false — значение разошлось, ничего не записано
+   */
+  comparePutItem(item: Item, expected: Item | null): Promise<boolean>;
+  /** Атомарно удалить запись, если текущее значение равно expected (сравнение сериализованного JSON). false — разошлось или нет записи */
+  compareDeleteItem(expected: Item): Promise<boolean>;
   deleteItem(groupId: string, id: string): Promise<void>;
 
   listWishes(ownerId: string): Promise<Wish[]>;

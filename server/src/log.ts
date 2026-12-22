@@ -1,7 +1,8 @@
 /**
  * Журнал запросов: одна строка JSON на запрос, файл на месяц — logs/voice-2026-09.jsonl.
- * Хранит фразу, ответ модели, итог разбора, время и расход токенов — для анализа (npm run stats).
- * В журнале личные фразы пользователей: не коммитить и не пересылать.
+ * В разработке хранит фразу, ответ модели, итог разбора, время и расход токенов — для анализа (npm run stats).
+ * В локальном журнале личные фразы пользователей: не коммитить и не пересылать.
+ * В production и в stdout пишутся только обезличенные метрики — см. logMetrics.
  */
 import { appendFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -51,22 +52,52 @@ export const costOf = (tokens: Usage, model: string) => {
   return Math.round(rub * 10000) / 10000;
 };
 
+/** Только конечные числа: всё остальное в метрики не попадает */
+const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+
+/**
+ * Безопасные метрики для production: явный белый список.
+ * Не разворачивать здесь entry через spread — новые поля LogEntry не должны попадать в журнал сами.
+ */
+export function logMetrics(entry: LogEntry) {
+  return {
+    ts: entry.ts,
+    source: entry.source,
+    result: entry.result,
+    tokens: entry.tokens && {
+      input: num(entry.tokens.input),
+      output: num(entry.tokens.output),
+      cached: num(entry.tokens.cached),
+    },
+    costRub: num(entry.costRub),
+    audioSec: num(entry.audioSec),
+    audioBytes: num(entry.audioBytes),
+    sttMs: num(entry.sttMs),
+    llmMs: num(entry.llmMs),
+    /** Только признак: текст ошибки может содержать личные данные */
+    hasError: entry.error != null,
+  };
+}
+
 let ready: Promise<unknown> | null = null;
 
 export async function writeLog(e: Omit<LogEntry, 'ts' | 'model' | 'costRub'> & { model?: string }) {
   const model = e.model ?? config.model;
   const entry: LogEntry = { ts: new Date().toISOString(), ...e, model, ...(e.tokens && { costRub: costOf(e.tokens, model) }) };
+  const metricsOnly = config.isProd || config.logDir === 'stdout';
   try {
+    const record = metricsOnly ? logMetrics(entry) : entry;
     // В облаке файлы контейнера живут недолго — пишем в stdout, оттуда журнал забирает Cloud Logging
     if (config.logDir === 'stdout') {
-      console.log(JSON.stringify({ kind: 'voice-log', ...entry }));
+      console.log(JSON.stringify({ kind: 'voice-log', ...record }));
       return;
     }
     ready ??= mkdir(config.logDir, { recursive: true });
     await ready;
-    await appendFile(join(config.logDir, `voice-${entry.ts.slice(0, 7)}.jsonl`), JSON.stringify(entry) + '\n');
+    await appendFile(join(config.logDir, `voice-${entry.ts.slice(0, 7)}.jsonl`), JSON.stringify(record) + '\n');
   } catch (err) {
     // Журнал не должен ронять запрос
-    console.error('Журнал не записан:', (err as Error).message);
+    if (metricsOnly) console.error('Журнал не записан');
+    else console.error('Журнал не записан:', (err as Error).message);
   }
 }

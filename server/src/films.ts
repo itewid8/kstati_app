@@ -18,6 +18,7 @@ export type FilmInfo = {
   origin: Origin | null;
   /** Короткое описание (до 500 знаков); нет — пусто */
   description: string;
+  poster?: string;
 };
 
 /** «Похоже, имели в виду»: название и год с Кинопоиска */
@@ -39,6 +40,7 @@ type Doc = {
   countries?: { name?: unknown }[] | null;
   shortDescription?: unknown;
   description?: unknown;
+  poster?: { previewUrl?: unknown; url?: unknown } | null;
 };
 
 const GENRE: Record<string, Genre> = {
@@ -91,11 +93,13 @@ export function pickFilm(docs: unknown, title: string, year: number | null): Fil
   const best = (pool.length ? pool : same).sort((a, b) => (num(b.votes?.kp) ?? 0) - (num(a.votes?.kp) ?? 0))[0];
   const id = best ? num(best.id) : null;
   if (!best || id === null) return null;
+  const poster = [best.poster?.previewUrl, best.poster?.url].map(str).find((v) => /^https:\/\/(?:image\.openmoviedb\.com|avatars\.mds\.yandex\.net)\/[^\s]{1,1000}$/.test(v));
   const kp = num(best.rating?.kp);
   const genres = [...new Set((best.genres ?? []).map((g) => GENRE[str(g?.name).toLowerCase()]).filter((g): g is Genre => !!g))].slice(0, 3);
   const countries = (best.countries ?? []).map((c) => str(c?.name));
   return {
     kpId: id,
+    ...(poster && { poster }),
     rating: kp && kp > 0 ? Math.round(kp * 10) / 10 : null,
     year: num(best.year),
     genres,

@@ -9,6 +9,7 @@
  *   поэтому повтор той же операции безопасен.
  * Все права проверяются здесь: телефону доверять нельзя.
  */
+import { validNotePhoto } from './notePhoto.js';
 import { deleteRatingsOf } from './ratings.js';
 import { deletePracticeOf } from './practice.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -28,6 +29,15 @@ import { ownerPart, PERSONAL, visibleIn } from './visibility.js';
 const batchGroups = new AsyncLocalStorage<Map<string, Promise<Group[]>>>();
 
 const DELTA_MARGIN_MS = 10 * 60_000;
+
+/**
+ * Приватная лента человека (личные дела без видимых групп, заметки). Префикс длиннее 64 знаков — длиннее любого
+ * id группы (Id), так что с лентой группы не совпадёт; другим людям activity() её не читает
+ */
+const SELF_PREFIX = `self#${'~'.repeat(64)}#`;
+const selfScope = (userId: string) => `${SELF_PREFIX}${userId}`;
+/** Лента группы (а не хотелок человека и не приватная) */
+const isGroupScope = (scope: string) => !scope.startsWith('u:') && !scope.startsWith(SELF_PREFIX);
 
 /** Отпечаток состава моих групп: участники и режимы — от них зависит, какие чужие дела мне видны */
 const groupsSig = (mine: Group[]) =>
@@ -67,6 +77,12 @@ const RepeatIn = z.object({
 /** Напоминание: «m90», «d1@20:00», «M1@20:00» */
 const Spec = z.string().regex(/^(m\d{1,4}|[dM]\d{1,3}@\d{2}:\d{2})$/);
 
+/** Реальная дата: «2026-02-30» не пройдёт */
+const RealDay = Day.refine((d) => {
+  const x = new Date(`${d}T00:00:00Z`);
+  return !Number.isNaN(x.getTime()) && x.toISOString().slice(0, 10) === d;
+}, 'Нет такой даты');
+
 const TaskIn = z.object({
   id: Id,
   /** Группа, где создали; «@me» — личный календарь */
@@ -95,7 +111,54 @@ const TaskIn = z.object({
   celebrant: z.object({ id: Id.optional(), name: z.string().trim().min(1).max(80) }).nullable().optional(),
   /** Откуда перенесено (календарь телефона): календарь, событие, отпечаток содержимого; null — убрать; нет поля — как было */
   ext: z.object({ cal: z.string().max(200), id: z.string().max(200), h: z.string().max(64) }).nullable().optional(),
+  /** Исключение из серии: id исходной серии и день; null — убрать; нет поля — как было */
+  seriesOrigin: z.object({ id: Id, date: RealDay }).nullable().optional(),
 });
+type TaskInT = z.infer<typeof TaskIn>;
+
+/**
+ * Слияние дела после офлайн (task.put с base): только белый список полей, группа сравнивается целиком.
+ * Дата, время и конец — одно поле
+ */
+const MERGE_GROUPS: string[][] = [
+  ['title'], ['note'], ['date', 'time', 'endDate', 'endTime'], ['doneAt'], ['repeat'], ['doneDates'], ['skipDates'], ['reminders'],
+  ['people'], ['parentId'], ['kind'], ['celebrant'], ['only'], ['share'], ['ext'], ['seriesOrigin'],
+];
+/** Видимость и личные поля: видит и меняет только владелец */
+const OWNER_ONLY = new Set(['only', 'share', 'ext', 'seriesOrigin']);
+/** Что может менять просто участник группы */
+const DONE_KEYS = new Set(['doneAt', 'doneDates']);
+/** У этих полей «нет поля» — как было: серверное значение передаём отсутствием поля */
+const KEEP_KEYS = new Set(['only', 'share', 'ext', 'seriesOrigin', 'kind', 'celebrant']);
+/** Эти поля берём как есть: отсутствие хранится отсутствием */
+const RAW_KEYS = new Set(['title', 'repeat', 'reminders', 'doneDates', 'skipDates', 'people']);
+/** Отсутствующие поля — как у клиента; остальные — null */
+const TASK_DEFAULTS: Record<string, () => unknown> = { note: () => '', kind: () => 'task', people: () => [], doneDates: () => [], skipDates: () => [], only: () => false, share: () => ({}) };
+const normField = (t: object, k: string): unknown => (t as Record<string, unknown>)[k] ?? TASK_DEFAULTS[k]?.() ?? null;
+/** JSON без зависимости от порядка ключей (порядок в массивах важен) */
+const stable = (v: unknown): string => {
+  if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;
+  if (v && typeof v === 'object')
+    return `{${Object.entries(v)
+      .filter(([, x]) => x !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, x]) => `${JSON.stringify(k)}:${stable(x)}`)
+      .join(',')}}`;
+  return JSON.stringify(v ?? null);
+};
+const sigOf = (t: object, g: string[]) => stable(g.map((k) => normField(t, k)));
+const sameTask = (a: Task, b: Task) => MERGE_GROUPS.every((g) => sigOf(a, g) === sigOf(b, g));
+/** Поле в операцию после слияния: с телефона — его значение, с сервера — так, чтобы запись не поменялась */
+function mergeField(out: Record<string, unknown>, k: string, src: object, fromClient: boolean) {
+  if (KEEP_KEYS.has(k)) {
+    if (fromClient) out[k] = normField(src, k);
+    return;
+  }
+  const v = RAW_KEYS.has(k) ? (src as Record<string, unknown>)[k] : normField(src, k);
+  if (v !== undefined) out[k] = v;
+}
+const taskConflict = () => new HttpError(409, 'task_conflict', 'Дело уже изменили на другом устройстве — обновите и повторите');
+
 const WatchIn = z.object({
   id: Id,
   groupId: Id,
@@ -131,6 +194,7 @@ const TopicIn = z.object({
 });
 /** Идея (заметка внутри темы): текст и тема (null — «Без темы») */
 const IdeaIn = z.object({
+  photos: z.array(z.string().max(60000).refine(validNotePhoto)).max(3).optional(),
   id: Id,
   topicId: Id.nullable(),
   text: z.string().trim().min(1).max(20000),
@@ -143,9 +207,10 @@ const LINKS = (owner: string) => `links#${owner}`;
 const LINK_KEEP_SEC = 100 * 365 * 24 * 3600;
 
 const Op = z.discriminatedUnion('op', [
-  z.object({ op: z.literal('task.put'), task: TaskIn }),
+  z.object({ op: z.literal('task.put'), task: TaskIn, base: TaskIn.nullable().optional() }),
   z.object({ op: z.literal('watch.put'), watch: WatchIn }),
-  z.object({ op: z.literal('item.delete'), groupId: Id, id: Id, ownerId: Id.optional() }),
+  // base — каким телефон видел дело перед удалением (null — несинхронизированное создание); нет — как раньше
+  z.object({ op: z.literal('item.delete'), groupId: Id, id: Id, ownerId: Id.optional(), base: TaskIn.nullable().optional() }),
   z.object({ op: z.literal('wish.put'), wish: WishIn }),
   z.object({ op: z.literal('wish.delete'), id: Id }),
   // S1: отметить чужую хотелку подаренной (или снять свою отметку). Владельцу не видно до его «получил»
@@ -229,6 +294,7 @@ function withFilm(
     }),
     rating: film?.rating ?? null,
     kpId: film?.kpId ?? null,
+    ...(film?.poster && { poster: film.poster }),
     description: film?.description ?? '',
     suggestion: suggest,
     kpAt: now,
@@ -239,6 +305,7 @@ function withFilm(
 const keepFilm = (p: WatchItem): Partial<WatchItem> => ({
   rating: p.rating ?? null,
   kpId: p.kpId ?? null,
+  ...(p.poster && { poster: p.poster }),
   ...(p.description !== undefined && { description: p.description }),
   suggestion: p.suggestion ?? null,
   ...(p.kpAt && { kpAt: p.kpAt }),
@@ -262,21 +329,27 @@ export class Data {
     const id = `${at}#${randomInt(1_000_000).toString(36)}`;
     for (const scope of scopes) {
       try {
-        await this.store.addActivity({ ...a, scope, ...(scope !== a.scope && !scope.startsWith('u:') && { groupId: scope }), actor: user.id, at, id });
+        await this.store.addActivity({ ...a, scope, ...(scope !== a.scope && isGroupScope(scope) && { groupId: scope }), actor: user.id, at, id });
       } catch (e) {
         console.warn('Лента активности:', (e as Error).message);
       }
     }
   }
 
-  /** Лента для человека: события в его группах и хотелки соучастников. Свои действия не показываем */
-  async activity(user: User, since: string) {
+  /**
+   * Лента для человека: события в его группах и хотелки соучастников. Свои действия по умолчанию не показываем.
+   * own — ещё и свои: мои действия в группах, мой scope u:<id> (только мои записи — чужую отметку о подарке не видно)
+   * и приватная лента (личные дела без групп, заметки) — клиенту как self:<id>
+   */
+  async activity(user: User, since: string, own = false) {
     const s = this.store;
     const groups = (await s.getGroups(await s.listMemberships(user.id))).filter((g) => g.memberIds.includes(user.id));
     const people = [...new Set(groups.flatMap((g) => g.memberIds))].filter((id) => id !== user.id);
     const scopes = [...groups.map((g) => g.id), ...people.map((id) => `u:${id}`)];
+    const self = selfScope(user.id);
+    const all = [...scopes, ...(own ? [`u:${user.id}`, self] : [])];
     const lists = await Promise.all(
-      scopes.map((sc) =>
+      all.map((sc) =>
         s.listActivity(sc, since, 60).catch((e) => {
           console.warn('Лента активности:', (e as Error).message);
           return [] as Activity[];
@@ -285,8 +358,13 @@ export class Data {
     );
     const seen = new Set<string>();
     const events = lists
-      .flat()
-      .filter((a) => a.actor !== user.id && !seen.has(a.id) && !!seen.add(a.id))
+      .flatMap((xs, i) =>
+        xs
+          // Свои ленты — только мои записи; остальные — чужие, а при own и мои
+          .filter((a) => (i >= scopes.length ? a.actor === user.id : own || a.actor !== user.id))
+          .map((a) => (all[i] === self ? { ...a, scope: `self:${user.id}` } : a)),
+      )
+      .filter((a) => !seen.has(a.id) && !!seen.add(a.id))
       .sort((a, b) => b.id.localeCompare(a.id))
       .slice(0, 150);
     return { events };
@@ -422,8 +500,8 @@ export class Data {
   }
 
   /** Лента: что поменялось в деле */
-  private async logTaskChanges(user: User, old: Task, t: Task, scopes: string[]) {
-    const base = { itemId: t.id, title: t.title, date: t.date, time: t.time };
+  private async logTaskChanges(user: User, old: Task, t: Task, scopes: string[], hideTitle = false) {
+    const base = { itemId: t.id, ...(!hideTitle && { title: t.title }), date: t.date, time: t.time };
     if (!old.doneAt && t.doneAt) await this.logTo(user, scopes, { ...base, kind: 'task.done' });
     if (old.doneAt && !t.doneAt) await this.logTo(user, scopes, { ...base, kind: 'task.undone' });
     // Повторы: отметки отдельных раз и удаление одного раза
@@ -480,8 +558,9 @@ export class Data {
    * чужим — без отметок видимости (кому ещё владелец показал или скрыл — не их дело)
    */
   private taskView(t: Task, inGroups: string[], viewer: string): Task {
-    const { home, only, share, ext, ...rest } = t;
-    if (t.createdBy === viewer) return { ...rest, groupId: home ?? PERSONAL, ...(only && { only }), ...(share && { share }), ...(ext && { ext }), in: inGroups } as Task;
+    const { home, only, share, ext, seriesOrigin, ...rest } = t;
+    if (t.createdBy === viewer)
+      return { ...rest, groupId: home ?? PERSONAL, ...(only && { only }), ...(share && { share }), ...(ext && { ext }), ...(seriesOrigin && { seriesOrigin }), in: inGroups } as Task;
     return { ...rest, groupId: inGroups[0] ?? PERSONAL, in: inGroups } as Task;
   }
 
@@ -492,7 +571,7 @@ export class Data {
     const [watch, tasks] = await Promise.all([this.store.listItems(groupId), this.visibleTasks(user, mine)]);
     return [
       ...watch.filter((w) => w.type === 'watch'),
-      ...tasks.filter((x) => x.in.includes(groupId) || x.task.createdBy === user.id).map((x) => ({ ...x.task, groupId })),
+      ...tasks.filter((x) => x.in.includes(groupId) || x.task.createdBy === user.id).map(({ task: { seriesOrigin, ...t } }) => ({ ...t, groupId, ...(seriesOrigin && t.createdBy === user.id && { seriesOrigin }) })),
     ];
   }
 
@@ -501,23 +580,53 @@ export class Data {
     const s = this.store;
     switch (op.op) {
       case 'task.put': {
-        const inT = op.task;
+        let inT: TaskInT = op.task;
         const personal = inT.groupId === PERSONAL;
         const old = await this.findTask(user, inT.id, inT.ownerId);
+        // Правили дело, а его уже удалили — не воскрешаем
+        if (op.base && !old) throw new HttpError(409, 'task_missing', 'Дело уже удалили на другом устройстве');
         if (!old) {
           // Новое дело — всегда своё; из группы — только если я в ней
           if (inT.ownerId && inT.ownerId !== user.id) throw new HttpError(403, 'forbidden', 'Дело не найдено');
           if (!personal) await this.memberGroup(user, inT.groupId);
         }
+        if (op.base === null && old) {
+          // Повтор создания: только своё дело и та же группа создания; иначе с этим id лежит другая запись
+          if (old.createdBy !== user.id) throw new HttpError(403, 'forbidden', 'Дело не найдено');
+          if ((old.home ?? null) !== (personal ? null : inT.groupId)) throw taskConflict();
+          // Видимость как при первом создании: свои группы (и уже отмеченные в деле), группа создания видна по умолчанию
+          const ids = new Set([...(await this.groupsOf(user.id)).map((g) => g.id), ...Object.keys(old.share ?? {})]);
+          const createShare: Record<string, boolean> = Object.fromEntries(Object.entries(inT.share ?? {}).filter(([gid]) => ids.has(gid)));
+          if (old.home && createShare[old.home] === undefined) createShare[old.home] = true;
+          inT = { ...inT, share: createShare };
+        }
         const role = old ? await this.roleFor(user, old) : 'owner';
         if (!role) throw new HttpError(403, 'forbidden', 'Нет доступа к делу');
+        // Слияние после офлайн: base — каким телефон видел дело до правки. Нет base — как раньше (старый клиент)
+        if (old && op.base !== undefined) {
+          const base = op.base;
+          const merged: Record<string, unknown> = { id: inT.id, groupId: inT.groupId, ...(inT.ownerId !== undefined && { ownerId: inT.ownerId }) };
+          for (const g of role === 'owner' ? MERGE_GROUPS : MERGE_GROUPS.filter((x) => !OWNER_ONLY.has(x[0]))) {
+            const mine = sigOf(inT, g);
+            const theirs = sigOf(old, g);
+            // base:null — создание: отличие от сервера сверим после фильтров ниже
+            const take = mine !== theirs && (base === null || mine !== sigOf(base, g));
+            if (take && role === 'member' && !DONE_KEYS.has(g[0]))
+              throw base === null ? taskConflict() : new HttpError(403, 'forbidden', 'Участник группы может только отмечать «сделано»');
+            if (take && base !== null && theirs !== sigOf(base, g)) throw taskConflict();
+            for (const k of g) mergeField(merged, k, take ? inT : old, take);
+          }
+          inT = merged as TaskInT;
+        }
         const owner = old?.createdBy ?? user.id;
         const ownerGroups = await this.groupsOf(owner);
         const visibleBefore = old ? ownerGroups.filter((g) => visibleIn(old, g)).map((g) => g.id) : [];
         if (role === 'member') {
           // Участник группы (не админ) может только отметить «сделано»: остальное берём как было
           const t: Task = { ...old!, doneAt: inT.doneAt, doneDates: inT.doneDates ?? old!.doneDates, updatedAt: now };
-          await s.putItem(t);
+          if (op.base !== undefined && sameTask(t, old!)) return {};
+          if (op.base === null) throw taskConflict();
+          if (!(await s.comparePutItem(t, old))) throw taskConflict();
           await this.bumpOwner(owner, ownerGroups);
           await this.logTaskChanges(user, old!, t, visibleBefore);
           return {};
@@ -547,7 +656,12 @@ export class Data {
         // Конец раньше начала не бывает
         const endDate = inT.endDate && inT.date && inT.endDate > inT.date ? inT.endDate : null;
         const endTime = inT.endTime && (endDate || (inT.time && inT.endTime > inT.time)) ? inT.endTime : null;
-        const { ownerId: _o, only: _on, share: _sh, groupId: _g, kind: kindIn, celebrant: celebrantIn, ext: extIn, ...fields } = inT;
+        const { ownerId: _o, only: _on, share: _sh, groupId: _g, kind: kindIn, celebrant: celebrantIn, ext: extIn, seriesOrigin: originIn, ...fields } = inT;
+        // Исключение серии: ставит и снимает только владелец; нет поля — как было; ссылка на себя не принимается.
+        // Наличие серии не проверяем — операции приходят в любом порядке. Это метаданные: прав не дают, другие дела не трогают
+        const prevOrigin = old?.type === 'task' ? old.seriesOrigin : undefined;
+        const originRaw = role === 'owner' && originIn !== undefined ? originIn : prevOrigin;
+        const seriesOrigin = originRaw && originRaw.id !== inT.id ? { id: originRaw.id, date: originRaw.date } : undefined;
         // Откуда перенесено — только у своего дела; нет поля — как было
         const ext = role === 'owner' ? (extIn === undefined ? (old?.type === 'task' ? old.ext : undefined) : extIn) : old?.type === 'task' ? old.ext : undefined;
         // Тип: нет поля — как было; обычное дело не храним
@@ -573,15 +687,26 @@ export class Data {
           ...(kind && kind !== 'task' && { kind }),
           ...(celebrant && { celebrant }),
           ...(ext && { ext }),
+          ...(seriesOrigin && { seriesOrigin }),
           createdBy: owner,
           createdAt: old?.createdAt ?? now,
           updatedAt: now,
         };
-        await s.putItem(task);
+        if (old && op.base !== undefined) {
+          // Повтор или правка уже на сервере — без новой записи, ревизий и ленты
+          if (sameTask(task, old)) return {};
+          // Создание, а запись с этим id уже другая
+          if (op.base === null) throw taskConflict();
+        }
+        if (!(await s.comparePutItem(task, old))) throw taskConflict();
         await this.bumpOwner(owner, ownerGroups);
         const visibleNow = ownerGroups.filter((g) => visibleIn(task, g)).map((g) => g.id);
-        if (!old) await this.logTo(user, visibleNow, { kind: 'task.add', itemId: task.id, title: task.title, date: task.date, time: task.time });
-        else await this.logTaskChanges(user, old, task, [...new Set([...visibleBefore, ...visibleNow])]);
+        const taskScopes = [...new Set([...visibleBefore, ...visibleNow])];
+        // Моё дело не видно ни одной группе — только в мою приватную ленту и без названия
+        const priv = !taskScopes.length && owner === user.id;
+        const to = priv ? [selfScope(user.id)] : taskScopes;
+        if (!old) await this.logTo(user, to, { kind: 'task.add', itemId: task.id, ...(!priv && { title: task.title }), date: task.date, time: task.time });
+        else await this.logTaskChanges(user, old, task, to, priv);
         return {};
       }
       case 'watch.put': {
@@ -610,7 +735,8 @@ export class Data {
       }
       case 'item.delete': {
         // «Смотреть» лежит в разделе группы
-        const watch = op.groupId !== PERSONAL ? await s.getItem(op.groupId, op.id) : null;
+        // С base удаляется только дело: «Смотреть» так не стереть
+        const watch = op.groupId !== PERSONAL && op.base === undefined ? await s.getItem(op.groupId, op.id) : null;
         if (watch?.type === 'watch') {
           await this.memberGroup(user, op.groupId);
           await s.deleteItem(op.groupId, op.id);
@@ -622,11 +748,20 @@ export class Data {
         if (!old) return {};
         const role = await this.roleFor(user, old);
         if (role !== 'owner' && role !== 'admin') throw new HttpError(403, 'forbidden', 'Удалить дело могут владелец и админы группы');
+        if (op.base !== undefined) {
+          // Удаление после офлайн: дело изменили на другом устройстве — устаревшее удаление не стирает новое
+          const base = op.base;
+          const groups = role === 'owner' ? MERGE_GROUPS : MERGE_GROUPS.filter((x) => !OWNER_ONLY.has(x[0]));
+          if (base === null || base.id !== old.id || groups.some((g) => sigOf(old, g) !== sigOf(base, g))) throw taskConflict();
+        }
         const ownerGroups = await this.groupsOf(old.createdBy);
-        await s.deleteItem(ownerPart(old.createdBy), old.id);
+        if (op.base !== undefined) {
+          if (!(await s.compareDeleteItem(old))) throw taskConflict();
+        } else await s.deleteItem(ownerPart(old.createdBy), old.id);
         await this.bumpOwner(old.createdBy, ownerGroups);
         const scopes = ownerGroups.filter((g) => visibleIn(old, g)).map((g) => g.id);
-        await this.logTo(user, scopes, { kind: 'task.delete', itemId: old.id, title: old.title, date: old.date, time: old.time });
+        const priv = !scopes.length && old.createdBy === user.id;
+        await this.logTo(user, priv ? [selfScope(user.id)] : scopes, { kind: 'task.delete', itemId: old.id, ...(!priv && { title: old.title }), date: old.date, time: old.time });
         return {};
       }
       case 'wish.put': {
@@ -736,14 +871,22 @@ export class Data {
           const t = await s.getNote(user.id, topicId);
           if (t?.kind !== 'topic') topicId = null;
         }
-        const idea: Idea = { kind: 'idea', id: op.idea.id, ownerId: user.id, topicId, text: op.idea.text, createdAt: old?.createdAt ?? now, updatedAt: now };
+        const photos = op.idea.photos ?? old?.photos;
+        const idea: Idea = { ...(photos?.length && { photos }), kind: 'idea', id: op.idea.id, ownerId: user.id, topicId, text: op.idea.text, createdAt: old?.createdAt ?? now, updatedAt: now };
         await s.putNote(idea);
         await s.incr(irev(user.id));
+        // Приватная лента: только id, без текста; повтор без изменений — без записи
+        if (!old) await this.log(user, { scope: selfScope(user.id), itemId: idea.id, kind: 'idea.add' });
+        else if (old.kind === 'idea' && (old.text !== idea.text || old.topicId !== idea.topicId || JSON.stringify(old.photos) !== JSON.stringify(idea.photos)))
+          await this.log(user, { scope: selfScope(user.id), itemId: idea.id, kind: 'idea.edit' });
         return {};
       }
       case 'idea.delete': {
+        // Только для ленты: ошибка чтения не мешает удалению
+        const old = await s.getNote(user.id, op.id).catch(() => null);
         await s.deleteNote(user.id, op.id);
         await s.incr(irev(user.id));
+        if (old?.kind === 'idea') await this.log(user, { scope: selfScope(user.id), itemId: op.id, kind: 'idea.delete' });
         return {};
       }
       case 'link.put': {
@@ -1090,10 +1233,11 @@ export function registerData(app: FastifyInstance, store: Store, data: Data) {
   /** Лента активности: что сделали другие за последние 30 дней (или с since) */
   app.get('/activity', async (req) => {
     const user = await requireUser(req, store);
-    const q = z.object({ since: z.string().max(40).optional() }).parse(req.query ?? {});
+    const q = z.object({ since: z.string().max(40).optional(), own: z.string().max(5).optional() }).parse(req.query ?? {});
     const floor = new Date(Date.now() - 30 * 86400000).toISOString();
     const since = q.since && q.since > floor ? q.since : floor;
-    return data.activity(user, since);
+    // own=1 — ещё и свои события (лента «Домой»); без него — как раньше
+    return data.activity(user, since, q.own === '1');
   });
 
   /** Пачка изменений. Ошибка одной операции не мешает остальным */
@@ -1108,7 +1252,7 @@ export function registerData(app: FastifyInstance, store: Store, data: Data) {
         const parsed = Op.safeParse(raw);
         if (!parsed.success) {
           // Отклонённые операции пишем в журнал: телефон их больше не повторит, и без записи потерю не найти
-          req.log.warn({ op: (raw as { op?: unknown })?.op, issue: parsed.error.issues[0] }, 'Операция отклонена: неверный формат');
+          req.log.warn({ code: parsed.error.issues[0]?.code }, 'Операция отклонена: неверный формат');
           results.push({ ok: false, error: 'bad_request', message: parsed.error.issues[0]?.message });
           continue;
         }
@@ -1118,7 +1262,7 @@ export function registerData(app: FastifyInstance, store: Store, data: Data) {
           results.push({ ok: true, ...((await data.apply(fresh, parsed.data)) as object) });
         } catch (e) {
           if (e instanceof HttpError) {
-            req.log.warn({ op: parsed.data.op, code: e.code }, `Операция отклонена: ${e.message}`);
+            req.log.warn({ op: parsed.data.op, code: e.code }, 'Операция отклонена');
             results.push({ ok: false, error: e.code, message: e.message });
           }
           else throw e;

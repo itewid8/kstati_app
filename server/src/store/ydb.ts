@@ -205,6 +205,40 @@ export class YdbStore implements Store {
   async putItem(item: Item) {
     await this.call('PutItem', { TableName: this.t.items, Item: { groupId: S(item.groupId), id: S(item.id), v: S(JSON.stringify(item)) } });
   }
+  async comparePutItem(item: Item, expected: Item | null) {
+    // v хранится как JSON.stringify(item) — сравниваем с той же сериализацией ожидаемого значения
+    const condition =
+      expected === null
+        ? { ConditionExpression: 'attribute_not_exists(#k)', ExpressionAttributeNames: { '#k': 'groupId' } }
+        : { ConditionExpression: '#v = :v', ExpressionAttributeNames: { '#v': 'v' }, ExpressionAttributeValues: { ':v': S(JSON.stringify(expected)) } };
+    try {
+      await this.call('PutItem', {
+        TableName: this.t.items,
+        Item: { groupId: S(item.groupId), id: S(item.id), v: S(JSON.stringify(item)) },
+        ...condition,
+      });
+      return true;
+    } catch (e) {
+      if (e instanceof DocApiError && e.type === 'ConditionalCheckFailedException') return false;
+      throw e;
+    }
+  }
+  async compareDeleteItem(expected: Item) {
+    // Та же сериализация, что в comparePutItem; записи нет — условие не выполнится
+    try {
+      await this.call('DeleteItem', {
+        TableName: this.t.items,
+        Key: { groupId: S(expected.groupId), id: S(expected.id) },
+        ConditionExpression: '#v = :v',
+        ExpressionAttributeNames: { '#v': 'v' },
+        ExpressionAttributeValues: { ':v': S(JSON.stringify(expected)) },
+      });
+      return true;
+    } catch (e) {
+      if (e instanceof DocApiError && e.type === 'ConditionalCheckFailedException') return false;
+      throw e;
+    }
+  }
   async deleteItem(groupId: string, id: string) {
     await this.call('DeleteItem', { TableName: this.t.items, Key: { groupId: S(groupId), id: S(id) } });
   }

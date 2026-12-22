@@ -118,6 +118,26 @@ export class MemoryStore implements Store {
     (this.d.items[item.groupId] ??= {})[item.id] = clone(item);
     this.save();
   }
+  async comparePutItem(item: Item, expected: Item | null) {
+    // Без await: проверка и запись выполняются синхронно, другие операции не вклинятся
+    const cur = this.d.items[item.groupId]?.[item.id];
+    if (expected === null) {
+      if (cur !== undefined) return false;
+    } else if (cur === undefined || JSON.stringify(cur) !== JSON.stringify(expected)) {
+      return false;
+    }
+    (this.d.items[item.groupId] ??= {})[item.id] = clone(item);
+    this.save();
+    return true;
+  }
+  async compareDeleteItem(expected: Item) {
+    // Без await: проверка и удаление выполняются синхронно
+    const cur = this.d.items[expected.groupId]?.[expected.id];
+    if (cur === undefined || JSON.stringify(cur) !== JSON.stringify(expected)) return false;
+    delete this.d.items[expected.groupId]?.[expected.id];
+    this.save();
+    return true;
+  }
   async deleteItem(groupId: string, id: string) {
     delete this.d.items[groupId]?.[id];
     this.save();
