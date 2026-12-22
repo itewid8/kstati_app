@@ -1,8 +1,8 @@
 /**
  * «Хочу» — вишлисты людей из групп. Чисто презентационный экран: данные и состояние секций
- * приходят пропсами, действия уходят колбэками. Секция «В списке» прижата к верху,
- * «Подарено» — к низу над навигацией. Длинный список прокручивается
- * внутри своей рамки, шапка секции остаётся на месте.
+ * приходят пропсами, действия уходят колбэками. Открыта одна секция,
+ * она занимает всё место; свёрнутая «Подарено» прижата к низу над навигацией.
+ * Прокрутка у каждой секции своя, шапка остаётся на месте.
  */
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo } from 'react';
@@ -10,6 +10,7 @@ import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-nat
 import Svg, { Path } from 'react-native-svg';
 import { Text } from '@/ui/ScaledText';
 import { Icon } from '@/ui/Icon';
+import { SteadySection } from '@/ui/SectionBox';
 import { SelectMark } from '@/ui/SelectBar';
 import type { ID, PersonColor } from '@/lib/types';
 import {
@@ -19,7 +20,6 @@ import {
   fonts,
   ListMotion,
   RowMotion,
-  SectionBox,
   SelectBar,
   Tabs,
   ScreenTitle,
@@ -302,16 +302,12 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
       <View style={[styles.content, { top: insets.top + (desktop?S.contentTopCompact+WIN.contentCompact:density.contentTop+WIN.content), bottom: insets.bottom + density.bottom + WIN.bottom }]}>
         {/* Другой человек — новый список целиком, без анимации строк */}
         <ListMotion key={selectedPersonId}>
-        <SectionBox
+        <SteadySection
           title="В списке"
           count={String(wishesCount)}
-          collapsed={!wishesOpen}
+          open={wishesOpen}
           onToggle={selecting ? undefined : toggleWishes}
           action={wishesOpen ? headerAction : undefined}
-          steady
-          reserveToggle
-          scrollable
-
         >
           {!wishes.length ? <Text style={{ color: c.muted, paddingVertical: 20, textAlign: 'center' }}>Здесь появятся желания</Text> : null}
           {wishes.map((w) => (
@@ -329,20 +325,14 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
               />
             </RowMotion>
           ))}
-        </SectionBox>
-        <View style={styles.spacer} />
-        <SectionBox
+        </SteadySection>
+        <SteadySection
           title="Подарено"
           variant="muted"
           count={String(giftedCount)}
-          collapsed={!giftedOpen}
-          // Когда «Отмена» стоит в этой шапке, секцию не сворачиваем: иначе из выбора не выйти
-          onToggle={selecting && !wishesOpen ? undefined : toggleGifted}
-          action={!wishesOpen && giftedOpen ? headerAction : undefined}
-          steady
-          reserveToggle
-          scrollable
-          style={styles.gifted}
+          open={giftedOpen}
+          onToggle={selecting ? undefined : toggleGifted}
+          action={giftedOpen ? headerAction : undefined}
         >
           {gifted.map((g) => (
             <RowMotion key={g.id}>
@@ -399,7 +389,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
               )}
             </RowMotion>
           ))}
-        </SectionBox>
+        </SteadySection>
         </ListMotion>
       </View>
 
@@ -430,11 +420,6 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   top: { position: 'absolute', left: px(space.side), right: px(space.side) },
   tabs: { position: 'absolute', left: px(space.side), right: px(space.side) },
   content: { position: 'absolute', left: px(space.side), right: px(space.side) },
-  /** Не меньше 10px между секциями, когда «Хочу» длинный */
-  /** Зимой над «Подарено» стоит снеговик в сугробе */
-  spacer: { flexGrow: 1, flexShrink: 0, minHeight: 12 },
-  /** «Подарено» не выше ~5 строк, дальше прокрутка */
-  gifted: { flexShrink: 0, maxHeight: '45%' },
   nav: { position: 'absolute', left: px(space.side), right: px(space.side) },
   /** Панель выбора на телефоне — от края до края */
   dock: { position: 'absolute', left: 0, right: 0 },

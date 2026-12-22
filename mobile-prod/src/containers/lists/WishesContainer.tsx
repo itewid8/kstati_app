@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Linking } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
@@ -6,7 +6,7 @@ import { useSelection } from '../common/useSelection';
 import type { SelectAction } from '@/ui';
 import { setReceivedMany, wishStates } from './bulk';
 import { emptyDraft } from '@/components/CardSheet';
-import { ALL_PEOPLE, WISH_SECTIONS, parseWishKey, pinSections, linkDomain, wishKey, wishRow, wishesProps, giftedFrom, wishAction, type Pinned, type WishesSnapshot } from '@/adapters/lists/wishes';
+import { ALL_PEOPLE, parseWishKey, pinSections, linkDomain, wishKey, wishRow, wishesProps, giftedFrom, wishAction, type Pinned, type WishesSnapshot } from '@/adapters/lists/wishes';
 import { useStore } from '@/lib/store';
 import type { ID } from '@/lib/types';
 import { WishesScreen, type WishRow, type WishSection } from '@/screens/WishesScreen';
@@ -52,8 +52,6 @@ function longPressWish(key: string) {
   else holdWish(key);
 }
 
-const toggleSection = (section: WishSection) => useStore.getState().toggleSection(WISH_SECTIONS[section]);
-
 /** Только то, что нужно вишлистам (и цветам людей): дела, идеи и «Смотреть» экран не перерисовывают */
 const pickWishes = (s: StoreState): WishesSnapshot => ({
   me: s.me ?? NO_ME,
@@ -98,15 +96,24 @@ export const WishesContainer = signedInOnly(function Wishes() {
   const insets = useInsets();
   const { groupLabel, onPickGroup, onOpenFeed, onOpenSettings, onNavigate, onRec } = useChrome('wishes');
   const personId = useStore((st) => st.wishPersonId);
-  const collapsed = useStore((st) => st.collapsedSections);
   const colors = usePersonColors(s);
-  const data = useMemo(() => wishesProps(s, colors, { personId, collapsed }), [s, colors, personId, collapsed]);
+  const data = useMemo(() => wishesProps(s, colors, { personId, collapsed: [] }), [s, colors, personId]);
   const meId = s.me.id;
   const selected = data.selectedPersonId;
   // Вкладка другого человека: открывать его хотелки нельзя
   const other = selected !== meId && selected !== ALL_PEOPLE;
-  // Отметки не двигают строки до открытия/сворачивания «Подарено», даже после ухода на другую вкладку
-  const pin = usePin(`${meId}|${selected}`, data.wishes, data.gifted, data.giftedOpen);
+  const ctx = `${meId}|${selected}`;
+  // Открыта ровно одна секция: false — «В списке», true — «Подарено»
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const toggleSection = useCallback((section: WishSection) => setHistoryOpen(section === 'gifted'), []);
+  // Другой человек (вкладка, ссылка, голос) — снова список, ещё до отрисовки
+  const [shownCtx, setShownCtx] = useState(ctx);
+  if (shownCtx !== ctx) {
+    setShownCtx(ctx);
+    setHistoryOpen(false);
+  }
+  // Отметки не двигают строки до перехода между секциями или смены человека, даже после ухода на другую вкладку
+  const pin = usePin(ctx, data.wishes, data.gifted, historyOpen, true);
   const layout = useMemo(() => {
     const find = (key: ID) => s.wishes.find((w) => wishKey(w) === key);
     return pinSections(
@@ -129,15 +136,18 @@ export const WishesContainer = signedInOnly(function Wishes() {
     );
   }, [data.wishes, data.gifted, pin, s, meId, colors]);
 
-  // Выбор только своих и только из развёрнутых секций, как они показаны: получено / вернуть / удалить
+  // Выбор только своих и только из открытой секции, как она показана: получено / вернуть / удалить
   const pickable = useMemo(
     () =>
-      [...(data.wishesOpen ? layout.top : []), ...(data.giftedOpen ? layout.bottom : [])]
+      (historyOpen ? layout.bottom : layout.top)
         .map((r) => r.id)
         .filter((k) => parseWishKey(k)?.ownerId === meId),
-    [layout, data.wishesOpen, data.giftedOpen, meId],
+    [layout, historyOpen, meId],
   );
   const sel = useSelection(pickable);
+  // Другой человек — выбор снимается
+  const { cancel } = sel;
+  useLayoutEffect(() => cancel(), [ctx, cancel]);
   // Секцию могли свернуть уже после выбора: скрытое в действиях не участвует
   const picked = useMemo(() => (sel.selected ?? []).filter((k) => pickable.includes(k)), [sel.selected, pickable]);
   const toggleSelect = useCallback(
@@ -188,6 +198,8 @@ export const WishesContainer = signedInOnly(function Wishes() {
       insets={insets}
       wishes={layout.top}
       gifted={layout.bottom}
+      wishesOpen={!historyOpen}
+      giftedOpen={historyOpen}
       wishesCount={data.wishes.length}
       giftedCount={data.gifted.length}
       onSelectPerson={onSelectPerson}

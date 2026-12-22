@@ -1,5 +1,5 @@
 import { createDensityStyles } from '@/ui/density';
-import { memo, type ReactNode } from 'react';
+import { memo, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { Icon } from './Icon';
@@ -146,6 +146,51 @@ export const SectionBox = memo(function SectionBox({
   );
 });
 
+type SteadySectionProps = Pick<Props, 'title' | 'count' | 'variant' | 'onToggle' | 'action'> & {
+  open: boolean;
+  children?: ReactNode;
+};
+
+/** Шапка и список на всё свободное место; свёрнутый список скрыт, но смонтирован, его прокрутка восстанавливается */
+export function SteadySection({ open, children, ...head }: SteadySectionProps) {
+  const styles = useStyles();
+  const { c } = useTheme();
+  const scroll = useRef<ScrollView>(null);
+  const y = useRef(0);
+  /** false — список скрыт или ещё не восстановлен: его события прокрутки не запоминаем */
+  const live = useRef(false);
+  const restore = () => scroll.current?.scrollTo({ y: y.current, animated: false });
+  useLayoutEffect(() => {
+    live.current = false;
+    if (open) restore();
+  }, [open]);
+  return (
+    <View style={open ? styles.sectionOpen : styles.sectionClosed}>
+      <SectionBox {...head} steady collapsed={!open} reserveToggle style={styles.sectionClosed} />
+      <ScrollView
+        ref={scroll}
+        aria-hidden={!open}
+        accessibilityElementsHidden={!open}
+        importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
+        style={[styles.sectionOpen, { backgroundColor: c.bg }, !open && styles.sectionHidden]}
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={(e) => {
+          if (live.current) y.current = e.nativeEvent.contentOffset.y;
+        }}
+        onLayout={(e) => {
+          if (!open || live.current || !e.nativeEvent.layout.height) return;
+          restore();
+          live.current = true;
+        }}
+      >
+        {children}
+      </ScrollView>
+    </View>
+  );
+}
+
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   box: { flexShrink: 1, minHeight: 0 },
   header: {
@@ -170,4 +215,8 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   /** Место шеврона (16) */
   togglePlace: { width: 16, height: 16 },
   scroll: { flexGrow: 0, flexShrink: 1 },
+  /** Открытая SteadySection забирает свободную высоту и прижимает следующую к низу */
+  sectionOpen: { flex: 1, minHeight: 0 },
+  sectionClosed: { flexShrink: 0 },
+  sectionHidden: { display: 'none' },
 }));

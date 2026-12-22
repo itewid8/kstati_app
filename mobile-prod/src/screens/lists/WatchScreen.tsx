@@ -3,8 +3,9 @@
  * всё место; свёрнутая «Посмотрели» прижата к низу. Прокрутка у каждой секции своя. Галочка в строке — быстрая отметка «посмотрели».
  */
 import { createDensityStyles, useDensity } from '@/ui/density';
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SteadySection } from '@/ui/SectionBox';
 import { SelectMark } from '@/ui/SelectBar';
 import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
@@ -15,7 +16,6 @@ import {
   ListRow,
   RowMotion,
   ScreenTitle,
-  SectionBox,
   SelectBar,
   TopBar,
   fonts,
@@ -157,48 +157,6 @@ const FILTERS: ReadonlyArray<FilterTab<WatchFilter>> = [
   { key: 'movies', label: 'Фильмы' },
   { key: 'series', label: 'Сериалы' },
 ];
-
-type SectionProps = Pick<ComponentProps<typeof SectionBox>, 'title' | 'count' | 'variant' | 'onToggle' | 'action'> & {
-  open: boolean;
-  children?: ReactNode;
-};
-
-/** Шапка и список; свёрнутый список скрыт, но смонтирован, его прокрутка восстанавливается */
-function Section({ open, children, ...head }: SectionProps) {
-  const styles = useStyles();
-  const { c } = useTheme();
-  const scroll = useRef<ScrollView>(null);
-  const y = useRef(0);
-  /** false — список скрыт или ещё не восстановлен: его события прокрутки не запоминаем */
-  const live = useRef(false);
-  const restore = () => scroll.current?.scrollTo({ y: y.current, animated: false });
-  useLayoutEffect(() => {
-    live.current = false;
-    if (open) restore();
-  }, [open]);
-  return (
-    <View style={open ? styles.open : styles.closed}>
-      <SectionBox {...head} steady collapsed={!open} reserveToggle style={styles.closed} />
-      <ScrollView
-        ref={scroll}
-        style={[styles.open, { backgroundColor: c.bg }, !open && styles.hidden]}
-        bounces={false}
-        showsVerticalScrollIndicator={false}
-        scrollEventThrottle={16}
-        onScroll={(e) => {
-          if (live.current) y.current = e.nativeEvent.contentOffset.y;
-        }}
-        onLayout={(e) => {
-          if (!open || live.current || !e.nativeEvent.layout.height) return;
-          restore();
-          live.current = true;
-        }}
-      >
-        {children}
-      </ScrollView>
-    </View>
-  );
-}
 
 type QueueRowProps = {
   item: Pick<WatchItem, 'id' | 'title' | 'rating'> & { meta?: string };
@@ -363,7 +321,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
           </View>
         ) : null}
         <ListMotion key={props.listKey ?? filter}>
-        <Section
+        <SteadySection
           title="В очереди"
           count={String(queueCount)}
           open={queueOpen}
@@ -385,8 +343,8 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
               />
             </RowMotion>
           ))}
-        </Section>
-        <Section
+        </SteadySection>
+        <SteadySection
           title="Посмотрели"
           variant="muted"
           count={String(watchedCount)}
@@ -409,7 +367,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
               />
             </RowMotion>
           ))}
-        </Section>
+        </SteadySection>
         </ListMotion>
       </View>
 
@@ -439,10 +397,6 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   /** Панель выбора на телефоне — от края до края */
   dock: { position: 'absolute', left: 0, right: 0 },
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
-  /** Открытая секция забирает свободную высоту и прижимает «Посмотрели» к низу */
-  open: { flex: 1, minHeight: 0 },
-  closed: { flexShrink: 0 },
-  hidden: { display: 'none' },
   empty: { fontSize: 14, paddingVertical: 20, textAlign: 'center' },
   row: { paddingLeft: 0 },
   rowTitle: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
