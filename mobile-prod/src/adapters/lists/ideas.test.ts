@@ -47,6 +47,24 @@ const IDEAS: Idea[] = [
 const s = snapshot({ topics: TOPICS, ideas: IDEAS });
 const colors = colorMap(s);
 
+test('При смене группы остаются личные темы, фильтруются чужие темы, архив и вкладки', () => {
+  const state = snapshot({
+    topics: [...TOPICS, topic('x', 'd', 'Закрытый архив', { groupIds: ['g2'], archivedAt: '2026-09-20T09:00:00.000Z' }),
+      topic('y', 'k', 'Владелец вышел', { groupIds: ['g2'] })],
+    ideas: [...IDEAS, ...ideas('i2','k',1,'Чужой текст','2026-10-09')],
+  });
+  const view = (groupId: string) => ideasProps(state, colors, CLOCK, { personId: ALL_IDEAS, collapsed: [], groupId });
+  assert.deepEqual(view('g2').topics.filter(t => !t.standalone).map(t => t.id), ['i2','i3']);
+  assert.equal(view('g2').topics.filter(t => t.standalone).length, 3);
+  assert.equal(view('g1').topics.find(t => t.id === 'i2')?.count, '05');
+  assert.equal(view('g1').archive.some(t => t.id === 'x'), false);
+  assert.equal(view('g2').archive.some(t => t.id === 'x'), true);
+  assert.equal(view('g2').people.some(t => t.id === 'k'), false);
+  assert.equal(view('@me').topics.some(t => t.id === 'i5'), true);
+  assert.equal(view('@me').topics.some(t => t.id === 'y'), false);
+  assert.deepEqual(view('closed').topics.filter(t => !t.standalone).map(t => t.id), ['i2','i3']);
+});
+
 describe('ideasProps (C-Ideas)', () => {
   test('личные заметки доступны напрямую, темы и архив сохранены', () => {
     const fx = ideasFixture('light');

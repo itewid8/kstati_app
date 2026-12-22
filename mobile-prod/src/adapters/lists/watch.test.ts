@@ -23,6 +23,17 @@ const item = (title: string, extra: Partial<WatchItem>): WatchItem => ({
 });
 
 /** Очередь и «Посмотрели» макета C-Watch. Жанров «криминал» и «военный» в приложении нет — заменены */
+test('Все группы — фильмы доступных групп в очереди и истории', () => {
+  const state = snapshot({ currentGroupId: '@me', watch: [
+    item('Первый', {}), item('Другой', { groupId: 'g2', watchedAt: '2026-12-21T15:00:00Z' }),
+    item('Старая группа', { groupId: 'gone' }),
+  ] });
+  const view = watchProps(state, colorMap(state), CLOCK, { filters: emptyFilters, collapsed: [] });
+  assert.equal(view.groupLabel, 'Все группы');
+  assert.deepEqual(view.queue.map(w => w.title), ['Первый']);
+  assert.deepEqual(view.watched.map(w => w.title), ['Другой']);
+});
+
 const WATCH: WatchItem[] = [
   item('Дюна: часть вторая', { kind: 'movie', genres: ['scifi'], origin: 'foreign', year: 2024 }),
   item('Разделение', { kind: 'series', genres: ['thriller'], origin: 'foreign', year: 2022, addedBy: 'k' }),

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'reac
 import { useFocusEffect } from 'expo-router';
 import { Linking } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
+import { PERSONAL } from '@/lib/visibility';
 import { useSelection } from '../common/useSelection';
 import type { SelectAction } from '@/ui';
 import { setReceivedMany, wishStates } from './bulk';
@@ -97,12 +98,17 @@ export const WishesContainer = signedInOnly(function Wishes() {
   const { groupLabel, onPickGroup, onOpenFeed, onOpenSettings, onNavigate, onRec } = useChrome('wishes');
   const personId = useStore((st) => st.wishPersonId);
   const colors = usePersonColors(s);
-  const data = useMemo(() => wishesProps(s, colors, { personId, collapsed: [] }), [s, colors, personId]);
+  const groupId = useStore((state) => state.currentGroupId);
+  // Цвета людей едины для всех групп, во вкладках — участники выбранной.
+  const data = useMemo(() => {
+    const groups = !groupId || groupId === PERSONAL ? s.groups : s.groups.filter(g => g.id === groupId);
+    return wishesProps({ ...s, groups }, colors, { personId, collapsed: [] });
+  }, [s, colors, personId, groupId]);
   const meId = s.me.id;
   const selected = data.selectedPersonId;
   // Вкладка другого человека: открывать его хотелки нельзя
   const other = selected !== meId && selected !== ALL_PEOPLE;
-  const ctx = `${meId}|${selected}`;
+  const ctx = `${meId}|${groupId}|${selected}`;
   // Открыта ровно одна секция: false — «В списке», true — «Подарено»
   const [historyOpen, setHistoryOpen] = useState(false);
   const toggleSection = useCallback((section: WishSection) => setHistoryOpen(section === 'gifted'), []);

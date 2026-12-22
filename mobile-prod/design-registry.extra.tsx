@@ -119,7 +119,7 @@ export const screens = {
   'X-ActionSheet': (_: Props) => <Over><ActionSheet title="Йога" meta="ДЕЛО · СЕГОДНЯ 19:00" actions={[{ label: 'Изменить' }, { label: 'Перенести на завтра' }, { label: 'Удалить', danger: true }]} onAction={noop} onClose={noop} /></Over>,
   'X-FilterSheet': (_: Props) => <Over><FilterSheetView title="Жанр" options={[{ key: 'a', label: 'Фантастика', selected: true }, { key: 'b', label: 'Драма', selected: false }, { key: 'c', label: 'Комедия', selected: false }]} onDone={noop} onClear={noop} onToggle={noop} /></Over>,
   'X-TopicShare': (_: Props) => <Over><TopicShareView title="Дача" meta="12 ЗАМЕТОК" color="pink" groups={[{ id: 'g1', name: 'Мы с Кариной', meta: '2 УЧАСТНИКА', shared: true }, { id: 'g2', name: 'Семья', meta: '4 УЧАСТНИКА', shared: false }]} onToggle={noop} onClose={noop} /></Over>,
-  'X-GroupPicker': (_: Props) => <Over><GroupPickerSheet visible groups={[{ id: 'g1', name: 'Мы с Кариной', meta: 'ПАРА · 2', current: true }, { id: 'g2', name: 'Семья', meta: 'СЕМЬЯ · 4', current: false }]} onPick={noop} onClose={noop} onCreate={noop} onOpenSettings={noop} /></Over>,
+  'X-GroupPicker': (_: Props) => <Over><GroupPickerSheet visible groups={[{ id: '@me', name: 'Все группы', meta: '', current: false }, { id: 'g1', name: 'Мы с Кариной', meta: 'ПАРА · 2', current: true }, { id: 'g2', name: 'Семья', meta: 'СЕМЬЯ · 4', current: false }]} onPick={noop} onClose={noop} onManage={noop} /></Over>,
   'X-Undo': (_: Props) => <Over><UndoToastView label="Удалено: 3" onUndo={noop} style={s.toast} /></Over>,
   'X-ShareHelp': (_: Props) => <Over><NoteShareHelp visible onClose={noop} /></Over>,
 };

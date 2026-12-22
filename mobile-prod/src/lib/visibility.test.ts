@@ -2,9 +2,29 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FRIENDS, US, task } from '@/adapters/common/fixture';
-import { canEditTask, hiddenIn, inScope, newTaskShare, PERSONAL, scopeTasks, taskGroups, visibleCount, visibleIn } from './visibility';
+import { ALL_GROUPS, listViewId, canEditTask, hiddenIn, inScope, newTaskShare, PERSONAL, scopeTasks, taskGroups, visibleCount, visibleIn } from './visibility';
 
 const SEL = { ...FRIENDS, selectOnly: ['s'] };
+
+test('Все группы объединяют разрешённые дела без дублей и не меняют видимость при создании', () => {
+  const groups = [US, FRIENDS];
+  const viewId = listViewId({ groups, currentGroupId: PERSONAL });
+  assert.equal(viewId, ALL_GROUPS);
+  assert.equal(listViewId({ groups: [], currentGroupId: PERSONAL }), PERSONAL);
+  assert.equal(listViewId({ groups, currentGroupId: US.id }), US.id);
+  const scope = { groups, viewId, meId: 's' };
+  const tasks = [
+    task('private', null, null, 'Личное', ['s'], { only: true }),
+    task('both', null, null, 'Общее', ['k'], { in: ['g1','g2'] }),
+    task('other', null, null, 'Вторая', ['d'], { in: ['g2'] }),
+    task('removed', null, null, 'Нет доступа', ['k'], { in: ['g9'] }),
+  ];
+  assert.deepEqual(scopeTasks(tasks, scope).map(t => t.id), ['private','both','other']);
+  assert.deepEqual(scopeTasks(tasks, { ...scope, meId: undefined }), []);
+  assert.deepEqual(scopeTasks(tasks, { ...scope, groups: [US] }).map(t => t.id), ['private','both']);
+  assert.equal(hiddenIn(tasks[0]!, scope), false);
+  assert.deepEqual(newTaskShare(viewId), newTaskShare(PERSONAL));
+});
 
 describe('visibleIn', () => {
   test('режим «Все»: видно; «Только выбранные»: видно созданное там и отмеченное', () => {

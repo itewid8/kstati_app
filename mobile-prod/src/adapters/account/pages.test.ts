@@ -41,14 +41,18 @@ describe('remindersProps (страница «Напоминания»)', () => {
 });
 
 describe('groupPickerRows (выбор группы)', () => {
+  test('без групп остаётся приглашение, с группами выбирается общий вид', () => {
+    assert.deepEqual(groupPickerRows({ groups: [], currentGroupId: '@me' }), []);
+    assert.deepEqual(groupPickerRows({ groups: [US], currentGroupId: '@me' }).map(g => g.current), [true, false]);
+  });
   test('название группы сохраняет регистр владельца', () => {
     const group = { ...US, name: 'iOS и QA' };
     assert.equal(groupPickerRows({ groups: [group], currentGroupId: group.id })[1].name, 'iOS и QA');
   });
 
-  test('личный календарь первым; категория и число участников, текущая отмечена', () => {
+  test('все группы первыми; категория и число участников, текущая отмечена', () => {
     assert.deepEqual(groupPickerRows({ groups: [US, FRIENDS], currentGroupId: 'g2' }), [
-      { id: '@me', name: 'Я', meta: 'Все мои дела', current: false },
+      { id: '@me', name: 'Все группы', meta: '', current: false },
       { id: 'g1', name: 'Мы с Кариной', meta: 'Пара · 3', current: false },
       { id: 'g2', name: 'Друзья', meta: 'Друзья · 3', current: true },
     ]);

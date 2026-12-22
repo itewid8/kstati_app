@@ -4,6 +4,7 @@
  */
 import { isFreshEvent } from '@/lib/activity';
 import { GENRE_LABEL, KIND_LABEL, ORIGIN_LABEL, type Kind, type WatchFilters, type WatchItem as Item } from '@/lib/types';
+import { ALL_GROUPS, ALL_GROUPS_NAME, listViewId } from '@/lib/visibility';
 import type { WatchFilter, WatchItem, WatchScreenProps, WatchedItem } from '@/screens/lists/WatchScreen';
 import { colorOf, meBadge, type ColorMap } from '../common/people';
 import { dateOfStamp } from '../common/when';
@@ -78,10 +79,18 @@ export const historyRow = (w: Item): WatchedItem => ({
 
 export type WatchSnapshot = Pick<Snapshot, 'me' | 'groups' | 'currentGroupId' | 'watch' | 'activity' | 'activitySeen'>;
 
+/** Записи текущего вида: одной группы или, в режиме «Все группы», всех доступных мне групп */
+export function watchInView(s: Pick<WatchSnapshot, 'watch' | 'groups' | 'currentGroupId'>): Item[] {
+  const viewId = listViewId(s);
+  if (viewId !== ALL_GROUPS) return s.watch.filter((w) => w.groupId === viewId);
+  const known = new Set(s.groups.map((g) => g.id));
+  return s.watch.filter((w) => known.has(w.groupId));
+}
+
 export function watchProps(s: WatchSnapshot, colors: ColorMap, clock: Pick<Clock, 'today'>, ui: WatchUi): DataOf<WatchScreenProps> {
   const group = s.groups.find((g) => g.id === s.currentGroupId);
   const year = Number(clock.today.slice(0, 4));
-  const items = s.watch.filter((w) => w.groupId === s.currentGroupId && matches(w, ui.filters, year));
+  const items = watchInView(s).filter((w) => matches(w, ui.filters, year));
 
   const queue: WatchItem[] = items
     .filter((w) => !w.watchedAt)
@@ -94,7 +103,7 @@ export function watchProps(s: WatchSnapshot, colors: ColorMap, clock: Pick<Clock
     .map(({ w }) => historyRow(w));
 
   return {
-    groupLabel: group?.name ?? '',
+    groupLabel: listViewId(s) === ALL_GROUPS ? ALL_GROUPS_NAME : group?.name ?? '',
     me: meBadge(s, colors),
     hasNews: s.activity.some((e) => isFreshEvent(e, s.me.id, s.activitySeen) && e.scope !== `u:${s.me.id}`),
     filter: segmentOf(ui.filters.kind),

@@ -1,6 +1,7 @@
 /** Люди на экранах: один цвет человека во всех группах, буква на кнопке, вкладки и метки людей */
 import { memberColors } from '@/lib/personColors';
 import type { Activity, ID, PersonColor, User, Wish } from '@/lib/types';
+import { ALL_GROUPS } from '@/lib/visibility';
 import type { CalendarPerson } from '@/screens/calendar/types';
 import type { EditorPersonRef } from '@/screens/editors/TaskEditorScreen';
 import type { VoicePerson } from '@/screens/voice/types';
@@ -58,10 +59,13 @@ export function meBadge(s: Pick<Snapshot, 'me'>, colors: ColorMap): { letter: st
 export const userOf = (s: Pick<Snapshot, 'me' | 'users'>, id: ID): User | undefined =>
   id === s.me.id ? s.me : s.users.find((u) => u.id === id);
 
-/** Вкладки людей группы (календарь): я первым с подписью «Я», остальные — по порядку вступления, имя заглавными */
+/**
+ * Вкладки людей группы (календарь): я первым с подписью «Я», остальные — по порядку вступления, имя заглавными.
+ * Вид «Все группы» — люди всех моих групп без повторов
+ */
 export function groupPeople(s: Pick<Snapshot, 'me' | 'users' | 'groups'>, colors: ColorMap, groupId: ID | null): CalendarPerson[] {
   const group = groupId ? s.groups.find((g) => g.id === groupId) : undefined;
-  const ids = [s.me.id, ...(group?.memberIds ?? []).filter((id) => id !== s.me.id)];
+  const ids = groupId === ALL_GROUPS ? peopleIds(s) : [s.me.id, ...(group?.memberIds ?? []).filter((id) => id !== s.me.id)];
   return ids.flatMap((id) => {
     const u = userOf(s, id);
     if (!u) return [];

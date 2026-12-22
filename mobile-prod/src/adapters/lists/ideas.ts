@@ -2,6 +2,7 @@
  * C-Ideas: блокнот тем. Свои заметки и темы по дате, затем открытые мне чужие; в архиве — отдельно,
  * последние убранные сверху. Вкладки людей: я и владельцы открытых мне тем.
  */
+import { PERSONAL } from '@/lib/visibility';
 import { isFreshEvent } from '@/lib/activity';
 import { isTopicRoot } from '@/lib/noteTopic';
 import { notePreview } from '@/lib/note';
@@ -17,13 +18,20 @@ import type { Clock, DataOf, Snapshot } from '../snapshot';
 export const ALL_IDEAS: typeof SCREEN_ALL = 'all';
 
 /** Выбранная вкладка (локально в контейнере) и свёрнутые разделы */
-export type IdeasUi = { personId: ID; collapsed: readonly string[] };
+export type IdeasUi = {
+  personId: ID;
+  collapsed: readonly string[];
+  /** Фильтр по группе: undefined — без фильтра, null или '@me' — все доступные мне темы, id — темы группы и мои личные */
+  groupId?: ID | null;
+};
 
 export const IDEAS_SECTIONS = { topics: 'ideas.topics', archive: 'ideas.archive' } as const;
 
-/** Идеи темы, новые сверху; INBOX — мои идеи без темы */
-function ideasIn(ideas: readonly Idea[], topicId: ID, meId: ID): Idea[] {
-  const list = topicId === INBOX ? ideas.filter((i) => i.ownerId === meId && !i.topicId) : ideas.filter((i) => i.topicId === topicId);
+/** Идеи темы, новые сверху; INBOX — мои идеи без темы. С ownerId — только заметки этого владельца (id тем у разных людей могут совпасть) */
+function ideasIn(ideas: readonly Idea[], topicId: ID, meId: ID, ownerId?: ID): Idea[] {
+  const list = topicId === INBOX
+    ? ideas.filter((i) => i.ownerId === meId && !i.topicId)
+    : ideas.filter((i) => i.topicId === topicId && (ownerId === undefined || i.ownerId === ownerId));
   return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
@@ -34,16 +42,29 @@ type Row = { topic: Topic; list: Idea[]; last: string };
 
 export type IdeasSnapshot = Pick<Snapshot, 'me' | 'users' | 'groups' | 'topics' | 'ideas' | 'activity' | 'activitySeen'>;
 
+/** Темы под выбранную группу; чужие — только через группу, где состоим и я, и владелец */
+function topicsInGroup(s: Pick<IdeasSnapshot, 'me' | 'groups' | 'topics'>, groupId: IdeasUi['groupId']): readonly Topic[] {
+  if (groupId === undefined) return s.topics;
+  const meId = s.me.id;
+  const all = groupId === null || groupId === PERSONAL;
+  const groups = s.groups.filter((g) => g.memberIds.includes(meId) && (all || g.id === groupId));
+  return s.topics.filter((t) => {
+    if (t.ownerId === meId && (all || t.groupIds.length === 0)) return true;
+    return groups.some((g) => t.groupIds.includes(g.id) && g.memberIds.includes(t.ownerId));
+  });
+}
+
 export function ideasProps(s: IdeasSnapshot, colors: ColorMap, clock: Pick<Clock, 'today'>, ui: IdeasUi): DataOf<IdeasScreenProps> {
   const meId = s.me.id;
-  const rows: Row[] = s.topics.map((topic) => {
-    const list = ideasIn(s.ideas, topic.id, meId);
+  const scoped = topicsInGroup(s, ui.groupId);
+  const rows: Row[] = scoped.map((topic) => {
+    const list = ideasIn(s.ideas, topic.id, meId, topic.ownerId);
     return { topic, list, last: lastOf(topic, list) };
   });
   const fresh = (a: Row, b: Row) => b.last.localeCompare(a.last);
 
   // Вкладки: я, затем владельцы открытых мне тем — в порядке людей моих групп
-  const owners = new Set(s.topics.map((t) => t.ownerId));
+  const owners = new Set(scoped.map((t) => t.ownerId));
   const order = [...new Set([...peopleIds(s), ...owners])];
   const people: IdeasPerson[] = order.flatMap((id) => {
     if (id !== meId && !owners.has(id)) return [];

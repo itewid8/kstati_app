@@ -1,5 +1,5 @@
 import { isFreshEvent } from '@/lib/activity';
-import { PERSONAL, PERSONAL_NAME } from '@/lib/visibility';
+import { ALL_GROUPS_NAME, PERSONAL } from '@/lib/visibility';
 import { router } from 'expo-router';
 import { GroupReturn } from '@/ui/GroupReturn';
 import { toTab } from './go';
@@ -47,7 +47,7 @@ export function useChrome(active: NavTab): Chrome {
       (e) => isFreshEvent(e, meId, s.activitySeen) && !(e.kind === 'wish.done' && (e.scope === `u:${meId}` || wishOwnerOf(e, s.wishes) === meId)),
     );
   });
-  const groupName = useStore((s) => (s.currentGroupId === PERSONAL ? PERSONAL_NAME : (s.groups.find((g) => g.id === s.currentGroupId)?.name ?? '')));
+  const groupName = useStore((s) => (s.currentGroupId === PERSONAL ? (s.groups.length ? ALL_GROUPS_NAME : 'Личное') : (s.groups.find((g) => g.id === s.currentGroupId)?.name ?? '')));
   const colors = usePersonColors(people);
   const badge = useMemo(() => meBadge(people, colors), [people, colors]);
   // Синхронизация заменяет me и users новыми объектами — кнопка профиля меняется, только если поменялись буква или цвет

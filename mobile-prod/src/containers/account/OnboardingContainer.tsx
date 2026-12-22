@@ -7,7 +7,7 @@ import { syncNow } from '@/lib/sync';
 import { DEMO, useStore } from '@/lib/store';
 import { BottomNav, fonts, useTheme } from '@/ui';
 import { OfflineSky } from '@/screens/account/components/OfflineSky';
-import { GroupInvitation } from '@/screens/home/HomeScreen';
+import { GroupInvitation } from '@/screens/account/GroupInvitation';
 import { resetTo, signedInOnly, useChrome, useInsets } from '../common';
 import { accountRoutes } from './routes';
 

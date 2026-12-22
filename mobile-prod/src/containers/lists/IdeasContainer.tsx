@@ -52,6 +52,7 @@ const pickIdeas = (s: StoreState): IdeasSnapshot => ({
 /** C-Ideas: блокнот тем; вкладка человека — состояние экрана */
 export const IdeasContainer = signedInOnly(function Ideas() {
   const s = useStore(useShallow(pickIdeas));
+  const groupId = useStore((state) => state.currentGroupId);
   const { today } = useClock();
   const insets = useInsets();
   const { groupLabel, onPickGroup, onOpenFeed, onOpenSettings, onNavigate, onRec } = useChrome('ideas');
@@ -81,6 +82,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
     [canPick, isNote],
   );
   const cancelSelect = useCallback(() => setSelected(null), []);
+  useEffect(cancelSelect, [groupId, cancelSelect]);
   // Редактор заметок — заранее, пока человек смотрит список
   useEffect(() => {
     preloadNote().catch(() => {});
@@ -109,7 +111,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
       });
     } else deleteTopicsAsk(ids, () => setSelected(null));
   }, [selected, canPick, isNote]);
-  const data = useMemo(() => ideasProps(s, colors, { today }, { personId, collapsed }), [s, colors, today, personId, collapsed]);
+  const data = useMemo(() => ideasProps(s, colors, { today }, { personId, collapsed, groupId }), [s, colors, today, personId, collapsed, groupId]);
   const startSelect = useCallback(() => setSelected([]), []);
   const selectingNotes = selected?.[0] ? isNote(selected[0]) : undefined;
   const movable = s.topics.filter(t => t.ownerId === s.me.id && !t.archivedAt);

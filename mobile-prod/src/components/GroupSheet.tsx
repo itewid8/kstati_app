@@ -1,6 +1,6 @@
 /**
- * Окно выбора группы (группа в верхней панели списков и календаря, s.groupSheet): мои группы, НАСТРОЙКИ текущей,
- * НОВАЯ ГРУППА. Вступление по коду — в профиле. Отдельное окно (Modal): поверх экранов стека и «назад» Android закрывает его
+ * Окно выбора группы (группа в верхней панели списков и календаря, s.groupSheet): мои группы и управление ими,
+ * без групп — создание и вступление по коду. Отдельное окно (Modal): поверх экранов стека и «назад» Android закрывает его
  */
 import { BugButton } from './BugButton';
 import { ModalShot } from './ModalShot';
@@ -10,7 +10,7 @@ import { Modal, StyleSheet, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { groupPickerRows } from '@/adapters/account/groupPicker';
 import { accountRoutes } from '@/containers/account/routes';
-import { nav, useInsets } from '@/containers/common';
+import { useInsets } from '@/containers/common';
 import { useStore } from '@/lib/store';
 import type { ID } from '@/lib/types';
 import { GroupPickerSheet } from '@/screens/account/GroupPickerSheet';
@@ -28,19 +28,22 @@ export function GroupSheet() {
   const s = useStore(useShallow((st) => ({ visible: st.groupSheet, groups: st.groups, currentGroupId: st.currentGroupId })));
   const insets = useInsets();
   const groups = useMemo(() => groupPickerRows(s), [s]);
-  const current = s.groups.some((g) => g.id === s.currentGroupId) ? s.currentGroupId : null;
 
   const onPick = useCallback((id: ID) => {
     useStore.getState().selectGroup(id);
     close();
   }, []);
-  const onOpenSettings = useCallback(() => {
+  const onManage = useCallback(() => {
     close();
-    if (current) router.push(nav.group(current));
-  }, [current]);
+    router.push('/settings/groups');
+  }, []);
   const onCreate = useCallback(() => {
     close();
     router.push(accountRoutes.createGroup());
+  }, []);
+  const onJoin = useCallback(() => {
+    close();
+    router.push(accountRoutes.joinGroup());
   }, []);
 
   return (
@@ -53,8 +56,9 @@ export function GroupSheet() {
           bottomInset={insets.bottom}
           onClose={close}
           onPick={onPick}
-          onOpenSettings={current ? onOpenSettings : undefined}
+          onManage={onManage}
           onCreate={onCreate}
+          onJoin={onJoin}
         />
       </View>
       <BugButton />

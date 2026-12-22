@@ -7,7 +7,8 @@ import type { SelectAction } from '@/ui';
 import { setWatched, watchStates } from './bulk';
 import { emptyDraft } from '@/components/CardSheet';
 import { FilterSheet, filterLabel, withField, type FilterKey } from '@/components/FilterSheet';
-import { historyRow, kindsOf, queueRow, segmentOf, watchProps, type WatchSnapshot } from '@/adapters/lists/watch';
+import { PERSONAL } from '@/lib/visibility';
+import { historyRow, watchInView, kindsOf, queueRow, segmentOf, watchProps, type WatchSnapshot } from '@/adapters/lists/watch';
 import { pinSections } from '@/adapters/lists/wishes';
 import { usePin } from './WishesContainer';
 import type { Snapshot } from '@/adapters/snapshot';
@@ -101,7 +102,7 @@ export const WatchContainer = signedInOnly(function Watch() {
   const colors = usePersonColors(s);
   const data = useMemo(() => watchProps(s, colors, { today }, { filters, collapsed: NO_COLLAPSED }), [s, colors, today, filters]);
   const year = Number(today.slice(0, 4));
-  const groupItems = useMemo(() => s.watch.filter((w) => w.groupId === s.currentGroupId), [s.watch, s.currentGroupId]);
+  const groupItems = useMemo(() => watchInView(s), [s]);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Видна одна секция. Новая группа — снова очередь; новый фильтр уводит из пустого раздела в непустой
@@ -121,7 +122,7 @@ export const WatchContainer = signedInOnly(function Watch() {
   }
   const onToggleSection = useCallback((next: WatchSection) => setSection((v) => ({ ...v, history: next === 'watched' })), []);
   useEffect(() => {
-    if (s.currentGroupId) void enrichGroup(s.currentGroupId);
+    if (s.currentGroupId && s.currentGroupId !== PERSONAL) void enrichGroup(s.currentGroupId);
   }, [s.currentGroupId]);
 
   const onOpenFilters = useCallback(() => setFiltersOpen(true), []);

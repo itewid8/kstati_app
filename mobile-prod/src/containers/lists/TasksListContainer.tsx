@@ -1,3 +1,4 @@
+import { listViewId } from '@/lib/visibility';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -47,7 +48,7 @@ const pickList = (s: StoreState): TasksListSnapshot & Pick<Snapshot, 'users'> =>
   me: s.me ?? NO_ME,
   users: s.users,
   groups: s.groups,
-  currentGroupId: s.currentGroupId,
+  currentGroupId: listViewId(s),
   tasks: s.tasks,
   activity: s.activity,
   activitySeen: s.activitySeen,

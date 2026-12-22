@@ -124,6 +124,7 @@ export default function RootLayout() {
                 <Stack.Screen name="search" />
                 <Stack.Screen name="group/[id]" />
                 <Stack.Screen name="settings/index" />
+                <Stack.Screen name="settings/groups" />
                 <Stack.Screen name="settings/app" />
                 <Stack.Screen name="settings/edit" />
                 <Stack.Screen name="settings/avatar" />

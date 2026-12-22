@@ -3,6 +3,7 @@
  * верхняя панель с переключателем вида и переходы по нажатию на дело. Колбэки — на уровне модуля:
  * читают хранилище в момент нажатия, поэтому ссылки стабильны и memo-экраны не перерисовываются зря.
  */
+import { listViewId } from '@/lib/visibility';
 import { Platform } from 'react-native';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
@@ -20,7 +21,7 @@ const pickCalendar = (s: StoreState): CalendarSnapshot => ({
   me: s.me ?? NO_ME,
   users: s.users,
   groups: s.groups,
-  currentGroupId: s.currentGroupId,
+  currentGroupId: listViewId(s),
   tasks: s.tasks,
 });
 

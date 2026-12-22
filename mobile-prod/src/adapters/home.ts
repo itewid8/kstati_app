@@ -4,7 +4,7 @@ import { plainLine } from '@/lib/note';
 import { addDays as shiftDate, fromISODate, toISODate } from '@/lib/dates';
 import { KIND_LABEL } from '@/lib/types';
 import type { Activity, ID, Task } from '@/lib/types';
-import { scopeFilter, taskGroups } from '@/lib/visibility';
+import { listViewId, scopeFilter, taskGroups } from '@/lib/visibility';
 import type { HomeEvent, HomeHit, HomeKind, HomeProps } from '@/screens/home/types';
 import { colorOf, eventNote, letterOf, peopleIds, userOf, wishOwnerOf } from './common/people';
 import type { ColorMap } from './common/people';
@@ -178,7 +178,7 @@ function searchIn(recs: readonly Rec[], query: string, kind?: HomeKind, limit = 
 
 export function homeData(s: Snapshot, colors: ColorMap, today: string): HomeData {
   const tomorrow = addDays(today, 1);
-  const scope = scopeFilter({ viewId: s.currentGroupId ?? s.groups[0]?.id ?? null, groups: s.groups, meId: s.me.id });
+  const scope = scopeFilter({ viewId: listViewId(s) ?? s.groups[0]?.id ?? null, groups: s.groups, meId: s.me.id });
   const day = (iso: string) => instancesIn(s.tasks, scope, iso, iso).map((t) => taskHit(t, iso, colors));
   let recs: Rec[] | null = null;
   return {

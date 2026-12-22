@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { colorOf } from '@/adapters/common/people';
 import { openSync, useAccountQuota, accountStatus } from './SettingsContainer';
 import { backToProfile } from './back';
+import { roleOf } from '@/adapters/account/group';
 import { profileProps } from '@/adapters/account/profile';
 import type { Op } from '@/lib/ops';
 import { supersedeKey } from '@/lib/quarantine';
@@ -358,7 +359,7 @@ async function checkAccess() {
 /** C-Profile: имя, ник, пол и пароль — страницы settings/edit.tsx?field=, цвет и символ — settings/avatar.tsx, группы — group/* */
 const pickProfile = (s: StoreState) => ({ me: s.me ?? NO_ME, users: s.users, groups: s.groups });
 
-export const ProfileContainer = signedInOnly(function Profile({ section = 'profile' }: { section?: 'profile' | 'details' | 'security' }) {
+export const ProfileContainer = signedInOnly(function Profile({ section = 'profile' }: { section?: 'profile' | 'details' | 'security' | 'groups' }) {
   const s = useStore(useShallow(pickProfile));
   const insets = useInsets();
   const colors = usePersonColors(s);
@@ -366,9 +367,11 @@ export const ProfileContainer = signedInOnly(function Profile({ section = 'profi
     const base = profileProps(s, colors);
     const users = new Map(s.users.map((u) => [u.id, u]));
     users.set(s.me.id, s.me);
-    const members = new Map(s.groups.map((g) => [g.id, g.memberIds]));
+    const groups = new Map(s.groups.map((g) => [g.id, g]));
     return { ...base, groups: base.groups.map((g) => ({
-      ...g, members: [...(members.get(g.id) ?? [])].sort((a, b) => Number(b === s.me.id) - Number(a === s.me.id)).flatMap((id) => {
+      ...g,
+      role: roleOf(groups.get(g.id)!, s.me.id),
+      members: [...(groups.get(g.id)?.memberIds ?? [])].sort((a, b) => Number(b === s.me.id) - Number(a === s.me.id)).flatMap((id) => {
         const u = users.get(id);
         return u ? [{name:u.name, avatar:u.avatar, color:colorOf(colors,id)}] : [];
       }).slice(0,4),

@@ -13,6 +13,15 @@ import type { Group, ID, Task } from './types';
 export const PERSONAL = '@me';
 /** Как личный календарь называется в выборе группы и в верхней панели */
 export const PERSONAL_NAME = 'Я';
+/** Вид «Все группы»: только для адаптеров чтения, в хранилище и на сервер не попадает (там остаётся PERSONAL) */
+export const ALL_GROUPS = '@all';
+/** Как вид «Все группы» называется в выборе группы и в верхней панели */
+export const ALL_GROUPS_NAME = 'Все группы';
+
+/** Какой вид показывать спискам: выбран PERSONAL и группы есть — все группы, иначе выбранное как есть */
+export function listViewId(s: { groups: readonly { id: ID }[]; currentGroupId: ID | null }): ID | null {
+  return s.groups.length > 0 && s.currentGroupId === PERSONAL ? ALL_GROUPS : s.currentGroupId;
+}
 
 type ModeGroup = Pick<Group, 'id' | 'memberIds' | 'selectOnly'>;
 type Shareable = Pick<Task, 'createdBy' | 'groupId' | 'only' | 'share'>;
@@ -57,13 +66,15 @@ export type TaskScope = { viewId: ID | null; groups: readonly ModeGroup[]; meId:
 export function inScope(t: Task, s: TaskScope): boolean {
   if (!s.viewId) return false;
   if (s.viewId === PERSONAL) return !!s.meId && (t.createdBy === s.meId || !!t.people?.includes(s.meId));
+  // Все группы: мои дела и чужие, видные хотя бы в одной доступной мне группе
+  if (s.viewId === ALL_GROUPS) return !!s.meId && (t.createdBy === s.meId || taskGroups(t, s.groups, s.meId).length > 0);
   if (!s.groupOnly && t.createdBy === s.meId && s.groups.some((g) => g.id === s.viewId)) return true;
   return taskGroups(t, s.groups, s.meId).includes(s.viewId);
 }
 
 /** Моё дело, которое группа viewId не видит: в её виде оно у меня заштриховано */
 export function hiddenIn(t: Task, s: TaskScope): boolean {
-  if (!s.viewId || s.viewId === PERSONAL || t.createdBy !== s.meId) return false;
+  if (!s.viewId || s.viewId === PERSONAL || s.viewId === ALL_GROUPS || t.createdBy !== s.meId) return false;
   return !taskGroups(t, s.groups, s.meId).includes(s.viewId);
 }
 
@@ -89,7 +100,7 @@ export function canEditTask(t: Task, groups: readonly Group[], meId: ID | undefi
 
 /** Новое дело, созданное в виде viewId: из группы — отмечено для неё (видно, даже если режим «Только выбранные») */
 export const newTaskShare = (viewId: ID | null): Pick<Task, 'groupId' | 'share'> =>
-  !viewId || viewId === PERSONAL ? { groupId: PERSONAL } : { groupId: viewId, share: { [viewId]: true } };
+  !viewId || viewId === PERSONAL || viewId === ALL_GROUPS ? { groupId: PERSONAL } : { groupId: viewId, share: { [viewId]: true } };
 
 /** Сколько моих дел видно группе */
 export function visibleCount(tasks: readonly Task[], g: ModeGroup, meId: ID | undefined): { visible: number; total: number } {

@@ -1,13 +1,14 @@
 /** Окно выбора группы: мои группы, текущая отмечена */
 import { CATEGORY_LABEL } from '@/lib/types';
-import { PERSONAL, PERSONAL_NAME } from '@/lib/visibility';
+import { ALL_GROUPS_NAME, PERSONAL } from '@/lib/visibility';
 import type { PickerGroup } from '@/screens/account/GroupPickerSheet';
 import type { Snapshot } from '../snapshot';
 
-/** Первой строкой — личный календарь (мои дела, lib/visibility.ts), дальше группы */
+/** Первой строкой — «Все группы» (в хранилище это PERSONAL, lib/visibility.ts), дальше группы; групп нет — пусто */
 export function groupPickerRows(s: Pick<Snapshot, 'groups' | 'currentGroupId'>): PickerGroup[] {
+  if (!s.groups.length) return [];
   return [
-    { id: PERSONAL, name: PERSONAL_NAME, meta: 'Все мои дела', current: s.currentGroupId === PERSONAL },
+    { id: PERSONAL, name: ALL_GROUPS_NAME, meta: '', current: s.currentGroupId === PERSONAL },
     ...s.groups.map((g) => ({
       id: g.id,
       name: g.name,

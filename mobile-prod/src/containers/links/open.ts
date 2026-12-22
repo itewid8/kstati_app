@@ -1,5 +1,6 @@
 /** Открыть связанную запись: дело — окно дела, фильм и своя хотелка — окно записи, чужая хотелка — вкладка, заметка — тема или окно заметки */
 import { router } from 'expo-router';
+import { PERSONAL } from '@/lib/visibility';
 import { useStore } from '@/lib/store';
 import { noteRef, taskRef, watchRef, wishRef } from '@/lib/linked';
 import type { ID, LinkRef } from '@/lib/types';
@@ -27,6 +28,12 @@ export function openRef(r: LinkRef) {
     if (w.ownerId === st.me?.id) {
       st.setCard({ source: 'edit', editing: true, items: [{ key: w.id, id: w.id, type: 'wish', data: { title: w.title, note: w.note, link: w.link } }] });
       return;
+    }
+    // Ссылка может вести к участнику за пределами текущего фильтра.
+    if (st.currentGroupId !== PERSONAL && !st.groups.some(g => g.id === st.currentGroupId && g.memberIds.includes(w.ownerId))) {
+      const common = st.groups.find(g => g.memberIds.includes(w.ownerId));
+      if (!common) return;
+      st.selectGroup(common.id);
     }
     st.setWishPerson(w.ownerId);
     toTab('wishes');

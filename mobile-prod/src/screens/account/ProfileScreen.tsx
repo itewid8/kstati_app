@@ -1,6 +1,6 @@
 /**
  * Профиль (C-Profile): карточка человека, статистика и настройки, «Мои группы», «Аккаунт».
- * Вложенные разделы — через section: details (правка профиля) и security (пароль и удаление).
+ * Вложенные разделы — через section: details (правка профиля), security (пароль и удаление) и groups («Мои группы»).
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
 import { createDensityStyles } from '@/ui/density';
@@ -14,7 +14,7 @@ import { fonts, useTheme } from '@/ui';
 import { SnowCap } from '@/ui/winter';
 import { avatarTone, profileColor } from './components/avatarTone';
 import { EditIcon } from './components/AccountIcons';
-import { AccountPage, MenuCard, MenuRow, MenuSection, MenuSwitch, QuotaCard } from './components/AccountMenu';
+import { AccountPage, Mark, MenuCard, MenuRow, MenuSection, MenuSwitch, QuotaCard } from './components/AccountMenu';
 import { ColorSwatches } from './components/ColorSwatches';
 
 export type ProfileUser = {
@@ -33,6 +33,8 @@ export type ProfileGroup = {
   name: string;
   category: GroupCategory;
   memberCount: number;
+  /** Моя роль в группе; нет — в разделе «Мои группы» показываем только число участников */
+  role?: 'owner' | 'admin' | 'member';
   /** Для стопки инициалов; показываем не больше четырёх */
   members?: { name: string; color: PersonColor; avatar?: string | null }[];
 };
@@ -64,7 +66,7 @@ export type ProfileScreenProps = {
   onOpenSyncIssues?: () => void;
 
   /** Какой раздел показать; по умолчанию — profile */
-  section?: 'profile' | 'details' | 'security';
+  section?: 'profile' | 'details' | 'security' | 'groups';
   onDetails?: () => void;
   onSecurity?: () => void;
   /** Состояние синхронизации в шапке */
@@ -130,7 +132,8 @@ function AvatarSquare({ me }: { me: ProfileUser }) {
   );
 }
 
-function MemberStack({ members }: { members: NonNullable<ProfileGroup['members']> }) {
+/** large — на узком экране аватары 24 вместо 23 (раздел «Мои группы») */
+function MemberStack({ members, large = false }: { members: NonNullable<ProfileGroup['members']>; large?: boolean }) {
   const styles = useStyles();
   const narrow = useNarrow();
   const { c } = useTheme();
@@ -140,7 +143,7 @@ function MemberStack({ members }: { members: NonNullable<ProfileGroup['members']
         const tone = avatarTone(profileColor(m.color), c);
         const symbol = previewSymbol(m.avatar ?? '', m.name);
         return (
-          <View key={`${i}-${m.name}`} style={[styles.member, narrow && styles.memberNarrow, i > 0 && styles.memberOverlap]}>
+          <View key={`${i}-${m.name}`} style={[styles.member, narrow && (large ? styles.memberNarrowLarge : styles.memberNarrow), i > 0 && styles.memberOverlap]}>
             <View style={[styles.memberRing, { backgroundColor: c.bg }]} />
             <View style={[StyleSheet.absoluteFill, { backgroundColor: tone.fill, borderRadius: 5 }]} />
             <Text allowFontScaling={false} numberOfLines={1} style={[
@@ -160,6 +163,7 @@ function MemberStack({ members }: { members: NonNullable<ProfileGroup['members']
 const GROUP_ICON_PATH = {
   plus: 'M4 12h16M12 4v16',
   hash: 'M9 4 6 20M18 4l-3 16M4 9h17M3 15h17',
+  addPerson: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21v-1a7 7 0 0 1 14 0v1M19 8v6M16 11h6',
 };
 
 function GroupButton({
@@ -195,6 +199,104 @@ function GroupButton({
       </Svg>
       <Text style={[styles.groupButtonText, narrow && styles.groupButtonTextNarrow, { color: c.text }]}>{label}</Text>
     </Pressable>
+  );
+}
+
+const ROLE_LABEL: Record<NonNullable<ProfileGroup['role']>, string> = {
+  owner: 'Создатель',
+  admin: 'Администратор',
+  member: 'Участник',
+};
+
+function roleMeta(g: ProfileGroup): string {
+  const count = membersLabel(g.memberCount);
+  return g.role ? `${ROLE_LABEL[g.role]} · ${count}` : count;
+}
+
+function GroupListRow({ group, first, onPress }: { group: ProfileGroup; first: boolean; onPress?: () => void }) {
+  const styles = useStyles();
+  const narrow = useNarrow();
+  const { c } = useTheme();
+  const meta = roleMeta(group);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={group.name}
+      accessibilityValue={{ text: meta }}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.groupRow,
+        narrow && styles.groupRowNarrow,
+        !first && { borderTopWidth: 1, borderTopColor: c.hair },
+        pressed && styles.pressed,
+      ]}
+    >
+      <View style={styles.groupRowTexts}>
+        <Text style={[styles.groupRowName, narrow && styles.groupRowNameNarrow, { color: c.text }]}>{group.name}</Text>
+        <Text style={[styles.groupRowMeta, { color: c.muted }]}>{meta}</Text>
+      </View>
+      {group.members?.length ? <MemberStack members={group.members} large /> : null}
+      <Mark name="next" size={16} color={c.muted} />
+    </Pressable>
+  );
+}
+
+function GroupActionRow({ icon, label, onPress }: { icon: keyof typeof GROUP_ICON_PATH; label: string; onPress?: () => void }) {
+  const styles = useStyles();
+  const narrow = useNarrow();
+  const { c } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.groupAction,
+        narrow && styles.groupActionNarrow,
+        { borderTopColor: c.hair },
+        pressed && styles.pressed,
+      ]}
+    >
+      <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
+        <Path d={GROUP_ICON_PATH[icon]} stroke={c.accent} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+      <Text style={[styles.groupRowName, styles.groupActionText, narrow && styles.groupRowNameNarrow, { color: c.accent }]}>{label}</Text>
+      <Mark name="next" size={16} color={c.muted} />
+    </Pressable>
+  );
+}
+
+function GroupsList({
+  groups,
+  onOpenGroup,
+  onCreateGroup,
+  onJoinGroup,
+}: Pick<ProfileScreenProps, 'groups' | 'onOpenGroup' | 'onCreateGroup' | 'onJoinGroup'>) {
+  const styles = useStyles();
+  const narrow = useNarrow();
+  const { c } = useTheme();
+  return (
+    <View style={[styles.groupsList, !narrow && styles.groupsWide]}>
+      {groups.length === 0 ? (
+        <View style={styles.groupsEmpty}>
+          <Mark name="people" size={28} color={c.muted} />
+          <Text style={[styles.groupRowName, narrow && styles.groupRowNameNarrow, styles.groupsEmptyTitle, { color: c.text }]}>
+            Групп пока нет
+          </Text>
+          <Text style={[styles.groupsEmptyText, { color: c.muted }]}>Создайте группу или введите код из приглашения.</Text>
+        </View>
+      ) : (
+        groups.map((g, i) => (
+          <GroupListRow key={g.id} group={g} first={i === 0} onPress={onOpenGroup ? () => onOpenGroup(g.id) : undefined} />
+        ))
+      )}
+      <View style={styles.groupActions}>
+        <GroupActionRow icon="addPerson" label="Создать группу" onPress={onCreateGroup} />
+        <GroupActionRow icon="hash" label="Вступить по коду" onPress={onJoinGroup} />
+      </View>
+    </View>
   );
 }
 
@@ -265,6 +367,14 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
             />
           </MenuCard>
         </View>
+      </AccountPage>
+    );
+  }
+
+  if (section === 'groups') {
+    return (
+      <AccountPage title="Мои группы" insets={insets} onBack={onBack}>
+        <GroupsList groups={groups} onOpenGroup={onOpenGroup} onCreateGroup={onCreateGroup} onJoinGroup={onJoinGroup} />
       </AccountPage>
     );
   }
@@ -417,6 +527,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     justifyContent: 'center',
   },
   memberNarrow: { width: px(23), height: px(23) },
+  memberNarrowLarge: { width: px(24), height: px(24) },
   memberOverlap: { marginLeft: -6 },
   memberRing: { position: 'absolute', top: -2, right: -2, bottom: -2, left: -2, borderRadius: 7 },
   memberText: { fontFamily: fonts.sans600, fontSize: 12 },
@@ -448,4 +559,26 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     textAlign: 'center',
   },
   groupButtonTextNarrow: { fontSize: 13, lineHeight: 16 },
+  groupsList: { marginTop: px(-4) },
+  groupsWide: { marginHorizontal: px(-1) },
+  groupRow: { minHeight: hit(70), paddingVertical: px(10), flexDirection: 'row', alignItems: 'center', gap: px(9) },
+  groupRowNarrow: { gap: px(6) },
+  groupRowTexts: { flex: 1, minWidth: 0, gap: px(3) },
+  groupRowName: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 19.5, letterSpacing: -0.16 },
+  groupRowNameNarrow: { fontSize: 14, lineHeight: 18.2 },
+  groupRowMeta: { fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16 },
+  groupActions: { marginTop: px(12) },
+  groupAction: {
+    minHeight: hit(53),
+    paddingVertical: px(8),
+    borderTopWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: px(12),
+  },
+  groupActionNarrow: { gap: px(10) },
+  groupActionText: { flex: 1, minWidth: 0 },
+  groupsEmpty: { alignItems: 'center', paddingVertical: px(28) },
+  groupsEmptyTitle: { marginTop: px(10), textAlign: 'center' },
+  groupsEmptyText: { marginTop: px(4), fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, textAlign: 'center' },
 }));
