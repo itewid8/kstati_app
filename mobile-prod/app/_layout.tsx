@@ -8,6 +8,8 @@ import { Appearance, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ActionMenu } from '@/components/ActionMenu';
+import { FeedbackSlot } from '@/ui/FeedbackShortcut';
+import { FeedbackShortcut } from '@/components/BugButton';
 import { BugHost } from '@/components/BugHost';
 import { ShareHost } from '@/components/ShareHost';
 import { ErrorScreen } from '@/components/ErrorScreen';
@@ -91,6 +93,7 @@ export default function RootLayout() {
         <RecButtonContext.Provider value={hold ? HOLD : null}>
           <View style={{ flex: 1 }}>
             <DesktopShell>
+            <FeedbackSlot.Provider value={FeedbackShortcut}>
             <Stack
               screenOptions={{
                 headerShown: false,
@@ -114,6 +117,7 @@ export default function RootLayout() {
                 <Stack.Screen name="edit/task/[id]" options={editor} />
                 <Stack.Screen name="edit/plan/[id]" options={editor} />
                 <Stack.Screen name="activity" />
+                <Stack.Screen name="search" />
                 <Stack.Screen name="group/[id]" />
                 <Stack.Screen name="settings/index" />
                 <Stack.Screen name="settings/app" />
@@ -129,6 +133,7 @@ export default function RootLayout() {
                 <Stack.Screen name="note/[id]" />
               </Stack.Protected>
             </Stack>
+            </FeedbackSlot.Provider>
             </DesktopShell>
             <UndoToast />
             <PullIndicator />

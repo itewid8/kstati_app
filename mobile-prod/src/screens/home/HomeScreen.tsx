@@ -1,13 +1,19 @@
 // Домой
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, usePathname } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { BottomNav, Icon, WIN, WINTER, SagGarland, SnowCap, Snowfall, size, fonts, useTheme, type IconName } from '@/ui';
+import { FeedbackShortcut } from '@/ui/FeedbackShortcut';
 import type { HomeEvent, HomeHit, HomeKind, HomeProps } from './types';
 
 const HOLD = 360;
 const HAIR = StyleSheet.hairlineWidth;
-const KINDS: [HomeKind, string, IconName][] = [['task', 'Дело', 'check'], ['wish', 'Желание', 'gift'], ['watch', 'Фильм', 'play'], ['note', 'Заметка', 'note']];
+const KINDS: [HomeKind, string, IconName][] = [['task', 'Дело', 'check'], ['wish', 'Желание', 'gift'], ['watch', 'Смотреть', 'play'], ['note', 'Заметка', 'note']];
+/** Фильтры поиска; null — все виды */
+const FILTERS: [HomeKind | null, string][] = [[null, 'Все'], ['task', 'Дела'], ['wish', 'Хочу'], ['watch', 'Смотреть'], ['note', 'Заметки']];
+const SECTIONS: [string, boolean][] = [['В названии', false], ['В тексте', true]];
+/** Не больше строк результатов на экране; счётчики считают все */
+const SHOW = 60;
 /** Подложка/иконка: [день, ночь] */
 const TINT: Record<HomeKind, [[string, string], [string, string]]> = {
   task: [['#dae7fb', '#235199'], ['#203454', '#accbff']],
@@ -30,15 +36,16 @@ function Row({ hit, h, meta, onOpen, onToggle }: {
         onLongPress={() => onOpen(hit, true)}
         delayLongPress={HOLD}
         accessibilityRole="button"
-        accessibilityLabel={[hit.time, hit.title, sub].filter(Boolean).join(', ')}
+        accessibilityLabel={[hit.time, hit.title, sub, hit.done && !onToggle ? 'выполнено' : ''].filter(Boolean).join(', ')}
         accessibilityHint="Удерживайте, чтобы изменить"
       >
         <View style={[s.stripe, { backgroundColor: hit.color ? t.person(hit.color) : c.accent }]} />
         {meta === undefined || hit.time ? <Text style={[s.time, { color: c.muted }]} numberOfLines={1}>{hit.time ?? ''}</Text> : null}
         <View style={s.grow}>
           <Text style={[s.title, { color: hit.done ? c.muted : c.text }]} numberOfLines={2}>{hit.title}</Text>
-          {sub ? <Text style={[s.sub, { color: c.muted }]} numberOfLines={1}>{sub}</Text> : null}
+          {sub ? <Text style={[s.sub, { color: c.muted }]} numberOfLines={hit.inText ? 2 : 1}>{sub}</Text> : null}
         </View>
+        {hit.done && !onToggle ? <Icon name="check" size={16} color={c.success} /> : null}
       </Pressable>
       {onToggle ? (
         <Pressable style={(st) => [s.check, dim(st)]} onPress={() => onToggle(hit)} accessibilityRole="checkbox"
@@ -101,18 +108,28 @@ export function HomeScreen(p: HomeProps) {
   const side = Math.round(Math.min(17, Math.max(13, 13 + ((width - 320) * 4) / 70)));
   const rowH = width < 360 ? 48 : 52;
   const narrow = width < 346;
-  const [query, setQuery] = useState<string | null>(null);
+  const searchPage = usePathname() === '/search';
+  const [query, setQuery] = useState<string | null>(searchPage ? '' : null);
+  const closeSearch = useCallback(() => {
+    if (!searchPage) setQuery(null);
+    else if (router.canGoBack()) router.back();
+    else router.replace('/home');
+  }, [searchPage]);
+  const [kind, setKind] = useState<HomeKind | null>(null);
+  const [privacy, setPrivacy] = useState(false);
   const [more, setMore] = useState(false);
   const searching = query !== null;
   const q = (query ?? '').trim();
   const { search } = p;
-  const hits = useMemo(() => (q ? search(q) : []), [q, search]);
+  const found = useMemo(() => (q ? search(q, kind ?? undefined, Infinity) : []), [q, kind, search]);
+  const hits = found.slice(0, SHOW);
+  const kindLabel = FILTERS.find(([k]) => k === kind)?.[1];
 
   useFocusEffect(useCallback(() => {
     if (!searching) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => (setQuery(null), true));
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => (closeSearch(), true));
     return () => sub.remove();
-  }, [searching]));
+  }, [searching, closeSearch]));
 
   const done = p.today.filter((h) => h.done).length;
   const shown = more ? p.today : p.today.slice(0, 4);
@@ -138,7 +155,7 @@ export function HomeScreen(p: HomeProps) {
                   </Pressable>
                 ) : null}
               </View>
-              <Pressable onPress={() => setQuery(null)} style={(st) => [s.cancel, dim(st)]} accessibilityRole="button">
+              <Pressable onPress={closeSearch} style={(st) => [s.cancel, dim(st)]} accessibilityRole="button">
                 <Text style={[s.linkT, { color: c.accent }]}>Отмена</Text>
               </Pressable>
             </>
@@ -149,7 +166,8 @@ export function HomeScreen(p: HomeProps) {
                 <View style={{ width: 14, flexShrink: 0 }}><Icon name="chevronDown" size={14} color={c.muted} /></View>
               </Pressable>
               <View style={s.grow} />
-              <Pressable onPress={() => setQuery('')} style={(st) => [s.btn, dim(st)]} accessibilityRole="button" accessibilityLabel="Поиск">
+              <FeedbackShortcut />
+              <Pressable onPress={() => { setKind(null); setQuery(''); }} style={(st) => [s.btn, dim(st)]} accessibilityRole="button" accessibilityLabel="Поиск">
                 <Icon name="search" size={20} color={c.text} />
               </Pressable>
               <Pressable onPress={p.onOpenFeed} style={(st) => [s.btn, dim(st)]} accessibilityRole="button"
@@ -166,33 +184,73 @@ export function HomeScreen(p: HomeProps) {
             </>
           )}
         </View>
+        {searching ? (
+          <View style={[s.filters, { paddingHorizontal: side }]} accessibilityRole="radiogroup" accessibilityLabel="Где искать">
+            {FILTERS.map(([k, label]) => {
+              const on = k === kind;
+              return (
+                <Pressable key={label} onPress={() => setKind(k)} hitSlop={{ top: 6, bottom: 6 }}
+                  style={(st) => [s.filter, { backgroundColor: on ? c.accentSoft : c.panel }, dim(st)]}
+                  accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={label}>
+                  <Text style={[s.filterT, { color: on ? c.accent : c.muted }]} numberOfLines={1} maxFontSizeMultiplier={1.15}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
       </View>
 
-      <ScrollView key={searching ? 'results' : 'summary'} keyboardShouldPersistTaps="handled"
+      <ScrollView key={searching ? `results:${kind ?? 'all'}` : 'summary'} keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: side, paddingTop: 14, paddingBottom: p.insets.bottom + size.navHeight + 28 }}>
         {searching ? (
           !q ? <Empty text="Ищите среди дел, желаний, фильмов и заметок" />
-          : hits.length ? hits.map((h) => <Row key={h.key} hit={h} h={rowH} meta={h.sub ?? ''} onOpen={p.onOpen} />)
-          : <View style={s.nothing}><Text style={[s.headT, { color: c.text }]}>Ничего не найдено</Text><Empty text={`По запросу «${q}» совпадений нет`} /></View>
+          : found.length ? (
+            <>
+              <Text style={[s.sub, { color: c.muted }]} accessibilityLiveRegion="polite">
+                {`Найдено: ${found.length}${found.length > hits.length ? ` · показаны первые ${hits.length}` : ''}`}
+              </Text>
+              {SECTIONS.map(([title, inText]) => {
+                const total = found.filter((h) => !!h.inText === inText).length;
+                const rows = hits.filter((h) => !!h.inText === inText);
+                return total ? (
+                  <View key={title}>
+                    <Head title={title} extra={rows.length < total ? `${rows.length} из ${total}` : String(total)} />
+                    {rows.map((h) => <Row key={h.key} hit={h} h={rowH} meta={h.sub ?? ''} onOpen={p.onOpen} />)}
+                  </View>
+                ) : null;
+              })}
+            </>
+          ) : (
+            <View style={s.nothing}>
+              <Text style={[s.headT, { color: c.text }]}>Ничего не найдено</Text>
+              <Empty text={kind ? `По запросу «${q}» в разделе «${kindLabel}» совпадений нет` : `По запросу «${q}» совпадений нет`} />
+              {kind ? (
+                <Pressable onPress={() => setKind(null)} style={(st) => [s.more, dim(st)]} accessibilityRole="button">
+                  <Text style={[s.linkT, { color: c.accent }]}>Искать во всех</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          )
         ) : (
           <>
             <View style={s.h1Row}>
               <Text style={[s.h1, { color: c.text }]} accessibilityRole="header">Домой</Text>
               <Text style={[s.date, { color: c.muted }]} numberOfLines={1}>{p.dateLabel}</Text>
             </View>
+             {!p.hasGroups && <Head title="Личные списки" />}
             <View style={s.quick}>
-              {KINDS.map(([kind, label, icon]) => {
+              {KINDS.filter(([k])=>p.hasGroups||k==='wish'||k==='note').map(([kind, label, icon]) => {
                 const [soft, ink] = TINT[kind][t.dark ? 1 : 0];
                 return (
-                  <Pressable key={kind} onPress={() => p.onCreate(kind)} style={(st) => [s.qa, dim(st)]} accessibilityRole="button" accessibilityLabel={`Создать: ${label}`}>
+                  <Pressable key={kind} onPress={() => p.hasGroups ? p.onCreate(kind) : p.onNavigate(kind==='wish'?'wishes':'ideas')} style={(st) => [s.qa, dim(st)]} accessibilityRole="button" accessibilityLabel={p.hasGroups?`Создать: ${label}`:kind==='wish'?'Хочу':'Заметки'}>
                     <View style={[s.qaIcon, { backgroundColor: soft }]}>
                       <Icon name={icon} size={20} color={ink} />
-                      <View style={[s.plus, { backgroundColor: ink, borderColor: c.bg }]}>
+                      {p.hasGroups && <View style={[s.plus, { backgroundColor: ink, borderColor: c.bg }]}>
                         <View style={[s.plusH, { backgroundColor: soft }]} />
                         <View style={[s.plusV, { backgroundColor: soft }]} />
-                      </View>
+                      </View>}
                     </View>
-                    <Text style={[s.qaT, narrow && s.qaTN, { color: c.text }]} numberOfLines={1}>{label}</Text>
+                    <Text style={[s.qaT, narrow && s.qaTN, { color: c.text }]} numberOfLines={1}>{p.hasGroups?label:kind==='wish'?'Хочу':'Заметки'}</Text>
                   </Pressable>
                 );
               })}
@@ -227,14 +285,19 @@ export function HomeScreen(p: HomeProps) {
                     <Text style={[s.ctaT, { color: c.bg }]}>Создать группу</Text>
                   </Pressable>
                   <Pressable onPress={p.onJoinGroup} style={(st) => [s.cta, { backgroundColor: c.accentSoft }, dim(st)]} accessibilityRole="button">
-                    <Text style={[s.ctaT, { color: c.accent }]}>Войти по коду</Text>
+                    <Text style={[s.ctaT, { color: c.accent }]}>Вступить по коду</Text>
                   </Pressable>
                 </View>
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: privacy }}
+                  onPress={() => setPrivacy(v => !v)} style={{ minHeight: 44, justifyContent: 'center' }}>
+                  <Text style={[s.body, { color: c.accent }]}>Кто увидит мои записи?</Text>
+                </Pressable>
+                {privacy && <Text style={[s.body, { color: c.muted }]}>Пока вы без группы, записи видны только вам. Участники ваших групп увидят ваши желания. Заметки остаются личными, пока вы не поделитесь темой.</Text>}
               </View>
             )}
-            <Head title="Активность" link="Вся лента" onLink={p.onOpenFeed} />
+            {(p.hasGroups||p.activity.length>0) ? <><Head title="Активность" link="Вся лента" onLink={p.onOpenFeed} />
             {p.activity.length ? p.activity.slice(0, 3).map((e) => <EventRow key={e.id} e={e} narrow={narrow} onEvent={p.onEvent} />)
-              : <Empty text="Здесь появятся ваши действия и изменения от участников группы." />}
+              : <Empty text="Здесь появятся ваши действия и изменения от участников группы." />}</> : null}
             {p.hasGroups && p.tomorrow.length ? (
               <>
                 <Head title="Завтра" extra={p.tomorrowLabel} link="Все дела" linkLabel={`Все дела на завтра, ${p.tomorrowLabel}`}
@@ -247,11 +310,11 @@ export function HomeScreen(p: HomeProps) {
         )}
       </ScrollView>
 
-      <BottomNav active="home" onSelect={(tab) => {
+      {!searchPage && <BottomNav active="home" onSelect={(tab) => {
         if (searching) setQuery(null);
         if (tab !== 'home') p.onNavigate(tab);
       }} onAdd={p.onAdd} onRec={p.onRec}
-        style={{ position: 'absolute', left: 0, right: 0, bottom: p.insets.bottom }} />
+        style={{ position: 'absolute', left: 0, right: 0, bottom: p.insets.bottom }} />}
     </View>
   );
 }
@@ -307,6 +370,9 @@ const s = StyleSheet.create({
   empty: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18, paddingVertical: 12 },
   more: { minHeight: 44, justifyContent: 'center' },
   nothing: { paddingTop: 24 },
+  filters: { flexDirection: 'row', gap: 4, paddingTop: 2, paddingBottom: 10 },
+  filter: { flexGrow: 1, flexShrink: 1, height: 32, borderRadius: 8, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  filterT: { fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16 },
   invite: { marginTop: 22, paddingTop: 18, borderTopWidth: HAIR, gap: 8 },
   body: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
   btns: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },

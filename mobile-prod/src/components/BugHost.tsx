@@ -9,7 +9,6 @@ import { setAnalyticsUser } from '@/lib/analytics';
 import { useBug } from '@/lib/bugReport';
 import { installCrashHandler, logEvent, takeCrash } from '@/lib/diag';
 import { useStore } from '@/lib/store';
-import { BugButton } from './BugButton';
 import { BugReport } from './BugReport';
 
 installCrashHandler();
@@ -39,7 +38,6 @@ export function BugHost() {
   }, [signedIn]);
   return (
     <>
-      {route !== '/settings' && !route.startsWith('/settings/') && <BugButton />}
       <BugReport />
     </>
   );

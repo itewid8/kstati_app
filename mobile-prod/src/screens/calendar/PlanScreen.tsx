@@ -1,14 +1,15 @@
 /**
  * План — дело с подзадачами (C-Plan), вид «СЕТКА». Презентационный экран: план и его подзадачи приходят пропсами.
  *
- * Раскладка как в макете: панель «назад · подпись · + · …» (top 8), шапка плана с 58 (полоса цвета плана слева,
- * название 24/26, период и владелец, прогресс сегментами, переключатель СЕТКА / СПИСОК), под ней колонки дней
- * периода (x 40 … правое поле 16) с подписями и сеткой часов до верха навигации.
+ * Раскладка как в макете: панель «назад · подпись · …» (top 8), шапка плана с 58 (полоса цвета плана слева,
+ * название 24/26, период и владелец, прогресс по всем подзадачам, переключатель Список / Сетка и «+ Подзадача»),
+ * под ней список либо колонки дней периода (x 40 … правое поле 16) с подписями и сеткой часов до верха навигации.
+ * Длинный период листается: одновременно видно не больше P.maxDays дней.
  * Видимые часы — hourRange по подзадачам (±1 ч). Пересекающиеся подзадачи одного дня стоят рядом (layoutDayLanes).
  * Сделанная подзадача — заливка вдвое бледнее, приглушённое название и галочка (место под неё есть всегда).
  */
 import { memo, useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { dayNo, hourRange, layoutDayLanes, type DayMinute, type IsoDate, type LaneBlock } from '@/lib/calendarLayout';
 import type { ID, PersonColor } from '@/lib/types';
 import { BottomNav, IconButton, WIN, LONG_PRESS_MS, Marquee, fonts, size as S, space, tint, useLift, useTheme, type LiftTarget, type NavTab } from '@/ui';
@@ -28,6 +29,15 @@ export type PlanStepEvent = {
   done?: boolean;
 };
 
+/** Любая подзадача плана, в том числе без даты, без времени и вне периода */
+export type PlanItem = {
+  id: ID;
+  title: string;
+  date?: IsoDate;
+  time?: string;
+  done: boolean;
+};
+
 export type PlanMode = 'grid' | 'list';
 
 export type PlanScreenProps = {
@@ -44,6 +54,8 @@ export type PlanScreenProps = {
   startDate: IsoDate;
   endDate: IsoDate;
   steps: readonly PlanStepEvent[];
+  /** Все подзадачи: список и прогресс. Не переданы — берутся steps */
+  items?: readonly PlanItem[];
   insets?: { top: number; bottom: number };
 
   onBack?: () => void;
@@ -51,8 +63,10 @@ export type PlanScreenProps = {
   /** «＋» в нижней навигации — новое дело (как в календаре) */
   onAdd?: () => void;
   onMore?: () => void;
-  /** Переключатель СЕТКА / СПИСОК: список рисует другой экран */
+  /** Уведомление о смене вида; сам вид переключается внутри экрана */
   onChangeMode?: (mode: PlanMode) => void;
+  /** Галочка в списке */
+  onToggleStep?: (id: ID) => void;
   onOpenStep?: (id: ID) => void;
   /** Удержание подзадачи (быстрые действия): id и нажатый блок */
   onLongPressStep?: (id: ID, lift: LiftTarget) => void;
@@ -79,9 +93,74 @@ const P = {
   checkMinW: 64,
   /** Описание видно, если блок не ниже */
   noteMinH: 40,
+  /** Дней на странице сетки — не больше, колонка — не уже */
+  maxDays: 7,
+  minCol: 44,
+  /** Сегментов в полосе прогресса — не больше */
+  maxSegments: 20,
 } as const;
 const DONE_FACTOR = 0.5;
 const TIP = 1.5;
+
+type GroupKey = 'noDate' | 'noTime' | 'outside';
+const GROUPS: readonly { key: GroupKey; label: string }[] = [
+  { key: 'noDate', label: 'Без даты' },
+  { key: 'noTime', label: 'Без времени' },
+  { key: 'outside', label: 'Вне периода' },
+];
+
+/** Почему подзадачи нет в сетке; null — она в сетке */
+function groupOf(item: PlanItem, start: IsoDate, end: IsoDate): GroupKey | null {
+  if (!item.date) return 'noDate';
+  if (item.date < start || item.date > end) return 'outside';
+  return item.time ? null : 'noTime';
+}
+
+/** «07.10» */
+const shortDate = (d: IsoDate) => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
+
+function itemMeta(item: PlanItem): string {
+  const date = item.date ? `${WEEKDAYS[weekday(item.date)]} `.toLowerCase() + shortDate(item.date) : 'Без даты';
+  if (item.time) return `${date} · ${item.time}`;
+  return item.date ? `${date} · без времени` : date;
+}
+
+type PlanRowProps = {
+  item: PlanItem;
+  onOpenStep?: (id: ID) => void;
+  onToggleStep?: (id: ID) => void;
+};
+
+const PlanRow = memo(function PlanRow({ item, onOpenStep, onToggleStep }: PlanRowProps) {
+  const { c } = useTheme();
+  const meta = itemMeta(item);
+  return (
+    <View style={[styles.row, { borderBottomColor: c.hair }]}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityLabel={`Выполнено: ${item.title}`}
+        accessibilityState={{ checked: item.done, disabled: !onToggleStep }}
+        disabled={!onToggleStep}
+        onPress={() => onToggleStep?.(item.id)}
+        style={styles.rowCheck}
+      >
+        <View style={[styles.box, { borderColor: item.done ? c.text : c.muted }, item.done && { backgroundColor: c.text }]}>
+          {item.done ? <Text style={[styles.boxMark, { color: c.bg }]}>✓</Text> : null}
+        </View>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${item.title}, ${meta}`}
+        disabled={!onOpenStep}
+        onPress={() => onOpenStep?.(item.id)}
+        style={styles.rowBody}
+      >
+        <Text style={[styles.rowTitle, { color: item.done ? c.muted : c.text }]}>{item.title}</Text>
+        <Text style={[styles.rowMeta, { color: c.muted }]}>{meta}</Text>
+      </Pressable>
+    </View>
+  );
+});
 
 type StepProps = {
   step: PlanStepEvent;
@@ -143,12 +222,14 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
     startDate,
     endDate,
     steps,
+    items,
     insets = NO_INSETS,
     onBack,
     onAddStep,
     onAdd,
     onMore,
     onChangeMode,
+    onToggleStep,
     onOpenStep,
     onLongPressStep,
     onNavigate,
@@ -161,14 +242,50 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
   const fill = person(color);
   const top = insets.top;
 
-  const days = useMemo(() => {
-    const n = Math.max(1, dayNo(endDate) - dayNo(startDate) + 1);
-    return Array.from({ length: n }, (_, i) => addDays(startDate, i));
-  }, [startDate, endDate]);
-  const done = steps.filter((s) => s.done).length;
+  const [mode, setMode] = useState<PlanMode>('grid');
+  const [group, setGroup] = useState<GroupKey | null>(null);
+  const [firstDay, setFirstDay] = useState(0);
+  const grid = mode === 'grid';
+  const show = (next: PlanMode, nextGroup: GroupKey | null) => {
+    setMode(next);
+    setGroup(nextGroup);
+    if (next !== mode) onChangeMode?.(next);
+  };
+
+  // Длинный период: в сетке только страница дней, последняя страница прижата к концу периода
+  const gridW = screen.width - P.gridLeft - P.gridRight;
+  const totalDays = Math.max(1, dayNo(endDate) - dayNo(startDate) + 1);
+  const pageDays = Math.min(totalDays, P.maxDays, Math.max(1, Math.floor(gridW / P.minCol)));
+  const lastFirst = totalDays - pageDays;
+  const from = Math.min(firstDay, lastFirst);
+  const days = useMemo(
+    () => Array.from({ length: pageDays }, (_, i) => addDays(startDate, from + i)),
+    [startDate, from, pageDays],
+  );
+
+  const all = useMemo<readonly PlanItem[]>(
+    () => items ?? steps.map((s) => ({ id: s.id, title: s.title, date: s.date, time: timeRange(s), done: !!s.done })),
+    [items, steps],
+  );
+  const done = all.filter((s) => s.done).length;
+  const segments = Math.min(all.length, P.maxSegments);
+  const filled = all.length ? Math.floor((done * segments) / all.length) : 0;
+  const groups = useMemo(
+    () =>
+      GROUPS.map((g) => ({ ...g, count: all.filter((s) => groupOf(s, startDate, endDate) === g.key).length })).filter(
+        (g) => g.count > 0,
+      ),
+    [all, startDate, endDate],
+  );
+  // Группа опустела — снова все
+  const activeGroup = groups.some((g) => g.key === group) ? group : null;
+  const shown = useMemo(
+    () => (activeGroup ? all.filter((s) => groupOf(s, startDate, endDate) === activeGroup) : all),
+    [all, activeGroup, startDate, endDate],
+  );
 
   const gx = P.gridLeft;
-  const col = (screen.width - P.gridLeft - P.gridRight) / days.length;
+  const col = gridW / days.length;
   const colTop = top + P.headerTop + headerH + P.headerGap;
   const gridY = colTop + P.gridTop;
   const gridBottom = screen.height - insets.bottom - S.contentBottom - WIN.bottom;
@@ -186,7 +303,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
 
   return (
     <View style={[styles.screen, { backgroundColor: c.bg }]} onLayout={onLayout}>
-      {days.map((d, i) => (
+      {grid && days.map((d, i) => (
         <View key={d} pointerEvents="none" style={StyleSheet.absoluteFill}>
           <View
             style={[
@@ -205,18 +322,20 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
         </View>
       ))}
 
-      <HourLines
-        top={gridY}
-        hourPx={hourPx}
-        h0={range.h0}
-        hEnd={range.hEnd}
-        lineLeft={P.gridLeft}
-        lineRight={P.gridRight}
-        labelLeft={P.hourLabelLeft}
-        labelStyle={styles.hourLabel}
-      />
+      {grid ? (
+        <HourLines
+          top={gridY}
+          hourPx={hourPx}
+          h0={range.h0}
+          hEnd={range.hEnd}
+          lineLeft={P.gridLeft}
+          lineRight={P.gridRight}
+          labelLeft={P.hourLabelLeft}
+          labelStyle={styles.hourLabel}
+        />
+      ) : null}
 
-      {lanes.map(({ list, blocks }, i) =>
+      {grid && lanes.map(({ list, blocks }, i) =>
         blocks.map((lane) => {
           const step = list.find((s) => s.id === lane.id);
           return step ? (
@@ -234,12 +353,21 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
         }),
       )}
 
+      {grid ? null : (
+        <FlatList
+          data={shown}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => <PlanRow item={item} onOpenStep={onOpenStep} onToggleStep={onToggleStep} />}
+          ListEmptyComponent={<Text style={[styles.empty, { color: c.muted }]}>Подзадач пока нет</Text>}
+          style={[styles.side, { top: colTop, height: Math.max(0, gridBottom - colTop) }]}
+        />
+      )}
+
       <View style={[styles.side, styles.bar, { top: top + S.topBarTop }]}>
         <IconButton icon="back" iconSize={S.iconSmall} accessibilityLabel="Назад" onPress={onBack} />
         <Marquee style={[styles.caption, styles.flex, { color: c.muted }]}>
           {caption}
         </Marquee>
-        <IconButton icon="plus" iconSize={S.iconSmall} accessibilityLabel="Добавить подзадачу" onPress={onAddStep} />
         <IconButton icon="dots" iconSize={S.iconSmall} accessibilityLabel="Ещё" onPress={onMore} />
       </View>
 
@@ -255,40 +383,104 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
         <View
           accessible
           accessibilityRole="progressbar"
-          accessibilityLabel={`Сделано ${done} из ${steps.length}`}
-          accessibilityValue={{ min: 0, max: steps.length, now: done }}
+          accessibilityLabel={`Сделано ${done} из ${all.length}`}
+          accessibilityValue={{ min: 0, max: all.length, now: done }}
           style={styles.progress}
         >
-          {steps.map((s, i) => (
-            <View
-              key={s.id}
-              style={[styles.segment, { backgroundColor: i < done ? fill : c.hair }]}
-            />
+          {Array.from({ length: segments }, (_, i) => (
+            <View key={i} style={[styles.segment, { backgroundColor: i < filled ? fill : c.hair }]} />
           ))}
-          <Text style={[styles.progressText, { color: c.text }]}>{`${done}/${steps.length}`}</Text>
+          <Text style={[styles.progressText, { color: c.text }]}>{`${done} из ${all.length}`}</Text>
         </View>
-        <View accessibilityRole="tablist" style={styles.modes}>
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{ selected: true }}
-            onPress={onChangeMode ? () => onChangeMode('grid') : undefined}
-            style={styles.mode}
-          >
-            <View style={[styles.modePill, { backgroundColor: c.alt }]}>
-              <Text style={[styles.modeText, { color: c.text }]}>Сетка</Text>
-            </View>
-          </Pressable>
-          <Pressable
-            accessibilityRole="tab"
-            accessibilityState={{ selected: false }}
-            onPress={onChangeMode ? () => onChangeMode('list') : undefined}
-            style={styles.mode}
-          >
-            <View style={styles.modePill}>
-              <Text style={[styles.modeText, { color: c.muted }]}>Список</Text>
-            </View>
-          </Pressable>
+        <View style={styles.modes}>
+          <View accessibilityRole="tablist" style={styles.tabs}>
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: !grid }}
+              onPress={() => show('list', null)}
+              style={styles.mode}
+            >
+              <View style={[styles.modePill, !grid && { backgroundColor: c.text }]}>
+                <Text style={[styles.modeText, { color: grid ? c.muted : c.bg }]}>Список</Text>
+              </View>
+            </Pressable>
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: grid }}
+              onPress={() => show('grid', null)}
+              style={styles.mode}
+            >
+              <View style={[styles.modePill, grid && { backgroundColor: c.text }]}>
+                <Text style={[styles.modeText, { color: grid ? c.bg : c.muted }]}>Сетка</Text>
+              </View>
+            </Pressable>
+          </View>
+          {onAddStep ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Добавить подзадачу" onPress={onAddStep} style={styles.mode}>
+              <View style={[styles.modePill, { backgroundColor: c.alt }]}>
+                <Text style={[styles.modeText, { color: c.text }]}>+ Подзадача</Text>
+              </View>
+            </Pressable>
+          ) : null}
         </View>
+        {groups.length > 0 ? (
+          <View style={styles.chips}>
+            {grid ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: activeGroup === null }}
+                hitSlop={4}
+                onPress={() => show('list', null)}
+                style={[styles.chip, { backgroundColor: activeGroup === null ? c.text : c.alt }]}
+              >
+                <Text style={[styles.chipText, { color: activeGroup === null ? c.bg : c.text }]}>{`Все ${all.length}`}</Text>
+              </Pressable>
+            )}
+            {groups.map((g) => {
+              const selected = !grid && activeGroup === g.key;
+              return (
+                <Pressable
+                  key={g.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${g.label}: ${g.count}`}
+                  accessibilityState={{ selected }}
+                  hitSlop={4}
+                  onPress={() => show('list', g.key)}
+                  style={[styles.chip, { backgroundColor: selected ? c.text : c.alt }]}
+                >
+                  <Text style={[styles.chipText, { color: selected ? c.bg : c.text }]}>{`${g.label} ${g.count}`}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+        {grid && lastFirst > 0 ? (
+          <View style={styles.pager}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Предыдущие дни"
+              accessibilityState={{ disabled: from === 0 }}
+              disabled={from === 0}
+              onPress={() => setFirstDay(Math.max(0, from - pageDays))}
+              style={[styles.pagerButton, from === 0 && styles.dim]}
+            >
+              <Text style={[styles.pagerArrow, { color: c.text }]}>‹</Text>
+            </Pressable>
+            <Text style={[styles.pagerText, { color: c.text }]}>
+              {`${shortDate(addDays(startDate, from))} – ${shortDate(addDays(startDate, from + pageDays - 1))}`}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Следующие дни"
+              accessibilityState={{ disabled: from === lastFirst }}
+              disabled={from === lastFirst}
+              onPress={() => setFirstDay(Math.min(lastFirst, from + pageDays))}
+              style={[styles.pagerButton, from === lastFirst && styles.dim]}
+            >
+              <Text style={[styles.pagerArrow, { color: c.text }]}>›</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </View>
 
       <BottomNav active="tasks" onSelect={onNavigate} onRec={onRec} onAdd={onAdd} addLabel="Добавить" style={[styles.side, { bottom: insets.bottom + S.navBottom }]} />
@@ -310,7 +502,24 @@ const styles = StyleSheet.create({
   progress: { marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 4 },
   segment: { flex: 1, height: P.segment, borderRadius: P.segment / 2 },
   progressText: { marginLeft: 6, fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16, fontVariant: ['tabular-nums'] },
-  modes: { marginTop: 4, flexDirection: 'row', gap: 4 },
+  modes: { marginTop: 4, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 4 },
+  tabs: { flexDirection: 'row', gap: 4 },
+  chips: { marginTop: 2, marginBottom: 4, flexDirection: 'row', flexWrap: 'wrap', columnGap: 4, rowGap: 8 },
+  chip: { minHeight: 32, paddingHorizontal: 8, borderRadius: 8, justifyContent: 'center' },
+  chipText: { fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16 },
+  pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pagerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  pagerArrow: { fontFamily: fonts.sans500, fontSize: 24, lineHeight: 28 },
+  pagerText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
+  dim: { opacity: 0.3 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', borderBottomWidth: StyleSheet.hairlineWidth },
+  rowCheck: { width: 44, height: 48, alignItems: 'flex-start', justifyContent: 'center' },
+  box: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  boxMark: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18 },
+  rowBody: { flex: 1, minHeight: 48, paddingVertical: 6, justifyContent: 'center' },
+  rowTitle: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20 },
+  rowMeta: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
+  empty: { paddingVertical: 16, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
   mode: { height: P.toggleHit, justifyContent: 'center' },
   modePill: { height: P.toggle, paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center' },
   modeText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },

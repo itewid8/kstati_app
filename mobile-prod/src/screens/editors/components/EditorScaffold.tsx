@@ -6,6 +6,7 @@
  *  - поля с top 108, прокручиваются (ScrollView из gesture-handler — колесо времени забирает вертикаль у прокрутки);
  *    поле в фокусе не прячется под клавиатурой (useEditorKeyboard);
  *  - снизу плашка 76px над линией и кнопки «Удалить» / «Сохранить» (44px, bottom 16); saveDisabled — «Сохранить» бледная.
+ *    С onToggleDone: корзина, «Выполнить» / «Вернуть в работу», «Сохранить». У новой записи (creating) — «Отмена».
  * Тап мимо полей, по строке или кнопке закрывает клавиатуру.
  */
 import { memo, useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -21,7 +22,7 @@ import {
   type ScrollView as RNScrollView,
 } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
-import { Marquee, TopBar, fonts, size as S, space, type as T, useInputColors, useTheme, type TopBarAction } from '@/ui';
+import { Icon, Marquee, TopBar, fonts, size as S, space, type as T, useInputColors, useTheme, type TopBarAction } from '@/ui';
 import { KeyboardTargetContext, useEditorKeyboard } from './keyboard';
 import { TITLE_MAX } from './limits';
 import { titleShift } from './revealMath';
@@ -38,6 +39,8 @@ const TITLE_MAX_HEIGHT = 28 * 3;
 const BAR = 76;
 const BUTTON = 44;
 const BUTTON_BOTTOM = 16;
+/** Галочка «Выполнить» — видна на светлой и тёмной теме */
+const DONE_GREEN = '#3F9463';
 /**
  * Только для react-native-web: transform: [] снимает translateZ(0) у ScrollView, из-за которого Chromium рисует
  * часть текста без субпиксельного сглаживания (стенд сверки видит это как +1.7%). На телефоне стиль не нужен
@@ -62,6 +65,12 @@ type Props = {
   onMore?: () => void;
   /** Название правится прямо в заголовке; без колбэка заголовок только текст */
   onChangeTitle?: (title: string) => void;
+  /** Новая запись: вместо «Удалить» — «Отмена» (onBack), отметки выполнения нет */
+  creating?: boolean;
+  /** Дело выполнено — кнопка отметки возвращает его в работу */
+  done?: boolean;
+  /** Отметка выполнения; окно не закрывает и не сохраняет */
+  onToggleDone?: () => void;
   onDelete?: () => void;
   onSave?: () => void;
   children: ReactNode;
@@ -83,7 +92,11 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
   const ic = useInputColors();
   const onBack = useMemo(() => dismissThen(props.onBack), [props.onBack]);
   const onMore = useMemo(() => dismissThen(props.onMore), [props.onMore]);
+  const { creating = false, done = false } = props;
   const onDelete = useMemo(() => dismissThen(props.onDelete), [props.onDelete]);
+  const toggleDone = useMemo(() => dismissThen(props.onToggleDone), [props.onToggleDone]);
+  const onToggleDone = creating ? undefined : toggleDone;
+  const onSecondary = creating ? onBack : onDelete;
   const onSave = useMemo(() => dismissThen(props.onSave), [props.onSave]);
   const actions = useMemo<TopBarAction[]>(() => [{ key: 'more', icon: 'dots', accessibilityLabel: 'Ещё', onPress: onMore }], [onMore]);
   const barHeight = insets.bottom + BAR + S.hairline;
@@ -163,19 +176,39 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
 
       <View style={[styles.bar, { height: barHeight, backgroundColor: c.bg, borderTopColor: c.hair }]} />
       <View style={[styles.side, styles.actions, { bottom: insets.bottom + BUTTON_BOTTOM }]}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onDelete}
-          style={[styles.button, styles.delete, { borderColor: c.hair, backgroundColor: c.panel }]}
-        >
-          <Text style={[T.action, styles.deleteText, { color: c.red }]}>Удалить</Text>
-        </Pressable>
+        {onSecondary ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={creating ? 'Отмена' : 'Удалить'}
+            onPress={onSecondary}
+            style={[styles.button, onToggleDone ? styles.trash : styles.delete, { borderColor: c.hair, backgroundColor: c.panel }]}
+          >
+            {onToggleDone ? (
+              <Icon name="trash" size={20} color={c.red} />
+            ) : (
+              <Text style={[T.action, styles.deleteText, { color: creating ? c.text : c.red }]}>{creating ? 'Отмена' : 'Удалить'}</Text>
+            )}
+          </Pressable>
+        ) : null}
+        {onToggleDone ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={done ? 'Вернуть в работу' : 'Выполнить'}
+            onPress={onToggleDone}
+            style={[styles.button, styles.toggle, { borderColor: c.hair, backgroundColor: c.panel }]}
+          >
+            <View style={styles.check} />
+            <Text numberOfLines={2} maxFontSizeMultiplier={1.2} style={[T.action, styles.toggleText, { color: c.text }]}>
+              {done ? 'Вернуть в работу' : 'Выполнить'}
+            </Text>
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled: saveDisabled }}
           disabled={saveDisabled}
           onPress={onSave}
-          style={[styles.button, styles.save, { borderColor: c.text, backgroundColor: c.text, opacity: saveDisabled ? 0.4 : 1 }]}
+          style={[styles.button, styles.save, onToggleDone && styles.saveCompact, { borderColor: c.text, backgroundColor: c.text, opacity: saveDisabled ? 0.4 : 1 }]}
         >
           <Text style={[T.action, styles.saveText, { color: c.bg }]}>Сохранить</Text>
         </Pressable>
@@ -226,6 +259,21 @@ const styles = StyleSheet.create({
   /** Основное действие вдвое шире удаления */
   delete: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   save: { flexGrow: 2, flexShrink: 1, flexBasis: 0 },
+  /** Ряд с отметкой: корзина 44px, остальное пополам */
+  trash: { width: BUTTON },
+  toggle: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', gap: 8, paddingHorizontal: 8 },
+  saveCompact: { flexGrow: 1 },
+  check: {
+    width: 7,
+    height: 13,
+    marginTop: -4,
+    marginLeft: 3,
+    borderRightWidth: 2,
+    borderBottomWidth: 2,
+    borderColor: DONE_GREEN,
+    transform: [{ rotate: '45deg' }],
+  },
+  toggleText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 16, letterSpacing: 0 },
   deleteText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18, letterSpacing: 0 },
   saveText: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18, letterSpacing: 0 },
   noticeText: { fontFamily: fonts.sans500, letterSpacing: 0 },

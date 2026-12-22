@@ -1,4 +1,4 @@
-import { ProfileContainer } from '@/containers/account/ProfileContainer';
+import { AvatarContainer } from '@/containers/account/AvatarContainer';
 export default function ProfileSection() {
-  return <ProfileContainer section="details" />;
+  return <AvatarContainer personal />;
 }

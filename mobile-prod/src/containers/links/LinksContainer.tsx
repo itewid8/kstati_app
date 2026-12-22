@@ -5,7 +5,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
-import { linkCandidates, linkRows, type LinkData, type LinkRow } from '@/adapters/links';
+import { LINK_LIMIT, describeRef, linkCandidates, linkRows, type LinkData, type LinkFilter, type LinkRow } from '@/adapters/links';
 import { useStore } from '@/lib/store';
 import type { LinkRef } from '@/lib/types';
 import { LinkPickerSheet, LinksSection } from '@/screens/links';
@@ -27,13 +27,19 @@ export function LinksContainer({ self, style }: Props) {
   const insets = useInsets();
   const [picking, setPicking] = useState(false);
   const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<LinkFilter>('all');
   const rows = useMemo(() => linkRows(self, data), [self, data]);
-  const candidates = useMemo(() => (picking ? linkCandidates(self, data, query, clock.today) : []), [picking, self, data, query, clock.today]);
+  const selfTitle = useMemo(() => describeRef(self, data)?.title, [self, data]);
+  const candidates = useMemo(
+    () => (picking ? linkCandidates(self, data, query, clock.today, LINK_LIMIT, filter) : []),
+    [picking, self, data, query, clock.today, filter],
+  );
 
   const onUnlink = useCallback((r: LinkRow) => r.linkId && useStore.getState().unlink(r.linkId), []);
   const onOpen = useCallback((r: LinkRow) => openRef(r.ref), []);
   const onAdd = useCallback(() => {
     setQuery('');
+    setFilter('all');
     setPicking(true);
   }, []);
   const onPick = useCallback(
@@ -48,7 +54,19 @@ export function LinksContainer({ self, style }: Props) {
   return (
     <>
       <LinksSection rows={rows} onOpen={onOpen} onUnlink={onUnlink} onAdd={onAdd} style={style} />
-      <LinkPickerSheet visible={picking} query={query} rows={candidates} bottomInset={insets.bottom} onQuery={setQuery} onPick={onPick} onClose={onClose} />
+      <LinkPickerSheet
+        visible={picking}
+        selfTitle={selfTitle}
+        selfType={self.type}
+        query={query}
+        filter={filter}
+        rows={candidates}
+        bottomInset={insets.bottom}
+        onQuery={setQuery}
+        onFilter={setFilter}
+        onPick={onPick}
+        onClose={onClose}
+      />
     </>
   );
 }

@@ -23,8 +23,11 @@ type Props = {
   /** Без «Назад» (вход, первая группа) */
   back?: boolean;
   onBack?: () => void;
-  /** Справа в шапке (знак приложения на входе) */
+  /** Справа в шапке (знак приложения в регистрации и сбросе пароля) */
   headerRight?: ReactNode;
+  /** Баннер над заголовком вместо шапки; только для страниц без «Назад» */
+  banner?: ReactNode;
+  pinned?: ReactNode;
   /** Нижняя плашка ОТМЕНА / СОХРАНИТЬ; нет — страница без неё */
   save?: PageSave;
   /** Под содержимым, прижато к низу (ссылка «ПОЗЖЕ», «СОЗДАТЬ АККАУНТ») */
@@ -38,22 +41,26 @@ type Props = {
  * снизу — плашка ОТМЕНА / СОХРАНИТЬ. Клавиатура поднимает плашку вместе со страницей
  */
 export const AccountPage = memo(function AccountPage(props: Props) {
-  const { caption, title, insets, back = true, onBack, headerRight, save, footer, children } = props;
+  const { caption, title, insets, back = true, onBack, headerRight, banner, save, footer, children } = props;
   const { c } = useTheme();
   return (
     <KeyboardAvoidingView style={[styles.screen, { backgroundColor: c.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      {props.pinned ? <View style={{paddingTop:insets.top}}>
+        <View style={{paddingHorizontal:space.side}}><AccountHeader title={title} onBack={onBack} /></View>
+        {props.pinned}
+      </View> : null}
       <ScrollView
         // Непрозрачный фон: на web прозрачный слой прокрутки выключает субпиксельное сглаживание текста
         style={[styles.screen, { backgroundColor: c.bg }]}
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + S.topBarTop, paddingBottom: save ? 24 : insets.bottom + 18 }]}
+        contentContainerStyle={[styles.content, { paddingTop: props.pinned || banner ? 0 : insets.top + S.topBarTop, paddingBottom: save ? 24 : insets.bottom + 18 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {back ? (
+        {props.pinned ? null : back ? (
           <AccountHeader caption={caption} title={title} onBack={onBack} right={headerRight} />
         ) : (
           <>
-            <AccountHeader caption={caption} back={false} right={headerRight} />
+            {banner ?? <AccountHeader caption={caption} back={false} right={headerRight} />}
             <ScreenTitle title={title} style={styles.title} />
           </>
         )}

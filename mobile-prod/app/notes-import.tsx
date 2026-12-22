@@ -1,5 +1,5 @@
-import { NoteImportContainer } from '@/containers/notes/NoteImportContainer';
+import { ImportTabs } from '@/containers/phone/ImportTabs';
 
 export default function NoteImportRoute() {
-  return <NoteImportContainer />;
+  return <ImportTabs initial="notes" />;
 }

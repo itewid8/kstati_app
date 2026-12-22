@@ -51,7 +51,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
   const s = useStore(useShallow(pickIdeas));
   const { today } = useClock();
   const insets = useInsets();
-  const { onOpenFeed, onOpenSettings, onNavigate, onRec } = useChrome('ideas');
+  const { groupLabel, onPickGroup, onOpenFeed, onOpenSettings, onNavigate, onRec } = useChrome('ideas');
   const collapsed = useStore((st) => st.collapsedSections);
   const [personId, setPersonId] = useState<ID>(ALL_IDEAS);
   const colors = usePersonColors(s);
@@ -123,7 +123,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
       selectActions={selectActions}
       onToggleSection={toggleSection}
       onAddTopic={addTopic}
-      onOpenFeed={onOpenFeed}
+      groupLabel={groupLabel} onPickGroup={onPickGroup} onOpenFeed={onOpenFeed}
       onOpenSettings={onOpenSettings}
       onNavigate={onNavigate}
       onRec={onRec}

@@ -516,12 +516,14 @@ async function scenario(name: string, store: Store) {
   /* ---------- голос ---------- */
   const v = await ok('POST', '/voice', { groupId: 'g1', today: '2026-09-26', now: '12:00', audio: Buffer.from('m4a').toString('base64') }, T2);
   assert.equal(v.transcript, 'хочу наушники');
+  assert.deepEqual([v.spend.charged, v.spend.left, v.spend.limit], [false, 3, 3]);
   assert.equal(v.left, 3, '«не понял» лимит не тратит');
   assert.match(parsed.at(-1)!, /people=Саша \| tasks=3 \| wishes=0/);
   assert.equal((await call('POST', '/voice/text', { groupId: 'nope', today: '2026-09-26', now: '12:00', text: 'x' }, T2)).status, 403);
   const vt2 = (text: string) => ok('POST', '/voice/text', { groupId: 'g1', today: '2026-09-26', now: '12:00', text }, T2);
   const bread = await vt2('купить хлеб');
   assert.equal(bread.left, 2);
+  assert.deepEqual([bread.spend.charged, bread.spend.left, bread.spend.limit], [true, 2, 3]);
   await ok('POST', '/voice/rate', { id: bread.cmdId, good: false, wish: 'в список покупок' }, T2);
   assert.equal((await vt2('непонятно что')).left, 2, 'непонятая фраза лимит не тратит');
   assert.equal((await vt2('купить молоко')).left, 1);

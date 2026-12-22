@@ -25,7 +25,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { appendText, useDictation } from '@/containers/account/useDictation';
 import { DEVICE } from '@/containers/account/FeedbackContainer';
 import { sendFeedback, type FeedbackKind } from '@/lib/api';
-import { useBug, type BugReportDraft } from '@/lib/bugReport';
+import { clearBugText, dropForeignBugTexts, readBugText, saveBugText, useBug, type BugMode, type BugReportDraft } from '@/lib/bugReport';
 import { ShotViewer } from './ShotViewer';
 import { collectContext, logError } from '@/lib/diag';
 import { captureView, cropImage, imageSize, jpegBase64 } from '@/lib/screenshot';
@@ -34,6 +34,12 @@ import { Icon, fonts, size as S, useInputColors, useTheme, type IconName } from 
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Mode = 'frame' | 'crop';
+
+/** Предел длины отзыва, вместе с надиктованным */
+const MAX_TEXT = 4000;
+/** Вход из настроек: без снимка и служебного контекста */
+const SETTINGS_ROUTE = '/settings/feedback';
+const currentSession = (): unknown => useStore.getState().session;
 
 const norm = (a: { x: number; y: number }, b: { x: number; y: number }): Rect => ({
   x: Math.min(a.x, b.x),
@@ -140,6 +146,7 @@ function infoRows(ctx: Record<string, unknown>, crash: BugReportDraft['crash']):
     ['СВЯЗЬ', `${st.net === 'offline' ? 'НЕТ СВЯЗИ' : 'СЕРВЕР ОТВЕЧАЕТ'} · ${st.outbox ?? 0} В ОЧЕРЕДИ`],
     ['ЖУРНАЛ', `${events} ${eventsWord(events)} · БЕЗ ТЕКСТОВ`],
   ];
+  rows.push(['СОСТОЯНИЕ', 'ВХОД, ГРУППА, ВИД, ДАТА, ТЕМА, ГОЛОС, СЧЁТЧИКИ']);
   if (crash) rows.push(['ПАДЕНИЕ', crash.message.slice(0, 120)]);
   return rows;
 }
@@ -147,26 +154,50 @@ function infoRows(ctx: Record<string, unknown>, crash: BugReportDraft['crash']):
 /** Состояние снимка для «отменить / вернуть»: сам снимок (после обрезки — новый файл) и рамка на нём */
 type Snap = { shot: string | null; frame: Rect | null };
 
-function Editor({ draft }: { draft: BugReportDraft }) {
+export function FeedbackEditor({ draft, close }: { draft: BugReportDraft; close: () => void }) {
   const { c } = useTheme();
   const ic = useInputColors();
   const { width: screenW, height: screenH } = useWindowDimensions();
-  const close = useBug((s) => s.close);
   const [hist, setHist] = useState<{ list: Snap[]; at: number }>({ list: [{ shot: draft.shot, frame: null }], at: 0 });
   const { shot, frame } = hist.list[hist.at]!;
   const [img, setImg] = useState<{ width: number; height: number } | null>(null);
   const [mode, setMode] = useState<Mode>('frame');
   const [crop, setCrop] = useState<Rect | null>(null);
   const [live, setLive] = useState<Rect | null>(null);
-  const [kind, setKind] = useState<FeedbackKind>('bug');
-  const [text, setText] = useState('');
+  const bugMode: BugMode = draft.crash ? 'crash' : 'normal';
+  const fromSettings = draft.route === SETTINGS_ROUTE && !draft.shot && !draft.crash;
+  const [session] = useState<unknown>(() => currentSession());
+  const [saved] = useState(() => readBugText(bugMode, session));
+  const [kind, setKind] = useState<FeedbackKind>(saved?.kind ?? 'bug');
+  const [text, setText] = useState(saved?.text ?? '');
+  const mounted = useRef(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState(false);
+  const [info, setInfo] = useState(fromSettings);
   const [zoom, setZoom] = useState(false);
   const preview = useRef<View>(null);
-  const dictation = useDictation((t) => setText((cur) => appendText(cur, t)), setError);
-  const rows = useMemo(() => infoRows(collectContext(draft.route, appState()), draft.crash), [draft]);
+  // Пока идёт диктовка, поле не редактируется — text здесь актуален
+  const dictation = useDictation((t) => {
+    const next = appendText(text, t);
+    setText(next.slice(0, MAX_TEXT));
+    if (next.length > MAX_TEXT) setError(`Поместилось не всё — предел ${MAX_TEXT} знаков`);
+  }, setError);
+  const rows = useMemo<[string, string][]>(
+    () => (fromSettings ? [['УСТРОЙСТВО', String(DEVICE)]] : infoRows(collectContext(draft.route, appState()), draft.crash)),
+    [draft, fromSettings],
+  );
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  // Черновик в памяти: переживает закрытие формы любым способом
+  useEffect(() => {
+    if (currentSession() === session) saveBugText(bugMode, { session, text, kind });
+  }, [bugMode, session, text, kind]);
 
   const push = useCallback((next: Snap) => {
     setHist((h) => ({ list: [...h.list.slice(0, h.at + 1), next], at: h.at + 1 }));
@@ -260,7 +291,7 @@ function Editor({ draft }: { draft: BugReportDraft }) {
 
   const send = useCallback(async () => {
     if (busy || !idle) return;
-    if (!text.trim() && !shot) return setError(kind === 'bug' ? 'Опишите, что пошло не так' : 'Опишите идею');
+    if (!text.trim() && !shot && !draft.crash) return setError(kind === 'bug' ? 'Опишите, что пошло не так' : 'Опишите идею');
     setBusy(true);
     setError(null);
     let screenshot: string | null = null;
@@ -274,16 +305,26 @@ function Editor({ draft }: { draft: BugReportDraft }) {
     } catch (e) {
       logError(e);
     }
-    const context = collectContext(draft.route, appState(), {
-      ...(draft.crash && { crash: draft.crash }),
-      ...(shot && !screenshot && { screenshotFailed: true }),
-    });
-    const problem = await sendFeedback(kind, text.trim() || (draft.crash ? 'Приложение упало' : 'Без описания'), DEVICE, { screenshot, context });
+    const body = text.trim() || (draft.crash ? 'Приложение упало' : 'Без описания');
+    // Из настроек — только текст и устройство, контекст даже не собираем
+    if (currentSession() !== session || !mounted.current) return;
+    const problem = fromSettings
+      ? await sendFeedback(kind, body, DEVICE)
+      : await sendFeedback(kind, body, DEVICE, {
+          screenshot,
+          context: collectContext(draft.route, appState(), {
+            ...(draft.crash && { crash: draft.crash }),
+            ...(shot && !screenshot && { screenshotFailed: true }),
+          }),
+        });
     setBusy(false);
     if (problem) return setError(problem);
+    if (currentSession() !== session) return;
+    clearBugText(bugMode, text);
     useStore.getState().notice('Отправлено');
-    close();
-  }, [busy, idle, text, shot, frame, img, draft, kind, close]);
+    // Форму могли закрыть и открыть заново, пока шла отправка
+    if (mounted.current) close();
+  }, [busy, idle, text, shot, frame, img, draft, kind, close, bugMode, fromSettings, session]);
 
   const rectStyle = (r: Rect, color: string, dashed?: boolean) => ({
     left: r.x,
@@ -382,8 +423,9 @@ function Editor({ draft }: { draft: BugReportDraft }) {
               onChangeText={setText}
               multiline
               editable={!busy && idle}
-              maxLength={4000}
-              placeholder={kind === 'bug' ? 'Что пошло не так' : 'Что предлагаете'}
+              accessibilityLabel="Текст отзыва"
+              maxLength={MAX_TEXT}
+              placeholder={draft.crash ? 'Комментарий — по желанию' : kind === 'bug' ? 'Что пошло не так' : 'Что предлагаете'}
               placeholderTextColor={c.muted}
               textAlignVertical="top"
               underlineColorAndroid="transparent"
@@ -391,6 +433,10 @@ function Editor({ draft }: { draft: BugReportDraft }) {
               cursorColor={ic.cursorColor}
               style={[styles.input, { color: c.text }]}
             />
+            <View style={styles.inputFoot}>
+              <Text accessibilityLabel={`Знаков: ${text.length} из ${MAX_TEXT}`} style={[styles.count, { color: text.length >= MAX_TEXT ? c.red : c.muted }]}>
+                {`${text.length} / ${MAX_TEXT}`}
+              </Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={recording ? 'Остановить и распознать' : 'Надиктовать'}
@@ -407,6 +453,7 @@ function Editor({ draft }: { draft: BugReportDraft }) {
                 <Icon name="mic" size={18} color={c.bg} />
               )}
             </Pressable>
+            </View>
           </Box>
 
           <Box>
@@ -428,6 +475,11 @@ function Editor({ draft }: { draft: BugReportDraft }) {
                 ))
               : null}
           </Box>
+          <Text style={[styles.note, { color: c.muted }]}>
+            {fromSettings
+              ? 'Отправим тип отзыва, текст и данные устройства. Снимок, журнал и состояние приложения не передаются.'
+              : `Отправим тип отзыва, текст${shot ? ', снимок' : ''}${draft.crash ? ', данные о падении' : ''} и всё, что перечислено в «Сведениях».`}
+          </Text>
           {error ? <Text style={[styles.error, { color: c.red }]}>{error}</Text> : null}
         </ScrollView>
         <ShotViewer
@@ -457,10 +509,12 @@ function Editor({ draft }: { draft: BugReportDraft }) {
 /** Окно отчёта — открыто, пока в useBug есть черновик */
 export function BugReport() {
   const draft = useBug((s) => s.report);
+  const session = useStore((s) => s.session);
+  useEffect(() => dropForeignBugTexts(session), [session]);
   const close = useBug((s) => s.close);
   return (
     <Modal visible={!!draft} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
-      {draft ? <Editor draft={draft} /> : null}
+      {draft ? <FeedbackEditor close={close} key={`${draft.crash ? 'crash' : 'normal'}:${draft.route}:${draft.shot ?? ''}`} draft={draft} /> : null}
     </Modal>
   );
 }
@@ -492,8 +546,11 @@ const styles = StyleSheet.create({
   loading: { height: 80, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.35 },
   dimmed: { opacity: 0.4 },
-  input: { minHeight: 104, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 52, fontFamily: fonts.sans400, fontSize: 15, lineHeight: 20 },
-  mic: { position: 'absolute', right: 8, bottom: 8, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  input: { minHeight: 104, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 8, fontFamily: fonts.sans400, fontSize: 15, lineHeight: 20 },
+  inputFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 12, paddingRight: 8, paddingBottom: 8 },
+  count: { fontFamily: fonts.mono400, fontSize: 10, letterSpacing: 0.4 },
+  note: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
+  mic: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   stop: { width: 12, height: 12 },
   infoRow: { height: 34, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   infoLabel: { fontFamily: fonts.sans400, fontSize: 13 },

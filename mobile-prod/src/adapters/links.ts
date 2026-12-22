@@ -9,8 +9,17 @@ import type { ID, Link, LinkRef, User } from '@/lib/types';
 
 export type LinkData = LinkWorld & { links: readonly Link[]; users: readonly User[]; meId: ID };
 
-/** Строка связанной записи: что это, название, пояснение. linkId — у уже связанной (для «убрать») */
-export type LinkRow = { key: string; ref: LinkRef; kind: string; title: string; meta: string; linkId?: ID };
+/**
+ * Строка связанной записи: что это, название, пояснение. linkId — у уже связанной (для «убрать»).
+ * match — где нашлось при поиске (нет — в названии), snippet — фрагмент описания с найденным словом
+ */
+export type LinkRow = { key: string; ref: LinkRef; kind: string; title: string; meta: string; linkId?: ID; match?: 'body' | 'meta'; snippet?: string };
+
+/** Фильтр окна выбора: все записи или один тип */
+export type LinkFilter = 'all' | LinkRef['type'];
+
+/** Сколько записей показываем за раз */
+export const LINK_LIMIT = 60;
 
 const whoOf = (id: ID, d: LinkData) => (id === d.meId ? 'моя' : (d.users.find((u) => u.id === id)?.name ?? ''));
 
@@ -58,31 +67,59 @@ export function linkRows(self: LinkRef, d: LinkData): LinkRow[] {
 
 const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е');
 
+/** Фрагмент текста вокруг найденного слова, по возможности с начала слова */
+function snippetOf(text: string, word: string): string {
+  const at = norm(text).indexOf(word);
+  let from = Math.max(0, at - 20);
+  const space = from ? text.indexOf(' ', from) : -1;
+  if (space >= 0 && space < at) from = space + 1;
+  const to = at + word.length + 30;
+  return `${from ? '…' : ''}${text.slice(from, to).trim()}${to < text.length ? '…' : ''}`;
+}
+
 /**
- * Записи, которые можно связать с self: другого типа, ещё не связанные, по поиску (по словам названия).
- * Без поиска — сначала ближайшие дела, потом недавние фильмы, хотелки и заметки
+ * Записи, которые можно связать с self: другого типа, ещё не связанные, по словам названия, описания и подписи.
+ * Порядок: сначала ближайшие дела, потом недавние фильмы, хотелки и заметки.
+ * Без filter лимит берёт первые по порядку; с filter тип отбирается до лимита, а в 'all' место есть каждому типу
  */
-export function linkCandidates(self: LinkRef, d: LinkData, query: string, today: string, limit = 60): LinkRow[] {
+export function linkCandidates(self: LinkRef, d: LinkData, query: string, today: string, limit = LINK_LIMIT, filter?: LinkFilter): LinkRow[] {
   const words = norm(query).split(/\s+/).filter(Boolean);
-  const all: { ref: LinkRef; rank: number }[] = [];
+  const all: { ref: LinkRef; rank: number; body?: string | null }[] = [];
   // Дела: сначала предстоящие (ближайшие выше), потом без даты, потом прошедшие (свежие выше)
   for (const t of d.tasks) {
     const days = t.date ? (Date.parse(t.date) - Date.parse(today)) / 86_400_000 : null;
-    all.push({ ref: taskRef(t), rank: days === null ? 400 : days >= 0 ? days : 800 - days });
+    all.push({ ref: taskRef(t), rank: days === null ? 400 : days >= 0 ? days : 800 - days, body: t.note });
   }
-  d.watch.forEach((w, i) => all.push({ ref: watchRef(w), rank: 1000 + i }));
-  d.wishes.forEach((w, i) => all.push({ ref: wishRef(w), rank: 2000 + i }));
-  d.topics.forEach((t, i) => all.push({ ref: noteRef(t), rank: 3000 + i }));
-  d.ideas.filter((x) => x.ownerId === d.meId).forEach((x, i) => all.push({ ref: noteRef(x), rank: 4000 + i }));
+  d.watch.forEach((w, i) => all.push({ ref: watchRef(w), rank: 1000 + i, body: w.description }));
+  d.wishes.forEach((w, i) => all.push({ ref: wishRef(w), rank: 2000 + i, body: w.note }));
+  d.topics.forEach((t, i) => all.push({ ref: noteRef(t), rank: 3000 + i, body: t.body }));
+  d.ideas.filter((x) => x.ownerId === d.meId).forEach((x, i) => all.push({ ref: noteRef(x), rank: 4000 + i, body: x.text }));
   const out: LinkRow[] = [];
   for (const c of all.sort((a, b) => a.rank - b.rank)) {
+    if (filter && filter !== 'all' && c.ref.type !== filter) continue;
     if (!canLink(self, c.ref, d.links)) continue;
     const r = row(c.ref, d);
     if (!r) continue;
-    const hay = norm(`${r.title} ${r.meta}`);
-    if (words.length && !words.every((w) => hay.includes(w))) continue;
-    out.push(r);
-    if (out.length >= limit) break;
+    const text = (c.body ?? '').replace(/\s+/g, ' ').trim();
+    const [title, body, meta] = [norm(r.title), norm(text), norm(r.meta)];
+    if (!words.every((w) => title.includes(w) || body.includes(w) || meta.includes(w))) continue;
+    const missing = words.filter((w) => !title.includes(w));
+    const hit = missing.find((w) => body.includes(w));
+    out.push(!missing.length ? r : hit ? { ...r, match: 'body', snippet: snippetOf(text, hit) } : { ...r, match: 'meta' });
+    if (!filter && out.length >= limit) break;
   }
-  return out;
+  if (out.length <= limit) return out;
+  // Не помещаются: сначала доля каждого типа, потом остальные; совпадения в названии важнее
+  const weight = (r: LinkRow) => (r.match === 'meta' ? 2 : r.match === 'body' ? 1 : 0);
+  const quota = Math.max(1, Math.floor(limit / 4));
+  const seen = new Map<string, number>();
+  const first: LinkRow[] = [];
+  const rest: LinkRow[] = [];
+  for (const r of [...out].sort((a, b) => weight(a) - weight(b))) {
+    const n = seen.get(r.ref.type) ?? 0;
+    seen.set(r.ref.type, n + 1);
+    (n < quota ? first : rest).push(r);
+  }
+  const picked = new Set([...first, ...rest].slice(0, limit));
+  return out.filter((r) => picked.has(r));
 }

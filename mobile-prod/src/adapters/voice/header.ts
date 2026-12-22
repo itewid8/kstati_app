@@ -9,9 +9,22 @@ export function mmss(ms: number): string {
   return `${pad2(Math.floor(sec / 60))}:${pad2(sec % 60)}`;
 }
 
-/** Расход команды: { tokens: 1840, rub: 0.37 } → «1 840 ТОК · 0,37 ₽» */
-export function spendNote(spend: { tokens: number; rub: number }): string {
+/** Расход команды (с данными лимита — две строки через перенос): { tokens: 1840, rub: 0.37 } → «1 840 ТОК · 0,37 ₽» */
+export function spendNote(spend: { tokens: number; rub: number; charged?: boolean; left?: number; limit?: number }): string {
   const tokens = String(Math.max(0, Math.round(spend.tokens))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const { charged, left, limit } = spend;
+  if (
+    typeof charged === 'boolean' &&
+    left !== undefined &&
+    limit !== undefined &&
+    Number.isInteger(left) &&
+    Number.isInteger(limit) &&
+    left >= 0 &&
+    limit > 0 &&
+    left <= limit
+  ) {
+    return `${charged ? '1 команда' : 'Без списания'} · ${tokens} ток.\nИспользовано ${limit - left} из ${limit} · Осталось ${left}`;
+  }
   const rub = spend.rub < 0.005 ? '0' : spend.rub.toFixed(2).replace('.', ',');
   return `${tokens} ТОК · ${rub} ₽`;
 }

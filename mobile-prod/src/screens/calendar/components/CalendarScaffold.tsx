@@ -3,6 +3,8 @@
  * Содержимое вида можно обернуть (CalendarContentWrap — даёт контейнер): щипок между видами масштабирует
  * только содержимое, панели стоят. Вкладки людей (overlay) — поверх содержимого и тоже не масштабируются.
  */
+import { router } from 'expo-router';
+import { FeedbackShortcut } from '@/ui/FeedbackShortcut';
 import { GroupBack } from '@/ui/GroupReturn';
 import { createContext, memo, useCallback, useContext, useState, type ComponentType, type ReactNode } from 'react';
 import { Pressable, Text, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
@@ -68,7 +70,13 @@ export const CalendarTop = memo(function CalendarTop({ top, groupLabel, me, hasN
         {desktop && onAdd ? <Pressable accessibilityRole="button" accessibilityLabel="Добавить" onPress={onAdd} style={styles.target}>
           <Icon name="plus" size={21} color={c.text} />
         </Pressable> : null}
-        <Pressable accessibilityRole="button" accessibilityLabel="Лента" onPress={onOpenFeed} style={styles.target}>
+        {!desktop && <>
+          <FeedbackShortcut />
+          <Pressable accessibilityRole="button" accessibilityLabel="Поиск" onPress={()=>router.push('/search')} style={styles.target}>
+            <Icon name="search" size={20} color={c.text}/>
+          </Pressable>
+        </>}
+        <Pressable accessibilityRole="button" accessibilityLabel="Лента"  onPress={onOpenFeed} style={styles.target}>
           <Icon name="bell" size={20} color={c.text} />
           {hasNews ? <View style={[styles.news, { backgroundColor: c.red, borderColor: c.bg }]} /> : null}
         </Pressable>

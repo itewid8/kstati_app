@@ -70,6 +70,8 @@ describe('шапка', () => {
     assert.deepEqual(sheetHeader([1, 2], 3000, 'УДАЛИТЬ'), { duration: '00:03', levels: [1, 2], badge: 'УДАЛИТЬ' });
     assert.deepEqual(sheetHeader([], 0, undefined, true), { duration: '00:00', levels: [], live: true });
     assert.equal(spendNote({ tokens: 1840, rub: 0.372 }), '1 840 ТОК · 0,37 ₽');
+    assert.equal(spendNote({ tokens: 87, rub: 0, charged: false, left: 30, limit: 30 }), 'Без списания · 87 ток.\nИспользовано 0 из 30 · Осталось 30');
+    assert.equal(spendNote({ tokens: 87, rub: 0, charged: true, left: 0, limit: 100 }), '1 команда · 87 ток.\nИспользовано 100 из 100 · Осталось 0');
     assert.equal(spendNote({ tokens: 0, rub: 0 }), '0 ТОК · 0 ₽');
   });
 });

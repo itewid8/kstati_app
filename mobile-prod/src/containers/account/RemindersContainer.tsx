@@ -9,7 +9,7 @@ import { RemindersScreen, type CustomRule, type ReminderKind } from '@/screens/a
 import { useInsets } from '../common';
 import { backToProfile } from './back';
 
-type Custom = { kind: ReminderKind; rule: CustomRule };
+type Custom = { kind: ReminderKind; rule: CustomRule; replace?: ReminderSpec };
 
 /**
  * Напоминания по умолчанию для дел со временем и на весь день — черновик до СОХРАНИТЬ.
@@ -24,11 +24,21 @@ export function RemindersContainer() {
 
   const onAdd = useCallback((kind: ReminderKind, spec: ReminderSpec) => setDraft((d) => ({ ...d, [kind]: withRule(d[kind], spec) })), []);
   const onRemove = useCallback((kind: ReminderKind, spec: ReminderSpec) => setDraft((d) => ({ ...d, [kind]: withoutRule(d[kind], spec) })), []);
-  const onCustom = useCallback((kind: ReminderKind, rule: CustomRule) => setCustom({ kind, rule }), []);
+  const onCustom = useCallback(
+    (kind: ReminderKind, rule: CustomRule, replace?: ReminderSpec) => setCustom({ kind, rule, replace }),
+    [],
+  );
   const onCloseCustom = useCallback(() => setCustom(null), []);
   const onAddCustom = useCallback(
     (spec: ReminderSpec) => {
-      if (custom) onAdd(custom.kind, spec);
+      if (!custom) return;
+      const { kind, replace } = custom;
+      if (!replace) {
+        onAdd(kind, spec);
+        return;
+      }
+      // Замена одним обновлением; такое правило уже есть — список не трогаем
+      setDraft((d) => (d[kind].includes(spec) ? d : { ...d, [kind]: withRule(withoutRule(d[kind], replace), spec) }));
     },
     [custom, onAdd],
   );

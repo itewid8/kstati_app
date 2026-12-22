@@ -3,10 +3,12 @@
  * готовые варианты (добавленные — бледные) и свои правила. Снизу ОТМЕНА / СОХРАНИТЬ.
  * Презентационный экран: черновик — пропсами, окна своих правил — у вызывающего.
  */
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { toISODate } from '@/lib/dates';
+import { moment, momentText } from '@/lib/remind';
 import type { ReminderSpec } from '@/lib/types';
-import { Marquee, SectionBox, fonts, pad2, size as S, useTheme } from '@/ui';
+import { SectionBox, fonts, pad2, size as S, useTheme } from '@/ui';
 import { ChipGrid, type ChipItem } from '../editors/components/ChipGrid';
 import { AccountPage, type PageInsets } from './components/AccountPage';
 import { AccountRow } from './components/AccountRow';
@@ -46,7 +48,8 @@ export type RemindersScreenProps = {
   onBack?: () => void;
   onRemove?: (kind: ReminderKind, spec: ReminderSpec) => void;
   onAdd?: (kind: ReminderKind, spec: ReminderSpec) => void;
-  onCustom?: (kind: ReminderKind, rule: CustomRule) => void;
+  /** replace — существующее правило, которое заменит новое */
+  onCustom?: (kind: ReminderKind, rule: CustomRule, replace?: ReminderSpec) => void;
   onCancel?: () => void;
   onSave?: () => void;
 };
@@ -54,6 +57,27 @@ export type RemindersScreenProps = {
 const NO_INSETS: PageInsets = { top: 0, bottom: 0 };
 
 const TITLE: Record<ReminderKind, string> = { timed: 'Дела со временем', allDay: 'Дела на весь день' };
+const TAB_LABEL: Record<ReminderKind, string> = { timed: 'Со временем', allDay: 'Весь день' };
+const TABS: readonly ReminderKind[] = ['timed', 'allDay'];
+const EXAMPLE: Record<ReminderKind, string> = {
+  timed: 'Пример: встреча завтра в 15:00',
+  allDay: 'Пример: событие завтра на весь день',
+};
+
+/** Когда сработает правило для примера на завтра */
+function exampleText(kind: ReminderKind, spec: ReminderSpec): string | null {
+  const day = new Date();
+  day.setDate(day.getDate() + 1);
+  const at = moment(spec, toISODate(day), kind === 'timed' ? '15:00' : null);
+  return at ? momentText(at) : null;
+}
+
+/** Окно для правки правила; для месяцев окна нет — только удаление */
+function editRule(spec: ReminderSpec): CustomRule | null {
+  if (spec.startsWith('m')) return 'before';
+  if (spec.startsWith('d')) return 'days';
+  return null;
+}
 
 type BlockProps = {
   kind: ReminderKind;
@@ -70,19 +94,39 @@ const Block = memo(function Block({ kind, block, onRemove, onAdd, onCustom }: Bl
   return (
     <SectionBox title={TITLE[kind]} count={pad2(block.rules.length)}>
       {block.rules.length ? (
-        block.rules.map((r) => (
-          <View key={r.spec} style={[styles.rule, { backgroundColor: c.panel, borderTopColor: c.hair }]}>
-            <Marquee style={[accountText.rowLabel, styles.flex, { color: c.text }]}>{r.label}</Marquee>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Убрать: ${r.label}`}
-              onPress={onRemove ? () => onRemove(kind, r.spec) : undefined}
-              style={styles.remove}
-            >
-              <Text style={[styles.removeSign, { color: c.muted }]}>×</Text>
-            </Pressable>
-          </View>
-        ))
+        <View style={[styles.example, { backgroundColor: c.panel, borderTopColor: c.hair }]}>
+          <Text style={[styles.note, { color: c.muted }]}>{EXAMPLE[kind]}</Text>
+        </View>
+      ) : null}
+      {block.rules.length ? (
+        block.rules.map((r) => {
+          const rule = editRule(r.spec);
+          const example = exampleText(kind, r.spec);
+          const edit = rule && onCustom ? () => onCustom(kind, rule, r.spec) : undefined;
+          return (
+            <View key={r.spec} style={[styles.rule, { backgroundColor: c.panel, borderTopColor: c.hair }]}>
+              <Pressable
+                accessible
+                accessibilityRole={edit ? 'button' : undefined}
+                accessibilityLabel={`${edit ? 'Изменить: ' : ''}${r.label}${example ? `. В примере: ${example}` : ''}`}
+                disabled={!edit}
+                onPress={edit}
+                style={styles.ruleBody}
+              >
+                <Text style={[accountText.rowLabel, { color: c.text }]}>{r.label}</Text>
+                {example ? <Text style={[styles.note, { color: c.muted }]}>{example}</Text> : null}
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Убрать: ${r.label}`}
+                onPress={onRemove ? () => onRemove(kind, r.spec) : undefined}
+                style={styles.remove}
+              >
+                <Text style={[styles.removeSign, { color: c.muted }]}>×</Text>
+              </Pressable>
+            </View>
+          );
+        })
       ) : (
         <View style={[styles.rule, { backgroundColor: c.panel, borderTopColor: c.hair }]}>
           <Text style={[accountText.rowLabel, { color: c.muted }]}>Не напоминать</Text>
@@ -99,18 +143,44 @@ const Block = memo(function Block({ kind, block, onRemove, onAdd, onCustom }: Bl
 
 export const RemindersScreen = memo(function RemindersScreen(props: RemindersScreenProps) {
   const { timed, allDay, canSave, insets = NO_INSETS, onBack, onRemove, onAdd, onCustom, onCancel, onSave } = props;
+  const { c } = useTheme();
+  const [tab, setTab] = useState<ReminderKind>('timed');
+  const blocks: Record<ReminderKind, ReminderBlock> = { timed, allDay };
   return (
     <AccountPage caption="Настройки" title="Напоминания" insets={insets} onBack={onBack} save={{ canSave, onCancel, onSave }}>
-      <Block kind="timed" block={timed} onRemove={onRemove} onAdd={onAdd} onCustom={onCustom} />
-      <Block kind="allDay" block={allDay} onRemove={onRemove} onAdd={onAdd} onCustom={onCustom} />
+      <View accessibilityRole="tablist" style={[styles.tabs, { borderColor: c.hair }]}>
+        {TABS.map((kind) => {
+          const selected = kind === tab;
+          const count = blocks[kind].rules.length;
+          return (
+            <Pressable
+              key={kind}
+              accessibilityRole="tab"
+              accessibilityLabel={`${TAB_LABEL[kind]}, правил: ${count}`}
+              accessibilityState={{ selected }}
+              onPress={() => setTab(kind)}
+              style={[styles.tab, { backgroundColor: selected ? c.text : c.panel }]}
+            >
+              <Text numberOfLines={1} style={[accountText.rowLabel, { color: selected ? c.panel : c.text }]}>
+                {`${TAB_LABEL[kind]} · ${count}`}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Block kind={tab} block={blocks[tab]} onRemove={onRemove} onAdd={onAdd} onCustom={onCustom} />
     </AccountPage>
   );
 });
 
 const styles = StyleSheet.create({
-  rule: { height: S.row, paddingLeft: 8, borderTopWidth: S.hairline, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  flex: { flex: 1 },
-  remove: { width: 40, height: S.row - S.hairline, alignItems: 'center', justifyContent: 'center' },
+  tabs: { flexDirection: 'row', borderWidth: S.hairline },
+  tab: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  example: { paddingHorizontal: 8, paddingVertical: 6, borderTopWidth: S.hairline },
+  note: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
+  rule: { minHeight: S.row, paddingLeft: 8, borderTopWidth: S.hairline, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  ruleBody: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: 4, justifyContent: 'center' },
+  remove: { width: 44, minHeight: 44, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   removeSign: { fontFamily: fonts.sans400, fontSize: 16 },
   presets: { padding: 6, borderTopWidth: S.hairline },
 });

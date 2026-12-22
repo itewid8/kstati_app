@@ -4,7 +4,7 @@
  * Окно и затемнение — BottomSheet из src/ui; между блоками 10.
  */
 import { memo, type ReactNode } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { BottomSheet, fonts, useTheme } from '@/ui';
 import type { SheetAction, VoiceSheetHeader } from '../types';
 import { SheetActions } from './SheetActions';
@@ -36,11 +36,20 @@ export const VoiceSheet = memo(function VoiceSheet({
   bottomInset,
 }: VoiceSheetProps) {
   const { c } = useTheme();
+  /** Расход с лимитом — две строки: показываем отдельным блоком, а не в шапке */
+  const lines = header.note?.split('\n');
+  const spend = lines?.length === 2 ? lines : null;
   return (
     <BottomSheet visible={visible} onClose={onClose} bottomInset={bottomInset}>
-      <VoiceHeader header={header} />
+      <VoiceHeader header={spend ? { ...header, note: undefined } : header} />
       <Text style={[styles.phrase, { color: c.text }]}>{quoted ? `«${phrase}»` : phrase}</Text>
       {children}
+      {spend ? (
+        <View style={[styles.spend, { backgroundColor: c.alt }]}>
+          <Text style={[styles.spendTitle, { color: c.accent }]}>{spend[0]}</Text>
+          <Text style={[styles.spendText, { color: c.muted }]}>{spend[1]}</Text>
+        </View>
+      ) : null}
       <SheetActions actions={actions} />
     </BottomSheet>
   );
@@ -48,4 +57,7 @@ export const VoiceSheet = memo(function VoiceSheet({
 
 const styles = StyleSheet.create({
   phrase: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 22, letterSpacing: -0.36 },
+  spend: { gap: 2, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10 },
+  spendTitle: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
+  spendText: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
 });

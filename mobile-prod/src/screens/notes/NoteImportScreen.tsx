@@ -4,7 +4,7 @@
  * выбирает группу), уже перенесённые — бледные. Снизу: в какие темы, ВЫБРАТЬ / Снять все, Перенести N.
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon, IconButton, SectionBox, fonts, size as S, space, useTheme } from '@/ui';
 import { AccountHeader } from '../account/components/AccountHeader';
@@ -26,6 +26,8 @@ export type NoteImportScreenProps = {
   /** Нет модулей в сборке / ошибка чтения */
   error?: string;
   insets?: { top: number; bottom: number };
+  /** Табы «События / Заметки» под заголовком */
+  tabs?: ReactNode;
   onBack?: () => void;
   /** «?» в шапке: как перенести через «Поделиться» */
   onHelp?: () => void;
@@ -77,10 +79,11 @@ export const NoteImportScreen = memo(function NoteImportScreen(props: NoteImport
       >
         <AccountHeader
           caption="Заметки"
-          title="Перенести заметки"
+          title="Импорт"
           onBack={props.onBack}
           right={SHARE && props.onHelp ? <IconButton icon="help" accessibilityLabel="Как перенести заметки" onPress={props.onHelp} /> : undefined}
         />
+        {props.tabs}
         <View style={styles.body}>
           {props.error ? <PhoneNotice text={props.error} /> : null}
           {phase === 'empty' ? (

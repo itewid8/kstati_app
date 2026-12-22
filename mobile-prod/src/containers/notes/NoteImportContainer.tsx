@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { openMenu } from '@/components/ActionMenu';
 import { NoteShareHelp } from '@/components/NoteShareHelp';
@@ -23,7 +23,7 @@ const dateOf = (iso?: string) => {
 };
 
 /** Перенести заметки: из файлов (Takeout, json, txt, md) или несколько сразу через «Поделиться» */
-export function NoteImportContainer() {
+export function NoteImportContainer({ tabs, onBack = back }: { tabs?: ReactNode; onBack?: () => void }) {
   const insets = useInsets();
   const inbox = useStore((s) => s.noteInbox);
   const st = useStore(useShallow((s) => ({ ideas: s.ideas, topics: s.topics, meId: s.me?.id })));
@@ -151,9 +151,10 @@ export function NoteImportContainer() {
       allChecked={!!free.length && count === free.length}
       error={error}
       insets={insets}
+      tabs={tabs}
       onBack={() => {
         if (source?.kind === 'share') useStore.getState().setNoteInbox(null);
-        back();
+        onBack();
       }}
       onPick={source?.kind === 'share' ? undefined : () => void onPick()}
       onToggleRow={(k) => toggle([k])}

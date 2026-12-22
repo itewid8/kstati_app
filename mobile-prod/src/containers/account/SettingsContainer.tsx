@@ -18,9 +18,9 @@ import { SettingsScreen, type RecognitionLang, type SyncStatus } from '@/screens
 import { useVpnActive } from '../../../modules/kstati-net';
 import { nav, useClock, useInsets } from '../common';
 import { backToProfile } from './back';
-import { accountRoutes } from './routes';
+import { useBug } from '@/lib/bugReport';
 import { phoneRoutes } from '../calendar/usePhone';
-import { noteImportRoute } from '@/components/ShareHost';
+
 
 /** Расходы на ИИ (прототип, отладка) */
 const openSpend = () => router.push('/settings/spend');
@@ -35,9 +35,9 @@ const VERSION = (() => {
 })();
 
 const editReminders = () => router.push(nav.reminders());
-const openFeedback = () => router.push(accountRoutes.feedback());
+const openFeedback = () => useBug.getState().open({ route: '/settings/feedback', shot: null });
 const openPhoneCalendars = () => router.push(phoneRoutes.calendars());
-const openNoteImport = () => router.push(noteImportRoute);
+const openNoteImport = () => router.push('/settings/phone-import');
 const openTrash = () => router.push('/settings/trash');
 const toggleBug = (on: boolean) => useStore.getState().setBugButton(on);
 

@@ -1,6 +1,6 @@
 /**
  * C-Plan: план по дням. Период — у самого плана, не по подзадачам: перенос плана подзадачи не двигает.
- * В сетку попадают подзадачи со временем внутри периода; без времени и вне периода видны в окне плана (C-EditPlan)
+ * В сетку (steps) попадают подзадачи со временем внутри периода; в список и прогресс (items) — все
  */
 import type { IsoDate } from '@/lib/calendarLayout';
 import { lastDay, minutesOn, peopleOf } from '@/lib/span';
@@ -55,6 +55,13 @@ export function planGridProps(s: CalendarSnapshot, clock: Pick<Clock, 'today'>, 
     ownerLabel: names.join(', '),
     startDate,
     endDate,
+    items: kids.map((k) => ({
+      id: k.id,
+      title: k.title,
+      ...(k.date ? { date: k.date } : {}),
+      ...(k.time ? { time: k.time } : {}),
+      done: !!isDone(k),
+    })),
     steps: kids.flatMap((k) => {
       const step = stepOf(k, startDate, endDate);
       return step ? [step] : [];

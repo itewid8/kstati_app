@@ -5,7 +5,6 @@ import { toTab } from './go';
 import { useCallback, useContext, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { meBadge, wishOwnerOf } from '@/adapters/common/people';
-import { upper } from '@/adapters/common/ru';
 import { useStore } from '@/lib/store';
 import type { PersonColor } from '@/lib/types';
 import { toggleRecording } from '@/lib/voice';
@@ -64,7 +63,7 @@ export function useChrome(active: NavTab): Chrome {
     () => ({
       me,
       hasNews,
-      groupLabel: active === 'tasks' || active === 'watch' ? groupName : upper(groupName),
+      groupLabel: groupName,
       onNavigate,
       onRec: rec,
       onOpenFeed: openFeed,
@@ -72,6 +71,6 @@ export function useChrome(active: NavTab): Chrome {
       onPickGroup: openGroupSheet,
       onOpenGroup: openGroupSheet,
     }),
-    [me, hasNews, groupName, onNavigate, active],
+    [me, hasNews, groupName, onNavigate],
   );
 }

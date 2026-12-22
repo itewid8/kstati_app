@@ -1,5 +1,5 @@
-import { PhoneImportContainer } from '@/containers/phone/PhoneImportContainer';
+import { ImportTabs } from '@/containers/phone/ImportTabs';
 
 export default function PhoneImportRoute() {
-  return <PhoneImportContainer />;
+  return <ImportTabs />;
 }

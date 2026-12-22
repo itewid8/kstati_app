@@ -6,7 +6,7 @@
  */
 import { usePathname } from 'expo-router';
 import { useEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, PanResponder, StyleSheet, useWindowDimensions } from 'react-native';
+import { Pressable, Animated, Easing, PanResponder, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { openMenu } from '@/components/ActionMenu';
 import { useBug } from '@/lib/bugReport';
@@ -31,6 +31,19 @@ export async function startBugReport(route: string) {
     logError(e);
   }
   useBug.getState().open({ shot, route });
+}
+
+export function FeedbackShortcut() {
+  const { c } = useTheme();
+  const enabled = useStore(s => !!s.session && s.bugButton);
+  const hidden = useBug(s => s.capturing || !!s.report);
+  const route = usePathname();
+  if (!enabled) return null;
+  return <Pressable accessibilityRole="button" accessibilityLabel="Сообщить об ошибке" disabled={hidden}
+    onPress={() => { if(!useBug.getState().capturing) void startBugReport(route); }}
+    style={{width:38,height:44,alignItems:'center',justifyContent:'center',opacity:hidden?0:1}}>
+    <Icon name="bug" size={19} color={c.text}/>
+  </Pressable>;
 }
 
 export function BugButton() {

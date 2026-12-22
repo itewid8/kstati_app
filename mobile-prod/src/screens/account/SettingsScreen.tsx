@@ -339,8 +339,8 @@ export const SettingsScreen = memo(function SettingsScreen(props: SettingsScreen
 
       {onOpenPhoneCalendars || onOpenNoteImport || onOpenTrash ? (
         <MenuSection title="Мои данные">
-          {onOpenPhoneCalendars ? <MenuRow first icon="calendar" label="Импорт календарей" onPress={onOpenPhoneCalendars} /> : null}
-          {onOpenNoteImport ? <MenuRow first={!onOpenPhoneCalendars} icon="note" label="Импорт заметок" onPress={onOpenNoteImport} /> : null}
+          {onOpenPhoneCalendars ? <MenuRow first icon="calendar" label="Календари телефона" onPress={onOpenPhoneCalendars} /> : null}
+          {onOpenNoteImport ? <MenuRow first={!onOpenPhoneCalendars} icon="note" label="Импорт" onPress={onOpenNoteImport} /> : null}
           {onOpenTrash ? (
             <MenuRow
               first={!onOpenPhoneCalendars && !onOpenNoteImport}

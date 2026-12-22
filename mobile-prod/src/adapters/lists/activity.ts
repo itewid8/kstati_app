@@ -1,6 +1,6 @@
 /**
  * C-Activity: что сделали другие и я сам во всех группах за 30 дней, по дням (новые сверху).
- * «Новое» — чужое, свежее того, что было просмотрено на момент открытия ленты (seenBefore). Своё — «Вы», никогда не новое.
+ * «Новое» — чужое, свежее отметки просмотра (seenBefore). Своё — «Вы» и mine, никогда не новое.
  */
 import { dayNo } from '@/lib/calendarLayout';
 import { activityText } from '@/lib/activity';
@@ -8,26 +8,31 @@ import type { Activity, ID } from '@/lib/types';
 import { weekday } from '@/screens/calendar/format';
 import type { ActivityScreenProps, FeedDay, FeedEvent, FeedPerson } from '@/screens/lists/ActivityScreen';
 import { STRANGER_COLOR, colorOf, letterOf, userOf, wishOwnerOf, type ColorMap } from '../common/people';
-import { upper } from '../common/ru';
 import { dateOfStamp, dayShort, timeOfStamp } from '../common/when';
 import type { Clock, DataOf, Snapshot } from '../snapshot';
 
-const WEEKDAY_FULL = ['ПОНЕДЕЛЬНИК', 'ВТОРНИК', 'СРЕДА', 'ЧЕТВЕРГ', 'ПЯТНИЦА', 'СУББОТА', 'ВОСКРЕСЕНЬЕ'] as const;
+const WEEKDAY_FULL = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'] as const;
 
-/** «СЕГОДНЯ», «ВЧЕРА», раньше — день недели целиком: «СУББОТА» */
+/** «ПН 05» → «Пн 05» */
+function feedDate(iso: string): string {
+  const short = dayShort(iso);
+  return short.charAt(0).toUpperCase() + short.slice(1).toLowerCase();
+}
+
+/** «Сегодня», «Вчера», раньше — день недели целиком: «Суббота» */
 export function feedDayLabel(iso: string, today: string): string {
   const diff = dayNo(today) - dayNo(iso);
-  if (diff === 0) return 'СЕГОДНЯ';
-  if (diff === 1) return 'ВЧЕРА';
+  if (diff === 0) return 'Сегодня';
+  if (diff === 1) return 'Вчера';
   return WEEKDAY_FULL[weekday(iso)] ?? '';
 }
 
-/** Где это было: группа заглавными; у хотелок группы нет — «ХОЧУ» */
+/** Где это было: название группы как есть; у хотелок группы нет — «Хочу» */
 function placeOf(e: Activity, s: Pick<Snapshot, 'groups'>): string {
   const group = e.groupId ? s.groups.find((g) => g.id === e.groupId) : undefined;
-  if (group) return upper(group.name);
-  if (e.kind.startsWith('wish.')) return 'ХОЧУ';
-  return e.kind.startsWith('idea.') ? 'ЗАМЕТКИ' : '';
+  if (group) return group.name;
+  if (e.kind.startsWith('wish.')) return 'Хочу';
+  return e.kind.startsWith('idea.') ? 'Заметки' : '';
 }
 
 function personOf(s: Pick<Snapshot, 'me' | 'users'>, colors: ColorMap, id: ID): FeedPerson {
@@ -51,10 +56,11 @@ export function activityProps(s: Snapshot, colors: ColorMap, clock: Pick<Clock, 
       group: placeOf(e, s),
       // Своё никогда не новое
       fresh: !mine && e.id > seenBefore,
+      mine,
     };
     const last = days[days.length - 1];
     if (last && last.id === iso) last.events.push(event);
-    else days.push({ id: iso, label: feedDayLabel(iso, clock.today), date: dayShort(iso), events: [event] });
+    else days.push({ id: iso, label: feedDayLabel(iso, clock.today), date: feedDate(iso), events: [event] });
   }
-  return { caption: 'ВСЕ ГРУППЫ · 30 ДНЕЙ', days };
+  return { caption: 'Все группы', days };
 }

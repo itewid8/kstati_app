@@ -99,6 +99,12 @@ export type TaskEditorScreenProps = {
   /** Именинник: вписали имя / выбрали участника */
   onCelebrantName?: (name: string) => void;
   onCelebrantPick?: (id: string, name: string) => void;
+  /** Новая запись: вместо «Удалить» — «Отмена» (onBack) */
+  creating?: boolean;
+  /** Дело выполнено */
+  done?: boolean;
+  /** Отметка выполнения; окно не закрывает и не сохраняет */
+  onToggleDone?: () => void;
   onDelete?: () => void;
   onSave?: () => void;
   /** Блок «Связи» (у сохранённой записи) — под полями */
@@ -123,6 +129,9 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
       onBack={props.onBack}
       onMore={props.onMore}
       onChangeTitle={props.onChangeTitle}
+      creating={props.creating}
+      done={props.done}
+      onToggleDone={props.onToggleDone}
       onDelete={props.onDelete}
       onSave={props.onSave}
     >

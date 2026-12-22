@@ -12,6 +12,7 @@ import { ErrorLine } from './components/ErrorLine';
 import { Field } from './components/Field';
 import { STRENGTH_LABEL, StrengthMeter, type Strength } from './components/StrengthMeter';
 import { TextLink } from './components/TextLink';
+import { WelcomeBanner } from './components/WelcomeBanner';
 import { WideButton } from './components/WideButton';
 
 export type AuthMode = 'login' | 'register' | 'reset';
@@ -97,18 +98,18 @@ export const AuthScreen = memo(function AuthScreen(props: AuthScreenProps) {
       insets={insets}
       back={!login}
       onBack={onBack}
-      headerRight={<BrandTile />}
-      footer={
-        <TextLink label={login ? 'Создать аккаунт' : 'Уже есть аккаунт? Войти'} disabled={busy} onPress={onSwitch} />
-      }
+      banner={login ? <WelcomeBanner /> : undefined}
+      headerRight={login ? undefined : <BrandTile />}
+      footer={login ? undefined : <TextLink label="Уже есть аккаунт? Войти" disabled={busy} onPress={onSwitch} />}
     >
       {login ? (
-        <SectionBox title="Аккаунт">
+        <>
+        <SectionBox title="Почта">
           <Field
             framed={false}
             value={email}
             onChangeText={onChangeEmail}
-            placeholder="Почта"
+            placeholder="name@example.com"
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="email-address"
@@ -118,12 +119,14 @@ export const AuthScreen = memo(function AuthScreen(props: AuthScreenProps) {
             returnKeyType="next"
             onSubmitEditing={toPassword}
           />
+        </SectionBox>
+        <SectionBox title="Пароль">
           <Field
             ref={passwordRef}
             framed={false}
             value={password}
             onChangeText={onChangePassword}
-            placeholder="Пароль"
+            placeholder="Введите пароль"
             secureTextEntry
             autoComplete="current-password"
             textContentType="password"
@@ -132,6 +135,7 @@ export const AuthScreen = memo(function AuthScreen(props: AuthScreenProps) {
             onSubmitEditing={submit}
           />
         </SectionBox>
+        </>
       ) : null}
 
       {!login && step === 'email' ? (
@@ -207,11 +211,13 @@ export const AuthScreen = memo(function AuthScreen(props: AuthScreenProps) {
         </>
       ) : null}
 
+      {login && canReset ? <TextLink label="Забыли пароль?" disabled={busy} onPress={onForgot} /> : null}
+
       <ErrorLine text={mismatch ? 'Пароли не совпадают' : error} />
 
       <WideButton label={busy ? '…' : submitLabel(mode, step)} disabled={!canSubmit || busy} onPress={onSubmit} />
-      {login && canReset ? <WideButton label="Забыли пароль?" variant="outline" disabled={busy} onPress={onForgot} /> : null}
       {login && vk ? <WideButton label="Войти через VK ID" variant="outline" disabled={busy} onPress={onVk} /> : null}
+      {login ? <TextLink label="Нет аккаунта? Создать аккаунт" disabled={busy} onPress={onSwitch} /> : null}
     </AccountPage>
   );
 });

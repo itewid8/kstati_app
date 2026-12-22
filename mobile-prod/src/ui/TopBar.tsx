@@ -1,3 +1,5 @@
+import { router } from 'expo-router';
+import { FeedbackShortcut } from '@/ui/FeedbackShortcut';
 import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon, type IconName } from './Icon';
@@ -84,6 +86,10 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
         </Marquee>
       )}
       {after}
+      {!desktop && actions.some(a=>a.key==='feed') && <>
+        <FeedbackShortcut />
+        <IconButton icon="search" accessibilityLabel="Поиск" onPress={()=>router.push('/search')} iconSize={19}/>
+      </>}
       {actions.map(({ key, ...a }, k) => (
         <IconButton key={key} {...a} iconSize={iconSize} snow={winter && !!a.letter ? 22 + k : undefined} />
       ))}

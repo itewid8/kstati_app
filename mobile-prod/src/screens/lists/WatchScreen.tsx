@@ -4,7 +4,7 @@
  * длинный список прокручивается внутри рамки. Галочка в строке — быстрая отметка «посмотрели».
  */
 import { memo, useCallback, useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { ID, PersonColor } from '@/lib/types';
 import {
   BottomNav,
@@ -16,7 +16,6 @@ import {
   SectionBox,
   SelectBar,
   TopBar,
-  pad2,
   size as S,
   space,
   type as T,
@@ -41,7 +40,7 @@ export type WatchItem = {
   meta: string;
   /** «2024» */
   year: string;
-  /** Кто добавил — полоса слева */
+  /** Цвет того, кто добавил (в строке очереди не показывается) */
   addedByColor: PersonColor;
   /** Уже посмотрели, но до нового фокуса остаётся в очереди */
   checked?: boolean;
@@ -90,6 +89,31 @@ export type WatchScreenProps = SelectionProps & {
 };
 
 const NO_INSETS = { top: 0, bottom: 0 };
+
+/** Минимальный зазор между секциями */
+const SECTION_GAP = 12;
+/** Высота «Посмотрели» с одной строкой и с пятью; дальше прокрутка */
+const WATCHED_MIN = S.border * 2 + S.sectionHeader + S.doneRow;
+const WATCHED_MAX = S.border * 2 + S.sectionHeader + S.doneRow * 5;
+/** Доля высоты для «Посмотрели», когда очередь открыта: остальное достаётся очереди */
+const WATCHED_SHARE = 0.45;
+
+/** Аббревиатуры, которые остаются заглавными */
+const META_ABBR: ReadonlySet<string> = new Set(['КП', 'США']);
+
+/** «ФИЛЬМ · ФАНТАСТИКА · США» → «Фильм · Фантастика · США»; данные не меняются */
+function displayMeta(meta: string): string {
+  return meta
+    .split(' · ')
+    .map((part) => {
+      const text = part.replace(/[А-ЯЁ]+/gi, (word) =>
+        word === word.toUpperCase() && !META_ABBR.has(word) ? word.toLowerCase() : word,
+      );
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    })
+    .join(' · ');
+}
+
 const FILTERS: ReadonlyArray<FilterTab<WatchFilter>> = [
   { key: 'all', label: 'Всё' },
   { key: 'movies', label: 'Фильмы', flex: 1.4 },
@@ -107,14 +131,15 @@ const QueueRow = memo(function QueueRow({ item, onToggleWatched, onOpenItem, onL
   selected?: boolean;
   onToggleSelect?: (id: ID) => void;
 }) {
-  const { c, person } = useTheme();
+  const { c } = useTheme();
+  const meta = displayMeta(item.meta);
   if (selected !== undefined) {
     const toggle = onToggleSelect ? () => onToggleSelect(item.id) : undefined;
     return (
       <ListRow
         title={item.title}
-        meta={item.meta}
-        strip={person(item.addedByColor)}
+        meta={meta}
+        checkAtEnd
         checked={selected}
         checkLabel="Выбрать"
         onToggle={toggle}
@@ -126,8 +151,8 @@ const QueueRow = memo(function QueueRow({ item, onToggleWatched, onOpenItem, onL
   return (
     <ListRow
       title={item.title}
-      meta={item.meta}
-      strip={person(item.addedByColor)}
+      meta={meta}
+      checkAtEnd
       checked={!!item.checked}
       checkLabel={item.checked ? 'Вернуть в очередь' : 'Посмотрели'}
       onToggle={onToggleWatched ? () => onToggleWatched(item.id, !item.checked) : undefined}
@@ -165,6 +190,14 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
     onRec,
   } = props;
   const { c, person, personInk } = useTheme();
+
+  // На низких экранах «Посмотрели» уступает место открытой очереди
+  const { height: windowHeight } = useWindowDimensions();
+  const contentHeight =
+    windowHeight - insets.top - S.contentTop - WIN.content - insets.bottom - S.contentBottom - WIN.bottom;
+  const watchedMaxHeight = queueOpen
+    ? Math.min(WATCHED_MAX, Math.max(WATCHED_MIN, Math.floor((contentHeight - SECTION_GAP) * WATCHED_SHARE)))
+    : WATCHED_MAX;
 
   // «＋» на телефоне — в нижней навигации справа от REC; на компьютере нижней навигации нет, он остаётся в шапке
   const desktop = useDesktop();
@@ -212,7 +245,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
         <ListMotion key={filter}>
         <SectionBox
           title="В очереди"
-          count={pad2(queueCount)}
+          count={String(queueCount)}
           collapsed={!queueOpen}
           onToggle={selecting ? undefined : toggleQueue}
           action={selectAction(props, queue.length > 0)}
@@ -237,11 +270,11 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
         <SectionBox
           title="Посмотрели"
           variant="muted"
-          count={pad2(watchedCount)}
+          count={String(watchedCount)}
           collapsed={!watchedOpen}
           onToggle={toggleWatched}
           scrollable
-          style={styles.watched}
+          style={{ flexShrink: 0, maxHeight: watchedMaxHeight }}
         >
           {watched.map((w) => (
             <RowMotion key={w.id}>
@@ -286,8 +319,6 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   abs: { position: 'absolute', left: space.side, right: space.side },
-  /** Зимой над «Посмотрели» — ёлки и снеговик в сугробе */
-  spacer: { minHeight: 12 },
-  /** «Посмотрели» не выше ~5 строк, дальше прокрутка */
-  watched: { flexShrink: 0, maxHeight: S.border * 2 + S.sectionHeader + S.doneRow * 5 },
+  /** Забирает свободную высоту и прижимает «Посмотрели» к низу; зимой здесь ёлки и снеговик в сугробе */
+  spacer: { flexGrow: 1, flexShrink: 0, minHeight: SECTION_GAP },
 });

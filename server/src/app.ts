@@ -336,7 +336,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       const spend = spendOf(usage, false);
       const cmdId = await rememberCommand(store, { userId: user.id, source, transcript: body.text, context, raw, ...(path && { path }), result });
       await recordSpend(store, user.id, source, spend, 0, { path, calls: attempts, text: body.text, result: result.type, id: cmdId, charged }, at);
-      return { transcript: body.text, result, left, spend, ...(cmdId && { cmdId }) };
+      return { transcript: body.text, result, left, spend: { ...spend, charged, left, limit: voiceLimitOf(user) }, ...(cmdId && { cmdId }) };
     } catch (e) {
       await writeLog({ source, userId: user.id, ...client, transcript: body.text, ctx: ctxSize(context), llmMs: Date.now() - t0, error: errText(e) });
       throw e;
@@ -367,7 +367,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
         await writeLog({ source: 'voice', userId: user.id, ...client, audioSec, audioBytes: audio.length, transcript: '', result: 'unknown', sttMs: t1 - t0 });
         const spend = spendOf(undefined, audioSec);
         await recordSpend(store, user.id, 'voice', spend, audioSec ?? 0, { result: 'unknown', charged: false });
-        return { transcript: '', result: { type: 'unknown' }, left: before, spend };
+        return { transcript: '', result: { type: 'unknown' }, left: before, spend: { ...spend, charged: false, left: before, limit: voiceLimitOf(user) } };
       }
       const { result, raw, usage, attempts, path } = await parse(transcript, context);
       await writeLog({
@@ -378,7 +378,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       const spend = spendOf(usage, audioSec);
       const cmdId = await rememberCommand(store, { userId: user.id, source: 'voice', transcript, context, raw, ...(path && { path }), result });
       await recordSpend(store, user.id, 'voice', spend, audioSec ?? 0, { path, calls: attempts, text: transcript, result: result.type, id: cmdId, charged }, at);
-      return { transcript, result, left, spend, ...(cmdId && { cmdId }) };
+      return { transcript, result, left, spend: { ...spend, charged, left, limit: voiceLimitOf(user) }, ...(cmdId && { cmdId }) };
     } catch (e) {
       await writeLog({ source: 'voice', userId: user.id, ...client, audioSec, audioBytes: audio.length, transcript, ctx: ctxSize(context), error: errText(e) });
       throw e;

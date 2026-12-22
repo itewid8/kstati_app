@@ -5,7 +5,7 @@ import { addDays as shiftDate, fromISODate, toISODate } from '@/lib/dates';
 import { KIND_LABEL } from '@/lib/types';
 import type { Activity, ID, Task } from '@/lib/types';
 import { scopeFilter, taskGroups } from '@/lib/visibility';
-import type { HomeEvent, HomeHit, HomeProps } from '@/screens/home/types';
+import type { HomeEvent, HomeHit, HomeKind, HomeProps } from '@/screens/home/types';
 import { colorOf, letterOf, peopleIds, userOf, wishOwnerOf } from './common/people';
 import type { ColorMap } from './common/people';
 import { instancesIn } from './common/tasks';
@@ -160,20 +160,21 @@ function snippet(line: string, token: string): string {
 }
 
 /** Все слова запроса должны найтись; сначала совпадения в заголовке, затем в тексте */
-function searchIn(recs: readonly Rec[], query: string): HomeHit[] {
+function searchIn(recs: readonly Rec[], query: string, kind?: HomeKind, limit = LIMIT): HomeHit[] {
   const tokens = norm(query).split(/\s+/).filter(Boolean);
   if (!tokens.length) return [];
   const byTitle: HomeHit[] = [];
   const byText: HomeHit[] = [];
   const hit = (r: Rec, ctx: string): HomeHit => ({ ...r.hit, sub: [r.type, ctx].filter(Boolean).join(' · ') });
   for (const r of recs) {
+    if (kind && r.hit.kind !== kind) continue;
     if (!tokens.every((tk) => r.title.includes(tk) || r.norms.some((l) => l.includes(tk)))) continue;
     const miss = tokens.find((tk) => !r.title.includes(tk));
     if (!miss) byTitle.push(hit(r, r.meta));
-    else byText.push(hit(r, snippet(r.lines[r.norms.findIndex((l) => l.includes(miss))] ?? '', miss)));
-    if (byTitle.length >= LIMIT) break;
+    else byText.push({ ...hit(r, snippet(r.lines[r.norms.findIndex((l) => l.includes(miss))] ?? '', miss)), inText: true });
+    if (byTitle.length >= limit) break;
   }
-  return [...byTitle, ...byText].slice(0, LIMIT);
+  return [...byTitle, ...byText].slice(0, limit);
 }
 
 export function homeData(s: Snapshot, colors: ColorMap, today: string): HomeData {
@@ -187,6 +188,6 @@ export function homeData(s: Snapshot, colors: ColorMap, today: string): HomeData
     today: day(today),
     tomorrow: day(tomorrow),
     activity: events(s, colors, today),
-    search: (query: string) => searchIn((recs ??= records(s, colors)), query),
+    search: (query, kind, limit) => searchIn((recs ??= records(s, colors)), query, kind, limit),
   };
 }

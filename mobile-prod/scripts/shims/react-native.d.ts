@@ -202,6 +202,12 @@ declare module 'react-native' {
     measureInWindow(callback: (x: number, y: number, width: number, height: number) => void): void;
   }
   export class Text extends Component<TextProps> {}
+  export class FlatList<Item> extends Component<ScrollViewProps & {
+    data: readonly Item[];
+    keyExtractor?: (item: Item, index: number) => string;
+    renderItem: (info: { item: Item; index: number }) => ReactNode;
+    ListEmptyComponent?: ReactNode;
+  }> {}
   export class ScrollView extends Component<ScrollViewProps> {
     scrollTo(options?: { x?: number; y?: number; animated?: boolean }): void;
     scrollToEnd(options?: { animated?: boolean }): void;

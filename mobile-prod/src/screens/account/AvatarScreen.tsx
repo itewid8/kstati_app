@@ -1,5 +1,5 @@
 /**
- * Цвет и символ: квадрат-превью, цвет («АВТО», семь цветов палитры, свой — полосой спектра), символ на квадрате.
+ * Цвет и символ: квадрат-превью, цвет («Авто», семь цветов палитры, свой — полосой спектра), символ на квадрате.
  * Ничего не сохраняется, пока не нажата СОХРАНИТЬ. Презентационный экран: черновик — пропсами.
  */
 import { memo, useMemo, useState } from 'react';
@@ -7,18 +7,34 @@ import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { hexHue, hueHex } from '@/lib/personColors';
-import { PERSON_COLORS, type PaletteKey, type PersonColor } from '@/lib/types';
+import { PERSON_COLORS, type Gender, type PaletteKey, type PersonColor } from '@/lib/types';
 import { Icon, SectionBox, fonts, size as S, useTheme } from '@/ui';
 import { AccountPage, type PageInsets } from './components/AccountPage';
 import { accountText, gridColumn } from './components/accountTheme';
 import { ErrorLine } from './components/ErrorLine';
 import { Field } from './components/Field';
+import { OptionGrid, type Option } from './components/OptionGrid';
+import type { NickState } from './EditFieldScreen';
+
+/** Поля «Личных данных»; имя — общее с превью */
+export type PersonalFields = {
+  /** Без «@» */
+  nick: string;
+  gender: Gender | null;
+  nickState: NickState;
+  nickError?: string | null;
+  onChangeName: (name: string) => void;
+  onChangeNick: (nick: string) => void;
+  onChangeGender: (gender: Gender | null) => void;
+};
 
 export type AvatarScreenProps = {
   name: string;
-  /** Цвет черновика; null — «АВТО» (подбирается по группам) */
+  /** Задано — экран «Личные данные» с закреплённым превью; нет — только иконка */
+  personal?: PersonalFields;
+  /** Цвет черновика; null — «Авто» (подбирается по группам) */
   color: PersonColor | null;
-  /** Каким будет «АВТО» */
+  /** Каким будет «Авто» */
   autoColor: PersonColor;
   /** Символ черновика; пусто — первая буква имени */
   symbol: string;
@@ -45,6 +61,23 @@ const COLOR_NAME: Record<PaletteKey, string> = {
   violet: 'Фиолетовый',
   teal: 'Бирюзовый',
 };
+
+const NICK_STATE: Record<NickState, string | undefined> = {
+  same: undefined,
+  empty: undefined,
+  checking: 'ПРОВЕРКА…',
+  free: 'Свободен',
+  taken: 'Занят',
+  invalid: 'НЕ ПОДХОДИТ',
+};
+
+type GenderKey = Gender | 'none';
+
+const GENDERS: Option<GenderKey>[] = [
+  { key: 'm', label: 'Мужской' },
+  { key: 'f', label: 'Женский' },
+  { key: 'none', label: 'Не указан' },
+];
 
 const STRIP = 32;
 const HUES = [0, 60, 120, 180, 240, 300, 360];
@@ -113,6 +146,7 @@ const Spectrum = memo(function Spectrum({ hue, onDrag, onPick }: SpectrumProps) 
 export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps) {
   const {
     name,
+    personal,
     color,
     autoColor,
     symbol,
@@ -133,22 +167,93 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
   const letter = symbol.trim() ? upper(symbol.trim()) : firstLetter(name);
   const pick = busy ? undefined : onPickColor;
 
-  return (
-    <AccountPage caption="ПРОФИЛЬ" title="Иконка" insets={insets} onBack={onBack} save={{ canSave, busy, onCancel, onSave }}>
-      <View style={styles.identity}>
-        <View
-          accessible
-          accessibilityLabel={`Иконка: ${letter}`}
-          style={[styles.preview, { borderColor: c.border, backgroundColor: person(shown) }]}
-        >
-          <Text numberOfLines={1} style={[styles.letter, { color: personInk(shown) }]}>
-            {letter}
-          </Text>
-        </View>
-        <Text style={[styles.name, { color: c.text }]}>{name}</Text>
-      </View>
+  const square = (
+    <View
+      accessible
+      accessibilityLabel={`Иконка: ${letter}`}
+      style={[styles.preview, personal && styles.previewSmall, { borderColor: c.border, backgroundColor: person(shown) }]}
+    >
+      <Text numberOfLines={1} style={[styles.letter, personal && styles.letterSmall, { color: personInk(shown) }]}>
+        {letter}
+      </Text>
+    </View>
+  );
 
-      <SectionBox title="ЦВЕТ">
+  const page = (
+    <AccountPage
+      caption="ПРОФИЛЬ"
+      title={personal ? 'Личные данные' : 'Иконка'}
+      insets={insets}
+      pinned={personal ? (<View style={[styles.pinned, { borderColor: c.border }]}>
+        <View style={styles.pinnedRow}>
+          {square}
+          <View style={styles.pinnedText}>
+            <Text numberOfLines={1} style={[styles.pinnedName, { color: c.text }]}>
+              {name.trim() || 'Имя'}
+            </Text>
+            {personal.nick ? (
+              <Text numberOfLines={1} style={[styles.pinnedNick, { color: c.text }]}>
+                @{personal.nick}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+        {error ? <ErrorLine text={error} /> : null}
+      </View>) : null}
+      onBack={onBack}
+      save={{ canSave, busy, onCancel, onSave }}
+    >
+      {personal ? (
+        <>
+          <SectionBox title="Имя">
+            <Field
+              framed={false}
+              value={name}
+              onChangeText={personal.onChangeName}
+              placeholder="Имя"
+              accessibilityLabel="Имя"
+              autoComplete="name"
+              textContentType="givenName"
+              maxLength={40}
+              editable={!busy}
+              returnKeyType="done"
+            />
+          </SectionBox>
+          <SectionBox title="Никнейм" count={NICK_STATE[personal.nickState]}>
+            <Field
+              framed={false}
+              value={personal.nick}
+              onChangeText={personal.onChangeNick}
+              prefix="@"
+              placeholder="Никнейм"
+              accessibilityLabel="Никнейм"
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="username"
+              textContentType="nickname"
+              maxLength={20}
+              editable={!busy}
+              invalid={personal.nickState === 'taken' || personal.nickState === 'invalid'}
+              returnKeyType="done"
+            />
+          </SectionBox>
+          <ErrorLine text={personal.nickError} />
+          <SectionBox title="Пол">
+            <OptionGrid
+              options={GENDERS}
+              value={personal.gender ?? 'none'}
+              onChange={busy ? undefined : (key: GenderKey) => personal.onChangeGender(key === 'none' ? null : key)}
+            />
+          </SectionBox>
+        </>
+      ) : (
+        <View style={styles.identity}>
+          {square}
+          <Text style={[styles.name, { color: c.text }]}>{name}</Text>
+        </View>
+      )}
+
+      <SectionBox title="Цвет">
         <View style={[styles.panel, { backgroundColor: c.panel }]}>
           <View accessibilityRole="radiogroup" style={styles.cells}>
             <View style={styles.cell}>
@@ -160,7 +265,7 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
                 style={[styles.swatch, { borderColor: c.border, backgroundColor: color === null ? c.text : c.panel }]}
               >
                 <Text style={[color === null ? accountText.optionActive : accountText.option, { color: color === null ? c.bg : c.text }]}>
-                  АВТО
+                  Авто
                 </Text>
               </Pressable>
             </View>
@@ -185,7 +290,7 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
         </View>
       </SectionBox>
 
-      <SectionBox title="СИМВОЛ">
+      <SectionBox title="Символ">
         <Field
           framed={false}
           value={symbol}
@@ -199,16 +304,26 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
         />
       </SectionBox>
 
-      <ErrorLine text={error} />
+      {personal ? null : <ErrorLine text={error} />}
     </AccountPage>
   );
+
+  return page;
 });
 
 const styles = StyleSheet.create({
+
+  pinned: { paddingHorizontal: 12, paddingVertical: 8, gap: 6, borderBottomWidth: S.border },
+  pinnedRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pinnedText: { flex: 1, minWidth: 0 },
+  pinnedName: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 22, letterSpacing: -0.6 },
+  pinnedNick: { fontFamily: fonts.sans600, fontSize: 12, lineHeight: 16, opacity: 0.7 },
+  previewSmall: { width: 44, height: 44 },
+  letterSmall: { fontSize: 20, letterSpacing: -0.8 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
   preview: { width: 64, height: 64, borderWidth: S.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  letter: { fontFamily: fonts.sans700, fontSize: 30, letterSpacing: -1.2 },
-  name: { flex: 1, fontFamily: fonts.sans700, fontSize: 32, lineHeight: 34, letterSpacing: -1.6 },
+  letter: { fontFamily: fonts.sans600, fontSize: 30, letterSpacing: -1.2 },
+  name: { flex: 1, fontFamily: fonts.sans600, fontSize: 32, lineHeight: 34, letterSpacing: -1.6 },
   panel: { padding: 6, gap: 6 },
   /** Восемь равных колонок с зазором 6: у ячейки поле справа, у ряда — компенсация */
   cells: { flexDirection: 'row', marginRight: -6 },

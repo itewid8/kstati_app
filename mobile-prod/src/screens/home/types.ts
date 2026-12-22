@@ -5,6 +5,8 @@ export type HomeKind = 'task' | 'wish' | 'watch' | 'note';
 export type HomeHit = {
   key: string; kind: HomeKind; id: string; occ?: string; title: string; sub?: string;
   time?: string; done?: boolean; color?: PersonColor;
+  /** Поиск: совпадение не только в названии, sub содержит фрагмент текста */
+  inText?: boolean;
 };
 export type HomeEvent = {
   id: string; title: string; detail: string; target?: string;
@@ -17,7 +19,8 @@ export type HomeProps = {
   me: { letter: string; color: PersonColor }; hasNews: boolean;
   today: HomeHit[]; tomorrow: HomeHit[]; activity: HomeEvent[];
   offline: boolean; pending: number; rejected: number;
-  search: (query: string) => HomeHit[];
+  /** Без limit — не больше 60 результатов; вид отбирается до лимита */
+  search: (query: string, kind?: HomeKind, limit?: number) => HomeHit[];
   onNavigate: (tab: NavTab) => void;
   onPickGroup: () => void; onOpenFeed: () => void; onOpenSettings: () => void;
   onRec: () => void; onAdd: () => void; onCreate: (kind: HomeKind) => void;

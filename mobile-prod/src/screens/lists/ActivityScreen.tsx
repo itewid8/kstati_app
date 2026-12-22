@@ -1,13 +1,13 @@
 /**
- * «Лента» (C-Activity): что сделали другие во всех группах, по дням. Без нижней навигации,
- * назад — кнопкой в верхней панели. Дни идут от top 72 и прокручиваются до низа экрана.
+ * «Активность» (C-Activity): что сделали я и другие во всех группах, по дням. Без нижней навигации,
+ * назад — кнопкой в верхней панели. Под заголовком — фильтры и «Прочитать все», дни прокручиваются до низа экрана.
  */
-import { memo, useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { memo, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ID, PersonColor } from '@/lib/types';
 import { SectionBox, size as S, space, type as T, useTheme } from '@/ui';
 import { AccountHeader } from '../account/components/AccountHeader';
-import { FeedRow, NewDot } from './components/FeedRow';
+import { FeedRow } from './components/FeedRow';
 
 export type FeedPerson = {
   /** «Карина» */
@@ -24,23 +24,25 @@ export type FeedEvent = {
   text: string;
   /** «17:40» */
   time: string;
-  /** «МЫ С КАРИНОЙ» */
+  /** «Мы с Кариной»; пусто — места нет */
   group: string;
   /** Ещё не просмотрено */
   fresh?: boolean;
+  /** Сделал я сам (по actor, а не по имени) */
+  mine?: boolean;
 };
 
 export type FeedDay = {
   id: ID;
-  /** «СЕГОДНЯ», «ВЧЕРА», «СУББОТА» */
+  /** «Сегодня», «Вчера», «Суббота» */
   label: string;
-  /** «ПН 05» */
+  /** «Пн 05» */
   date: string;
   events: FeedEvent[];
 };
 
 export type ActivityScreenProps = {
-  /** «ВСЕ ГРУППЫ · 30 ДНЕЙ» */
+  /** «Все группы» */
   caption: string;
   days: FeedDay[];
   /** Число новых событий (по умолчанию — fresh в days); 0 — без отметки */
@@ -49,14 +51,29 @@ export type ActivityScreenProps = {
 
   onBack?: () => void;
   onOpenEvent?: (id: ID) => void;
+  /** «Прочитать все» */
+  onMarkAllSeen?: () => void;
 };
 
 const NO_INSETS = { top: 0, bottom: 0 };
-/** Дни начинаются сразу под заголовком */
-const DAYS_TOP = 60;
+/** Фильтры и дни начинаются сразу под заголовком */
+const BODY_TOP = 60;
 
-/** «1 НОВОЕ», «3 НОВЫХ» */
-const newLabel = (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'НОВОЕ' : 'НОВЫХ'}`;
+type Filter = 'all' | 'new' | 'mine' | 'others';
+
+const FILTERS: { id: Filter; label: string; empty: string }[] = [
+  { id: 'all', label: 'Все', empty: 'За 30 дней событий нет' },
+  { id: 'new', label: 'Новые', empty: 'Новых событий нет' },
+  { id: 'mine', label: 'Мои', empty: 'За 30 дней у вас нет событий' },
+  { id: 'others', label: 'Другие', empty: 'За 30 дней у других нет событий' },
+];
+
+function matches(e: FeedEvent, filter: Filter): boolean {
+  if (filter === 'new') return !!e.fresh;
+  if (filter === 'mine') return !!e.mine;
+  if (filter === 'others') return !e.mine;
+  return true;
+}
 
 type EventRowProps = { event: FeedEvent; onOpenEvent?: (id: ID) => void };
 
@@ -69,7 +86,7 @@ const EventRow = memo(function EventRow({ event, onOpenEvent }: EventRowProps) {
       ink={personInk(event.person.color)}
       name={event.person.name}
       text={event.text}
-      meta={`${event.time} · ${event.group}`}
+      meta={event.group ? `${event.time} · ${event.group}` : event.time}
       fresh={event.fresh}
       onPress={onOpenEvent ? () => onOpenEvent(event.id) : undefined}
     />
@@ -77,47 +94,80 @@ const EventRow = memo(function EventRow({ event, onOpenEvent }: EventRowProps) {
 });
 
 export const ActivityScreen = memo(function ActivityScreen({
-  caption,
   days,
   newCount,
   insets = NO_INSETS,
   onBack,
   onOpenEvent,
+  onMarkAllSeen,
 }: ActivityScreenProps) {
   const { c } = useTheme();
+  const [filter, setFilter] = useState<Filter>('all');
   const fresh = useMemo(
     () => newCount ?? days.reduce((n, d) => n + d.events.filter((e) => e.fresh).length, 0),
     [newCount, days],
   );
-  const badge = useMemo(
+  const shown = useMemo(
     () =>
-      fresh > 0 ? (
-        <View style={styles.news}>
-          <NewDot />
-          <Text style={[styles.newsText, { color: c.text }]}>{newLabel(fresh)}</Text>
-        </View>
-      ) : null,
-    [fresh, c.text],
+      days
+        .map((d) => ({ ...d, events: d.events.filter((e) => matches(e, filter)) }))
+        .filter((d) => d.events.length > 0),
+    [days, filter],
   );
+  const emptyText = FILTERS.find((f) => f.id === filter)?.empty;
 
   return (
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
-      <AccountHeader caption={caption} title="Лента" onBack={onBack} right={badge} style={[styles.abs, { top: insets.top + S.topBarTop }]} />
+      <AccountHeader title="Активность" onBack={onBack} style={[styles.abs, { top: insets.top + S.topBarTop }]} />
 
-      <ScrollView
-        // Непрозрачный фон: на web прозрачный слой прокрутки выключает субпиксельное сглаживание текста
-        style={[styles.abs, { top: insets.top + DAYS_TOP, bottom: 0, backgroundColor: c.bg }]}
-        contentContainerStyle={[styles.days, { paddingBottom: insets.bottom + space.side }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {days.map((d) => (
-          <SectionBox key={d.id} title={d.label} count={d.date} style={styles.day}>
-            {d.events.map((e) => (
-              <EventRow key={e.id} event={e} onOpenEvent={onOpenEvent} />
-            ))}
-          </SectionBox>
-        ))}
-      </ScrollView>
+      <View style={[styles.abs, { top: insets.top + BODY_TOP, bottom: 0 }]}>
+        <View style={styles.filters} accessibilityRole="tablist">
+          {FILTERS.map((f) => {
+            const selected = f.id === filter;
+            const label = f.id === 'new' && fresh > 0 ? `${f.label} ${fresh}` : f.label;
+            return (
+              <Pressable
+                key={f.id}
+                onPress={() => setFilter(f.id)}
+                accessibilityRole="tab"
+                accessibilityLabel={label}
+                accessibilityState={{ selected }}
+                aria-selected={selected}
+                style={[styles.filter, { borderColor: c.text, backgroundColor: selected ? c.text : c.bg }]}
+              >
+                <Text style={[styles.label, { color: selected ? c.bg : c.text }]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <View style={styles.summary}>
+          <Text style={[styles.label, { color: c.text }]}>За 30 дней</Text>
+          {fresh > 0 && onMarkAllSeen ? (
+            <Pressable onPress={onMarkAllSeen} accessibilityRole="button" style={styles.readAll}>
+              <Text style={[styles.label, styles.readAllText, { color: c.text }]}>Прочитать все</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        <ScrollView
+          // Новый фильтр — список с начала
+          key={filter}
+          // Непрозрачный фон: на web прозрачный слой прокрутки выключает субпиксельное сглаживание текста
+          style={[styles.scroll, { backgroundColor: c.bg }]}
+          contentContainerStyle={[styles.days, { paddingBottom: insets.bottom + space.side }]}
+          showsVerticalScrollIndicator={false}
+        >
+          {shown.length === 0 ? <Text style={[styles.label, styles.empty, { color: c.text }]}>{emptyText}</Text> : null}
+          {shown.map((d) => (
+            <SectionBox key={d.id} title={d.label} count={d.date} style={styles.day}>
+              {d.events.map((e) => (
+                <EventRow key={e.id} event={e} onOpenEvent={onOpenEvent} />
+              ))}
+            </SectionBox>
+          ))}
+        </ScrollView>
+      </View>
     </View>
   );
 });
@@ -125,10 +175,14 @@ export const ActivityScreen = memo(function ActivityScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   abs: { position: 'absolute', left: space.side, right: space.side },
-  bar: { height: S.topBarHeight, flexDirection: 'row', alignItems: 'center', gap: space.barGap },
-  caption: { flex: 1 },
-  news: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: 8 },
-  newsText: { ...T.tabActive, letterSpacing: 0.76 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  filter: { minHeight: 40, paddingHorizontal: 10, borderWidth: 1, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  label: { ...T.tabActive, fontSize: 14, lineHeight: 20, letterSpacing: 0, textTransform: 'none' },
+  summary: { minHeight: 44, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 },
+  readAll: { minHeight: 44, justifyContent: 'center' },
+  readAllText: { textDecorationLine: 'underline' },
+  scroll: { flex: 1 },
+  empty: { textAlign: 'center', paddingVertical: 32 },
   days: { gap: 10 },
   day: { flexShrink: 0 },
 });

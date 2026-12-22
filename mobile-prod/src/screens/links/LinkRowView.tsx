@@ -15,7 +15,7 @@ type Props = {
 
 export const LinkRowView = memo(function LinkRowView({ row, onPress, onRemove, right, pressLabel }: Props) {
   const { c } = useTheme();
-  const label = `${row.kind}: ${row.title}${row.meta ? `, ${row.meta}` : ''}`;
+  const label = `${row.kind}: ${row.title}${row.meta ? `, ${row.meta}` : ''}${row.snippet ? `, в описании: ${row.snippet}` : ''}`;
   return (
     <View style={[styles.row, { backgroundColor: c.panel, borderTopColor: c.hair }]}>
       <Pressable
@@ -30,6 +30,11 @@ export const LinkRowView = memo(function LinkRowView({ row, onPress, onRemove, r
         </View>
         <View style={styles.text}>
           <Marquee style={[styles.title, { color: c.text }]}>{row.title}</Marquee>
+          {row.snippet ? (
+            <Text numberOfLines={2} style={[styles.meta, { color: c.text }]}>
+              {row.snippet}
+            </Text>
+          ) : null}
           {row.meta ? <Marquee style={[styles.meta, { color: c.muted }]}>{row.meta}</Marquee> : null}
         </View>
       </Pressable>

@@ -84,7 +84,7 @@ const sameIds = (a: readonly ID[], b: readonly ID[]) => a.length === b.length &&
 export const WishesContainer = signedInOnly(function Wishes() {
   const s = useStore(useShallow(pickWishes));
   const insets = useInsets();
-  const { onOpenFeed, onOpenSettings, onNavigate, onRec } = useChrome('wishes');
+  const { groupLabel, onPickGroup, onOpenFeed, onOpenSettings, onNavigate, onRec } = useChrome('wishes');
   const personId = useStore((st) => st.wishPersonId);
   const collapsed = useStore((st) => st.collapsedSections);
   const colors = usePersonColors(s);
@@ -174,7 +174,7 @@ export const WishesContainer = signedInOnly(function Wishes() {
       onLongPressWish={other ? holdWish : openWish}
       onToggleSection={toggleSection}
       onAdd={onAdd}
-      onOpenFeed={onOpenFeed}
+      groupLabel={groupLabel} onPickGroup={onPickGroup} onOpenFeed={onOpenFeed}
       onOpenSettings={onOpenSettings}
       onNavigate={onNavigate}
       onRec={onRec}

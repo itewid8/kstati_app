@@ -104,11 +104,15 @@ export async function rateCommand(id: string, good: boolean, wish?: string): Pro
 export type VoiceQuota = { limit: number; used: number; left: number };
 
 /** Расход команды с сервера: токены модели и рубли (модель + распознавание сервером) */
-export type VoiceSpend = { tokens: number; rub: number };
+export type VoiceSpend = { tokens: number; rub: number; charged?: boolean; left?: number; limit?: number };
 function spendOf(v: unknown): { spend?: VoiceSpend } {
   if (!v || typeof v !== 'object') return {};
-  const { tokens, rub } = v as Record<string, unknown>;
-  return typeof tokens === 'number' && typeof rub === 'number' ? { spend: { tokens, rub } } : {};
+  const { tokens, rub, charged, left, limit } = v as Record<string, unknown>;
+  if (typeof tokens !== 'number' || typeof rub !== 'number') return {};
+  const quota = typeof charged === 'boolean' && typeof left === 'number' && typeof limit === 'number'
+    ? { charged, left, limit }
+    : {};
+  return { spend: { tokens, rub, ...quota } };
 }
 
 /** GET /voice/quota — голосовые команды за сегодня (лимит не тратит). Нет связи — null */

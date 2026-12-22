@@ -4,7 +4,7 @@
  * выбирает весь день. Уже перенесённые — бледные «ПЕРЕНЕСЕНО»; изменённые в телефоне — «ОБНОВИТЬ».
  * Снизу: куда (по календарям / только мне / группа), «Выбрать все», «Перенести N».
  */
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { PhoneAccess } from '@/lib/phoneCalendarNative';
 import { Icon, SectionBox, fonts, size as S, space, useTheme } from '@/ui';
@@ -49,6 +49,8 @@ export type PhoneImportScreenProps = {
   past?: PastToggle;
   onTogglePast?: () => void;
   insets?: { top: number; bottom: number };
+  /** Табы «События / Заметки» под заголовком */
+  tabs?: ReactNode;
   onBack?: () => void;
   onAsk?: () => void;
   onOpenSettings?: () => void;
@@ -114,7 +116,8 @@ export const PhoneImportScreen = memo(function PhoneImportScreen(props: PhoneImp
         contentContainerStyle={[styles.content, { paddingTop: insets.top + S.topBarTop, paddingBottom: insets.bottom + (ready ? 170 : 24) }]}
         showsVerticalScrollIndicator={false}
       >
-        <AccountHeader caption="Календари телефона" title="Перенести" onBack={props.onBack} />
+        <AccountHeader caption="Календари телефона" title="Импорт" onBack={props.onBack} />
+        {props.tabs}
         <View style={styles.body}>
           {notice ?? (
             <>

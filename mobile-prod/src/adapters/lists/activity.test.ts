@@ -54,8 +54,8 @@ describe('activityProps (C-Activity)', () => {
       fx.days.map((d) => [d.label, d.date, d.events.length]),
     );
     const flat = (days: typeof got.days) => days.flatMap((d) => d.events.map((e) => [e.person, e.time, e.group, !!e.fresh]));
-    // Событие ленты хотелок без группы — «ХОЧУ» (в макете у него группа «ДРУЗЬЯ»)
-    const want = flat(fx.days).map((row, i) => (i === 6 ? [row[0], row[1], 'ХОЧУ', row[3]] : row));
+    // Событие ленты хотелок без группы — «Хочу» (в макете у него группа «Друзья»)
+    const want = flat(fx.days).map((row, i) => (i === 6 ? [row[0], row[1], 'Хочу', row[3]] : row));
     assert.deepEqual(flat(got.days), want);
   });
 
@@ -94,10 +94,10 @@ describe('activityProps (C-Activity)', () => {
   });
 
   test('подписи дней: сегодня, вчера, дальше день недели', () => {
-    assert.equal(feedDayLabel('2026-10-05', CLOCK.today), 'СЕГОДНЯ');
-    assert.equal(feedDayLabel('2026-10-04', CLOCK.today), 'ВЧЕРА');
-    assert.equal(feedDayLabel('2026-10-03', CLOCK.today), 'СУББОТА');
-    assert.equal(feedDayLabel('2026-09-28', CLOCK.today), 'ПОНЕДЕЛЬНИК');
+    assert.equal(feedDayLabel('2026-10-05', CLOCK.today), 'Сегодня');
+    assert.equal(feedDayLabel('2026-10-04', CLOCK.today), 'Вчера');
+    assert.equal(feedDayLabel('2026-10-03', CLOCK.today), 'Суббота');
+    assert.equal(feedDayLabel('2026-09-28', CLOCK.today), 'Понедельник');
   });
 });
 

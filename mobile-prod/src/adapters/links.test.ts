@@ -16,6 +16,20 @@ const data = (links: Link[] = []): LinkData => ({
 });
 
 describe('блок «Связи»', () => {
+  test('поиск объясняет совпадение в описании и оставляет приоритет названию', () => {
+    const self = { type: 'task' as const, id: 't1', owner: 's' };
+    const d = data();
+    const movie = d.watch[0]!;
+    const input = { ...d, watch: [
+      { ...movie, title: 'Шерлок', description: 'Доктор Ватсон' },
+      { ...movie, id: 'm2', title: 'Патерсон' },
+    ] };
+    const result = linkCandidates(self, input, 'сон', '2026-11-14', 60, 'watch');
+    assert.equal(result.length, 2);
+    assert.equal(result.find(r => r.match === 'body')?.snippet, 'Доктор Ватсон');
+    assert.equal(linkCandidates(self, input, 'сон', '2026-11-14', 1, 'watch')[0]?.title, 'Патерсон');
+    assert.equal(linkCandidates(self, input, 'сон', '2026-11-14', 60, 'note').length, 0);
+  });
   test('связанное видно с обеих сторон, со списком — сколько отмечено', () => {
     const l: Link = { id: 'l1', ownerId: 's', a: { type: 'task', id: 't1', owner: 's' }, b: { type: 'note', id: 'n1', owner: 's' }, createdAt: '' };
     assert.deepEqual(linkRows({ type: 'task', id: 't1', owner: 's' }, data([l])).map((r) => [r.kind, r.title, r.meta, r.linkId]), [['Заметка', 'Продукты', 'список 1/2', 'l1']]);

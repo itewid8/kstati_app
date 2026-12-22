@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { activityProps } from '@/adapters/lists/activity';
 import { wishOwnerOf } from '@/adapters/common/people';
 import { useStore } from '@/lib/store';
@@ -46,13 +46,13 @@ function openEvent(id: ID) {
   router.push(nav.group(e.groupId));
 }
 
-/** C-Activity: лента всех групп; при открытии — свежие события с сервера, при уходе — всё просмотрено */
+/** C-Activity: лента всех групп; при открытии — свежие события с сервера, просмотрено — только по «Прочитать все» */
 export const ActivityContainer = signedInOnly(function Activity() {
   const s = useSnapshot();
   const { today } = useClock();
   const insets = useInsets();
-  // Что было непросмотренным при входе, подсвечено до выхода
-  const [seenBefore] = useState(() => useStore.getState().activitySeen);
+  // Что было непросмотренным при входе, подсвечено до «Прочитать все»
+  const [seenBefore, setSeenBefore] = useState(() => useStore.getState().activitySeen);
   const colors = usePersonColors(s);
   // Первая загрузка ленты на этом телефоне: старое новым не считается (mergeActivity) — берём отметку после неё
   const seen = seenBefore || s.activitySeen;
@@ -60,8 +60,12 @@ export const ActivityContainer = signedInOnly(function Activity() {
 
   useEffect(() => {
     void fetchActivity(true);
-    return () => useStore.getState().markActivitySeen();
   }, []);
 
-  return <ActivityScreen {...data} insets={insets} onBack={back} onOpenEvent={openEvent} />;
+  const markAllSeen = useCallback(() => {
+    useStore.getState().markActivitySeen();
+    setSeenBefore(useStore.getState().activitySeen);
+  }, []);
+
+  return <ActivityScreen {...data} insets={insets} onBack={back} onOpenEvent={openEvent} onMarkAllSeen={markAllSeen} />;
 });

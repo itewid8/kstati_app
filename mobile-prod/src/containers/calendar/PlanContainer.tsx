@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { planGridProps } from '@/adapters/calendar/plan';
 import { useStore } from '@/lib/store';
 import type { ID } from '@/lib/types';
-import { PlanScreen, type PlanMode } from '@/screens/calendar/PlanScreen';
+import { PlanScreen } from '@/screens/calendar/PlanScreen';
 import { nav, openTaskEditor, signedInOnly, useChrome, useClock, useInsets, usePersonColors } from '../common';
 import { holdTask } from '../quick/quickStore';
 import { useCalendarSnapshot } from './useCalendar';
@@ -12,6 +12,9 @@ export type PlanContainerProps = { id: ID };
 
 const goBack = () => (router.canGoBack() ? router.back() : router.dismissTo(nav.tab('tasks')));
 const openStep = (id: ID) => openTaskEditor(id);
+const toggleStep = (id: ID) => {
+  useStore.getState().toggleTask(id);
+};
 
 /** C-Plan: сетка плана по дням; пока экран в фокусе, голос добавляет подзадачи в этот план (setVoiceParent) */
 export const PlanContainer = signedInOnly(function Plan({ id }: PlanContainerProps) {
@@ -39,14 +42,6 @@ export const PlanContainer = signedInOnly(function Plan({ id }: PlanContainerPro
   const onAddStep = useCallback(() => router.push(nav.taskEditor({ parentId: id, date: startDate })), [id, startDate]);
   const onAdd = useCallback(() => router.push(nav.taskEditor({ date: startDate })), [startDate]);
   const onMore = useCallback(() => router.push(nav.planEditor(id)), [id]);
-  // СПИСОК подзадач — это окно плана (C-EditPlan) поверх сетки: «назад» из него — снова сетка.
-  // replace из стека вкладки заменил бы в корне все вкладки (QA-1 М1)
-  const onChangeMode = useCallback(
-    (mode: PlanMode) => {
-      if (mode === 'list') router.push(nav.planEditor(id));
-    },
-    [id],
-  );
 
   if (!data) return null;
   return (
@@ -57,7 +52,7 @@ export const PlanContainer = signedInOnly(function Plan({ id }: PlanContainerPro
       onAddStep={onAddStep}
       onAdd={onAdd}
       onMore={onMore}
-      onChangeMode={onChangeMode}
+      onToggleStep={toggleStep}
       onOpenStep={openStep}
       onLongPressStep={holdTask}
       onNavigate={onNavigate}

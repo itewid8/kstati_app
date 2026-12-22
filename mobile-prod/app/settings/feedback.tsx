@@ -1,6 +1,9 @@
-import { FeedbackContainer } from '@/containers/account/FeedbackContainer';
+import { router } from 'expo-router';
+import { FeedbackEditor } from '@/components/BugReport';
 
-/** Отзыв: ошибка или предложение */
+const draft = { route: '/settings/feedback', shot: null };
+const back = () => (router.canGoBack() ? router.back() : router.replace('/settings'));
+
 export default function FeedbackRoute() {
-  return <FeedbackContainer />;
+  return <FeedbackEditor draft={draft} close={back} />;
 }

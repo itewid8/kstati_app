@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { openMenu } from '@/components/ActionMenu';
 import { shiftDay } from '@/adapters/calendar/events';
@@ -21,7 +21,7 @@ const back = () => (router.canGoBack() ? router.back() : router.replace(phoneRou
 const BY_CAL = 'cal';
 
 /** Перенести списком: период, фильтр календарей, выбор, куда; изменённые в телефоне — «ОБНОВИТЬ» */
-export function PhoneImportContainer() {
+export function PhoneImportContainer({ tabs, onBack = back }: { tabs?: ReactNode; onBack?: () => void }) {
   const insets = useInsets();
   const { access, cals, reload } = usePhoneCalendars();
   const st = useStore(useShallow((s) => ({ settings: s.phoneCal, groups: s.groups, tasks: s.tasks, meId: s.me?.id })));
@@ -80,7 +80,9 @@ export function PhoneImportContainer() {
       .filter((i) => i.state === 'new' && selected.has(i.key))
       .map((i) => ({ draft: toDraft(i.ev, calMap.get(i.ev.calendarId)), ext: { cal: i.ev.calendarId, id: i.ev.id, h: eventHash(i.ev) }, dest: destFor(i.ev.calendarId) }));
     useStore.getState().importPhone(list);
-    setSelected(new Set());
+    // Скрытые фильтром остаются выбранными
+    const moved = new Set(chosen);
+    setSelected((cur) => new Set([...cur].filter((k) => !moved.has(k))));
   };
   const onUpdate = (key: string) => {
     const it = items.find((i) => i.key === key);
@@ -107,7 +109,8 @@ export function PhoneImportContainer() {
       past={all ? { on: past, count: pastCount } : undefined}
       onTogglePast={() => setPast((v) => !v)}
       insets={insets}
-      onBack={back}
+      tabs={tabs}
+      onBack={onBack}
       onAsk={() => void onAsk()}
       onOpenSettings={openPhoneSettings}
       onOpenCalendars={() => router.push(phoneRoutes.calendars())}
@@ -122,7 +125,7 @@ export function PhoneImportContainer() {
       }
       onToggleRow={(k) => toggle([k])}
       onToggleSection={onToggleSection}
-      onToggleAll={() => setSelected(chosen.length === free.length ? new Set() : new Set(free))}
+      onToggleAll={() => toggle(free)}
       onPickDest={() => openMenu({ title: 'Куда перенести', actions: dests.map((d) => ({ label: d.label, onPress: () => setDest(d.key) })) })}
       onUpdate={onUpdate}
       onTransfer={onTransfer}

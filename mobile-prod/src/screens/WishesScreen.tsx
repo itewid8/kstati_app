@@ -17,8 +17,8 @@ import {
   SectionBox,
   SelectBar,
   Tabs,
+  ScreenTitle,
   TopBar,
-  pad2,
   size as S,
   space,
   useTheme,
@@ -97,6 +97,8 @@ export type WishesScreenProps = SelectionProps & {
   onLongPressWish?: (id: ID, lift?: LiftTarget) => void;
   onToggleSection?: (section: WishSection) => void;
   onAdd?: () => void;
+  groupLabel?: string;
+  onPickGroup?: () => void;
   onOpenFeed?: () => void;
   onOpenSettings?: () => void;
   onNavigate?: (tab: NavTab) => void;
@@ -118,14 +120,13 @@ const WishItem = memo(function WishItem({ wish, onToggleGift, onOpenLink, onOpen
   canSelect?: boolean;
   onToggleSelect?: (id: ID) => void;
 }) {
-  const { person } = useTheme();
   if (selected !== undefined) {
     const toggle = canSelect && onToggleSelect ? () => onToggleSelect(wish.id) : undefined;
     return (
       <ListRow
         title={wish.title}
         meta={wish.note}
-        strip={person(wish.ownerColor)}
+        checkAtEnd
         checked={selected}
         checkLabel="Выбрать"
         onToggle={toggle}
@@ -138,7 +139,7 @@ const WishItem = memo(function WishItem({ wish, onToggleGift, onOpenLink, onOpen
     <ListRow
       title={wish.title}
       meta={wish.note}
-      strip={person(wish.ownerColor)}
+      checkAtEnd
       checked={!!wish.checked}
       checkLabel={wish.checked ? 'Вернуть в список' : 'Подарено'}
       onToggle={onToggleGift ? () => onToggleGift(wish.id, !wish.checked) : undefined}
@@ -196,10 +197,11 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
   );
 
   const tabs = useMemo<TabItem<ID>[]>(
-    () => [{ key: ALL_PEOPLE, label: 'ВСЕ' }, ...people.map((p) => ({ key: p.id, label: p.label, dot: person(p.color) }))],
+    () => [{ key: ALL_PEOPLE, label: 'Все' }, ...people.map((p) => ({ key: p.id, label: p.label, dot: person(p.color) }))],
     [people, person],
   );
 
+  const names = useMemo(() => new Map(people.map(p => [p.id, p.label])), [people]);
   const selecting = !!props.selected;
   const picked = useMemo(() => new Set(props.selected ?? []), [props.selected]);
   const pickSet = useMemo(() => (props.pickable ? new Set(props.pickable) : null), [props.pickable]);
@@ -210,15 +212,16 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
   return (
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
       {WINTER ? <Snowfall /> : null}
-      <TopBar lead={{ kind: 'title', text: 'Хочу' }} actions={actions} snow="buttons" style={[styles.top, { top: insets.top + S.topBarTop + WIN.bar }]} />
-      <Tabs items={tabs} value={selectedPersonId} onChange={onSelectPerson} style={[styles.tabs, { top: insets.top + S.tabsTopCompact + WIN.tabsCompact }]} />
+      <TopBar lead={desktop?{ kind: 'title', text: 'Хочу' }:{ kind: 'group',label: props.groupLabel || 'Личное',onPress:props.onPickGroup }} actions={actions} snow="buttons" style={[styles.top, { top: insets.top + S.topBarTop + WIN.bar }]} />
+      {!desktop && <ScreenTitle title="Хочу" style={[styles.top, { top: insets.top + S.titleTop + WIN.head }]} />}
+      <Tabs items={tabs} value={selectedPersonId} onChange={onSelectPerson} style={[styles.tabs, { top: insets.top + (desktop?S.tabsTopCompact+WIN.tabsCompact:S.tabsTop+WIN.tabs) }]} />
 
-      <View style={[styles.content, { top: insets.top + S.contentTopCompact + WIN.contentCompact, bottom: insets.bottom + S.contentBottom + WIN.bottom }]}>
+      <View style={[styles.content, { top: insets.top + (desktop?S.contentTopCompact+WIN.contentCompact:S.contentTop+WIN.content), bottom: insets.bottom + S.contentBottom + WIN.bottom }]}>
         {/* Другой человек — новый список целиком, без анимации строк */}
         <ListMotion key={selectedPersonId}>
         <SectionBox
-          title="Хочу"
-          count={pad2(wishesCount)}
+          title="В списке"
+          count={String(wishesCount)}
           collapsed={!wishesOpen}
           onToggle={selecting ? undefined : toggleWishes}
           action={selectAction(props, wishes.some((w) => canPick(w.id)))}
@@ -229,7 +232,9 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
           {wishes.map((w) => (
             <RowMotion key={w.id}>
               <WishItem
-                wish={w}
+                wish={selectedPersonId === ALL_PEOPLE ? {
+                  ...w, note: [names.get(w.id.split('/')[0] ?? ''), w.note].filter(Boolean).join(' · ')
+                } : w}
                 onToggleGift={onToggleGift}
                 onOpenLink={onOpenLink}
                 onOpenWish={onOpenWish}
@@ -245,7 +250,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
         <SectionBox
           title="Подарено"
           variant="muted"
-          count={pad2(giftedCount)}
+          count={String(giftedCount)}
           collapsed={!giftedOpen}
           onToggle={toggleGifted}
           scrollable
@@ -298,9 +303,9 @@ const styles = StyleSheet.create({
   content: { position: 'absolute', left: space.side, right: space.side },
   /** Не меньше 10px между секциями, когда «Хочу» длинный */
   /** Зимой над «Подарено» стоит снеговик в сугробе */
-  spacer: { minHeight: 12 },
+  spacer: { flexGrow: 1, flexShrink: 0, minHeight: 12 },
   /** «Подарено» не выше ~5 строк, дальше прокрутка */
-  gifted: { flexShrink: 0, maxHeight: S.border * 2 + S.sectionHeader + S.doneRow * 5 },
+  gifted: { flexShrink: 0, maxHeight: '45%' },
   nav: { position: 'absolute', left: space.side, right: space.side },
   off: { opacity: 0.4 },
 });

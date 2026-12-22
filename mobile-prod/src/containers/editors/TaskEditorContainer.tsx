@@ -301,7 +301,11 @@ function TaskEditor({ start }: { start: EditorState }) {
   const screen = useMemo<TaskEditorScreenProps>(
     () => ({
       ...data,
-
+      creating: !state.draft.id,
+      done: !!(saved && (saved.repeat ? state.draft.occ && saved.doneDates?.includes(state.draft.occ) : saved.doneAt)),
+      onToggleDone: editable && saved && (!saved.repeat || state.draft.occ)
+        ? () => useStore.getState().toggleTask(saved.id, state.draft.occ ?? undefined)
+        : undefined,
       whenPanel: data.whenPanel && { ...data.whenPanel, ...handlers.when },
       repeatPanel: data.repeatPanel && { ...data.repeatPanel, ...handlers.repeat },
       remindPanel: data.remindPanel && { ...data.remindPanel, ...handlers.remind },
@@ -334,7 +338,7 @@ function TaskEditor({ start }: { start: EditorState }) {
         onCelebrantPick: undefined,
       }),
     }),
-    [data, handlers, insets, onMore, onChangeTitle, onChangeNote, onField, onClearEnd, onKind, onCelebrantName, onCelebrantPick, onDelete, onSave, editable, remindOnly, links],
+    [data, handlers, insets, onMore, onChangeTitle, onChangeNote, onField, onClearEnd, onKind, onCelebrantName, onCelebrantPick, onDelete, onSave, editable, remindOnly, links, saved, state.draft.id, state.draft.occ],
   );
 
   const color = colorOf(colors, draft.people[0] ?? draft.createdBy);

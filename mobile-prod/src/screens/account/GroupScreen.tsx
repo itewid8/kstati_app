@@ -2,11 +2,11 @@
  * Группа (C-Group): название, категория, код приглашения, участники, мои дела в группе, общие списки, «Покинуть группу».
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { plural } from '@/lib/plans';
 import { CATEGORIES, type GroupCategory, type ID, type PersonColor } from '@/lib/types';
-import { SectionBox, fonts, pad2, size as S, space, useTheme } from '@/ui';
+import { Icon, SectionBox, fonts, pad2, size as S, space, useTheme } from '@/ui';
 import { AccountHeader } from './components/AccountHeader';
 import { CopyIcon, ShareIcon } from './components/AccountIcons';
 import { AccountRow } from './components/AccountRow';
@@ -42,7 +42,7 @@ export type GroupScreenProps = {
   name: string;
   category: GroupCategory;
   inviteCode: string;
-  /** Ваша роль — в подписи «ГРУППА · ВЫ СОЗДАТЕЛЬ» */
+  /** Ваша роль — в подписи под названием: «3 человека · Создатель» */
   myRole: GroupRole;
   members: GroupMember[];
   lists: SharedListSummary[];
@@ -75,7 +75,9 @@ const ROLE_LABEL: Record<GroupRole, string> = { owner: 'Создатель', adm
 
 const LIST_LABEL: Record<SharedListKey, string> = { tasks: 'Дела', wishes: 'Хочу', watch: 'Смотреть', ideas: 'Заметки' };
 
-/** «12 ОТКРЫТЫХ», «04 ЖЕЛАНИЯ», «07 В ОЧЕРЕДИ», «09 ИДЕЙ» */
+const LIST_ICON = { tasks: 'calendar', wishes: 'gift', watch: 'play', ideas: 'note' } as const;
+
+/** «12 ОТКРЫТЫХ», «04 ЖЕЛАНИЯ», «07 В ОЧЕРЕДИ», «09 ЗАМЕТОК» */
 function listSummary({ key, count }: SharedListSummary): string {
   const n = pad2(count);
   switch (key) {
@@ -198,6 +200,13 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
   } = props;
   const { c } = useTheme();
   const pal = useAccountPalette();
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const meta = [
+    `${members.length} ${plural(members.length, 'человек', 'человека', 'человек')}`,
+    ROLE_LABEL[myRole],
+    // Без права менять категорию она остаётся видна текстом
+    ...(onChangeCategory ? [] : [CATEGORY_SHORT[category]]),
+  ].join(' · ');
 
   return (
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
@@ -207,12 +216,77 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
         contentContainerStyle={[styles.content, { paddingTop: insets.top + S.topBarTop, paddingBottom: dirty ? 24 : insets.bottom + 24 }]}
         showsVerticalScrollIndicator={false}
       >
-        <AccountHeader caption={`Группа · ${ROLE_LABEL[myRole]}`} title={name} onPressTitle={onRename} onBack={onBack} />
+        <AccountHeader title="Группа" onBack={onBack} />
 
-        <CategoryPicker value={category} onChange={onChangeCategory} />
+        <View style={styles.hero}>
+          <View style={[styles.heroIcon, { backgroundColor: c.panel, borderColor: c.hair }]}>
+            <Icon name="people" size={26} color={c.text} />
+          </View>
+          <View style={styles.heroBody}>
+            <Text numberOfLines={2} style={[styles.heroName, { color: c.text }]}>{name}</Text>
+            <Text style={[styles.heroMeta, { color: c.text }]}>{meta}</Text>
+          </View>
+        </View>
+
+        {onRename ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Редактировать имя группы"
+            onPress={onRename}
+            style={[styles.action, styles.rename, { backgroundColor: c.panel, borderColor: c.hair }]}
+          >
+            <Text style={[styles.actionText, { color: c.text }]}>Редактировать имя</Text>
+          </Pressable>
+        ) : null}
+
+        {onChangeCategory ? <CategoryPicker value={category} onChange={onChangeCategory} /> : null}
 
         <View style={styles.sections}>
-          <InviteCode code={inviteCode} onCopy={onCopyCode} onShare={onShareCode} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Пригласить по коду"
+            accessibilityState={{ expanded: inviteOpen }}
+            onPress={() => setInviteOpen((open) => !open)}
+            style={[styles.action, { backgroundColor: c.panel, borderColor: c.hair }]}
+          >
+            <Text style={[styles.actionText, { color: c.text }]}>Пригласить по коду</Text>
+            <Text style={[styles.actionHint, { color: c.text }]}>{inviteOpen ? 'Скрыть' : 'Показать'}</Text>
+          </Pressable>
+          {inviteOpen ? <InviteCode code={inviteCode} onCopy={onCopyCode} onShare={onShareCode} /> : null}
+
+          {share ? (
+            <SectionBox title="Видимость моих дел" count={pad2(share.visible)}>
+              <AccountRow
+                label={share.selectOnly ? 'Только выбранные' : 'Все, кроме скрытых'}
+                value={share.hidden ? `Скрыто · ${share.hidden}` : undefined}
+                onPress={onOpenShare}
+              />
+            </SectionBox>
+          ) : null}
+
+          <SectionBox title="Общие списки" >
+            <View style={styles.lists}>
+              {lists.map((l, i) => (
+                <Pressable
+                  key={l.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${LIST_LABEL[l.key]}, ${listSummary(l).toLocaleLowerCase('ru-RU')}`}
+                  accessibilityState={{ disabled: !onOpenList }}
+                  disabled={!onOpenList}
+                  onPress={onOpenList ? () => onOpenList(l.key) : undefined}
+                  style={[
+                    styles.list,
+                    { backgroundColor: c.panel },
+                    i > 0 && { borderLeftWidth: S.hairline, borderLeftColor: c.hair },
+                  ]}
+                >
+                  <Icon name={LIST_ICON[l.key]} size={22} color={c.text} />
+                  <Text numberOfLines={1} style={[styles.listLabel, { color: c.text }]}>{LIST_LABEL[l.key]}</Text>
+                  <Text numberOfLines={1} style={[styles.listCount, { color: c.text }]}>{pad2(l.count)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </SectionBox>
 
           <SectionBox title="Участники" count={pad2(members.length)}>
             {members.map((m) => (
@@ -224,27 +298,6 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
                 symbol={m.avatar || upper(m.name.slice(0, 1))}
                 role={m.role === 'member' ? undefined : ROLE_LABEL[m.role]}
                 onPress={onOpenMember ? () => onOpenMember(m.id) : undefined}
-              />
-            ))}
-          </SectionBox>
-
-          {share ? (
-            <SectionBox title="Мои дела в группе" count={pad2(share.visible)}>
-              <AccountRow
-                label={share.selectOnly ? 'Только выбранные' : 'Все, кроме скрытых'}
-                value={`${pad2(share.hidden)} СКРЫТО`}
-                onPress={onOpenShare}
-              />
-            </SectionBox>
-          ) : null}
-
-          <SectionBox title="Общие списки" count={pad2(lists.length)}>
-            {lists.map((l) => (
-              <AccountRow
-                key={l.key}
-                label={LIST_LABEL[l.key]}
-                value={listSummary(l)}
-                onPress={onOpenList ? () => onOpenList(l.key) : undefined}
               />
             ))}
           </SectionBox>
@@ -276,7 +329,32 @@ const styles = StyleSheet.create({
   categoryText: { fontFamily: fonts.sans500, fontSize: 11 },
   categoryTextActive: { fontFamily: fonts.sans500, fontSize: 11 },
 
+  hero: { marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  heroIcon: { width: 52, height: 52, borderRadius: 12, borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
+  heroBody: { flex: 1, minWidth: 0, gap: 3 },
+  heroName: { fontFamily: fonts.sans500, fontSize: 20 },
+  heroMeta: { fontFamily: fonts.sans500, fontSize: 13, opacity: 0.7 },
+
+  action: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 9,
+    borderWidth: S.hairline,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  rename: { marginTop: 12 },
+  actionText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14 },
+  actionHint: { fontFamily: fonts.sans500, fontSize: 12, opacity: 0.7 },
+
   sections: { marginTop: 10, gap: 10 },
+
+  lists: { flexDirection: 'row' },
+  list: { flex: 1, minWidth: 0, minHeight: 80, paddingVertical: 10, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', gap: 5 },
+  listLabel: { fontFamily: fonts.sans500, fontSize: 12 },
+  listCount: { fontFamily: fonts.sans500, fontSize: 11, opacity: 0.7 },
 
   code: { flexDirection: 'row' },
   codeCell: { height: 52, alignItems: 'center', justifyContent: 'center' },

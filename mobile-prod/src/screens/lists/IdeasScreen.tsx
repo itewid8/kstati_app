@@ -13,8 +13,8 @@ import {
   SelectBar,
   type SelectAction,
   Tabs,
+  ScreenTitle,
   TopBar,
-  pad2,
   size as S,
   space,
   type as T,
@@ -101,6 +101,8 @@ export type IdeasScreenProps = {
   onArchiveSelected?: () => void;
   onToggleSection?: (section: IdeasSection) => void;
   onAddTopic?: () => void;
+  groupLabel?: string;
+  onPickGroup?: () => void;
   onOpenFeed?: () => void;
   onOpenSettings?: () => void;
   onNavigate?: (tab: NavTab) => void;
@@ -177,12 +179,11 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
   const { c, person, personInk } = useTheme();
   const selecting = !!props.selected;
   const picked = useMemo(() => new Set(props.selected ?? []), [props.selected]);
-  const { onDeleteSelected } = props;
 
   // «＋» на телефоне — в нижней навигации справа от REC; на компьютере нижней навигации нет, он остаётся в шапке
   const desktop = useDesktop();
   const actions = useMemo<TopBarAction[]>(
-    () => selecting ? [] : [
+    () => [
       ...(desktop ? ([{ key: 'add', icon: 'plus', accessibilityLabel: 'Новая тема', onPress: onAddTopic }] satisfies TopBarAction[]) : []),
       { key: 'feed', icon: 'bell', accessibilityLabel: 'Лента', onPress: onOpenFeed, badge: hasNews },
       {
@@ -194,7 +195,7 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
         onPress: onOpenSettings,
       },
     ],
-    [desktop, onAddTopic, onOpenFeed, onOpenSettings, hasNews, me.letter, me.color, person, personInk, selecting, picked, onDeleteSelected],
+    [desktop, onAddTopic, onOpenFeed, onOpenSettings, hasNews, me.letter, me.color, person, personInk],
   );
 
   const tabs = useMemo<TabItem<ID>[]>(
@@ -209,19 +210,20 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
       {WINTER ? <Snowfall /> : null}
       <TopBar
-        lead={{ kind: 'title', text: 'Заметки' }}
+        lead={desktop?{ kind: 'title', text: 'Заметки' }:{ kind: 'group',label: props.groupLabel || 'Личное',onPress:props.onPickGroup }}
         actions={actions} snow="buttons" style={[styles.abs, { top: insets.top + S.topBarTop + WIN.bar }]} />
+      {!desktop && <ScreenTitle title="Заметки" style={[styles.abs, { top: insets.top + S.titleTop + WIN.head }]} />}
       <Tabs
         items={tabs}
         value={selectedPersonId}
         onChange={onSelectPerson}
-        style={[styles.abs, { top: insets.top + S.tabsTopCompact + WIN.tabsCompact }]}
+        style={[styles.abs, { top: insets.top + (desktop?S.tabsTopCompact+WIN.tabsCompact:S.tabsTop+WIN.tabs) }]}
       />
 
-      <View style={[styles.abs, { top: insets.top + S.contentTopCompact + WIN.contentCompact, bottom: insets.bottom + S.contentBottom + WIN.bottom }]}>
+      <View style={[styles.abs, { top: insets.top + (desktop?S.contentTopCompact+WIN.contentCompact:S.contentTop+WIN.content), bottom: insets.bottom + S.contentBottom + WIN.bottom }]}>
         <SectionBox
           title="Темы"
-          count={pad2(topics.length)}
+          count={String(topics.length)}
           collapsed={!topicsOpen}
           onToggle={selecting ? undefined : toggleTopics}
           action={selecting
@@ -247,7 +249,7 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
         <SectionBox
           title="Архив"
           variant="muted"
-          count={pad2(archiveCount)}
+          count={String(archiveCount)}
           collapsed={!archiveOpen}
           onToggle={toggleArchive}
           scrollable
@@ -295,7 +297,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   abs: { position: 'absolute', left: space.side, right: space.side },
   /** Зимой между секциями лежит снег */
-  spacer: { minHeight: 12 },
+  spacer: { flexGrow: 1, flexShrink: 0, minHeight: 12 },
   /** «Архив» не выше ~5 строк, дальше прокрутка */
-  archive: { flexShrink: 0, maxHeight: S.border * 2 + S.sectionHeader + S.doneRow * 5 },
+  archive: { flexShrink: 0, maxHeight: '45%' },
 });

@@ -60,5 +60,5 @@ const styles = StyleSheet.create({
   names: { gap: 0 },
   caption: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20 },
   small: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },
-  title: { fontFamily: fonts.sans600, fontSize: 18, letterSpacing: -0.2, lineHeight: 22 },
+  title: { fontFamily: fonts.sans600, fontSize: 21, letterSpacing: -0.55, lineHeight: 25 },
 });

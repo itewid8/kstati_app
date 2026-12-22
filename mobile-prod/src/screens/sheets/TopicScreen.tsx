@@ -1,7 +1,7 @@
 /**
- * Тема заметок (C-Topic). Тема — сама заметка: назад + подпись, кнопки «открыть группам» / «+» (заметка внутри) / «⋯»,
+ * Тема заметок (C-Topic). Тема — сама заметка: назад «Все темы», кнопки «открыть группам» / «+» (заметка внутри) / «⋯»,
  * название (своё правится прямо в заголовке), текст темы строками заметки (components/NoteLines — писать можно сразу,
- * ткнув в любое место), ниже — «ЗАМЕТКИ» внутри темы (новые сверху): первая строка, вторая, дата и счёт чек-листа.
+ * ткнув в любое место), ниже — «ЗАМЕТКИ» внутри темы (новые сверху): название и дата, ниже отрывок и счёт чек-листа.
  * Пока открыта клавиатура, вместо нижней навигации — панель заметки с ГОТОВО.
  * Нажатие на заметку — открыть (чужую — только читать), смахнуть влево — удалить свою.
  * Удержание — быстрые действия над поднятой строкой. Прокрутка подменяется (PullScrollView — обновление потягиванием).
@@ -52,7 +52,7 @@ export type TopicIdea = {
 };
 
 export type TopicScreenProps = {
-  /** «ТЕМА · КАРИНА», «БЕЗ ТЕМЫ», «ТЕМЫ НЕТ» */
+  /** «ТЕМА · КАРИНА», «БЕЗ ТЕМЫ», «ТЕМЫ НЕТ»; на экране не показывается — слева сверху «Все темы» */
   caption: string;
   title: string;
   /** Своя тема: название правится в заголовке */
@@ -69,7 +69,7 @@ export type TopicScreenProps = {
     /** Перейти к тексту (клавиша «Далее» в названии) */
     onStart?: () => void;
   };
-  /** Цвет владельца — полоса строк; null — нейтральная */
+  /** Цвет владельца; на экране не показывается */
   color: PersonColor | null;
   ideas: readonly TopicIdea[];
   /** Тема открыта группам; null — кнопки нет (чужая тема или «Без темы») */
@@ -110,7 +110,6 @@ const NO_INSETS = { top: 0, bottom: 0 };
 
 type RowProps = {
   idea: TopicIdea;
-  strip: string;
   /** Режим выбора: отмечена ли строка; undefined — выбора нет */
   selected?: boolean;
   onOpen?: (id: ID) => void;
@@ -118,10 +117,10 @@ type RowProps = {
 };
 
 const IdeaRow = memo(function IdeaRow(props: RowProps) {
-  const { idea, strip, selected, onOpen, onHold } = props;
+  const { idea, selected, onOpen, onHold } = props;
   const { c } = useTheme();
   const hold = useCallback<LiftHandler>((lift) => onHold?.(idea.id, lift), [onHold, idea.id]);
-  const lift = useLift(onHold ? hold : undefined, 'row', () => <IdeaRow idea={idea} strip={strip} />);
+  const lift = useLift(onHold ? hold : undefined, 'row', () => <IdeaRow idea={idea} />);
   return (
     <Pressable
       ref={lift.ref}
@@ -134,30 +133,31 @@ const IdeaRow = memo(function IdeaRow(props: RowProps) {
       disabled={!onOpen && !lift.onLongPress}
       style={[styles.row, { backgroundColor: selected ? c.alt : c.bg, borderTopColor: c.hair }]}
     >
-      <View style={[styles.strip, { backgroundColor: strip }]} />
       {selected !== undefined ? (
         <Checkbox checked={selected} onPress={onOpen ? () => onOpen(idea.id) : undefined} accessibilityLabel="Выбрать" emptyFill="none" style={styles.selCheck} />
       ) : null}
       <View style={styles.rowText}>
-      <Text numberOfLines={1} style={[styles.noteTitle, { color: c.text }]}>
-        {idea.title}
-      </Text>
-      {idea.line ? (
-        <Text numberOfLines={1} style={[styles.noteLine, { color: c.muted }]}>
-          {idea.line}
-        </Text>
-      ) : null}
-      <View style={styles.meta}>
-        <Text style={[T.rowMeta, { color: c.muted }]}>{idea.date}</Text>
-        {idea.checks ? (
-          <View style={styles.checks}>
-            <View style={[styles.checkBox, { borderColor: c.text }]}>
-              <Icon name="check" size={7} color={c.text} />
-            </View>
-            <Text style={[styles.checksText, { color: c.text }]}>{idea.checks}</Text>
+        <View style={styles.rowLine}>
+          <Text numberOfLines={1} style={[styles.noteTitle, { color: c.text }]}>
+            {idea.title}
+          </Text>
+          <Text style={[styles.noteDate, { color: c.muted }]}>{idea.date.toLowerCase()}</Text>
+        </View>
+        {idea.line || idea.checks ? (
+          <View style={styles.rowLine}>
+            <Text numberOfLines={1} style={[styles.noteLine, { color: c.muted }]}>
+              {idea.line}
+            </Text>
+            {idea.checks ? (
+              <View style={styles.checks}>
+                <View style={[styles.checkBox, { borderColor: c.accent }]}>
+                  <Icon name="check" size={7} color={c.accent} />
+                </View>
+                <Text style={[styles.checksText, { color: c.accent }]}>{idea.checks}</Text>
+              </View>
+            ) : null}
           </View>
         ) : null}
-      </View>
       </View>
     </Pressable>
   );
@@ -165,9 +165,7 @@ const IdeaRow = memo(function IdeaRow(props: RowProps) {
 
 export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
   const {
-    caption,
     title,
-    color,
     ideas,
     shared,
     body,
@@ -183,8 +181,7 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
     onNavigate,
     onRec,
   } = props;
-  const { c, person } = useTheme();
-  const strip = color ? person(color) : c.hairStrong;
+  const { c } = useTheme();
   const root = useRef<View>(null);
   const overlap = useKeyboardOverlap(root);
   // Клавиатура открыта (правят текст или название) — снизу панель заметки вместо навигации
@@ -220,7 +217,7 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
   return (
     <View ref={root} style={[styles.screen, { backgroundColor: c.bg }]}>
       <TopBar
-        lead={selecting ? { kind: 'back', label: `ВЫБРАНО ${pad2(picked.size)}`, onBack: props.onCancelSelect } : { kind: 'back', label: caption, onBack }}
+        lead={selecting ? { kind: 'back', label: `ВЫБРАНО ${pad2(picked.size)}`, onBack: props.onCancelSelect } : { kind: 'back', label: 'Все темы', onBack }}
         actions={actions} style={[styles.abs, { top: insets.top + S.topBarTop }]} />
       <View style={[styles.abs, styles.title, { top: insets.top + S.titleTop }]}>
         <TitleField
@@ -274,10 +271,10 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
               {ideas.map((idea) => (
                 <RowMotion key={idea.id}>
                   {selecting ? (
-                    <IdeaRow idea={idea} strip={strip} selected={picked.has(idea.id)} onOpen={props.onToggleSelect} />
+                    <IdeaRow idea={idea} selected={picked.has(idea.id)} onOpen={props.onToggleSelect} />
                   ) : (
                     <SwipeDelete onDelete={onDeleteIdea ? () => onDeleteIdea(idea.id) : undefined}>
-                      <IdeaRow idea={idea} strip={strip} onOpen={onOpenIdea} onHold={onHoldIdea} />
+                      <IdeaRow idea={idea} onOpen={onOpenIdea} onHold={onHoldIdea} />
                     </SwipeDelete>
                   )}
                 </RowMotion>
@@ -331,14 +328,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  row: { borderTopWidth: S.hairline, paddingVertical: 9, paddingLeft: 12, paddingRight: 44 },
+  // Справа всегда есть место под галочку: в режиме выбора текст не сдвигается
+  row: { borderTopWidth: S.hairline, paddingVertical: 9, paddingLeft: 8, paddingRight: 44 },
   selCheck: { position: 'absolute', right: 0, top: 12 },
   rowText: { flex: 1, minWidth: 0, gap: 3 },
-  noteTitle: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 16 },
-  noteLine: { fontFamily: fonts.sans400, fontSize: 12.5, lineHeight: 16 },
-  meta: { height: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  rowLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  noteTitle: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20 },
+  noteDate: { flexShrink: 0, fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
+  noteLine: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 12.5, lineHeight: 16 },
   checks: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   checkBox: { width: 10, height: 10, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   checksText: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.18, lineHeight: 11 },
-  strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
 });

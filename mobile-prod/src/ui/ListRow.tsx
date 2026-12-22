@@ -25,6 +25,8 @@ type Props = {
   right?: ReactNode;
   /** Отступ справа (8 по умолчанию; 6, если справа кнопка 32px) */
   rightInset?: number;
+  /** Галочка в конце строки, после right (по умолчанию — слева) */
+  checkAtEnd?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -33,10 +35,18 @@ const LIFTED: ViewStyle = { borderTopWidth: 0 };
 
 /** Строка списка 44px: полоса, галочка в зоне 32px, название 13/16 и подпись 9/11 */
 export const ListRow = memo(function ListRow(props: Props) {
-  const { title, meta, strip, checked = false, onToggle, checkLabel, onPress, onLongPress, right, rightInset = 8, style } = props;
+  const { title, meta, strip, checked = false, onToggle, checkLabel, onPress, onLongPress, right, rightInset = 8, checkAtEnd = false, style } = props;
   const { c } = useTheme();
   const compact = useStore((s) => s.compactLists);
   const lift = useLift(onLongPress, 'row', () => <ListRow {...props} onToggle={undefined} onPress={undefined} onLongPress={undefined} style={[style, LIFTED]} />);
+  const check = (
+    <Checkbox
+      checked={checked}
+      onPress={onToggle}
+      accessibilityLabel={`${checkLabel}: ${title}`}
+      style={checkAtEnd ? styles.checkEnd : styles.check}
+    />
+  );
   return (
     <Pressable
       ref={lift.ref}
@@ -47,7 +57,7 @@ export const ListRow = memo(function ListRow(props: Props) {
       {...lift.menu}
       delayLongPress={LONG_PRESS_MS}
       disabled={!onPress && !lift.onLongPress}
-      style={[styles.row, !compact && {height: S.row + 12}, { paddingRight: rightInset, backgroundColor: checked && checkLabel === 'Выбрать' ? c.alt : c.bg, borderTopColor: c.hair }, style]}
+      style={[styles.row, !compact && {height: S.row + 12}, checkAtEnd && styles.rowCheckEnd, { paddingRight: rightInset, backgroundColor: checked && checkLabel === 'Выбрать' ? c.alt : c.bg, borderTopColor: c.hair }, style]}
     >
       {typeof strip === 'string' ? <View style={[styles.strip, { backgroundColor: strip }]} /> : null}
       {Array.isArray(strip) ? (
@@ -56,12 +66,13 @@ export const ListRow = memo(function ListRow(props: Props) {
           <View style={[styles.half, { backgroundColor: strip[1] }]} />
         </View>
       ) : null}
-      <Checkbox checked={checked} onPress={onToggle} accessibilityLabel={`${checkLabel}: ${title}`} style={styles.check} />
+      {checkAtEnd ? null : check}
       <View style={styles.text}>
         <Marquee style={[T.rowTitle, { color: checked && checkLabel !== 'Выбрать' ? c.muted : c.text }]}>{title}</Marquee>
         {meta ? <Marquee style={[T.rowMeta, { color: c.muted }]}>{meta}</Marquee> : null}
       </View>
       {right}
+      {checkAtEnd ? check : null}
     </Pressable>
   );
 });
@@ -95,6 +106,8 @@ const styles = StyleSheet.create({
   strip: { position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderRadius: 2 },
   half: { flex: 1 },
   check: { marginLeft: -3 },
+  checkEnd: { marginRight: -3 },
+  rowCheckEnd: { paddingLeft: 12 },
   text: { flex: 1, minWidth: 0, gap: 1 },
   link: {
     width: S.rowAction,
