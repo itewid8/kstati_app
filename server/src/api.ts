@@ -801,20 +801,21 @@ export class Data {
         if (!(await this.shareGroup(user.id, op.ownerId))) throw new HttpError(403, 'forbidden', 'Нет общей группы с владельцем хотелки');
         const w = await s.getWish(op.ownerId, op.id);
         if (!w) throw new HttpError(404, 'not_found', 'Хотелка не найдена');
+        const updated = { ...w };
         if (op.gifted) {
           if (w.giftedBy === user.id) return {};
           if (w.giftedBy || w.receivedAt) throw new HttpError(409, 'already_gifted', 'Эту хотелку уже подарили');
-          w.giftedBy = user.id;
-          w.giftedAt = now;
+          updated.giftedBy = user.id;
+          updated.giftedAt = now;
         } else {
           if (!w.giftedBy) return {};
           if (w.giftedBy !== user.id) throw new HttpError(403, 'forbidden', 'Снять отметку может только тот, кто подарил');
           if (w.receivedAt) throw new HttpError(409, 'received', 'Владелец уже отметил подарок полученным');
-          delete w.giftedBy;
-          delete w.giftedAt;
+          delete updated.giftedBy;
+          delete updated.giftedAt;
         }
         // updatedAt и urev владельца не трогаем: по ним он догадался бы о подарке. Остальным — своя ревизия (giftrev)
-        await s.putWish(w);
+        await s.putWish(updated);
         await s.incr(giftrev(op.ownerId));
         // В ленту хотелок владельца: её видят все, кроме него самого (activity не показывает человеку его scope u:<id>)
         if (op.gifted) await this.log(user, { scope: `u:${op.ownerId}`, itemId: w.id, title: w.title, kind: 'wish.done' });

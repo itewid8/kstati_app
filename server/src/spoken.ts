@@ -48,19 +48,33 @@ export function normalizeTimes(text: string): string {
   return t;
 }
 
+function changesDuration(text: string): boolean {
+  const words = norm(text).split(/\s+/);
+  const verb = words.indexOf('сделай');
+  if (verb < 0) return false;
+  for (let i = verb + 2; i + 1 < words.length; i++) {
+    if (words[i] === 'на' && /^(?:\d|час|два|три|четыре|пять|пол)/.test(words[i + 1]!)) return true;
+  }
+  return false;
+}
+
 /** Есть ли во фразе глагол изменения существующей записи */
 export const hasChangeVerb = (text: string) =>
   /(перенес|перенос|передвин|сдвин|измени|поменя|переимен|удали|удалить|убери|сотри|отмет|верни|сними отметку|посмотрели|сделал|выполнил|подарили|продли|удлини|сократи)/.test(
     norm(text),
   ) ||
   // «Сделай баню на три часа» — длительность существующего дела; «баня готово» — отметка
-  /(^|\s)сделай\s.+\sна\s(\d+|час|два|три|четыре|пять|полтора|пол)/.test(norm(text)) ||
+  changesDuration(text) ||
   /(^|\s)готов[оа]?(\s|$|[:,.!])/.test(norm(text));
 
 /** «удали слона» → «слона»: для ответа «Не нашёл …», когда модель сдалась */
 export function changeTarget(text: string): string | null {
-  const m = norm(text).match(/^(удали|удалить|убери|сотри|перенеси|перенести|передвинь|отметь|переименуй|верни)\s+(.+)$/);
-  return m ? m[2].replace(/\s+(на|в)\s+.*$/, '').trim() : null;
+  const command = norm(text).trim().replace(/\s+/g, ' ');
+  const m = command.match(/^(удали|удалить|убери|сотри|перенеси|перенести|передвинь|отметь|переименуй|верни) (.+)$/);
+  if (!m) return null;
+  const name = m[2]!;
+  const at = name.search(/ (?:на|в) /);
+  return at < 0 ? name : name.slice(0, at);
 }
 
 // Именительный и родительный падежи: «в семь», «к семи»

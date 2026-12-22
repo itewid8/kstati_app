@@ -5,7 +5,13 @@
 import assert from 'node:assert/strict';
 import { normalize } from '../src/parse.js';
 import { quickParse } from '../src/quick.js';
+import { changeTarget, hasChangeVerb } from '../src/spoken.js';
 import type { Context } from '../src/types.js';
+
+assert.equal(changeTarget(' Перенеси  встречу  в пятницу '), 'встречу');
+assert.equal(changeTarget('Удали кино на завтра'), 'кино');
+assert.equal(hasChangeVerb('Сделай баню на полтора часа'), true);
+assert.equal(hasChangeVerb('Сделай баню на завтра'), false);
 
 const ctx: Context = {
   today: '2026-09-25',

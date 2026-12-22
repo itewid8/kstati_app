@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { commaItems, faithful, groundTexts, noteTail, spanTitle } from './ground.js';
-import { applyListEdit, listBody, spokenList } from './lists.js';
+import { applyListEdit, dropTail, listBody, spokenList } from './lists.js';
 import { buildCompactMessages, buildMessages, buildTunedMessages, pickBlocks } from './prompt.js';
 import { occurrences } from './recur.js';
 import { changesRepeat, firstDate, spokenRepeat, stopsRepeat, stripRepeat } from './repeat.js';
@@ -433,7 +433,8 @@ export function normalize(input: RawAction[], ctx: Context, transcript: string):
     if (to < from) [from, to] = [to, from];
     // «Когда у нас дача?» — ищем по названию на год вперёд; что ищут, берём из фразы, если модель не сказала
     let query = str(qp2.query);
-    const when = /^когда\s+(?:у\s+(?:нас|меня|него|нее|них|\S+)\s+|будет\s+|мы\s+|я\s+)?(.+?)[?!.]*$/i.exec(transcript.trim());
+    const question = dropTail(transcript.trim(), '?!.').trimEnd().replace(/\s+/g, ' ');
+    const when = /^когда (?:у \S+ |будет |мы |я )?(.+)$/i.exec(question);
     if (when) {
       if (!query) query = when[1]!.toLowerCase();
       if (!period) [from, to] = [ctx.today, addDaysIso(ctx.today, 365)];
