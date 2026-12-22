@@ -19,7 +19,7 @@ export const DEFAULT_PRESETS: Record<ReminderKind, readonly ReminderSpec[]> = {
 
 /** Правило добавлено: ближе к началу — выше, без повторов, не больше MAX_REMINDERS */
 export const withRule = (list: readonly ReminderSpec[], spec: ReminderSpec): ReminderSpec[] =>
-  orderSpecs([...list, spec]).slice(0, MAX_REMINDERS);
+  orderSpecs(list).length >= MAX_REMINDERS ? orderSpecs(list) : orderSpecs([...list, spec]);
 
 export const withoutRule = (list: readonly ReminderSpec[], spec: ReminderSpec): ReminderSpec[] => list.filter((s) => s !== spec);
 

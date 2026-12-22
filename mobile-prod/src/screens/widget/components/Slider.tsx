@@ -1,15 +1,18 @@
 /**
- * Полоска со значением 0…1 в стиле «Инструмент»: дорожка 1.5px, заполненная часть цветом текста, квадратный бегунок.
+ * Полоска со значением 0…1: скруглённая дорожка, синее заполнение и круглый бегунок.
  * Бегунок не выходит за края полоски. Тянуть или нажать в любое место. Значение уходит наружу по ходу движения (onChange) — превью меняется сразу.
  */
 import { memo, useCallback, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { size as S, useTheme } from '@/ui';
+import { useTheme } from '@/ui';
 
 type Props = { value: number; onChange?: (value: number) => void; accessibilityLabel: string };
 
-const THUMB = 20;
+const THUMB = 15;
+const TRACK = 7;
+const AREA = 30;
+const BLUE = '#3c76e4';
 const STEP = 1 / 100;
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -45,18 +48,33 @@ export const Slider = memo(function Slider({ value, onChange, accessibilityLabel
         }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       >
-        <View style={[styles.track, { backgroundColor: c.hair }]} />
-        <View style={[styles.fill, { width: left + THUMB / 2, backgroundColor: c.text }]} />
-        <View style={[styles.thumb, { left, borderColor: c.border, backgroundColor: c.panel }]} />
+        <View style={[styles.track, { backgroundColor: c.hair, borderColor: c.border }]} />
+        <View style={[styles.fill, { width: left + THUMB / 2 }]} />
+        <View style={[styles.thumb, { left }]} />
       </View>
     </GestureDetector>
   );
 });
 
 const styles = StyleSheet.create({
-  // Макет C-WidgetSettings: высота 30, дорожка на 14, бегунок 20 на 4
-  area: { height: 30 },
-  track: { position: 'absolute', left: 0, right: 0, top: 14, height: S.border },
-  fill: { position: 'absolute', left: 0, top: 14, height: S.border },
-  thumb: { position: 'absolute', top: 4, width: THUMB, height: THUMB, borderWidth: S.border },
+  // Область касания выше дорожки; дорожка и бегунок — по её центру
+  area: { height: AREA },
+  track: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: (AREA - TRACK) / 2,
+    height: TRACK,
+    borderRadius: 4,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  fill: { position: 'absolute', left: 0, top: (AREA - TRACK) / 2, height: TRACK, borderRadius: 4, backgroundColor: BLUE },
+  thumb: {
+    position: 'absolute',
+    top: (AREA - THUMB) / 2,
+    width: THUMB,
+    height: THUMB,
+    borderRadius: THUMB / 2,
+    backgroundColor: BLUE,
+  },
 });

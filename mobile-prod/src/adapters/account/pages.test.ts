@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { FRIENDS, SANYA, US, snapshot } from '../common/fixture';
 import { autoColor, lookOf, lookPatch } from './avatar';
 import { groupPickerRows } from './groupPicker';
+import { reminderName, reminderStamp } from './reminderPreview';
 import { remindersProps, sameRules, withRule, withoutRule } from './reminders';
 
 describe('remindersProps (страница «Напоминания»)', () => {
   const saved = { timed: ['d1@20:00', 'm60'], allDay: ['d1@20:00', 'd0@09:00'] };
 
-  test('правила ближе к началу — выше, добавленные варианты бледные, сохранять нечего', () => {
+  test('правила ближе к началу — выше, добавленные варианты отмечены, сохранять нечего', () => {
     const p = remindersProps(saved, saved);
     assert.deepEqual(
       p.timed.rules.map((r) => r.label),
@@ -36,7 +37,18 @@ describe('remindersProps (страница «Напоминания»)', () => {
     const p = remindersProps({ ...saved, timed: five }, saved);
     assert.equal(p.timed.full, true);
     assert.ok(p.timed.presets.every((x) => x.used));
-    assert.equal(withRule(five, 'd2@18:00').length, 5);
+    assert.deepEqual(withRule(five, 'd2@18:00'), five);
+    assert.deepEqual(withRule(five, 'm0'), five);
+  });
+
+  test('пример показывает местное время, отличает начало дела от целого дня', () => {
+    assert.equal(reminderName('m60'), 'За 1 ч');
+    assert.equal(reminderName('d0@09:00'), 'В день дела в 09:00');
+    assert.equal(reminderStamp('timed', 'm60'), '23 дек · 17:30');
+    assert.equal(reminderStamp('timed', 'd0@18:30'), '23 дек · 18:30');
+    assert.equal(reminderStamp('timed', 'd0@18:35'), 'После начала');
+    assert.equal(reminderStamp('allDay', 'd0@20:00'), '23 дек · 20:00');
+    assert.equal(reminderStamp('allDay', 'M1@20:00'), '23 ноя · 20:00');
   });
 });
 

@@ -52,15 +52,14 @@ export type SettingsScreenProps = {
   onChangeUiScale?: (scale: UiScale) => void;
   onChangeMicMode?: (mode: MicMode) => void;
   onChangeLanguage?: (lang: RecognitionLang) => void;
-  onToggleReminders?: (on: boolean) => void;
-  onEditTimedReminders?: () => void;
-  onEditAllDayReminders?: () => void;
+  reminderPermission?: 'allow' | 'ask' | 'blocked' | 'loading' | 'web';
+  hasRules?: boolean;
   onContactSupport?: () => void;
   onOpenPrivacy?: () => void;
   /** «Обучение»: карточки для проверки распознавания и разбора (тест) */
   onOpenPractice?: () => void;
   /** Открытая страница; нет — корневой список */
-  section?: 'options' | 'theme' | 'scale' | 'voice' | 'about' | 'reminders';
+  section?: 'options' | 'theme' | 'scale' | 'voice' | 'about';
   onSection?: (s: 'theme' | 'scale' | 'voice' | 'about' | 'reminders') => void;
   /** Состояние синхронизации в шапке корневого экрана */
   status?: string;
@@ -119,7 +118,6 @@ const LANG_OPTIONS: Option<RecognitionLang>[] = [
 ];
 
 /** Сводка приходит заглавными: показываем обычным регистром */
-const sentence = (s: string) => s.charAt(0).toLocaleUpperCase('ru-RU') + s.slice(1).toLocaleLowerCase('ru-RU');
 
 const LANG_SHORT: Record<RecognitionLang, string> = { ru: 'RU', en: 'EN', auto: 'Авто' };
 
@@ -508,29 +506,6 @@ export const SettingsScreen = memo(function SettingsScreen(props: SettingsScreen
     );
   }
 
-  if (section === 'reminders') {
-    if (isWeb) {
-      return (
-        <AccountPage title="Напоминания" insets={insets} onBack={onBack}>
-          <Hint>Напоминания о делах приходят в приложении «Кстати» на iOS и Android. Настроить их можно там же.</Hint>
-        </AccountPage>
-      );
-    }
-    return (
-      <AccountPage title="Напоминания" insets={insets} onBack={onBack} footer={saveBar}>
-        <MenuCard>
-          <MenuSwitch label="Напоминать о делах" value={remindersOn} onChange={props.onToggleReminders} />
-          {remindersOn ? (
-            <>
-              <MenuRow label="Дела со временем" meta={sentence(props.timedReminders)} onPress={props.onEditTimedReminders} />
-              <MenuRow label="Дела на весь день" meta={sentence(props.allDayReminders)} onPress={props.onEditAllDayReminders} />
-            </>
-          ) : null}
-        </MenuCard>
-      </AccountPage>
-    );
-  }
-
   if (section === 'about') {
     return (
       <AccountPage title="О приложении" insets={insets} onBack={onBack}>
@@ -555,7 +530,12 @@ export const SettingsScreen = memo(function SettingsScreen(props: SettingsScreen
     );
   }
 
-  const remindersValue = isWeb ? 'В приложении' : remindersOn ? 'Включены' : 'Выключены';
+  const remindersValue = isWeb ? 'В приложении'
+    : !remindersOn ? 'Выключены'
+    : props.reminderPermission === 'blocked' ? 'Нет доступа'
+    : props.reminderPermission === 'ask' ? 'Нужен доступ'
+    : props.reminderPermission === 'loading' ? '…'
+    : props.hasRules === false ? 'Нет правил' : 'Включены';
 
   return (
     <AccountPage settingsMenu title="Настройки" insets={insets} onBack={onBack} status={props.status} onSync={props.onSync}>
@@ -584,7 +564,7 @@ export const SettingsScreen = memo(function SettingsScreen(props: SettingsScreen
           onPress={onSection ? () => onSection('voice') : undefined}
         />
         <MenuRow icon="bell" label="Напоминания" value={remindersValue} onPress={onSection ? () => onSection('reminders') : undefined} />
-        {Platform.OS === 'android' && props.onOpenWidget ? <MenuRow icon="widget" label="Виджет" onPress={props.onOpenWidget} /> : null}
+        {Platform.OS === 'android' && props.onOpenWidget ? <MenuRow icon="widget" label="Виджет" value="Android" onPress={props.onOpenWidget} /> : null}
       </MenuSection>
 
       {onOpenPhoneCalendars || onOpenNoteImport || onOpenTrash ? (

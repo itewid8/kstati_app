@@ -60,6 +60,19 @@ async function setup() {
   }
 }
 
+/** Для экрана настроек. Само открытие экрана не запрашивает разрешение. */
+export async function reminderPermission(request = false): Promise<'allow' | 'ask' | 'blocked'> {
+  if (request) await setup();
+  if (!(await ensurePermission(request))) {
+    return (await Notifications.getPermissionsAsync()).canAskAgain ? 'ask' : 'blocked';
+  }
+  if (Platform.OS === 'android') {
+    const channel = await Notifications.getNotificationChannelAsync(CHANNEL);
+    if (channel?.importance === Notifications.AndroidImportance.NONE) return 'blocked';
+  }
+  return 'allow';
+}
+
 /** Разрешение на уведомления: спрашиваем, только когда есть что напоминать */
 async function ensurePermission(ask: boolean): Promise<boolean> {
   const cur = await Notifications.getPermissionsAsync();

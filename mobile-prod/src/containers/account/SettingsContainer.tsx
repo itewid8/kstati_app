@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { router, useFocusEffect, useNavigation, type Href } from 'expo-router';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
@@ -20,6 +20,7 @@ import { useVpnActive } from '../../../modules/kstati-net';
 import { nav, useClock, useInsets } from '../common';
 import { backToProfile } from './back';
 import { SchemePreview } from '@/ui/useTheme';
+import { useReminderPermission } from './useReminderPermission';
 import { AccountDialog } from '@/screens/account/components/AccountDialog';
 import { readBugText, useBug } from '@/lib/bugReport';
 import { phoneRoutes } from '../calendar/usePhone';
@@ -37,8 +38,6 @@ const VERSION = (() => {
   return `${cfg?.version ?? '0'} (${build ?? '0'})`;
 })();
 
-const editTimedReminders = () => router.push(`${nav.reminders()}?tab=timed` as Href);
-const editAllDayReminders = () => router.push(`${nav.reminders()}?tab=allDay` as Href);
 const openFeedback = () => useBug.getState().open({ route: '/settings/feedback', shot: null });
 const openPhoneCalendars = () => router.push(phoneRoutes.calendars());
 const openNoteImport = () => router.push('/settings/phone-import');
@@ -138,7 +137,7 @@ export const openSync = () => {
 };
 
 /** Выбор на экране, ещё не сохранённый: только то, что меняли */
-type Draft = { theme?: ThemePref; uiScale?: UiScale; micMode?: MicMode; language?: RecognitionLang; remindersOn?: boolean };
+type Draft = { theme?: ThemePref; uiScale?: UiScale; micMode?: MicMode; language?: RecognitionLang };
 
 export function accountStatus(online: boolean, issues: number) {
   if (issues) return 'В очереди · ' + issues;
@@ -163,7 +162,7 @@ export function useAccountQuota(active: boolean, attempt = 0) {
   return quota;
 }
 
-type Section = 'theme' | 'scale' | 'voice' | 'reminders' | 'about';
+type Section = 'theme' | 'scale' | 'voice' | 'about';
 const backToSettings = () => router.canGoBack() ? router.back() : router.replace('/settings/app');
 const openSection = (section: Section) => router.push({ pathname: '/settings/options', params: { section } });
 
@@ -194,9 +193,10 @@ export function SettingsContainer({ section = 'options' }: { section?: Section |
   const saved = useMemo(() => settingsProps({ ...st, vpnOn, version: VERSION }), [st, vpnOn]);
   const data = useMemo(() => ({ ...saved, ...draft }), [saved, draft]);
   const canSave =
-    data.theme !== saved.theme || data.micMode !== saved.micMode || data.language !== saved.language || data.remindersOn !== saved.remindersOn ||
+    data.theme !== saved.theme || data.micMode !== saved.micMode || data.language !== saved.language ||
     uiScale !== savedScale;
 
+  const { permission } = useReminderPermission(section === 'options');
   const quota = useAccountQuota(section === 'options');
   const back = section === 'options' ? backToProfile : backToSettings;
 
@@ -227,13 +227,11 @@ export function SettingsContainer({ section = 'options' }: { section?: Section |
   const onChangeUiScale = useCallback((next: UiScale) => setDraft((d) => ({ ...d, uiScale: next })), []);
   const onChangeMicMode = useCallback((micMode: MicMode) => setDraft((d) => ({ ...d, micMode })), []);
   const onChangeLanguage = useCallback((language: RecognitionLang) => setDraft((d) => ({ ...d, language })), []);
-  const onToggleReminders = useCallback((remindersOn: boolean) => setDraft((d) => ({ ...d, remindersOn })), []);
   const save = (go: () => void) => {
     const store = useStore.getState();
     if (data.theme !== saved.theme) store.setTheme(data.theme);
     if (data.micMode !== saved.micMode) store.setMicMode(data.micMode);
     if (data.language !== saved.language) store.setVoiceLang(voiceLangOf(data.language));
-    if (data.remindersOn !== saved.remindersOn) store.setReminders({ enabled: data.remindersOn });
     if (uiScale !== savedScale) store.setUiScale(uiScale);
     setDraft({});
     exit(go);
@@ -253,8 +251,9 @@ export function SettingsContainer({ section = 'options' }: { section?: Section |
         canSave={canSave}
         section={section}
         onSection={(next) => {
-          if (Platform.OS === 'web' && next === 'reminders') setPhoneInfo(true);
-          else openSection(next);
+          if (next !== 'reminders') openSection(next);
+          else if (Platform.OS === 'web') setPhoneInfo(true);
+          else router.push(nav.reminders());
         }}
         status={accountStatus(st.net === 'ok', syncStatus.pending + syncStatus.rejected)}
         onSync={openSync}
@@ -264,9 +263,8 @@ export function SettingsContainer({ section = 'options' }: { section?: Section |
         onChangeUiScale={onChangeUiScale}
         onChangeMicMode={onChangeMicMode}
         onChangeLanguage={onChangeLanguage}
-        onToggleReminders={onToggleReminders}
-        onEditTimedReminders={editTimedReminders}
-        onEditAllDayReminders={editAllDayReminders}
+        reminderPermission={permission}
+        hasRules={!!(st.reminders.timed.length || st.reminders.allDay.length)}
         onOpenWidget={OPEN_WIDGET}
         onOpenPhoneCalendars={Platform.OS === 'web' ? undefined : openPhoneCalendars}
         onOpenNoteImport={Platform.OS === 'web' ? undefined : openNoteImport}
