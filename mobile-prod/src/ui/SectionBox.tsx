@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle
 import { Text } from '@/ui/ScaledText';
 import { Icon } from './Icon';
 import { Marquee } from './Marquee';
-import { fonts, size as S, type as T } from './tokens';
+import { size as S, type as T } from './tokens';
 import { useTheme } from './useTheme';
 import { SnowCap } from './winter/Winter';
 
@@ -62,7 +62,7 @@ export const SectionBox = memo(function SectionBox({
   const chevron = <Icon name={collapsed ? 'chevronDown' : 'chevronUp'} size={16} color={ink} />;
   const heading = (
     <>
-      <Marquee ellipsis={false} style={[T.sectionTitle, styles.title, steady && styles.steadyTitle, { color: ink }]}>{title}</Marquee>
+      <Marquee ellipsis={false} style={[T.sectionTitle, styles.title, { color: ink }]}>{title}</Marquee>
       {count != null ? <Text style={[T.rowMeta, { color: c.muted }]}>{count}</Text> : null}
       {onToggle ? (
         steady && collapsed ? <View style={styles.edge}>{chevron}</View> : chevron
@@ -205,7 +205,6 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   /** Длинное название сжимается до счётчика и едет */
   title: { flexShrink: 1 },
   steadyHeader: { height: hit(46) },
-  steadyTitle: { fontFamily: fonts.sans500, fontSize: 16, lineHeight: 22 },
   edge: { marginLeft: 'auto' },
   toggle: { flex: 1, minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', gap: px(6) },
   spread: { justifyContent: 'space-between' },

@@ -289,6 +289,22 @@ async function checkWatch(browser, width, theme) {
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(400);
     await snap('queue');
+    // Заголовок, раздел, первая строка и её метаданные по «Общему стилю» при 100%.
+    for (const [label, family, size, line, y] of [
+      ['Смотреть', 'Geist_600SemiBold', 26, 32, 75],
+      ['В очереди', 'Geist_600SemiBold', 17, 22, 170],
+      [first, 'Geist_400Regular', 16, 22, 213],
+      ['КП 8,1', 'Geist_400Regular', 12, 16, 236],
+    ]) {
+      const metrics = await page.getByText(label, { exact: true }).first().evaluate(el => {
+        const style = getComputedStyle(el);
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const b = range.getBoundingClientRect();
+        return [style.fontFamily.split(',')[0], parseFloat(style.fontSize), parseFloat(style.lineHeight), b.x, b.y];
+      });
+      assert.deepEqual(metrics, [family, size, line, 16, y], label);
+    }
     assert.ok((await button('Посмотрели').boundingBox()).y > height - 145);
     assert.equal(await row('Архивный фильм').count(), 0);
     const at = await pos(first);
@@ -318,7 +334,40 @@ async function checkWatch(browser, width, theme) {
     await page.waitForTimeout(260);
     await snap('pick');
     assert.deepEqual(await pos(first), at);
+    const order = async title => (await cb(title).innerText()).trim();
+    assert.equal(await order(first), '1');
+    await row(next).tap();
+    assert.equal(await order(next), '2');
+    await row(first).tap();
+    assert.equal(await order(next), '1');
+    await tap('Выбрано 1');
+    await tap('Выбрать все');
+    await tap('Выбрано 11');
+    await tap('Снять выделение');
+    await button('Выбрано 0').waitFor();
     await tap(/^Отмена/);
+    await cb(next).tap();
+    await tap('Выбрать');
+    await row(next).tap();
+    await row(first).tap();
+    await snap('mixed');
+    assert.equal(await order(next), '1');
+    assert.equal(await order(first), '2');
+    await tap('Изменить статус');
+    await tap('Посмотрели · 1');
+    assert.equal(await cb(first).isChecked(), true);
+    assert.equal(await cb(next).isChecked(), true);
+    await tap('Вернуть');
+    assert.equal(await cb(first).isChecked(), false);
+    assert.equal(await cb(next).isChecked(), true);
+    await cb(next).tap();
+    await tap('Выбрать');
+    await row(first).tap();
+    await tap('Удалить');
+    await tap('В корзину · 1');
+    assert.equal(await row(first).count(), 0);
+    await tap('Вернуть');
+    assert.deepEqual(await pos(first), at);
     // На последней строке список не прокручивается после отметки и восстанавливается после истории.
     const last = 'Запись 3';
     await row(last).scrollIntoViewIfNeeded();

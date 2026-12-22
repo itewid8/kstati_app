@@ -17,7 +17,7 @@ import {
   BottomNav,
   DoneRow,
   ListRow,
-  fonts,
+  type as T,
   ListMotion,
   RowMotion,
   SelectBar,
@@ -135,8 +135,10 @@ type WishItemProps = {
   onLongPressWish?: (id: ID, lift?: LiftTarget) => void;
 };
 
-const WishItem = memo(function WishItem({ wish, owner, onToggleGift, onOpenLink, onOpenWish, onLongPressWish, selected, canSelect, onToggleSelect }: WishItemProps & {
+const WishItem = memo(function WishItem({ wish, owner, onToggleGift, onOpenLink, onOpenWish, onLongPressWish, selected, order, canSelect, onToggleSelect }: WishItemProps & {
   selected?: boolean;
+  /** Номер в порядке выбора, с 1 */
+  order?: number;
   canSelect?: boolean;
   onToggleSelect?: (id: ID) => void;
 }) {
@@ -148,12 +150,11 @@ const WishItem = memo(function WishItem({ wish, owner, onToggleGift, onOpenLink,
     rowSize: 56,
     // Гасит marginRight: -3 у галочки и шеврона: иначе фокус прокручивает список вбок
     rightInset: 3,
-    titleStyle: styles.title,
     label: [wish.title, owner, wish.note].filter(Boolean).join(', '),
     metaContent: owner || wish.note ? (
       <View style={styles.metaRow}>
-        {owner ? <Text numberOfLines={1} style={[styles.meta, styles.owner, { color: person(wish.ownerColor) }]}>{owner}</Text> : null}
-        {wish.note ? <Text numberOfLines={1} style={[styles.meta, styles.note, { color: c.muted }]}>{owner ? `· ${wish.note}` : wish.note}</Text> : null}
+        {owner ? <Text numberOfLines={1} style={[T.rowMeta, styles.owner, { color: person(wish.ownerColor) }]}>{owner}</Text> : null}
+        {wish.note ? <Text numberOfLines={1} style={[T.rowMeta, styles.note, { color: c.muted }]}>{owner ? `· ${wish.note}` : wish.note}</Text> : null}
       </View>
     ) : undefined,
     end: wish.own === false ? <View style={styles.end}><Icon name="chevronRight" size={20} color={c.muted} /></View> : undefined,
@@ -183,7 +184,7 @@ const WishItem = memo(function WishItem({ wish, owner, onToggleGift, onOpenLink,
               strokeLinejoin="round"
             />
           </Svg>
-          <Text style={[styles.meta, { color: c.accent }]}>{links}</Text>
+          <Text style={[T.rowMeta, { color: c.accent }]}>{links}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -196,7 +197,7 @@ const WishItem = memo(function WishItem({ wish, owner, onToggleGift, onOpenLink,
         title={wish.title}
         {...steady}
         checkAtEnd
-        end={wish.own === false ? steady.end : <SelectMark title={wish.title} selected={selected} done={!!wish.checked} onPress={toggle} />}
+        end={wish.own === false ? steady.end : <SelectMark title={wish.title} selected={selected} order={order} done={!!wish.checked} onPress={toggle} />}
         checked={selected}
         checkLabel="Выбрать"
         onToggle={toggle}
@@ -276,13 +277,13 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
 
   const names = useMemo(() => new Map(people.map(p => [p.id, p.label])), [people]);
   const selecting = !!props.selected;
-  const picked = useMemo(() => new Set(props.selected ?? []), [props.selected]);
+  const picked = useMemo(() => new Map<ID, number>((props.selected ?? []).map((id, i) => [id, i + 1])), [props.selected]);
   const pickSet = useMemo(() => (props.pickable ? new Set(props.pickable) : null), [props.pickable]);
   const canPick = useCallback((id: ID) => !pickSet || pickSet.has(id), [pickSet]);
   const available = [...(wishesOpen ? wishes : []), ...(giftedOpen ? gifted : [])].filter((w) => w.own !== false && canPick(w.id));
   const allSelected = available.length > 0 && available.every((w) => picked.has(w.id));
   const clearSelection = () => {
-    const ids = [...picked];
+    const ids = [...picked.keys()];
     if (props.onSelectMany) props.onSelectMany(ids);
     else ids.forEach((id) => props.onToggleSelect?.(id));
   };
@@ -320,6 +321,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
                 onOpenWish={onOpenWish}
                 onLongPressWish={onLongPressWish}
                 selected={selecting ? picked.has(w.id) : undefined}
+                order={picked.get(w.id)}
                 canSelect={canPick(w.id)}
                 onToggleSelect={props.onToggleSelect}
               />
@@ -342,9 +344,8 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
                   title={g.title}
                   rowSize={56}
                   rightInset={3}
-                  titleStyle={styles.title}
                   label={[g.title, g.from].filter(Boolean).join(', ')}
-                  metaContent={g.from ? <Text numberOfLines={1} style={[styles.meta, { color: c.muted }]}>{g.from}</Text> : undefined}
+                  metaContent={g.from ? <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }]}>{g.from}</Text> : undefined}
                   end={<View style={styles.end}><Icon name="chevronRight" size={20} color={c.muted} /></View>}
                   checkAtEnd
                   checked={false}
@@ -358,13 +359,13 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
                   title={g.title}
                   rowSize={56}
                   rightInset={3}
-                  titleStyle={styles.title}
                   label={[g.title, g.from].filter(Boolean).join(', ')}
-                  metaContent={g.from ? <Text numberOfLines={1} style={[styles.meta, { color: c.muted }]}>{g.from}</Text> : undefined}
+                  metaContent={g.from ? <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }]}>{g.from}</Text> : undefined}
                   end={
                     <SelectMark
                       title={g.title}
                       selected={picked.has(g.id)}
+                      order={picked.get(g.id)}
                       done={g.checked ?? true}
                       onPress={canPick(g.id) && props.onToggleSelect ? () => props.onToggleSelect?.(g.id) : undefined}
                     />
@@ -401,6 +402,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
           steady={{
             doneLabel: 'Уже у меня',
             undoLabel: 'В «Хочу»',
+            history: giftedOpen && !wishesOpen,
             allLabel: 'Выбрать все свои',
             allSelected,
             onSelectAll: props.onSelectAll,
@@ -427,8 +429,6 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   right: { flexDirection: 'row', alignItems: 'center' },
   /** Текст начинается у левого края разделителя */
   row: { paddingLeft: 0 },
-  title: { fontFamily: fonts.sans400, fontWeight: '400', fontSize: 16, lineHeight: 22 },
-  meta: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   owner: { flexShrink: 0, maxWidth: '50%' },
   note: { flex: 1, minWidth: 0 },

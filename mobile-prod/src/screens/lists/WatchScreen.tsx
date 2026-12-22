@@ -18,7 +18,6 @@ import {
   ScreenTitle,
   SelectBar,
   TopBar,
-  fonts,
   size as S,
   space,
   type as T,
@@ -138,7 +137,7 @@ function ShortMeta({ text }: { text: string }) {
   }, [text, room, full]);
   return (
     <View style={styles.metaRest} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
-      <Text numberOfLines={1} style={[T.rowMeta, styles.metaText, { color: c.muted }]}>{shown}</Text>
+      <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }]}>{shown}</Text>
       <View
         pointerEvents="none"
         aria-hidden
@@ -146,7 +145,7 @@ function ShortMeta({ text }: { text: string }) {
         importantForAccessibility="no-hide-descendants"
         style={styles.measure}
       >
-        <Text numberOfLines={1} onLayout={(e) => setFull(e.nativeEvent.layout.width)} style={[T.rowMeta, styles.metaText]}>{text}</Text>
+        <Text numberOfLines={1} onLayout={(e) => setFull(e.nativeEvent.layout.width)} style={T.rowMeta}>{text}</Text>
       </View>
     </View>
   );
@@ -168,8 +167,10 @@ type QueueRowProps = {
   onLongPressItem?: (id: ID, lift?: LiftTarget) => void;
 };
 
-const QueueRow = memo(function QueueRow({ item, side, checked, onToggleWatched, onOpenItem, onLongPressItem, selected, onToggleSelect }: QueueRowProps & {
+const QueueRow = memo(function QueueRow({ item, side, checked, onToggleWatched, onOpenItem, onLongPressItem, selected, order, onToggleSelect }: QueueRowProps & {
   selected?: boolean;
+  /** Номер в порядке выбора, с 1 */
+  order?: number;
   onToggleSelect?: (id: ID) => void;
 }) {
   const styles = useStyles();
@@ -182,10 +183,9 @@ const QueueRow = memo(function QueueRow({ item, side, checked, onToggleWatched, 
   return (
     <ListRow
       title={item.title}
-      titleStyle={styles.rowTitle}
       metaContent={meta || item.rating ? (
         <View style={styles.meta}>
-          {item.rating ? <Text numberOfLines={1} style={[T.rowMeta, styles.metaText, styles.rating, { color: dark ? '#ffbf76' : '#985500' }]}>{`КП ${item.rating}`}</Text> : null}
+          {item.rating ? <Text numberOfLines={1} style={[T.rowMeta, styles.rating, { color: dark ? '#ffbf76' : '#985500' }]}>{`КП ${item.rating}`}</Text> : null}
           {meta ? <ShortMeta text={meta} /> : null}
         </View>
       ) : null}
@@ -201,7 +201,7 @@ const QueueRow = memo(function QueueRow({ item, side, checked, onToggleWatched, 
       right={
         side ? <Text numberOfLines={1} style={[T.rowValue, styles.side, { color: c.muted }]}>{side}</Text> : null
       }
-      end={selected !== undefined ? <SelectMark title={item.title} selected={selected} done={checked} onPress={pick} /> : undefined}
+      end={selected !== undefined ? <SelectMark title={item.title} selected={selected} order={order} done={checked} onPress={pick} /> : undefined}
     />
   );
 });
@@ -264,11 +264,11 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
   const empty = (text: string) => (
     <Text style={[styles.empty, { color: c.muted }]}>{tags.length ? 'По этим фильтрам ничего нет' : text}</Text>
   );
-  const picked = useMemo(() => new Set(props.selected ?? []), [props.selected]);
+  const picked = useMemo(() => new Map<ID, number>((props.selected ?? []).map((id, i) => [id, i + 1])), [props.selected]);
   const visible = [...(queueOpen ? queue : []), ...(watchedOpen ? watched : [])];
   const allSelected = visible.length > 0 && visible.every((item) => picked.has(item.id));
   const clearSelection = () => {
-    const ids = [...picked];
+    const ids = [...picked.keys()];
     if (props.onSelectMany) props.onSelectMany(ids);
     else ids.forEach((id) => props.onToggleSelect?.(id));
   };
@@ -339,6 +339,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
                 onOpenItem={onOpenItem}
                 onLongPressItem={onLongPressItem}
                 selected={selecting ? picked.has(item.id) : undefined}
+                order={picked.get(item.id)}
                 onToggleSelect={props.onToggleSelect}
               />
             </RowMotion>
@@ -363,6 +364,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
                 onOpenItem={onOpenItem}
                 onLongPressItem={onLongPressItem}
                 selected={selecting ? picked.has(w.id) : undefined}
+                order={picked.get(w.id)}
                 onToggleSelect={props.onToggleSelect}
               />
             </RowMotion>
@@ -379,6 +381,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
           steady={{
             doneLabel: 'Посмотрели',
             undoLabel: 'В очередь',
+            history: watchedOpen && !queueOpen,
             allSelected,
             onSelectAll: props.onSelectAll,
             onClear: clearSelection,
@@ -399,14 +402,12 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
   empty: { fontSize: 14, paddingVertical: 20, textAlign: 'center' },
   row: { paddingLeft: 0 },
-  rowTitle: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
   meta: { flexDirection: 'row', gap: px(8) },
   metaRest: { flex: 1, minWidth: 0, overflow: 'hidden' },
   rating: { flexShrink: 0 },
   /** Невидимый замер полной строки, на раскладку не влияет */
   measure: { position: 'absolute', left: 0, top: 0, width: 1000, flexDirection: 'row', opacity: 0 },
-  metaText: { fontSize: 13, lineHeight: 17 },
-  side: { flexShrink: 0, fontSize: 13 },
+  side: { flexShrink: 0 },
   tags: { height: 40, flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(8) },
   tagScroll: { flex: 1, minWidth: 0 },
   tagList: { alignItems: 'center', gap: px(6) },
