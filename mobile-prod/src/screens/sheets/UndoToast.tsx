@@ -2,6 +2,7 @@
  * Нижнее сообщение «Удалено · Вернуть»: скруглённая панель с тонкой рамкой,
  * кнопка отмены — акцентный текст с зоной нажатия 44.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -16,6 +17,7 @@ export type UndoToastViewProps = {
 };
 
 export const UndoToastView = memo(function UndoToastView({ label, onUndo, style }: UndoToastViewProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View accessibilityRole="alert" style={[styles.toast, { borderColor: c.hair, backgroundColor: c.panel }, style]}>
@@ -29,18 +31,18 @@ export const UndoToastView = memo(function UndoToastView({ label, onUndo, style 
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   toast: {
-    minHeight: S.row,
+    minHeight: hit(S.row),
     borderWidth: S.hairline,
     borderRadius: 10,
-    paddingLeft: 12,
-    paddingRight: 6,
+    paddingLeft: px(12),
+    paddingRight: px(6),
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: px(10),
   },
   label: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14 },
-  button: { height: 44, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
+  button: { height: hit(44), paddingHorizontal: px(10), alignItems: 'center', justifyContent: 'center' },
   buttonLabel: { fontFamily: fonts.sans500, fontSize: 14 },
-});
+}));

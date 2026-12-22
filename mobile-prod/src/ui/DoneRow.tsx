@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { useRowHeight, Text } from '@/ui/ScaledText';
 import { useStore } from '@/lib/store';
 import { finishHold, LONG_PRESS_MS } from './lift';
@@ -24,6 +25,7 @@ type Props = {
 };
 
 export const DoneRow = memo(function DoneRow({ title, meta, checked = true, hideCheck, onPress, onLongPress, onToggle, checkLabel, style }: Props) {
+  const styles = useStyles();
   const ref = useRef<View>(null);
   const { c } = useTheme();
   const compact = useStore((s) => s.compactLists);
@@ -39,15 +41,15 @@ export const DoneRow = memo(function DoneRow({ title, meta, checked = true, hide
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   row: {
     height: S.doneRow,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingRight: 8,
+    gap: px(8),
+    paddingRight: px(8),
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  placeholder: { width: 40 },
+  placeholder: { width: hit(40) },
   title: { flex: 1, minWidth: 0 },
-});
+}));

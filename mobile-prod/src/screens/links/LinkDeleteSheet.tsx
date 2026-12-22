@@ -2,6 +2,7 @@
  * Удаляют запись, с которой что-то связано: список связанного, у каждого — «удалить тоже» (по умолчанию нет).
  * «Отмена» — ничего не удалять; «Удалить» — удалить запись и отмеченное.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -29,6 +30,7 @@ export type LinkDeleteSheetProps = {
 };
 
 export const LinkDeleteSheet = memo(function LinkDeleteSheet({ visible, what, rows, chosen, readOnly, baseCount, warning, bottomInset = 0, onToggle, onConfirm, onClose }: LinkDeleteSheetProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const picked = rows.reduce((n, r) => (chosen.has(r.key) && !readOnly?.has(r.key) ? n + 1 : n), 0);
   const label = baseCount != null ? `Удалить: ${baseCount + picked}` : picked ? 'Удалить и отмеченное' : 'Удалить';
@@ -73,13 +75,13 @@ export const LinkDeleteSheet = memo(function LinkDeleteSheet({ visible, what, ro
   );
 });
 
-const styles = StyleSheet.create({
-  intro: { gap: 4 },
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  intro: { gap: px(4) },
   title: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
   body: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20 },
   note: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
   list: { maxHeight: S.sectionHeader + S.border * 2 + S.row * 6, borderRadius: 10, overflow: 'hidden' },
-  actions: { flexDirection: 'row', gap: 8, minHeight: 44 },
-  button: { flex: 1, minHeight: 44, paddingHorizontal: 8, paddingVertical: 4, borderWidth: S.hairline, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  actions: { flexDirection: 'row', gap: px(8), minHeight: hit(44) },
+  button: { flex: 1, minHeight: hit(44), paddingHorizontal: px(8), paddingVertical: px(4), borderWidth: S.hairline, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18, textAlign: 'center' },
-});
+}));

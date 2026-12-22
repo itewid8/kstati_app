@@ -2,6 +2,7 @@
  * Вступить в группу по коду приглашения: шесть ячеек как у кода из письма, снизу ОТМЕНА / ВСТУПИТЬ.
  * Код проверяет сервер; не подошёл или нет связи — код остаётся, под ним причина. Презентационный экран.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AccountPage, type PageInsets } from './components/AccountPage';
@@ -30,6 +31,7 @@ export type JoinGroupScreenProps = {
 const NO_INSETS: PageInsets = { top: 0, bottom: 0 };
 
 export const JoinGroupScreen = memo(function JoinGroupScreen(props: JoinGroupScreenProps) {
+  const styles = useStyles();
   const { code, error = false, errorText, busy = false, caption = 'ГРУППЫ', autoFocus = true, insets = NO_INSETS, onBack, onChangeCode, onCancel, onJoin } = props;
   return (
     <AccountPage
@@ -56,7 +58,7 @@ export const JoinGroupScreen = memo(function JoinGroupScreen(props: JoinGroupScr
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   /** Как на C-Code: код через 22 под заголовком (у разделов — 12) */
-  code: { marginTop: 10 },
-});
+  code: { marginTop: px(10) },
+}));

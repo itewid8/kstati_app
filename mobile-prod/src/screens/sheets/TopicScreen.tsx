@@ -6,6 +6,7 @@
  * Нажатие на заметку — открыть (чужую — только читать), смахнуть влево — удалить свою.
  * Удержание — быстрые действия над поднятой строкой. Прокрутка подменяется (PullScrollView — обновление потягиванием).
  */
+import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -121,6 +122,7 @@ type RowProps = {
 };
 
 const IdeaRow = memo(function IdeaRow(props: RowProps) {
+  const styles = useStyles();
   const { idea, selected, onOpen, onHold } = props;
   const { c } = useTheme();
   const hold = useCallback<LiftHandler>((lift) => onHold?.(idea.id, lift), [onHold, idea.id]);
@@ -168,6 +170,7 @@ const IdeaRow = memo(function IdeaRow(props: RowProps) {
 });
 
 export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
+  const styles = useStyles();
   const {
     title,
     ideas,
@@ -226,6 +229,7 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
   const selecting = !!props.selected;
   const picked = useMemo(() => new Set(props.selected ?? []), [props.selected]);
   // «＋» на телефоне — в нижней навигации справа от REC; на компьютере нижней навигации нет, он остаётся в шапке
+  const density = useDensity();
   const desktop = useDesktop();
   const actions = useMemo<TopBarAction[]>(() => {
     const out: TopBarAction[] = [];
@@ -247,14 +251,14 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
   // Пустой текст темы при заметках внутри не занимает места: писать — «Далее» в названии
   const hideBody = !!body && ideas.length > 0 && body.active === null && body.blocks.every((b) => !b.text.trim());
 
-  const bottom = typing ? overlap + KB_GAP + NOTE_TOOL + BAR_PAD : insets.bottom + S.contentBottom + WIN.bottom;
+  const bottom = typing ? overlap + KB_GAP + density.hit(NOTE_TOOL) + BAR_PAD : insets.bottom + density.bottom + WIN.bottom;
 
   return (
     <View ref={root} style={[styles.screen, { backgroundColor: c.bg }]}>
       <TopBar
         lead={{ kind: 'back', label: 'Все темы', onBack }}
         actions={actions} style={[styles.abs, { top: insets.top + S.topBarTop }]} />
-      <View style={[styles.abs, styles.title, { top: insets.top + S.titleTop }]}>
+      <View style={[styles.abs, styles.title, { top: insets.top + density.titleTop }]}>
         <TitleField
           value={title}
           onChange={props.onChangeTitle}
@@ -267,7 +271,7 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
       </View>
 
       <Scroll
-        style={[styles.scroll, { top: insets.top + BODY_TOP, bottom, backgroundColor: c.bg }]}
+        style={[styles.scroll, { top: insets.top + density.tabsTop, bottom, backgroundColor: c.bg }]}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -325,7 +329,7 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
 
       {typing && body ? (
         <>
-          <View {...KEEP_FOCUS} style={[styles.bar, { height: overlap + KB_GAP + NOTE_TOOL + BAR_PAD + S.hairline, backgroundColor: c.bg, borderTopColor: c.hair }]} />
+          <View {...KEEP_FOCUS} style={[styles.bar, { height: overlap + KB_GAP + density.hit(NOTE_TOOL) + BAR_PAD + S.hairline, backgroundColor: c.bg, borderTopColor: c.hair }]} />
           <View {...KEEP_FOCUS} style={[styles.abs, { bottom: overlap + KB_GAP }]}>
             <NoteTools current={body.active !== null ? body.blocks[body.active] : undefined} onTool={body.onTool} onDone={WEB ? finish : (props.onDone ?? Keyboard.dismiss)} />
           </View>
@@ -344,40 +348,40 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
 });
 
 /** Текст темы — сразу под названием; панель над клавиатурой: отступы 16 и 8 */
-const BODY_TOP = 108;
+
 const BAR_PAD = 16;
 const KB_GAP = 8;
 
-const styles = StyleSheet.create({
-  links: { marginTop: 12 },
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  links: { marginTop: px(12) },
   screen: { flex: 1 },
-  abs: { position: 'absolute', left: space.side, right: space.side },
-  title: { height: S.titleHeight, justifyContent: 'flex-end' },
+  abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
+  title: { height: px(S.titleHeight), justifyContent: 'flex-end' },
   titleText: { fontFamily: fonts.sans600, fontSize: 23, lineHeight: 27 },
   box: { borderRadius: 9 },
-  headRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  headAction: { paddingHorizontal: 6, height: 38, justifyContent: 'center', marginRight: 2 },
+  headRight: { flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  headAction: { paddingHorizontal: px(6), height: hit(38), justifyContent: 'center', marginRight: px(2) },
   // Место под две цифры: «Выбрать» не сдвигается, когда меняется счёт
   headCount: { minWidth: 16, textAlign: 'right' },
   scroll: { position: 'absolute', left: 0, right: 0 },
-  content: { paddingHorizontal: space.side, paddingBottom: 16, flexGrow: 1 },
+  content: { paddingHorizontal: px(space.side), paddingBottom: px(16), flexGrow: 1 },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.hairline },
   header: {
-    height: S.sectionHeader,
-    paddingHorizontal: 8,
+    height: hit(S.sectionHeader),
+    paddingHorizontal: px(8),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   // Справа всегда есть место под галочку: в режиме выбора текст не сдвигается
-  row: { borderTopWidth: S.hairline, paddingVertical: 9, paddingLeft: 8, paddingRight: 44 },
+  row: { borderTopWidth: S.hairline, paddingVertical: px(9), paddingLeft: px(8), paddingRight: px(44) },
   selCheck: { position: 'absolute', right: 0, top: 12 },
-  rowText: { flex: 1, minWidth: 0, gap: 3 },
-  rowLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowText: { flex: 1, minWidth: 0, gap: px(3) },
+  rowLine: { flexDirection: 'row', alignItems: 'center', gap: px(8) },
   noteTitle: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20 },
   noteDate: { flexShrink: 0, fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
   noteLine: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 12.5, lineHeight: 16 },
-  checks: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  checks: { flexDirection: 'row', alignItems: 'center', gap: px(4) },
   checkBox: { width: 10, height: 10, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   checksText: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.18, lineHeight: 11 },
-});
+}));

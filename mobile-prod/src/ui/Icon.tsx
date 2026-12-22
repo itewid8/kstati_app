@@ -1,3 +1,4 @@
+import { useDensity } from '@/ui/density';
 import { memo } from 'react';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -97,7 +98,8 @@ type Props = {
   strokeWidth?: number;
 };
 
-export const Icon = memo(function Icon({ name, size, color, strokeWidth }: Props) {
+export const Icon = memo(function Icon({ name, size: base, color, strokeWidth }: Props) {
+  const size = Math.max(Math.min(base, 12), useDensity().px(base));
   const spec: IconSpec = ICONS[name];
   if (spec.dots) {
     return (

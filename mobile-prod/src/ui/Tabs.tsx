@@ -1,3 +1,4 @@
+import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Marquee } from './Marquee';
@@ -33,10 +34,12 @@ type Props<K extends string> = {
  * поэтому каждая ячейка — равная колонка, а кнопка в ней шире на толщину рамки.
  */
 function TabsInner<K extends string>({ items, value, onChange, variant = 'tabs', snow, decor, style }: Props<K>) {
+  const styles = useStyles();
   const { c } = useTheme();
+  const { tab } = useDensity();
   const view = variant === 'view';
   return (
-    <View style={[styles.row, { height: view ? S.viewSwitch : S.tab, backgroundColor: c.alt, borderRadius: 9, padding: 3 }, style]}>
+    <View style={[styles.row, { height: view ? S.viewSwitch : tab, backgroundColor: c.alt, borderRadius: 9, padding: 3 }, style]}>
       {items.map((item, i) => {
         const on = item.key === value;
         const text = view ? (on ? T.viewActive : T.view) : on ? T.tabActive : T.tab;
@@ -68,7 +71,7 @@ function TabsInner<K extends string>({ items, value, onChange, variant = 'tabs',
 
 export const Tabs = memo(TabsInner) as typeof TabsInner;
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   row: { flexDirection: 'row' },
   cell: { flex: 1, minWidth: 0 },
   fitCell: {},
@@ -78,12 +81,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: px(5),
   },
-  fitButton: { paddingHorizontal: 9 },
-  overlap: { marginLeft: 1 },
+  fitButton: { paddingHorizontal: px(9) },
+  overlap: { marginLeft: px(1) },
   noLeft: { borderLeftWidth: 0 },
   dot: { borderRadius: 4, width: 7, height: 7 },
   /** Длинное имя сжимается до ширины колонки и едет */
   label: { flexShrink: 1 },
-});
+}));

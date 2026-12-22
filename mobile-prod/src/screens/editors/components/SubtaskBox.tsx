@@ -3,6 +3,7 @@
  * (полоса цвета плана, отметка, название, когда; вне дат плана — полоса и подпись цветом warn),
  * снизу «+ ПОДЗАДАЧА».
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -30,6 +31,7 @@ type Props = {
 };
 
 export const SubtaskBox = memo(function SubtaskBox({ items, color, onToggle, onOpen, onAdd }: Props) {
+  const styles = useStyles();
   const { c } = useTheme();
   const done = items.filter((i) => i.done).length;
   return (
@@ -65,6 +67,7 @@ type RowProps = {
 };
 
 const SubtaskRow = memo(function SubtaskRow({ item, color, onToggle, onOpen }: RowProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const strip = item.outside ? c.warn : color;
   return (
@@ -102,31 +105,31 @@ const SubtaskRow = memo(function SubtaskRow({ item, color, onToggle, onOpen }: R
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   box: { borderWidth: S.border },
   header: {
-    height: S.sectionHeader,
-    paddingHorizontal: 8,
+    height: hit(S.sectionHeader),
+    paddingHorizontal: px(8),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  progress: { flexDirection: 'row', gap: 3, paddingVertical: 6, paddingHorizontal: 8 },
+  progress: { flexDirection: 'row', gap: px(3), paddingVertical: px(6), paddingHorizontal: px(8) },
   step: { flex: 1, height: 4 },
   /** 44 вместе с разделителем (border-box в макете) */
   row: {
-    height: S.row,
+    height: hit(S.row),
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingLeft: 7,
-    paddingRight: 8,
+    gap: px(8),
+    paddingLeft: px(7),
+    paddingRight: px(8),
     borderTopWidth: S.hairline,
   },
   strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
-  checkTap: { marginLeft: 3, width: S.checkTap, height: S.checkTap, alignItems: 'center', justifyContent: 'center' },
-  check: { width: S.checkbox, height: S.checkbox, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  text: { flex: 1, minWidth: 0, gap: 1 },
+  checkTap: { marginLeft: px(3), width: S.checkTap, height: S.checkTap, alignItems: 'center', justifyContent: 'center' },
+  check: { width: px(S.checkbox), height: px(S.checkbox), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  text: { flex: 1, minWidth: 0, gap: px(1) },
   struck: { textDecorationLine: 'line-through' },
-  add: { height: 40, borderTopWidth: S.hairline, paddingHorizontal: 12, justifyContent: 'center' },
-});
+  add: { height: hit(40), borderTopWidth: S.hairline, paddingHorizontal: px(12), justifyContent: 'center' },
+}));

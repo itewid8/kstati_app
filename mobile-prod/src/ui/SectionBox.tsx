@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { memo, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -51,6 +52,7 @@ export const SectionBox = memo(function SectionBox({
   children,
   style,
 }: Props) {
+  const styles = useStyles();
   const { c } = useTheme();
   const inverted = variant === 'inverted';
   const ink = inverted ? c.text : c.muted;
@@ -138,25 +140,25 @@ export const SectionBox = memo(function SectionBox({
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   box: { flexShrink: 1, minHeight: 0 },
   header: {
-    height: S.sectionHeader,
+    height: hit(S.sectionHeader),
     paddingHorizontal: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     /** Длинное название не наезжает на счётчик */
-    gap: 8,
+    gap: px(8),
   },
   /** Длинное название сжимается до счётчика и едет */
   title: { flexShrink: 1 },
-  toggle: { flex: 1, minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  toggle: { flex: 1, minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', gap: px(6) },
   spread: { justifyContent: 'space-between' },
-  right: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  action: { paddingHorizontal: 6, height: 34, justifyContent: 'center', marginRight: 2 },
+  right: { flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  action: { paddingHorizontal: px(6), height: 34, justifyContent: 'center', marginRight: px(2) },
   hidden: { opacity: 0 },
   /** Место шеврона (16) */
   togglePlace: { width: 16, height: 16 },
   scroll: { flexGrow: 0, flexShrink: 1 },
-});
+}));

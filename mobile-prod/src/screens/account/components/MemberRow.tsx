@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -20,6 +21,7 @@ type Props = {
 
 /** Участник группы 44px: квадрат цвета человека 28×28, имя и ник, плашка роли */
 export const MemberRow = memo(function MemberRow({ name, nick, color, symbol, role, onPress }: Props) {
+  const styles = useStyles();
   const { c, person, personInk } = useTheme();
   return (
     <Pressable
@@ -51,19 +53,19 @@ export const MemberRow = memo(function MemberRow({ name, nick, color, symbol, ro
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   row: {
-    height: S.row,
-    paddingHorizontal: 8,
+    height: hit(S.row),
+    paddingHorizontal: px(8),
     borderTopWidth: S.hairline,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: px(10),
   },
   avatar: { width: 28, height: 28, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   symbol: { fontFamily: fonts.sans600, fontSize: 13 },
-  main: { flex: 1, gap: 1 },
+  main: { flex: 1, gap: px(1) },
   name: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 16 },
-  role: { height: 23, paddingHorizontal: 6, borderRadius: 6, borderWidth: S.hairline, justifyContent: 'center' },
+  role: { height: 23, paddingHorizontal: px(6), borderRadius: 6, borderWidth: S.hairline, justifyContent: 'center' },
   roleText: { fontFamily: fonts.sans500, fontSize: 11, lineHeight: 17 },
-});
+}));

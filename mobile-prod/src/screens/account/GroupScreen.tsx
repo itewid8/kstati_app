@@ -2,6 +2,7 @@
  * Группа (C-Group): название, категория, код приглашения, участники, мои дела в группе, общие списки, «Покинуть группу».
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -100,6 +101,7 @@ const upper = (s: string) => s.toLocaleUpperCase('ru-RU');
 type CategoryProps = { value: GroupCategory; onChange?: (category: GroupCategory) => void };
 
 const CategoryPicker = memo(function CategoryPicker({ value, onChange }: CategoryProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View accessibilityRole="radiogroup" style={styles.categories}>
@@ -138,6 +140,7 @@ const CategoryPicker = memo(function CategoryPicker({ value, onChange }: Categor
 type InviteProps = { code: string; onCopy?: () => void; onShare?: () => void };
 
 const InviteCode = memo(function InviteCode({ code, onCopy, onShare }: InviteProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const chars = code.split('');
   const width = gridColumn(chars.length);
@@ -177,6 +180,7 @@ const InviteCode = memo(function InviteCode({ code, onCopy, onShare }: InvitePro
 /* ---------- Экран ---------- */
 
 export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
+  const styles = useStyles();
   const {
     name,
     category,
@@ -319,51 +323,51 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
-  content: { paddingHorizontal: space.side },
+  content: { paddingHorizontal: px(space.side) },
 
-  categories: { marginTop: 12, flexDirection: 'row' },
+  categories: { marginTop: px(12), flexDirection: 'row' },
   categoryCell: { width: gridColumn(CATEGORIES.length) },
-  category: { height: 42, borderRadius: 8, borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
+  category: { height: hit(42), borderRadius: 8, borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
   /** Рамка ложится на рамку соседа слева, как margin-left: −1.5px в макете */
-  categoryOverlap: { marginLeft: 2 },
+  categoryOverlap: { marginLeft: px(2) },
   categoryText: { fontFamily: fonts.sans500, fontSize: 11 },
   categoryTextActive: { fontFamily: fonts.sans500, fontSize: 11 },
 
-  hero: { marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  heroIcon: { width: 52, height: 52, borderRadius: 12, borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
-  heroBody: { flex: 1, minWidth: 0, gap: 3 },
+  hero: { marginTop: px(12), flexDirection: 'row', alignItems: 'center', gap: px(12) },
+  heroIcon: { width: 52, height: hit(52), borderRadius: 12, borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
+  heroBody: { flex: 1, minWidth: 0, gap: px(3) },
   heroName: { fontFamily: fonts.sans500, fontSize: 20 },
   heroMeta: { fontFamily: fonts.sans500, fontSize: 13, opacity: 0.7 },
 
   action: {
-    minHeight: 44,
-    paddingHorizontal: 12,
+    minHeight: hit(44),
+    paddingHorizontal: px(12),
     borderRadius: 9,
     borderWidth: S.hairline,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: px(8),
   },
-  rename: { marginTop: 12 },
+  rename: { marginTop: px(12) },
   actionText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14 },
-  edit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  edit: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
 
-  sections: { marginTop: 10, gap: 10 },
+  sections: { marginTop: px(10), gap: px(10) },
 
   lists: { flexDirection: 'row', borderRadius: 9 },
-  list: { flex: 1, minWidth: 0, minHeight: 66, paddingVertical: 10, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', gap: 5 },
+  list: { flex: 1, minWidth: 0, minHeight: 66, paddingVertical: px(10), paddingHorizontal: px(2), alignItems: 'center', justifyContent: 'center', gap: px(5) },
   listLabel: { fontFamily: fonts.sans500, fontSize: 12 },
 
   code: { flexDirection: 'row' },
-  codeCell: { height: 52, alignItems: 'center', justifyContent: 'center' },
+  codeCell: { height: hit(52), alignItems: 'center', justifyContent: 'center' },
   codeChar: { fontFamily: fonts.mono600, fontSize: 26 },
   codeActions: { flexDirection: 'row', borderTopWidth: S.border },
-  codeAction: { width: '50%', height: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  codeAction: { width: '50%', height: hit(40), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: px(8) },
   codeShare: { borderLeftWidth: S.border },
   codeActionText: { fontFamily: fonts.sans500, fontSize: 13 },
 
-  leave: { height: 44, borderRadius: 9, borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
-});
+  leave: { height: hit(44), borderRadius: 9, borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
+}));

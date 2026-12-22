@@ -1,4 +1,5 @@
 /** Строка списка дел. Под порядковый номер выбора зарезервировано место в колонке времени. */
+import { createDensityStyles } from '@/ui/density';
 import { useRowHeight, Text } from '@/ui/ScaledText';
 import { useStore } from '@/lib/store';
 import { memo, useEffect, useRef } from 'react';
@@ -62,6 +63,7 @@ function useDoneFlash(done: boolean) {
 }
 
 export const TaskRow = memo(function TaskRow(props: Props) {
+  const styles = useStyles();
   const { kind, title, time, strip, fill, done, hidden, onToggle, onPress, onLongPress, style } = props;
   const { c } = useTheme();
   const compact = useStore((s) => s.compactLists);
@@ -143,19 +145,20 @@ export const TaskRow = memo(function TaskRow(props: Props) {
   );
 });
 
-const styles = StyleSheet.create({
-  row: { minHeight: 46, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', paddingRight: 0 },
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
+  row: { minHeight: hit(46), borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', paddingRight: 0 },
   strip: { position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderRadius: 2, overflow: 'hidden' },
   half: { flex: 1 },
-  when: { width: 48, paddingLeft: 3, justifyContent: 'center' },
+  // Время и диапазоны дат остаются не мельче 10px. Оставляем просвет до названия.
+  when: { width: Math.max(44, px(48)), paddingLeft: px(3), justifyContent: 'center' },
   time: { fontFamily: fonts.sans500, fontSize: 11, fontVariant: ['tabular-nums'] },
-  order: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  order: { width: px(22), height: px(22), borderRadius: 11, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   orderText: { fontFamily: fonts.sans600, fontSize: 11 },
-  copy: { flex: 1, minWidth: 0, paddingVertical: 8 },
-  titleBox: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  copy: { flex: 1, minWidth: 0, paddingVertical: px(8) },
+  titleBox: { flexDirection: 'row', alignItems: 'center', gap: px(4) },
   title: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
   names: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
-  target: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center', marginRight: -8 },
-  check: { width: 19, height: 19, borderRadius: 6, borderWidth: 1.5, justifyContent: 'center', alignItems: 'center' },
-  expand: { width: 36, height: 44, justifyContent: 'center', alignItems: 'center' },
-});
+  target: { width: hit(44), height: hit(44), justifyContent: 'center', alignItems: 'center', marginRight: -8 },
+  check: { width: px(19), height: px(19), borderRadius: 6, borderWidth: 1.5, justifyContent: 'center', alignItems: 'center' },
+  expand: { width: 36, height: hit(44), justifyContent: 'center', alignItems: 'center' },
+}));

@@ -3,6 +3,7 @@
  * (многодневное — заметкой у дня или строкой «ВЕСЬ»), для выходных — пунктирная рамка «Свободно».
  * Кнопки «Закрыть» и «Открыть неделю / день».
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -43,6 +44,7 @@ export const AskAgendaSheet = memo(function AskAgendaSheet({
   onOpen,
   onClose,
 }: AskAgendaSheetProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const actions = useMemo<SheetAction[]>(
     () => [
@@ -64,8 +66,8 @@ export const AskAgendaSheet = memo(function AskAgendaSheet({
   );
 });
 
-const styles = StyleSheet.create({
-  free: { borderWidth: S.border, borderStyle: 'dashed', paddingVertical: 8, paddingHorizontal: 10, gap: 4 },
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+  free: { borderWidth: S.border, borderStyle: 'dashed', paddingVertical: px(8), paddingHorizontal: px(10), gap: px(4) },
   freeLabel: { fontFamily: fonts.mono600, fontSize: 8.5, letterSpacing: 0.68 },
   freeText: { fontFamily: fonts.mono600, fontSize: 11 },
-});
+}));

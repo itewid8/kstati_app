@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -31,6 +32,7 @@ export type UsageProps = {
 };
 
 export function VoiceUsageScreen({ insets, onBack, quota, period, onPeriod, days, entries, loading, error, retry, onSpend }: UsageProps) {
+  const s = useStyles();
   const { c } = useTheme();
   const [help, setHelp] = useState(false);
   const [date, setDate] = useState<string | null>(null);
@@ -265,31 +267,31 @@ export function VoiceUsageScreen({ insets, onBack, quota, period, onPeriod, days
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  between: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  notice: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: 12, marginBottom: 12 },
-  link: { minHeight: 44, justifyContent: 'center' },
-  loader: { marginBottom: 12 },
-  loaderBig: { marginVertical: 48 },
-  quota: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 8, marginBottom: 8 },
+  between: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8) },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: px(12), paddingHorizontal: px(12), borderRadius: 12, marginBottom: px(12) },
+  link: { minHeight: hit(44), justifyContent: 'center' },
+  loader: { marginBottom: px(12) },
+  loaderBig: { marginVertical: px(48) },
+  quota: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: px(8), marginBottom: px(8) },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
-  help: { lineHeight: 18, marginBottom: 12 },
-  stats: { flexDirection: 'row', gap: 8, marginVertical: 14 },
-  heading: { marginTop: 12, marginBottom: 10 },
+  help: { lineHeight: 18, marginBottom: px(12) },
+  stats: { flexDirection: 'row', gap: px(8), marginVertical: px(14) },
+  heading: { marginTop: px(12), marginBottom: px(10) },
   chart: { flexDirection: 'row' },
   column: { justifyContent: 'flex-end', alignItems: 'center' },
   bar: { width: '100%', maxWidth: 28, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
-  weekday: { textAlign: 'center', marginTop: 4 },
-  range: { marginTop: 4 },
-  nav: { flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, marginTop: 10 },
-  arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  center: { flex: 1, minWidth: 0, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  empty: { textAlign: 'center', paddingVertical: 14 },
-  date: { marginTop: 14, marginBottom: 2 },
-  entry: { paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  entryRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  details: { gap: 4, marginTop: 6 },
-  spend: { minHeight: 44, marginTop: 8 },
-});
+  weekday: { textAlign: 'center', marginTop: px(4) },
+  range: { marginTop: px(4) },
+  nav: { flexDirection: 'row', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, marginTop: px(10) },
+  arrow: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
+  center: { flex: 1, minWidth: 0, minHeight: hit(44), alignItems: 'center', justifyContent: 'center' },
+  empty: { textAlign: 'center', paddingVertical: px(14) },
+  date: { marginTop: px(14), marginBottom: px(2) },
+  entry: { paddingVertical: px(10), borderBottomWidth: StyleSheet.hairlineWidth },
+  entryRow: { flexDirection: 'row', alignItems: 'center', gap: px(12) },
+  details: { gap: px(4), marginTop: px(6) },
+  spend: { minHeight: hit(44), marginTop: px(8) },
+}));

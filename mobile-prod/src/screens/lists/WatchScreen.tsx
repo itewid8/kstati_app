@@ -3,6 +3,7 @@
  * к верху (top 150), «Посмотрели» — к низу (bottom 98). Обе секции сворачиваются по шапке,
  * длинный список прокручивается внутри рамки. Галочка в строке — быстрая отметка «посмотрели».
  */
+import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -165,6 +166,7 @@ const QueueRow = memo(function QueueRow({ item, onToggleWatched, onOpenItem, onL
 });
 
 export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
+  const styles = useStyles();
   const {
     groupLabel,
     me,
@@ -193,9 +195,10 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
   const { c, person, personInk } = useTheme();
 
   // На низких экранах «Посмотрели» уступает место открытой очереди
+  const density = useDensity();
   const { height: windowHeight } = useWindowDimensions();
   const contentHeight =
-    windowHeight - insets.top - S.contentTop - WIN.content - insets.bottom - S.contentBottom - WIN.bottom;
+    windowHeight - insets.top - density.contentTop - WIN.content - insets.bottom - density.bottom - WIN.bottom;
   const watchedMaxHeight = queueOpen
     ? Math.min(WATCHED_MAX, Math.max(WATCHED_MIN, Math.floor((contentHeight - SECTION_GAP) * WATCHED_SHARE)))
     : WATCHED_MAX;
@@ -232,17 +235,17 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
         snow="buttons"
         style={[styles.abs, { top: insets.top + S.topBarTop + WIN.bar }]}
       />
-      <ScreenTitle title="Смотреть" style={[styles.abs, { top: insets.top + S.titleTop + WIN.head }]} />
+      <ScreenTitle title="Смотреть" style={[styles.abs, { top: insets.top + density.titleTop + WIN.head }]} />
       <FilterTabs
         items={FILTERS}
         value={filter}
         onChange={onChangeFilter}
         onOpenFilters={onOpenFilters}
 
-        style={[styles.abs, { top: insets.top + S.tabsTop + WIN.tabs }]}
+        style={[styles.abs, { top: insets.top + density.tabsTop + WIN.tabs }]}
       />
 
-      <View style={[styles.abs, { top: insets.top + S.contentTop + WIN.content, bottom: insets.bottom + S.contentBottom + WIN.bottom }]}>
+      <View style={[styles.abs, { top: insets.top + density.contentTop + WIN.content, bottom: insets.bottom + density.bottom + WIN.bottom }]}>
         <ListMotion key={filter}>
         <SectionBox
           title="В очереди"
@@ -317,9 +320,9 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   screen: { flex: 1 },
-  abs: { position: 'absolute', left: space.side, right: space.side },
+  abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
   /** Забирает свободную высоту и прижимает «Посмотрели» к низу; зимой здесь ёлки и снеговик в сугробе */
   spacer: { flexGrow: 1, flexShrink: 0, minHeight: SECTION_GAP },
-});
+}));

@@ -2,6 +2,7 @@
  * C-AskMove — голосовой перенос/изменение: карточка дела, таблица «было → стало»,
  * красные предупреждения о пересечениях, «Отмена / Изменить / Перенести».
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -61,6 +62,7 @@ export const AskMoveSheet = memo(function AskMoveSheet({
   onConfirm,
   onClose,
 }: AskMoveSheetProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const actions = useMemo<SheetAction[]>(
     () => [
@@ -99,27 +101,27 @@ export const AskMoveSheet = memo(function AskMoveSheet({
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   table: { borderWidth: S.border },
-  row: { flexDirection: 'row', alignItems: 'stretch', minHeight: 40 },
+  row: { flexDirection: 'row', alignItems: 'stretch', minHeight: hit(40) },
   /** 40 + разделитель 1 */
   rowSep: { minHeight: 41, borderTopWidth: S.hairline },
-  labelCell: { width: 72, flexShrink: 0, justifyContent: 'center', paddingLeft: 8, borderRightWidth: S.hairline },
+  labelCell: { width: 72, flexShrink: 0, justifyContent: 'center', paddingLeft: px(8), borderRightWidth: S.hairline },
   label: { fontFamily: fonts.mono400, fontSize: 8.5, letterSpacing: 0.68 },
-  valueCell: { flex: 1, justifyContent: 'center', gap: 2, paddingVertical: 4, paddingHorizontal: 10 },
+  valueCell: { flex: 1, justifyContent: 'center', gap: px(2), paddingVertical: px(4), paddingHorizontal: px(10) },
   was: { fontFamily: fonts.mono400, fontSize: 9.5, textDecorationLine: 'line-through' },
   now: { fontFamily: fonts.mono600, fontSize: 11.5 },
   conflict: { borderWidth: S.border },
   /** Высота 34 без рамки */
   conflictBody: {
     minHeight: 34,
-    paddingLeft: 11,
-    paddingRight: 8,
+    paddingLeft: px(11),
+    paddingRight: px(8),
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: px(8),
   },
   conflictStrip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
   conflictWho: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.54 },
   conflictWhat: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 12 },
-});
+}));

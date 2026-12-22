@@ -3,6 +3,7 @@
  * и итог, который сервер считает сам: услышано ли слово в слово и совпал ли разбор с ожидаемым. От человека нужно
  * только говорить; отметки «сказал иначе» и «ошибка в карточке» — по желанию. Презентационный экран: данные — пропсами.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -53,6 +54,7 @@ const NO_INSETS = { top: 0, bottom: 0 };
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 export const PracticeScreen = memo(function PracticeScreen({ view, progress, insets = NO_INSETS, onBack, onAgree, onRetry, onMic, onNext, onRepeat, onToggleSaid, onToggleBad }: PracticeScreenProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const box = [styles.box, { borderColor: c.border, backgroundColor: c.panel }];
   const button = (label: string, onPress: (() => void) | undefined, opts: { solid?: boolean; red?: boolean; on?: boolean; icon?: 'mic' } = {}) => (
@@ -189,23 +191,23 @@ export const PracticeScreen = memo(function PracticeScreen({ view, progress, ins
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
-  content: { paddingHorizontal: space.side },
-  body: { marginTop: 12, gap: 8 },
-  wait: { marginVertical: 20 },
-  box: { borderWidth: S.border, padding: 12, gap: 8 },
+  content: { paddingHorizontal: px(space.side) },
+  body: { marginTop: px(12), gap: px(8) },
+  wait: { marginVertical: px(20) },
+  box: { borderWidth: S.border, padding: px(12), gap: px(8) },
   meta: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.4 },
   phrase: { fontFamily: fonts.sans500, fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
   brief: { fontFamily: fonts.sans500, fontSize: 17, lineHeight: 23 },
   text: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 21 },
   small: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
-  row: { minHeight: 44, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  row: { minHeight: hit(44), paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(10) },
   rowLabel: { fontFamily: fonts.sans500, fontSize: 14 },
   value: { fontFamily: fonts.mono500, fontSize: 11, letterSpacing: 0.6 },
-  detail: { padding: 10, gap: 4, borderTopWidth: S.hairline },
-  gap: { marginTop: 6 },
-  buttons: { flexDirection: 'row', gap: 6 },
-  button: { flex: 1, minHeight: 44, paddingHorizontal: 8, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  detail: { padding: px(10), gap: px(4), borderTopWidth: S.hairline },
+  gap: { marginTop: px(6) },
+  buttons: { flexDirection: 'row', gap: px(6) },
+  button: { flex: 1, minHeight: hit(44), paddingHorizontal: px(8), borderWidth: S.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: px(6) },
   buttonText: { fontFamily: fonts.mono500, fontSize: 10, letterSpacing: 0.8 },
-});
+}));

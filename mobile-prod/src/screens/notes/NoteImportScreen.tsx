@@ -4,6 +4,7 @@
  * выбирает группу), уже перенесённые — бледные. Снизу: в какие темы, ВЫБРАТЬ / Снять все, Перенести N.
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -47,6 +48,7 @@ const SHARE = Platform.OS === 'android';
 const SHARE_STEPS = ['Откройте заметку в другом приложении', 'Нажмите «Поделиться»', 'Выберите «Кстати» и нажмите «СОХРАНИТЬ»'];
 
 const Row = memo(function Row({ row, onToggle }: { row: NoteRow; onToggle?: (k: string) => void }) {
+  const styles = useStyles();
   const { c } = useTheme();
   const free = row.state === 'new';
   return (
@@ -68,6 +70,7 @@ const Row = memo(function Row({ row, onToggle }: { row: NoteRow; onToggle?: (k: 
 });
 
 export const NoteImportScreen = memo(function NoteImportScreen(props: NoteImportScreenProps) {
+  const styles = useStyles();
   const { phase, groups, destLabel, selected, allChecked, insets = NO_INSETS } = props;
   const { c } = useTheme();
   const ready = phase === 'ready';
@@ -186,34 +189,34 @@ export const NoteImportScreen = memo(function NoteImportScreen(props: NoteImport
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
-  content: { paddingHorizontal: space.side },
-  body: { marginTop: 12, gap: 8 },
+  content: { paddingHorizontal: px(space.side) },
+  body: { marginTop: px(12), gap: px(8) },
   box: { borderWidth: S.hairline, borderRadius: 8 },
-  pick: { padding: 12, gap: 12 },
+  pick: { padding: px(12), gap: px(12) },
   formats: { fontFamily: fonts.sans400, fontSize: 11 },
-  source: { minHeight: 52, paddingLeft: 10, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  text: { flex: 1, minWidth: 0, gap: 3 },
+  source: { minHeight: hit(52), paddingLeft: px(10), paddingRight: px(8), flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  text: { flex: 1, minWidth: 0, gap: px(3) },
   title: { fontFamily: fonts.sans500, fontSize: 14 },
   meta: { fontFamily: fonts.sans400, fontSize: 11 },
-  small: { height: 32, paddingHorizontal: 10, borderWidth: S.hairline, borderRadius: 8, justifyContent: 'center' },
+  small: { height: 32, paddingHorizontal: px(10), borderWidth: S.hairline, borderRadius: 8, justifyContent: 'center' },
   smallText: { fontFamily: fonts.sans400, fontSize: 11 },
-  step: { paddingHorizontal: 10, paddingVertical: 10, flexDirection: 'row', gap: 10 },
+  step: { paddingHorizontal: px(10), paddingVertical: px(10), flexDirection: 'row', gap: px(10) },
   num: { width: 20, fontFamily: fonts.mono600, fontSize: 11, lineHeight: 19 },
   stepText: { flex: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
-  more: { height: S.row, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline },
-  head: { height: S.sectionHeader, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  more: { height: hit(S.row), paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline },
+  head: { height: hit(S.sectionHeader), paddingHorizontal: px(8), flexDirection: 'row', alignItems: 'center', gap: px(8) },
   headText: { fontFamily: fonts.sans600, fontSize: 11 },
-  row: { minHeight: 56, paddingHorizontal: 10, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: S.hairline },
+  row: { minHeight: hit(56), paddingHorizontal: px(10), paddingVertical: px(6), flexDirection: 'row', alignItems: 'center', gap: px(10), borderTopWidth: S.hairline },
   faded: { opacity: 0.4 },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 12, paddingHorizontal: space.side, gap: 10, borderTopWidth: S.hairline },
-  dest: { height: 40, paddingHorizontal: 10, borderWidth: S.hairline, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: px(12), paddingHorizontal: px(space.side), gap: px(10), borderTopWidth: S.hairline },
+  dest: { height: hit(40), paddingHorizontal: px(10), borderWidth: S.hairline, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: px(10) },
   destLabel: { fontFamily: fonts.sans400, fontSize: 11 },
   destValue: { flex: 1, fontFamily: fonts.sans600, fontSize: 13 },
-  buttons: { flexDirection: 'row', gap: 8 },
-  button: { height: 44, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  buttons: { flexDirection: 'row', gap: px(8) },
+  button: { height: hit(44), borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   main: { flex: 2 },
   buttonText: { fontFamily: fonts.sans600, fontSize: 13 },
-});
+}));

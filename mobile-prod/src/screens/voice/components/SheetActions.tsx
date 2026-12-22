@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -12,6 +13,7 @@ export const sentenceCase = (label: string) =>
 
 /** Ряд кнопок окна высотой 44: «Отмена», «Изменить», «Сохранить» */
 export const SheetActions = memo(function SheetActions({ actions }: Props) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={styles.row}>
@@ -36,8 +38,8 @@ export const SheetActions = memo(function SheetActions({ actions }: Props) {
   );
 });
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 8, height: 44 },
-  button: { borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  row: { flexDirection: 'row', gap: px(8), height: hit(44) },
+  button: { borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: px(6) },
   label: { fontFamily: fonts.sans500, fontSize: 14 },
-});
+}));

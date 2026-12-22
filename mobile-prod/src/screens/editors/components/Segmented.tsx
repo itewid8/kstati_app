@@ -3,6 +3,7 @@
  * Обычный — 44px, подпись по центру; с caption — 48px, две строки слева («НАЧАЛО / СР 7 ОКТ · 07:00»).
  * flash — короткая подсветка сегмента (конец периода сдвинулся вслед за началом, C-TimeStory 06).
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo, useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -65,6 +66,7 @@ function isOn<K extends string>(value: K | null | ReadonlyArray<K>, key: K): boo
 }
 
 function SegmentedInner<K extends string>({ items, value, onChange, flash, style }: Props<K>) {
+  const styles = useStyles();
   const { c } = useTheme();
   const tall = items.some((i) => i.caption);
   return (
@@ -110,13 +112,13 @@ function SegmentedInner<K extends string>({ items, value, onChange, flash, style
 
 export const Segmented = memo(SegmentedInner) as typeof SegmentedInner;
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 2 },
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+  row: { flexDirection: 'row', gap: px(2) },
   text: { fontFamily: fonts.sans500, letterSpacing: 0 },
   textStrong: { fontFamily: fonts.sans600, letterSpacing: 0 },
   cell: { flex: 1, minWidth: 0 },
   button: { flex: 1, borderWidth: S.hairline, borderRadius: 8, overflow: 'hidden' },
-  plain: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
-  tall: { alignItems: 'flex-start', justifyContent: 'center', paddingHorizontal: 8, gap: 2 },
+  plain: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: px(2) },
+  tall: { alignItems: 'flex-start', justifyContent: 'center', paddingHorizontal: px(8), gap: px(2) },
   caption: { opacity: 0.7, fontFamily: fonts.sans500, letterSpacing: 0 },
-});
+}));

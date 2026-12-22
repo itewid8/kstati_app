@@ -2,6 +2,7 @@
  * «ИМЕНИННИК» у дня рождения: имя пишется прямо в строке, под ней — участники групп метками.
  * Выбранный участник залит своим цветом; повторное нажатие снимает выбор.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -24,6 +25,7 @@ type Props = CelebrantField & {
 };
 
 export const CelebrantRow = memo(function CelebrantRow({ name, options, first, onChangeName, onPick }: Props) {
+  const styles = useStyles();
   const { c, person, personInk } = useTheme();
   return (
     <>
@@ -59,9 +61,9 @@ export const CelebrantRow = memo(function CelebrantRow({ name, options, first, o
 
 const noop = () => {};
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   chips: { borderTopWidth: S.hairline, flexGrow: 0 },
-  chipsRow: { gap: 6, paddingHorizontal: space.side / 2 + 4, paddingVertical: 8 },
-  chip: { height: 26, paddingHorizontal: 10, borderWidth: S.border, justifyContent: 'center' },
+  chipsRow: { gap: px(6), paddingHorizontal: space.side / 2 + 4, paddingVertical: px(8) },
+  chip: { height: 26, paddingHorizontal: px(10), borderWidth: S.border, justifyContent: 'center' },
   chipText: { fontFamily: fonts.mono600, fontSize: 10, letterSpacing: 0.8 },
-});
+}));

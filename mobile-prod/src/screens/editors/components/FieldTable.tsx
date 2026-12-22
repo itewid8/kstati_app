@@ -3,6 +3,7 @@
  * Раскрытая строка — фон alt и стрелка вверх справа, под ней ExpandedPanel.
  * Тап по строке закрывает клавиатуру; FieldInputRow — строка, которая правится прямо в ней (описание).
  */
+import { createDensityStyles } from '@/ui/density';
 import { createContext, memo, useCallback, useContext, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { Keyboard, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
@@ -39,6 +40,7 @@ const SystemValueContext = createContext(false);
 
 /** Место под иконку есть всегда, чтобы подписи стояли на одной линии */
 function FieldIcon({ label, color }: { label: string; color: string }) {
+  const styles = useStyles();
   const name = FIELD_ICONS[label];
   return <View style={styles.icon}>{name ? <Icon name={name} size={16} color={color} /> : null}</View>;
 }
@@ -67,6 +69,7 @@ type FieldRowProps = {
  * а не внутри неё: кнопка в кнопке ломает доступность (и даёт <button> в <button> в react-native-web)
  */
 export const FieldRow = memo(function FieldRow({ label, first, expanded, trailing = 'chevron', onPress, onClear, children }: FieldRowProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const clear = !expanded && trailing === 'clear';
   // Открыли другую строку — печатать закончили
@@ -138,6 +141,7 @@ type FieldInputRowProps = {
  * и окно прокручивается так, чтобы строка была над клавиатурой
  */
 export const FieldInputRow = memo(function FieldInputRow({ label, value, empty, maxLength, inputRef, first, onChangeText }: FieldInputRowProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const ic = useInputColors();
   const setTarget = useKeyboardTarget();
@@ -195,6 +199,7 @@ export const FieldInputRow = memo(function FieldInputRow({ label, value, empty, 
 
 /** Значение поля; muted — пустое значение («+ КОНЕЦ», «НЕ ПОВТОРЯЕТСЯ») */
 export const FieldValue = memo(function FieldValue({ text, muted }: { text: string; muted?: boolean }) {
+  const styles = useStyles();
   const { c } = useTheme();
   const system = useContext(SystemValueContext);
   return (
@@ -206,6 +211,7 @@ export const FieldValue = memo(function FieldValue({ text, muted }: { text: stri
 
 /** Описание — обычный текст 13/17 */
 export const FieldDescription = memo(function FieldDescription({ text }: { text: string }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return <Text style={[ET.description, styles.shrink, { color: c.text }]}>{text}</Text>;
 });
@@ -220,6 +226,7 @@ export type EditorPerson = {
 
 /** Выбранные люди в строке «КТО»: квадрат цвета + имя, только отображение */
 export const FieldPeople = memo(function FieldPeople({ people }: { people: readonly EditorPerson[] }) {
+  const styles = useStyles();
   return (
     <View style={styles.people}>
       {people.map((p) => (
@@ -233,34 +240,36 @@ export const FieldPeople = memo(function FieldPeople({ people }: { people: reado
 
 /** Раскрытая часть строки: фон экрана, поля 10/8, зазор 8 */
 export const ExpandedPanel = memo(function ExpandedPanel({ children }: { children: ReactNode }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return <View style={[styles.panel, { backgroundColor: c.bg, borderTopColor: c.hair }]}>{children}</View>;
 });
 
 /** Подпись группы внутри панели «КАЖДЫЕ», «ПО ДНЯМ» */
 export const PanelLabel = memo(function PanelLabel({ text }: { text: string }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return <Text style={[ET.panelLabel, styles.labelText, { color: c.muted }]}>{sentence(text)}</Text>;
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   icon: { width: 16, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   labelText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, letterSpacing: 0 },
   valueText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18, letterSpacing: 0, textAlign: 'right' },
-  clear: { width: 44 },
-  clearButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  clear: { width: hit(44) },
+  clearButton: { flex: 1, minHeight: hit(44), alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'stretch' },
   main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'stretch' },
-  first: { minHeight: S.row },
+  first: { minHeight: hit(S.row) },
   /** В макете min-height 44 + разделитель 1px сверху (content-box) */
-  divided: { minHeight: S.row + S.hairline, borderTopWidth: S.hairline },
+  divided: { minHeight: hit(S.row) + S.hairline, borderTopWidth: S.hairline },
   label: {
     width: 112,
     flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 4,
+    gap: px(8),
+    paddingHorizontal: px(4),
   },
   value: {
     flex: 1,
@@ -268,9 +277,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 6,
+    gap: px(6),
+    paddingVertical: px(6),
+    paddingHorizontal: px(6),
   },
   trailing: { width: 28, alignItems: 'center', justifyContent: 'center' },
   shrink: { flexShrink: 1 },
@@ -278,8 +287,8 @@ const styles = StyleSheet.create({
   input: { flex: 1, minWidth: 0, padding: 0, margin: 0, maxHeight: 17 * 8 },
   /** «+ ОПИСАНИЕ» на месте значения (как FieldValue в обычной строке) */
   empty: { position: 'absolute', left: 6, right: 6, top: 0, bottom: 0, alignItems: 'flex-end', justifyContent: 'center' },
-  people: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', rowGap: 4, columnGap: 12 },
+  people: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', rowGap: px(4), columnGap: px(12) },
   /** Длинное имя не шире колонки значения */
   person: { maxWidth: '100%' },
-  panel: { borderTopWidth: S.hairline, paddingVertical: 10, paddingHorizontal: 8, gap: 8 },
-});
+  panel: { borderTopWidth: S.hairline, paddingVertical: px(10), paddingHorizontal: px(8), gap: px(8) },
+}));

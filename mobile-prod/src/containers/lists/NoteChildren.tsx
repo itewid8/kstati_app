@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -12,6 +13,7 @@ import { holdIdea } from '../quick/quickStore';
 
 /** В основной заметке — последние вложенные записи. Вся тема, доступ и выбор — по заголовку. */
 export function NoteChildren({ topicId, rootId, editable }: { topicId: ID; rootId: ID; editable: boolean }) {
+  const styles = useStyles();
   const { c } = useTheme();
   const ideas = useStore(s => s.ideas);
   const children = useMemo(() => ideas.filter(i => i.topicId === topicId && i.id !== rootId)
@@ -39,11 +41,11 @@ export function NoteChildren({ topicId, rootId, editable }: { topicId: ID; rootI
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth },
-  open: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  open: { flex: 1, minHeight: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(6) },
   title: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 15 },
-  add: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  child: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  add: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
+  child: { flexDirection: 'row', alignItems: 'center', minHeight: hit(44), gap: px(8), borderTopWidth: StyleSheet.hairlineWidth },
   label: { flex: 1, fontFamily: fonts.sans500, fontSize: 14 },
-});
+}));

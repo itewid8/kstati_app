@@ -2,6 +2,7 @@
  * Раскрытая строка «ВИДНО» (C-EditVisible): «Только я» и мои группы с отметкой и подписью режима группы.
  * Отметка у группы — решение для этого дела: режим группы на него больше не влияет.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -26,6 +27,7 @@ export type VisiblePanelProps = {
 };
 
 const Box = memo(function Box({ checked }: { checked: boolean }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={[styles.check, { borderColor: checked ? c.text : c.border, backgroundColor: checked ? c.text : c.bg }]}>
@@ -35,6 +37,7 @@ const Box = memo(function Box({ checked }: { checked: boolean }) {
 });
 
 export const VisiblePanel = memo(function VisiblePanel({ onlyMe, groups, onToggleOnly, onToggleGroup }: VisiblePanelProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <>
@@ -72,14 +75,14 @@ export const VisiblePanel = memo(function VisiblePanel({ onlyMe, groups, onToggl
   );
 });
 
-const styles = StyleSheet.create({
-  only: { height: 40, borderWidth: S.border, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
+  only: { height: hit(40), borderWidth: S.border, paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', gap: px(10) },
   onlyText: { flex: 1, fontFamily: fonts.mono600, fontSize: 10, letterSpacing: 0.8 },
   box: { borderWidth: S.border },
   /** Кнопка 44 вместе с разделителем (border-box) */
-  group: { height: S.row, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10 },
+  group: { height: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(10), paddingHorizontal: px(10) },
   divided: { borderTopWidth: S.hairline },
-  text: { flex: 1, minWidth: 0, gap: 1 },
+  text: { flex: 1, minWidth: 0, gap: px(1) },
   mode: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.18, lineHeight: 11 },
-  check: { width: S.checkbox, height: S.checkbox, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-});
+  check: { width: px(S.checkbox), height: px(S.checkbox), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+}));

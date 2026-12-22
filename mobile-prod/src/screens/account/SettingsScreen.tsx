@@ -4,11 +4,12 @@
  * На страницах с выбором он не применяется сразу: снизу ОТМЕНА / СОХРАНИТЬ (активна, когда что-то изменили).
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Platform, Pressable, StyleSheet, View, useColorScheme } from 'react-native';
 import { Text, ScaleProvider } from '@/ui/ScaledText';
 import type { MicMode, ThemePref } from '@/lib/types';
-import { UI_SCALES, type UiScale } from '@/lib/uiScale';
+import { UI_SCALES, scaleRow, scaleSpace, type UiScale } from '@/lib/uiScale';
 import { fonts, useTheme } from '@/ui';
 import { AccountPage, MenuCard, MenuRow, MenuSection, MenuSwitch, QuotaCard } from './components/AccountMenu';
 import { OptionGrid, type Option } from './components/OptionGrid';
@@ -155,11 +156,13 @@ function syncMeta(s?: SyncStatus): string | undefined {
 }
 
 function Hint({ children }: { children: string }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return <Text style={[styles.hint, { color: c.muted }]}>{children}</Text>;
 }
 
 function ThumbPane({ palette }: { palette: PreviewPalette }) {
+  const styles = useStyles();
   return (
     <View style={[styles.thumbPane, { backgroundColor: palette.bg }]}>
       <View style={[styles.thumbTitle, { backgroundColor: palette.text }]} />
@@ -174,6 +177,7 @@ type ThemePickerProps = { value: ThemePref; onChange?: (theme: ThemePref) => voi
 
 /** Три миниатюры в ряд; системная — пополам светлая и тёмная */
 const ThemePicker = memo(function ThemePicker({ value, onChange }: ThemePickerProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View accessibilityRole="radiogroup" style={styles.thumbs}>
@@ -208,6 +212,7 @@ const ThemePicker = memo(function ThemePicker({ value, onChange }: ThemePickerPr
 
 /** Цветные строки дел в выбранной теме, ещё до сохранения */
 function ThemeExample({ theme }: { theme: ThemePref }) {
+  const styles = useStyles();
   const { c } = useTheme();
   const scheme = useColorScheme();
   const dark = theme === 'dark' || (theme === 'system' && scheme === 'dark');
@@ -225,13 +230,14 @@ function ThemeExample({ theme }: { theme: ThemePref }) {
 
 /** Две заметки в выбранном масштабе, ещё до сохранения */
 function ScaleExample({ scale }: { scale: UiScale }) {
+  const styles = useStyles();
   const { c } = useTheme();
-  const paddingVertical = (10 * scale) / 100;
+  const minHeight = scaleRow(50, scale);
   return (
     <ScaleProvider value={scale}>
-      <View style={[styles.scaleExample, { backgroundColor: c.bg, borderColor: c.hair }]}>
+      <View style={[styles.scaleExample, { paddingHorizontal: scaleSpace(12, scale), backgroundColor: c.bg, borderColor: c.hair }]}>
         {SCALE_NOTES.map(({ title, text }, i) => (
-          <View key={title} style={[{ paddingVertical }, i > 0 && [styles.scaleDivider, { borderTopColor: c.hair }]]}>
+          <View key={title} style={[{ minHeight, justifyContent: 'center' }, i > 0 && [styles.scaleDivider, { borderTopColor: c.hair }]]}>
             <Text numberOfLines={1} style={[styles.scaleTitle, { color: c.text }]}>
               {title}
             </Text>
@@ -294,7 +300,7 @@ export const SettingsScreen = memo(function SettingsScreen(props: SettingsScreen
       <AccountPage title="Масштаб интерфейса" insets={insets} onBack={onBack} footer={saveBar}>
         <MenuSection title="Размер">
           <OptionGrid options={SCALE_OPTIONS} value={String(uiScale)} onChange={changeScale} />
-          <Hint>Масштаб действует на все экраны приложения на этом устройстве. Обычный размер — 100%.</Hint>
+          <Hint>Меняет размер текста, элементов и отступов на этом устройстве. Обычный размер — 100%.</Hint>
         </MenuSection>
         <MenuSection title="Как выглядят заметки">
           <ScaleExample scale={uiScale} />
@@ -435,11 +441,11 @@ export const SettingsScreen = memo(function SettingsScreen(props: SettingsScreen
   );
 });
 
-const styles = StyleSheet.create({
-  hint: { marginTop: 10, fontFamily: fonts.sans500, fontSize: 13, lineHeight: 19 },
-  thumbs: { flexDirection: 'row', gap: 8 },
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  hint: { marginTop: px(10), fontFamily: fonts.sans500, fontSize: 13, lineHeight: 19 },
+  thumbs: { flexDirection: 'row', gap: px(8) },
   /** minWidth 0: на ширине 320 подпись сжимается, а не распирает колонку */
-  thumbOption: { flex: 1, minWidth: 0, alignItems: 'center', gap: 8 },
+  thumbOption: { flex: 1, minWidth: 0, alignItems: 'center', gap: px(8) },
   thumb: {
     alignSelf: 'stretch',
     height: 112,
@@ -448,18 +454,18 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     flexDirection: 'row',
   },
-  thumbPane: { flex: 1, paddingHorizontal: 8, paddingTop: 14, gap: 7 },
-  thumbTitle: { width: '60%', height: 6, borderRadius: 3, marginBottom: 3 },
+  thumbPane: { flex: 1, paddingHorizontal: px(8), paddingTop: px(14), gap: px(7) },
+  thumbTitle: { width: '60%', height: 6, borderRadius: 3, marginBottom: px(3) },
   thumbRow: { height: 14, borderRadius: 4 },
   thumbLabel: { maxWidth: '100%', fontFamily: fonts.sans600, fontSize: 13 },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   radioDot: { width: 8, height: 8, borderRadius: 4 },
-  example: { padding: 12, gap: 6, borderWidth: 1, borderRadius: 14 },
-  exampleRow: { minHeight: 40, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, justifyContent: 'center' },
+  example: { padding: px(12), gap: px(6), borderWidth: 1, borderRadius: 14 },
+  exampleRow: { minHeight: hit(40), paddingHorizontal: px(12), paddingVertical: px(8), borderRadius: 8, justifyContent: 'center' },
   exampleText: { fontFamily: fonts.sans500, fontSize: 14 },
-  scaleExample: { paddingHorizontal: 12, borderWidth: 1, borderRadius: 14 },
+  scaleExample: { borderWidth: 1, borderRadius: 14 },
   scaleDivider: { borderTopWidth: 1 },
   /** Базовые размеры: масштаб применяет Text */
   scaleTitle: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 20 },
   scaleText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
-});
+}));

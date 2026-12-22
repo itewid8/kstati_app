@@ -4,6 +4,7 @@
  * «Закрыть» / «Удалить») и нажатый элемент, поднятый над затемнением (lift). Окно: тонкая линия и скругление сверху,
  * поля 8 / 16 / 18 + safe area, между блоками 10.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo, useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -18,6 +19,7 @@ const SCRIM_MS = 140;
 const SHEET_MS = 220;
 
 export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickActionsSheetProps) {
+  const styles = useStyles();
   const { card, tiles, section, deletable, lift, bottomInset = 0, onTile, onSegment, onClose, onDelete } = props;
   const { c } = useTheme();
   const [sheetTop, setSheetTop] = useState(0);
@@ -101,7 +103,7 @@ export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickAct
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   sheet: {
     position: 'absolute',
     left: 0,
@@ -110,14 +112,14 @@ const styles = StyleSheet.create({
     borderTopWidth: S.hairline,
     borderTopLeftRadius: 10,
     borderTopRightRadius: 10,
-    paddingTop: 8,
-    paddingHorizontal: space.side,
-    gap: 10,
+    paddingTop: px(8),
+    paddingHorizontal: px(space.side),
+    gap: px(10),
   },
-  menu: { position: 'absolute', width: MENU_WIDTH, borderWidth: S.hairline, borderRadius: 10, padding: 10, gap: 10 },
-  menuDelete: { flexGrow: 0, flexBasis: 'auto', height: 44 },
+  menu: { position: 'absolute', width: MENU_WIDTH, borderWidth: S.hairline, borderRadius: 10, padding: px(10), gap: px(10) },
+  menuDelete: { flexGrow: 0, flexBasis: 'auto', height: hit(44) },
   grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, borderRadius: S.grabberHeight / 2 },
-  actions: { flexDirection: 'row', gap: 8, height: 44 },
+  actions: { flexDirection: 'row', gap: px(8), height: hit(44) },
   button: { flex: 1, borderWidth: S.hairline, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   buttonLabel: { fontFamily: fonts.sans500, fontSize: 14 },
-});
+}));

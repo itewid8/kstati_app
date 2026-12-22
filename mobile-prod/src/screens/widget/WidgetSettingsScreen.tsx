@@ -5,6 +5,7 @@
  * Превью — виджет в настоящих размерах, уменьшенный, чтобы целиком влезть в рамку (4×4 заметно выше 4×2). Снизу Отмена / Сохранить.
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -51,6 +52,7 @@ const TOP = 60 + STAGE + 8 + 34 + 10;
 const SAVE_BAR = 76;
 
 export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: WidgetSettingsScreenProps) {
+  const styles = useStyles();
   const { prefs, size, preview, groups, canSave, insets, onChange, onChangeSize, onCancel, onSave } = props;
   const { c } = useTheme();
   const set = (patch: Partial<WidgetPrefs>) => onChange?.({ ...prefs, ...patch });
@@ -199,6 +201,7 @@ const Preview = memo(function Preview({ size, prefs, data, box }: { size: Widget
 });
 
 function Section({ title, count, children }: { title: string; count?: string; children: ReactNode }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={[styles.section, { borderColor: c.hair, backgroundColor: c.panel }]}>
@@ -212,6 +215,7 @@ function Section({ title, count, children }: { title: string; count?: string; ch
 }
 
 function Labeled({ label, children }: { label: string; children: ReactNode }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={[styles.labeled, { borderTopColor: c.hair }]}>
@@ -236,6 +240,7 @@ function Segments<K extends string>({
   onChange?: (key: K) => void;
   height?: number;
 }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View accessibilityRole="radiogroup" style={styles.segments}>
@@ -263,34 +268,34 @@ function Segments<K extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
   top: { position: 'absolute', left: 0, right: 0, top: 0, borderBottomWidth: S.border },
-  head: { position: 'absolute', left: 16, right: 16, height: 40, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  head: { position: 'absolute', left: 16, right: 16, height: hit(40), flexDirection: 'row', alignItems: 'center', gap: px(10) },
   title: { fontFamily: fonts.sans600, fontSize: 18, letterSpacing: -0.2 },
   stage: { position: 'absolute', left: 16, right: 16, height: STAGE, borderWidth: S.hairline, borderRadius: 8, overflow: 'hidden' },
   sizes: { position: 'absolute', left: 16, right: 16 },
-  form: { paddingHorizontal: 16, gap: 8 },
+  form: { paddingHorizontal: px(16), gap: px(8) },
   section: { borderRadius: 10, overflow: 'hidden' },
-  sectionHead: { height: 32, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sectionHead: { height: 32, paddingHorizontal: px(8), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionText: { fontFamily: fonts.sans600, fontSize: 11 },
-  toggleRow: { height: 44, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  labeled: { paddingVertical: 6, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1 },
+  toggleRow: { height: hit(44), paddingHorizontal: px(8), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  labeled: { paddingVertical: px(6), paddingHorizontal: px(8), flexDirection: 'row', alignItems: 'center', gap: px(10), borderTopWidth: 1 },
   label: { fontFamily: fonts.sans500, fontSize: 13 },
   // Подпись — колонка 100: «Прозрачность» помещается целиком
   labelCol: { width: 100, alignSelf: 'stretch', justifyContent: 'center', overflow: 'visible' },
   labelText: { width: 120 },
   segments: { flexDirection: 'row' },
   // Как grid с margin-left −1.5 в макете: первая ячейка — дорожка, остальные шире на 1.5
-  segment: { flexGrow: 1, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
+  segment: { flexGrow: 1, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: px(2) },
   segmentText: { fontSize: 10 },
-  groupRow: { height: 40, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  groupRow: { height: hit(40), paddingHorizontal: px(8), flexDirection: 'row', alignItems: 'center', gap: px(10) },
   groupName: { flex: 1 },
   check: { width: 18, height: 18, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   checkMark: { fontSize: 12, lineHeight: 14 },
   saveBar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: 1 },
-  saveRow: { position: 'absolute', left: 16, right: 16, height: 44, flexDirection: 'row', gap: 8 },
+  saveRow: { position: 'absolute', left: 16, right: 16, height: hit(44), flexDirection: 'row', gap: px(8) },
   saveBtn: { borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   saveText: { fontFamily: fonts.sans600, fontSize: 13 },
-});
+}));

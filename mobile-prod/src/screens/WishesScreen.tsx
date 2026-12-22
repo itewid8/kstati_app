@@ -4,6 +4,7 @@
  * (top 150), «Подарено» — к низу (bottom 98, над навигацией). Длинный список прокручивается
  * внутри своей рамки, шапка секции остаётся на месте.
  */
+import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -121,6 +122,7 @@ const WishItem = memo(function WishItem({ wish, onToggleGift, onOpenLink, onOpen
   canSelect?: boolean;
   onToggleSelect?: (id: ID) => void;
 }) {
+  const styles = useStyles();
   if (selected !== undefined) {
     const toggle = canSelect && onToggleSelect ? () => onToggleSelect(wish.id) : undefined;
     return (
@@ -153,6 +155,7 @@ const WishItem = memo(function WishItem({ wish, onToggleGift, onOpenLink, onOpen
 });
 
 export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps) {
+  const styles = useStyles();
   const {
     me,
     people,
@@ -180,6 +183,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
   const { c, person, personInk } = useTheme();
 
   // «＋» на телефоне — в нижней навигации справа от REC; на компьютере нижней навигации нет, он остаётся в шапке
+  const density = useDensity();
   const desktop = useDesktop();
   const actions = useMemo<TopBarAction[]>(
     () => [
@@ -214,10 +218,10 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
       {WINTER ? <Snowfall /> : null}
       <TopBar lead={desktop?{ kind: 'title', text: 'Хочу' }:{ kind: 'group',label: props.groupLabel || 'Личное',onPress:props.onPickGroup }} actions={actions} snow="buttons" style={[styles.top, { top: insets.top + S.topBarTop + WIN.bar }]} />
-      {!desktop && <ScreenTitle title="Хочу" style={[styles.top, { top: insets.top + S.titleTop + WIN.head }]} />}
-      <Tabs items={tabs} value={selectedPersonId} onChange={onSelectPerson} style={[styles.tabs, { top: insets.top + (desktop?S.tabsTopCompact+WIN.tabsCompact:S.tabsTop+WIN.tabs) }]} />
+      {!desktop && <ScreenTitle title="Хочу" style={[styles.top, { top: insets.top + density.titleTop + WIN.head }]} />}
+      <Tabs items={tabs} value={selectedPersonId} onChange={onSelectPerson} style={[styles.tabs, { top: insets.top + (desktop?S.tabsTopCompact+WIN.tabsCompact:density.tabsTop+WIN.tabs) }]} />
 
-      <View style={[styles.content, { top: insets.top + (desktop?S.contentTopCompact+WIN.contentCompact:S.contentTop+WIN.content), bottom: insets.bottom + S.contentBottom + WIN.bottom }]}>
+      <View style={[styles.content, { top: insets.top + (desktop?S.contentTopCompact+WIN.contentCompact:density.contentTop+WIN.content), bottom: insets.bottom + density.bottom + WIN.bottom }]}>
         {/* Другой человек — новый список целиком, без анимации строк */}
         <ListMotion key={selectedPersonId}>
         <SectionBox
@@ -297,16 +301,16 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   screen: { flex: 1 },
-  top: { position: 'absolute', left: space.side, right: space.side },
-  tabs: { position: 'absolute', left: space.side, right: space.side },
-  content: { position: 'absolute', left: space.side, right: space.side },
+  top: { position: 'absolute', left: px(space.side), right: px(space.side) },
+  tabs: { position: 'absolute', left: px(space.side), right: px(space.side) },
+  content: { position: 'absolute', left: px(space.side), right: px(space.side) },
   /** Не меньше 10px между секциями, когда «Хочу» длинный */
   /** Зимой над «Подарено» стоит снеговик в сугробе */
   spacer: { flexGrow: 1, flexShrink: 0, minHeight: 12 },
   /** «Подарено» не выше ~5 строк, дальше прокрутка */
   gifted: { flexShrink: 0, maxHeight: '45%' },
-  nav: { position: 'absolute', left: space.side, right: space.side },
+  nav: { position: 'absolute', left: px(space.side), right: px(space.side) },
   off: { opacity: 0.4 },
-});
+}));

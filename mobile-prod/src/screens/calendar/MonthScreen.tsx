@@ -4,6 +4,8 @@
  * Положение дат задаёт общая геометрия месяца. Под сеткой — прокручиваемый список выбранного дня.
  * Дни планов — заливка цветом плана и полоса 2px сверху; дни соседних месяцев — фон панели и бледное число.
  */
+import { createDensityStyles } from '@/ui/density';
+import { useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, useUiScale } from '@/ui/ScaledText';
@@ -114,6 +116,7 @@ type CellItemProps = {
 const useItemHeight = () => Math.round(scaleFont(CELL_ITEMS.row, useUiScale()));
 
 const CellItem = memo(function CellItem({ item, byId, onPress, onLongPressEvent }: CellItemProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const height = useItemHeight();
   const colors = usePeopleColors(item.people, byId);
@@ -169,6 +172,7 @@ type CellProps = {
 };
 
 const MonthCell = memo(function MonthCell({ cell, height, items, plan, today, selected, byId, onSelectDate, onLongPressEvent }: CellProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const cap = fitRows(height - CELL_ITEMS.top - CELL_ITEMS.border, useItemHeight(), CELL_ITEMS.gap, CELL_ITEMS.max);
   const { shown, more } = cap > 0 ? monthCellItems(items, cap) : { shown: NO_ITEMS, more: 0 };
@@ -223,6 +227,7 @@ const AgendaItem = memo(function AgendaItem({
   onOpenEvent?: (id: ID) => void;
   onLongPressEvent?: (id: ID, lift: LiftTarget) => void;
 }) {
+  const styles = useStyles();
   const { c } = useTheme();
   const colors = usePeopleColors(row.people, byId);
   const open = useCallback(() => (row.phone ? onOpenPhone : onOpenEvent)?.(row.id), [onOpenEvent, onOpenPhone, row.id, row.phone]);
@@ -272,6 +277,7 @@ const AgendaItem = memo(function AgendaItem({
 });
 
 export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
+  const styles = useStyles();
   const {
     people,
     year,
@@ -294,6 +300,7 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
     ...chrome
   } = props;
   const { c, person } = useTheme();
+  const density = useDensity();
   const [screen, onLayout] = useScreenSize();
   const byId = usePeopleMap(people);
   const top = insets.top;
@@ -312,7 +319,7 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
       }),
     );
   }, [year, month]);
-  const layout = monthLayout(weeks.length, frameOf(screen, insets));
+  const layout = monthLayout(weeks.length, frameOf(screen, insets, density.bottom));
   const rowH = layout.rowH;
   const [expandedDate, setExpandedDate] = useState<string | null>(null);
   if (expandedDate && expandedDate !== selectedDate) setExpandedDate(null);
@@ -394,12 +401,12 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
   );
 });
 
-const styles = StyleSheet.create({
-  side: { position: 'absolute', left: space.side, right: space.side },
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  side: { position: 'absolute', left: px(space.side), right: px(space.side) },
   year: {
     alignSelf: 'flex-end',
-    marginLeft: 2,
-    paddingBottom: 6,
+    marginLeft: px(2),
+    paddingBottom: px(6),
     fontFamily: fonts.mono400,
     fontSize: 10,
     letterSpacing: 0.8,
@@ -412,19 +419,19 @@ const styles = StyleSheet.create({
   dot: { position: 'absolute', bottom: 2, right: 3, width: 4, height: 4, borderRadius: 2 },
   planBar: { position: 'absolute', left: 0, top: 0, right: 0, height: 2 },
   items: { position: 'absolute', left: 2, right: 2, top: CELL_ITEMS.top, gap: CELL_ITEMS.gap },
-  item: { paddingLeft: 3, overflow: 'hidden' },
-  phoneItem: { borderWidth: 0.5, borderStyle: 'dashed', paddingLeft: 2 },
+  item: { paddingLeft: px(3), overflow: 'hidden' },
+  phoneItem: { borderWidth: 0.5, borderStyle: 'dashed', paddingLeft: px(2) },
   /** Название обрезается краем ячейки без многоточия (как в макете), не влезает — бегущая строка */
   itemText: { fontFamily: fonts.sans500, fontSize: 6.5, lineHeight: 9, letterSpacing: -0.065 },
   more: { fontFamily: fonts.mono400, fontSize: 6.5, lineHeight: 8 },
-  panelCount: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  panelCount: { flexDirection: 'row', alignItems: 'center', gap: px(4) },
   panelHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', height: 32 },
   panelTitle: { fontFamily: fonts.sans600, fontSize: 15 },
-  agenda: { minHeight: 44, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  agendaBody: { flex: 1, flexDirection: 'row', minHeight: 44, alignItems: 'center', gap: 8, paddingLeft: 10 },
+  agenda: { minHeight: hit(44), borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', gap: px(4) },
+  agendaBody: { flex: 1, flexDirection: 'row', minHeight: hit(44), alignItems: 'center', gap: px(8), paddingLeft: px(10) },
   agendaTime: { width: 36, fontFamily: fonts.sans500, fontSize: 12 },
   agendaTitle: { flex: 1, fontFamily: fonts.sans500, fontSize: 12, lineHeight: 15 },
   agendaWho: { maxWidth: 66, fontFamily: fonts.sans400, fontSize: 11 },
-  hit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  hit: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
   check: { width: 19, height: 19, borderWidth: 1.5, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-});
+}));

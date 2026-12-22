@@ -9,6 +9,7 @@
  *    С onToggleDone: корзина, «Выполнить» / «Вернуть в работу», «Сохранить». У новой записи (creating) — «Отмена».
  * Тап мимо полей, по строке или кнопке закрывает клавиатуру.
  */
+import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   Keyboard,
@@ -29,7 +30,6 @@ import { ET } from './text';
 import { useWebAutoHeight } from './webAutoHeight';
 
 /** Верх полей под заголовком */
-const CONTENT_TOP = 108;
 /** Заголовок в одну строку: 28 + отступ 8 + линия */
 const TITLE_ONE_LINE = 28 + 8 + S.hairline;
 /** Длинное название — до трёх строк, дальше прокрутка внутри поля */
@@ -86,6 +86,7 @@ const dismissThen = (fn: (() => void) | undefined) =>
 const yes = () => true;
 
 export const EditorScaffold = memo(function EditorScaffold(props: Props) {
+  const styles = useStyles();
   const { caption, title, colors, insets = NO_INSETS, saveDisabled = false, titleRef, onChangeTitle, children } = props;
   const { c } = useTheme();
   const ic = useInputColors();
@@ -100,9 +101,10 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
   const actions = useMemo<TopBarAction[]>(() => [{ key: 'more', icon: 'dots', accessibilityLabel: 'Ещё', onPress: onMore }], [onMore]);
   const barHeight = insets.bottom + BAR + S.hairline;
 
+  const density = useDensity();
   const [titleHeight, setTitleHeight] = useState(TITLE_ONE_LINE);
   const onTitleLayout = useCallback((e: LayoutChangeEvent) => setTitleHeight(e.nativeEvent.layout.height), []);
-  const contentTop = insets.top + CONTENT_TOP + titleShift(titleHeight, TITLE_ONE_LINE);
+  const contentTop = insets.top + density.tabsTop + titleShift(titleHeight, density.px(TITLE_ONE_LINE));
 
   const titleAuto = useWebAutoHeight(ET.editorTitle.lineHeight);
   const root = useRef<View>(null);
@@ -125,7 +127,7 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
       />
       <View
         onLayout={onTitleLayout}
-        style={[styles.side, styles.titleBox, { top: insets.top + S.titleTop, borderBottomColor: c.hair }]}
+        style={[styles.side, styles.titleBox, { top: insets.top + density.titleTop, borderBottomColor: c.hair }]}
       >
         <View style={styles.strip}>
           {colors.map((color, i) => (
@@ -228,6 +230,7 @@ export type EditorNotice = {
 
 /** Плашка-предупреждение под полями: рамка и полоса цветом тона */
 export const Notice = memo(function Notice({ label, text, tone }: EditorNotice) {
+  const styles = useStyles();
   const { c } = useTheme();
   const color = tone === 'red' ? c.red : c.warn;
   return (
@@ -241,32 +244,32 @@ export const Notice = memo(function Notice({ label, text, tone }: EditorNotice) 
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
-  side: { position: 'absolute', left: space.side, right: space.side },
-  titleBox: { paddingLeft: 12, paddingBottom: 8, borderBottomWidth: S.hairline },
+  side: { position: 'absolute', left: px(space.side), right: px(space.side) },
+  titleBox: { paddingLeft: px(12), paddingBottom: px(8), borderBottomWidth: S.hairline },
   titleText: { fontFamily: fonts.sans600 },
   strip: { position: 'absolute', left: 0, top: 2, bottom: 10, width: S.strip },
   stripPart: { flex: 1 },
   /** Поле названия без своих отступов — текст там же, где у заголовка-текста */
   titleInput: { padding: 0, margin: 0, maxHeight: TITLE_MAX_HEIGHT },
   scroll: { position: 'absolute', left: 0, right: 0, ...WEB_SCROLL },
-  content: { paddingHorizontal: space.side, paddingBottom: 16, gap: 12 },
+  content: { paddingHorizontal: px(space.side), paddingBottom: px(16), gap: px(12) },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.hairline },
-  actions: { height: BUTTON, flexDirection: 'row', gap: 8 },
+  actions: { height: BUTTON, flexDirection: 'row', gap: px(8) },
   button: { borderWidth: S.hairline, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   /** Основное действие вдвое шире удаления */
   delete: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   save: { flexGrow: 2, flexShrink: 1, flexBasis: 0 },
   /** Ряд с отметкой: корзина 44px, остальное пополам */
   trash: { width: BUTTON },
-  toggle: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', gap: 8, paddingHorizontal: 8 },
+  toggle: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', gap: px(8), paddingHorizontal: px(8) },
   saveCompact: { flexGrow: 1 },
   check: {
     width: 7,
     height: 13,
     marginTop: -4,
-    marginLeft: 3,
+    marginLeft: px(3),
     borderRightWidth: 2,
     borderBottomWidth: 2,
     borderColor: DONE_GREEN,
@@ -277,16 +280,16 @@ const styles = StyleSheet.create({
   saveText: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18, letterSpacing: 0 },
   noticeText: { fontFamily: fonts.sans500, letterSpacing: 0 },
   notice: {
-    minHeight: 40,
+    minHeight: hit(40),
     borderRadius: 8,
     overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingLeft: 11,
-    paddingRight: 8,
+    gap: px(8),
+    paddingLeft: px(11),
+    paddingRight: px(8),
     borderWidth: S.hairline,
   },
   noticeStrip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
   shrink: { flexShrink: 1 },
-});
+}));

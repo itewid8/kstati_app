@@ -2,6 +2,7 @@
  * Цвет и символ: квадрат-превью, цвет («Авто», семь цветов палитры, свой — полосой спектра), символ на квадрате.
  * Ничего не сохраняется, пока не нажата СОХРАНИТЬ. Презентационный экран: черновик — пропсами.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -100,6 +101,7 @@ type GroupProps = {
 };
 
 function Group({ title, hint, boxed = false, footer, children }: GroupProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={styles.group}>
@@ -128,6 +130,7 @@ type SpectrumProps = {
 };
 
 const Spectrum = memo(function Spectrum({ hue, onDrag, onPick }: SpectrumProps) {
+  const styles = useStyles();
   const [width, setWidth] = useState(0);
   const gesture = useMemo(() => {
     const hueAt = (x: number) => Math.max(0, Math.min(359, (x / Math.max(1, width)) * 360));
@@ -185,6 +188,7 @@ const Spectrum = memo(function Spectrum({ hue, onDrag, onPick }: SpectrumProps) 
 /* ---------- Экран ---------- */
 
 export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps) {
+  const styles = useStyles();
   const {
     name,
     personal,
@@ -365,47 +369,47 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
   return page;
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
 
-  pinned: { paddingHorizontal: 12, paddingVertical: 8, gap: 6, borderBottomWidth: S.border },
-  pinnedRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pinned: { paddingHorizontal: px(12), paddingVertical: px(8), gap: px(6), borderBottomWidth: S.border },
+  pinnedRow: { flexDirection: 'row', alignItems: 'center', gap: px(10) },
   pinnedText: { flex: 1, minWidth: 0 },
   pinnedName: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 22, letterSpacing: -0.6 },
   pinnedNick: { fontFamily: fonts.sans600, fontSize: 12, lineHeight: 16, opacity: 0.7 },
-  previewSmall: { width: 60, height: 60 },
+  previewSmall: { width: 60, height: hit(60) },
   letterSmall: { fontSize: 26, letterSpacing: -1 },
   tint: { opacity: 0.22 },
-  group: { marginBottom: 12 },
-  groupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 },
+  group: { marginBottom: px(12) },
+  groupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8), marginBottom: px(6) },
   groupTitle: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18 },
   groupHint: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 12, lineHeight: 16, opacity: 0.6, textAlign: 'right' },
   fieldBox: { borderRadius: 8, overflow: 'hidden' },
-  divider: { height: S.border, marginTop: 12, marginBottom: 12 },
-  avatarTitle: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 22, letterSpacing: -0.6, marginBottom: 8 },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 },
-  preview: { width: 64, height: 64, borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  divider: { height: S.border, marginTop: px(12), marginBottom: px(12) },
+  avatarTitle: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 22, letterSpacing: -0.6, marginBottom: px(8) },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: px(12), marginBottom: px(6) },
+  preview: { width: 64, height: hit(64), borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   letter: { fontFamily: fonts.sans600, fontSize: 30, letterSpacing: -1.2 },
   name: { flex: 1, fontFamily: fonts.sans600, fontSize: 32, lineHeight: 34, letterSpacing: -1.6 },
-  swatches: { gap: 8 },
-  swatchRow: { flexDirection: 'row', gap: 8 },
+  swatches: { gap: px(8) },
+  swatchRow: { flexDirection: 'row', gap: px(8) },
   swatch: {
     flex: 1,
     minWidth: 0,
-    height: 44,
+    height: hit(44),
     borderRadius: 8,
     overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: px(4),
   },
   autoText: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 18 },
   dot: { width: 16, height: 16, borderRadius: 8 },
   ring: { borderWidth: 2, borderRadius: 8 },
-  hueRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
+  hueRow: { flexDirection: 'row', alignItems: 'center', gap: px(12), marginTop: px(4) },
   hueLabel: { flexShrink: 0, fontFamily: fonts.sans600, fontSize: 13, lineHeight: 18 },
   /** Зона касания 44, сама полоска тонкая */
-  stripZone: { flex: 1, minWidth: 0, height: 44, justifyContent: 'center' },
+  stripZone: { flex: 1, minWidth: 0, height: hit(44), justifyContent: 'center' },
   strip: { height: 10, borderRadius: 5, overflow: 'hidden' },
   thumb: {
     position: 'absolute',
@@ -416,4 +420,4 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#FFFFFF',
   },
-});
+}));

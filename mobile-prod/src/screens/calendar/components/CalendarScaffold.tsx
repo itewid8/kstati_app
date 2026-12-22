@@ -30,11 +30,11 @@ export const NO_INSETS = { top: 0, bottom: 0 };
 export type ScreenSize = { width: number; height: number };
 
 /** Кадр вида для общей геометрии (viewGeometry): снизу — навигация и safe area */
-export const frameOf = (size: ScreenSize, insets: { top: number; bottom: number }): ViewFrame => ({
+export const frameOf = (size: ScreenSize, insets: { top: number; bottom: number }, navInset: number = S.contentBottom): ViewFrame => ({
   width: size.width,
   height: size.height,
   top: insets.top,
-  bottom: insets.bottom + S.contentBottom + WIN.bottom,
+  bottom: insets.bottom + navInset + WIN.bottom,
 });
 
 /** Обёртка содержимого вида (на весь экран, касания насквозь); нет — содержимое без обёртки */

@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon, Marquee, size as S, useTheme } from '@/ui';
@@ -37,6 +38,7 @@ export const AccountRow = memo(function AccountRow({
   accessibilityLabel,
   onPress,
 }: Props) {
+  const styles = useStyles();
   const { c } = useTheme();
   const pal = useAccountPalette();
   const ink = danger ? pal.danger : c.text;
@@ -73,10 +75,10 @@ export const AccountRow = memo(function AccountRow({
   );
 });
 
-const styles = StyleSheet.create({
-  row: { minHeight: S.row, paddingVertical: 4, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
+  row: { minHeight: hit(S.row), paddingVertical: px(4), paddingHorizontal: px(12), flexDirection: 'row', alignItems: 'center', gap: px(8) },
   label: { flex: 1, minWidth: 0 },
-  main: { flex: 1, minWidth: 0, gap: 2 },
+  main: { flex: 1, minWidth: 0, gap: px(2) },
   /** Длинное значение не вытесняет название */
   value: { flexShrink: 1, maxWidth: '55%' },
-});
+}));

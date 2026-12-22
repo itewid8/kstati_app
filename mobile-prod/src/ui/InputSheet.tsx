@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { memo, useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
@@ -29,6 +30,7 @@ type Props = {
  * Для названия дела, описания, переименования группы. Отдельное окно (Modal) — клавиатура поднимает его целиком
  */
 export const InputSheet = memo(function InputSheet({ visible, value, multiline = false, maxLength, title, submitLabel = 'СОХРАНИТЬ', bottomInset = 0, onSubmit, onClose }: Props) {
+  const styles = useStyles();
   const { c } = useTheme();
   const ic = useInputColors();
   const [text, setText] = useState(value);
@@ -89,18 +91,18 @@ export const InputSheet = memo(function InputSheet({ visible, value, multiline =
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   fill: { flex: 1 },
   input: {
     borderWidth: S.border,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
+    paddingHorizontal: px(12),
+    paddingVertical: px(11),
     fontFamily: fonts.sans400,
     fontSize: 15,
     lineHeight: 20,
   },
   multiline: { minHeight: 112, maxHeight: 240 },
-  actions: { flexDirection: 'row', gap: 8, height: 44 },
+  actions: { flexDirection: 'row', gap: px(8), height: hit(44) },
   button: { flex: 1, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   primary: { flex: 1 },
-});
+}));

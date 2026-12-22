@@ -1,5 +1,6 @@
 /** Календарь недели. Шапка фиксирована, под ней прокручиваются полосы и сетка часов.
  * Пересекающиеся дела располагаются одно под другим с фактическим временем на карточках. */
+import { useDensity } from '@/ui/density';
 import { memo, useCallback, useContext, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
@@ -13,7 +14,7 @@ import {
   type IsoDate,
 } from '@/lib/calendarLayout';
 import type { ID } from '@/lib/types';
-import { WIN, size as S, useDesktop, useTheme, type LiftTarget } from '@/ui';
+import { WIN, useDesktop, useTheme, type LiftTarget } from '@/ui';
 import { AllDayBar, WEEK_BAR } from './components/AllDayBar';
 import { CAL, CalendarScaffold, NO_INSETS, useScreenSize } from './components/CalendarScaffold';
 import { useScheduleScroll } from './components/useScheduleScroll';
@@ -229,6 +230,7 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
     ...chrome
   } = props;
   const { c } = useTheme();
+  const density = useDensity();
   const [screen, onLayout] = useScreenSize();
   const byId = usePeopleMap(people);
 
@@ -247,13 +249,13 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
   const barsBottom = barsTop + barRows.rowCount * W.barPitch;
   const gridY = barsBottom + W.gridGap;
   const scrollTop = top + W.scroll;
-  const viewH = Math.max(0, screen.height - scrollTop - insets.bottom - S.contentBottom - WIN.bottom);
+  const viewH = Math.max(0, screen.height - scrollTop - insets.bottom - density.bottom - WIN.bottom);
   const range = useMemo(
     () => hourRange([...days.flatMap((d) => events[d] ?? NO_EVENTS), ...days.flatMap((d) => phone[d] ?? NO_PHONE)], nowShown),
     [days, events, phone, nowShown],
   );
   const hours = Math.max(1, range.hEnd - range.h0);
-  const hourPx = Math.max(52, (viewH - gridY) / hours);
+  const hourPx = Math.max(density.px(52), (viewH - gridY) / hours);
   const columns = useMemo(
     () => days.map((d) => layoutWeekColumn(events[d] ?? NO_EVENTS, { colWidth: col, hourPx, h0: range.h0, hEnd: range.hEnd })),
     [days, events, col, hourPx, range],

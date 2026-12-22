@@ -6,6 +6,7 @@
  *  NoteTools — панель: чек-лист, номера, список, заголовок, жирный — значки (вид строки с курсором подсвечен) и «Готово».
  *  useNoteKeyboard — открыта ли клавиатура и сколько она закрывает снизу.
  */
+import { createDensityStyles } from '@/ui/density';
 import { useUiScale, Text, TextInput } from '@/ui/ScaledText';
 import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
@@ -179,6 +180,7 @@ type LineProps = {
 } & NoteHandlers;
 
 const Line = memo(function Line(props: LineProps) {
+  const styles = useStyles();
   const { b, index, number, editable, setRef, setCaretAt, onEnter, onChangeText, onBackspace, onToggleCheck, onFocus, onBlur } = props;
   const { c } = useTheme();
   const ic = useInputColors();
@@ -325,6 +327,7 @@ type LinesProps = NoteHandlers & {
 };
 
 export const NoteLines = memo(function NoteLines(props: LinesProps) {
+  const styles = useStyles();
   const { blocks, editable, caret, fill } = props;
   const inputs = useRef<(TextInput | null)[]>([]);
   const setRef = useRef((index: number, input: TextInput | null) => {
@@ -406,6 +409,7 @@ const TOOLS: ReadonlyArray<{ key: NoteTool; label: string; icon?: IconName; glyp
 
 /** Панель: вид строки с курсором — значок (выбранный подсвечен), «Готово» */
 export const NoteTools = memo(function NoteTools({ current, onTool, onDone }: { current?: NoteBlock; onTool?: (tool: NoteTool) => void; onDone?: () => void }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={styles.tools}>
@@ -436,11 +440,11 @@ export const NoteTools = memo(function NoteTools({ current, onTool, onDone }: { 
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   grow: { flexGrow: 1 },
-  line: { paddingVertical: 3 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  line: { paddingVertical: px(3) },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: px(8) },
   heading: { fontFamily: fonts.sans600, fontSize: 22, lineHeight: 26, letterSpacing: -0.4 },
   text: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21 },
   bold: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 21 },
@@ -449,12 +453,12 @@ const styles = StyleSheet.create({
   number: { width: 22, textAlign: 'right', fontFamily: fonts.sans500, fontSize: 14, lineHeight: 21 },
   mark: { width: 22, height: 21, alignItems: 'center', justifyContent: 'center' },
   bullet: { width: 5, height: 5, borderRadius: 2.5 },
-  tools: { height: NOTE_TOOL, flexDirection: 'row', gap: 4 },
-  tool: { flex: 1, height: NOTE_TOOL, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  tools: { height: hit(NOTE_TOOL), flexDirection: 'row', gap: px(4) },
+  tool: { flex: 1, height: hit(NOTE_TOOL), borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   toolMark: { height: 20, alignItems: 'center', justifyContent: 'center' },
   toolNum: { fontFamily: fonts.sans600, fontSize: 14 },
   toolH: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 18 },
   toolB: { fontFamily: fonts.sans700, fontSize: 15, lineHeight: 18 },
-  doneButton: { flex: 1.5, height: NOTE_TOOL, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  doneButton: { flex: 1.5, height: hit(NOTE_TOOL), borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   doneText: { fontFamily: fonts.sans600, fontSize: 14 },
-});
+}));

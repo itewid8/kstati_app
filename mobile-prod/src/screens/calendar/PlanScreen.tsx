@@ -8,6 +8,7 @@
  * Видимые часы — hourRange по подзадачам (±1 ч). Пересекающиеся подзадачи одного дня стоят рядом (layoutDayLanes).
  * Сделанная подзадача — заливка вдвое бледнее, приглушённое название и галочка (место под неё есть всегда).
  */
+import { useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -294,6 +295,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
     onRec,
   } = props;
   const { c, person } = useTheme();
+  const density = useDensity();
   const [screen, onLayout] = useScreenSize();
   const [headerH, setHeaderH] = useState<number>(P.headerFallback);
   const onHeaderLayout = useCallback((e: LayoutChangeEvent) => setHeaderH(e.nativeEvent.layout.height), []);
@@ -347,7 +349,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
   const col = gridW / days.length;
   const colTop = top + P.headerTop + headerH + P.headerGap;
   const gridY = colTop + P.gridTop;
-  const gridBottom = screen.height - insets.bottom - S.contentBottom - WIN.bottom;
+  const gridBottom = screen.height - insets.bottom - density.bottom - WIN.bottom;
 
   const range = useMemo(() => hourRange(steps), [steps]);
   const hourPx = Math.max(1, gridBottom - gridY) / (range.hEnd - range.h0);

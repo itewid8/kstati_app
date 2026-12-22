@@ -1,3 +1,4 @@
+import { createDensityStyles, useDensity } from '@/ui/density';
 import { router } from 'expo-router';
 import { FeedbackShortcut } from '@/ui/FeedbackShortcut';
 import { memo, type ReactNode } from 'react';
@@ -49,6 +50,8 @@ type Props = {
 
 /** Верхняя панель: 40px, кнопки 40×40 через 8px */
 export const TopBar = memo(function TopBar({ lead, after, actions: all = [], iconSize = S.icon, snow, style }: Props) {
+  const styles = useStyles();
+  const { px } = useDensity();
   const { c } = useTheme();
   // На компьютере группа, лента и профиль — в боковой панели: здесь остаются кнопки самого экрана
   const desktop = useDesktop();
@@ -57,7 +60,7 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
   const { width } = useWindowDimensions();
   return (
     <View style={[styles.bar, style]}>
-      {winter && !desktop ? <View pointerEvents="none" style={{ position: 'absolute', left: -space.side, top: -24 }}>
+      {winter && !desktop ? <View pointerEvents="none" style={{ position: 'absolute', left: -px(space.side), top: -24 }}>
         <SagGarland width={width} top={0} />
       </View> : null}
       {lead.kind === 'title' || lead.kind === 'group' ? <GroupBack /> : null}
@@ -97,17 +100,17 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
   );
 });
 
-const styles = StyleSheet.create({
-  bar: { height: S.topBarHeight, flexDirection: 'row', alignItems: 'center', gap: space.barGap },
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+  bar: { height: S.topBarHeight, flexDirection: 'row', alignItems: 'center', gap: px(space.barGap) },
   flex: { flex: 1 },
   /** Хвост последней буквы при отрицательном межбуквенном не срезается */
-  titleTail: { paddingRight: 2 },
+  titleTail: { paddingRight: px(2) },
   group: {
     flex: 1,
     height: S.topBarHeight,
-    paddingRight: 4,
+    paddingRight: px(4),
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: px(8),
   },
-});
+}));

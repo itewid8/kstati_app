@@ -1,9 +1,11 @@
+import { createDensityStyles } from '@/ui/density';
 import { useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { fonts, Icon, useTheme } from '@/ui';
 
 export function LinkCards({ urls, poster }: { urls?: string[]; poster?: string }) {
+  const styles = useStyles();
   const { c } = useTheme();
   const [failed, setFailed] = useState('');
   const [broken, setBroken] = useState('');
@@ -33,11 +35,11 @@ export function LinkCards({ urls, poster }: { urls?: string[]; poster?: string }
   ) : null;
 }
 
-const styles = StyleSheet.create({
-  stack: { gap: 5, marginTop: 6 },
-  row: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  poster: { width: 40, height: 56, borderRadius: 5 },
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  stack: { gap: px(5), marginTop: px(6) },
+  row: { borderRadius: 8, paddingHorizontal: px(10), paddingVertical: px(6), minHeight: hit(46), flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  poster: { width: hit(40), height: hit(56), borderRadius: 5 },
   info: { flex: 1, minWidth: 0 },
   host: { fontFamily: fonts.sans600, fontSize: 13 },
   path: { fontFamily: fonts.sans400, fontSize: 12 },
-});
+}));

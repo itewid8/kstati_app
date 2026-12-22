@@ -8,6 +8,7 @@
  * День с делами — цвет человека с насыщенностью level (несколько людей — диагональ 135°), без дел — «пустой»,
  * сегодня — красный со свечением. Выбранный месяц (calendarDate) — рамка 1.5px акцентом.
  */
+import { useDensity } from '@/ui/density';
 import { memo, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -210,8 +211,9 @@ export const YearScreen = memo(function YearScreen(props: YearScreenProps) {
     insets = NO_INSETS,
     ...chrome
   } = props;
+  const density = useDensity();
   const [screen, onLayout] = useScreenSize();
-  const frame = frameOf(screen, insets);
+  const frame = frameOf(screen, insets, density.bottom);
   const layout = yearLayout(frame);
   /** Низ области сетки: над навигацией с зазором 8 */
   const floor = frame.height - frame.bottom;

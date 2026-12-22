@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -13,6 +14,7 @@ type Props = {
 
 /** Карточка дела, о котором команда: полоса цвета людей, название, ярлык справа, подпись */
 export const TaskCard = memo(function TaskCard({ task, struck = false }: Props) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={[styles.card, { borderColor: c.border, backgroundColor: c.panel }]}>
@@ -26,11 +28,11 @@ export const TaskCard = memo(function TaskCard({ task, struck = false }: Props) 
   );
 });
 
-const styles = StyleSheet.create({
-  card: { borderWidth: S.border, paddingTop: 9, paddingBottom: 9, paddingLeft: 12, paddingRight: 10, gap: 3 },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+  card: { borderWidth: S.border, paddingTop: px(9), paddingBottom: px(9), paddingLeft: px(12), paddingRight: px(10), gap: px(3) },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8) },
   title: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 15 },
   struck: { textDecorationLine: 'line-through' },
   tag: { fontFamily: fonts.mono400, fontSize: 8.5, letterSpacing: 0.51 },
   meta: { fontFamily: fonts.mono400, fontSize: 9.5, letterSpacing: 0.19 },
-});
+}));

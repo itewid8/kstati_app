@@ -5,10 +5,11 @@
  * Своя — правится сразу; пока пишут, над клавиатурой — панель (Aa, чек-лист, списки, ГОТОВО).
  * Чужая — только читать. Презентационный экран: текст — пропсами, правки — колбэками.
  */
+import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useEffect, useRef, useState, type Ref, type ReactNode } from 'react';
 import { Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Icon, TopBar, size as S, space, useTheme, type TopBarAction } from '@/ui';
-import { NO_FORMAT, NOTE_PANEL, NOTE_TOOL, NoteEditor, NoteToolbar, type NoteEditorHandle, type NoteFormat, type NoteTool } from './components/NoteEditor';
+import { NO_FORMAT, NoteEditor, NoteToolbar, type NoteEditorHandle, type NoteFormat, type NoteTool } from './components/NoteEditor';
 import { useNoteKeyboard } from './components/NoteLines';
 import { noteBarBottom } from '../editors/components/revealMath';
 
@@ -44,6 +45,8 @@ const BAR_PAD = 8;
 const KB_GAP = 4;
 
 export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
+  const styles = useStyles();
+  const { noteTool, notePanel } = useDensity();
   const { caption, initial, editable, autoFocus, editor, insets = NO_INSETS, onChange, onBack, onMore, onCopy, onDone, links } = props;
   // Высота блока связей внизу: на неё поднимается край текста
   const [linksH, setLinksH] = useState(0);
@@ -111,7 +114,7 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
   // Панель — только пока пишут (как на iPhone): над клавиатурой или над нижним краем
   const tools = editable && focused;
   const barBottom = noteBarBottom(keyboard, KB_GAP, insets.bottom + BAR_PAD);
-  const barHeight = NOTE_TOOL + (stylesOpen ? NOTE_PANEL : 0);
+  const barHeight = noteTool + (stylesOpen ? notePanel : 0);
   const showLinks = !!links && !tools && !keyboard.visible;
   const bottom = tools ? barBottom + barHeight + BAR_PAD : showLinks ? linksH + insets.bottom + BAR_PAD : keyboard.overlap;
 
@@ -173,15 +176,15 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
   );
 });
 
-const styles = StyleSheet.create({
-  photos: { flexDirection: 'row', gap: 8, paddingBottom: 10 },
-  thumbnail: { width: '30%', maxWidth: 100, aspectRatio: 1 },
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+  photos: { flexDirection: 'row', gap: px(8), paddingBottom: px(10) },
+  thumbnail: { width: '30%', maxWidth: px(100), aspectRatio: 1 },
   photo: { width: '100%', height: '100%', borderRadius: 10 },
   full: { flex: 1, backgroundColor: 'rgba(0,0,0,0.94)' },
   remove: { position: 'absolute', right: 3, top: 3, width: 28, height: 28, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', alignItems: 'center' },
   screen: { flex: 1 },
-  side: { position: 'absolute', left: space.side, right: space.side },
-  body: { position: 'absolute', left: space.side, right: space.side },
+  side: { position: 'absolute', left: px(space.side), right: px(space.side) },
+  body: { position: 'absolute', left: px(space.side), right: px(space.side) },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.hairline },
   links: { maxHeight: 220 },
-});
+}));

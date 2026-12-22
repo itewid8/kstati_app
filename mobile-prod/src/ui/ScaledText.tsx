@@ -20,6 +20,9 @@ function useScaledStyle(style: StyleProp<TextStyle>): StyleProp<TextStyle> {
   if (typeof fontSize !== 'number' && typeof lineHeight !== 'number') return style;
   const next: TextStyle = {};
   if (typeof fontSize === 'number') next.fontSize = scaleFont(fontSize, scale);
+  if (scale < 100 && typeof base.letterSpacing === 'number' && base.letterSpacing <= -0.5) {
+    next.letterSpacing = (base.letterSpacing * scale) / 100;
+  }
   if (typeof lineHeight === 'number') {
     next.lineHeight = Math.max(next.fontSize ?? 0, Math.round(scaleFont(lineHeight, scale)));
   }

@@ -3,6 +3,7 @@
  * карточка записи с ярлыком действия (удаление — зачёркнуто), таблица «было → стало», пересечения,
  * выбор записи, если подходит несколько.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -28,6 +29,7 @@ export type ChangeBlockProps = {
 };
 
 export const ChangeBlock = memo(function ChangeBlock({ card, badge, struck, rows, conflicts, candidates, onChoose, onRemove }: ChangeBlockProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <>
@@ -57,13 +59,13 @@ export const ChangeBlock = memo(function ChangeBlock({ card, badge, struck, rows
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   table: { borderWidth: S.border },
-  row: { flexDirection: 'row', alignItems: 'stretch', minHeight: 40 },
-  rowSep: { minHeight: 41, borderTopWidth: S.hairline },
-  labelCell: { width: 72, flexShrink: 0, justifyContent: 'center', paddingLeft: 8, borderRightWidth: S.hairline },
+  row: { flexDirection: 'row', alignItems: 'stretch', minHeight: hit(40) },
+  rowSep: { minHeight: hit(40) + S.hairline, borderTopWidth: S.hairline },
+  labelCell: { width: 72, flexShrink: 0, justifyContent: 'center', paddingLeft: px(8), borderRightWidth: S.hairline },
   label: { fontFamily: fonts.mono400, fontSize: 8.5, letterSpacing: 0.68 },
-  valueCell: { flex: 1, justifyContent: 'center', gap: 2, paddingVertical: 4, paddingHorizontal: 10 },
+  valueCell: { flex: 1, justifyContent: 'center', gap: px(2), paddingVertical: px(4), paddingHorizontal: px(10) },
   was: { fontFamily: fonts.mono400, fontSize: 9.5, textDecorationLine: 'line-through' },
   now: { fontFamily: fonts.mono600, fontSize: 11.5 },
-});
+}));

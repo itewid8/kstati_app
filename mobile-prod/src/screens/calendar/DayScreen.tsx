@@ -6,6 +6,7 @@
  * Час не ниже 58px (у дел подряд — выше, чтобы блоки по 44px не налезали); не влезает — прокрутка, влезает — сетка до низа.
  * Координаты внутри ScrollView свои; для захвата (arm) экранный y = верх окна − scrollY.
  */
+import { useDensity } from '@/ui/density';
 import { memo, useCallback, useContext, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
@@ -19,7 +20,7 @@ import {
   type LaneBlock,
 } from '@/lib/calendarLayout';
 import type { ID } from '@/lib/types';
-import { WIN, size as S, useDesktop, useTheme, type LiftTarget } from '@/ui';
+import { WIN, useDesktop, useTheme, type LiftTarget } from '@/ui';
 import { AllDayBar, DAY_BAR, type AllDayBarSize } from './components/AllDayBar';
 import { CAL, CalendarScaffold, NO_INSETS, useScreenSize } from './components/CalendarScaffold';
 import { DayEventBlock } from './components/DayEventBlock';
@@ -251,6 +252,7 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
     ...chrome
   } = props;
   const { c } = useTheme();
+  const density = useDensity();
   const [screen, onLayout] = useScreenSize();
   const byId = usePeopleMap(people);
 
@@ -281,7 +283,7 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
 
   // Окно прокрутки: под полосой недели до верха навигации
   const scrollTop = top + D.scroll;
-  const viewH = Math.max(0, screen.height - scrollTop - insets.bottom - S.contentBottom - WIN.bottom);
+  const viewH = Math.max(0, screen.height - scrollTop - insets.bottom - density.bottom - WIN.bottom);
 
   const range = useMemo(() => hourRange([...events, ...phone], nowShown), [events, phone, nowShown]);
   const hours = Math.max(1, range.hEnd - range.h0);
@@ -295,11 +297,12 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
     }
     return g;
   }, [events]);
-  const minHour = Math.min(D.maxHour, Math.max(D.minHour, ((D.minBlock + 4) * 60) / tight));
+  const minBlock = density.hit(D.minBlock);
+  const minHour = Math.min(D.maxHour, Math.max(density.px(D.minHour), ((minBlock + 4) * 60) / tight));
   const hourPx = Math.max(minHour, (viewH - gridY) / hours);
   const lanes = useMemo(
-    () => layoutDayLanes(events, { width: gw, hourPx, h0: range.h0, hEnd: range.hEnd, minHeight: D.minBlock }),
-    [events, gw, hourPx, range],
+    () => layoutDayLanes(events, { width: gw, hourPx, h0: range.h0, hEnd: range.hEnd, minHeight: minBlock }),
+    [events, gw, hourPx, range, minBlock],
   );
   const contentH = lanes.reduce((h, lane) => Math.max(h, gridY + lane.y + lane.h + 2), Math.max(viewH, gridY + hours * hourPx));
   const scrolls = contentH > viewH + 0.5;

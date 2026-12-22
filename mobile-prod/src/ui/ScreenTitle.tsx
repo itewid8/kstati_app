@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { memo, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -13,6 +14,7 @@ type Props = {
 
 /** Заголовок экрана 40/42 */
 export const ScreenTitle = memo(function ScreenTitle({ title, right, style }: Props) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={[styles.row, style]}>
@@ -25,6 +27,6 @@ export const ScreenTitle = memo(function ScreenTitle({ title, right, style }: Pr
   );
 });
 
-const styles = StyleSheet.create({
-  row: { height: S.titleHeight, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-});
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+  row: { height: px(S.titleHeight), flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+}));

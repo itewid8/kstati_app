@@ -4,6 +4,7 @@
  * Место вкладок закреплено (PERSON_TAB.top): не зависит от вида, числа полос на весь день и дел — не прыгают
  * при переключении дня, недели и вида.
  */
+import { useDensity } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { ID } from '@/lib/types';
@@ -32,11 +33,12 @@ const INNER_H = PERSON_TAB.height - 2 * S.border;
 const VERTICAL_RL_SHIFT = 1;
 
 export const PersonTabs = memo(function PersonTabs({ people, hiddenPeople, onTogglePerson, insetTop, insetBottom = 0 }: Props) {
+  const { bottom: navInset } = useDensity();
   const { c, person, personInk } = useTheme();
   const hidden = new Set<ID>(hiddenPeople ?? []);
   return (
     <ScrollView
-      style={[styles.rail, { top: insetTop + PERSON_TAB.top, bottom: insetBottom + S.contentBottom }]}
+      style={[styles.rail, { top: insetTop + PERSON_TAB.top, bottom: insetBottom + navInset }]}
       showsVerticalScrollIndicator={false} alwaysBounceVertical={false}
       contentContainerStyle={{ gap: PERSON_TAB.pitch - PERSON_TAB.height }}
     >

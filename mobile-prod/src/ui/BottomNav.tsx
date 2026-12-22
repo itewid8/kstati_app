@@ -1,3 +1,4 @@
+import { createDensityStyles, useDensity } from '@/ui/density';
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -61,8 +62,9 @@ const PRESS = { duration: 110 };
 /** Квадрат подложек «＋» и микрофона: 40 на 320, 47 на 390 */
 const usePlate = () => {
   const { width } = useWindowDimensions();
+  const { px } = useDensity();
   const side = Math.min(47, Math.max(40, Math.floor((width - 12) / 7) - 5));
-  return { width: side, height: side };
+  return { width: px(side), height: px(side) };
 };
 
 /** Пиктограмма: при нажатии плавно уменьшается до 0.92 и обратно */
@@ -77,6 +79,7 @@ const PressIcon = ({ pressed, children }: { pressed: boolean; children: ReactNod
 
 /** Микрофон на подложке; on — нажат (удержание), pressed — палец на кнопке */
 const VoiceFace = ({ on, pressed }: { on: boolean; pressed: boolean }) => {
+  const styles = useStyles();
   const { c } = useTheme();
   const plate = usePlate();
   return (
@@ -93,6 +96,7 @@ const VoiceFace = ({ on, pressed }: { on: boolean; pressed: boolean }) => {
  * увёл палец влево или вверх на CANCEL_DRAG — отмена сразу, не дожидаясь отпускания. Сдвиг считается на UI-потоке
  */
 const RecHold = memo(function RecHold({ hold }: { hold: RecButtonHandlers }) {
+  const styles = useStyles();
   const x = useSharedValue(0);
   const y = useSharedValue(0);
   /** Удержание уже закончено (отменой) — отпускание не заканчивает его второй раз */
@@ -172,6 +176,7 @@ export const BottomNav = memo(function BottomNav(props: Props) {
 });
 
 const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onAdd, addLabel = 'Добавить', recHeld, style }: Props) {
+  const styles = useStyles();
   const { c } = useTheme();
   const hold = useContext(RecButtonContext);
   const plate = usePlate();
@@ -222,12 +227,12 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ nav, navButton }) => StyleSheet.create({
   /** 61 с разделителем: кнопки 52 по центру, поля по 6 — семь равных ячеек (44 на 320, 54 на 390) */
-  bar: { height: S.navHeight, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, borderTopWidth: S.hairline },
+  bar: { height: nav, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, borderTopWidth: S.hairline },
   /** Поверх внешнего style (left/right: 16) — панель во всю ширину экрана */
   edge: { left: 0, right: 0 },
-  btn: { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' },
+  btn: { flex: 1, height: navButton, alignItems: 'center', justifyContent: 'center' },
   strip: { position: 'absolute', top: 0, width: 27, height: 3 },
   /** Размер — usePlate */
   plate: { borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
@@ -235,4 +240,4 @@ const styles = StyleSheet.create({
   off: { opacity: 0.4 },
   /** Вся ячейка REC (для нативного touchend на web) */
   face: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-});
+}));

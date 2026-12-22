@@ -3,6 +3,7 @@
  * Соседние рамки накладываются (margin-left −1.5), как в общем Tabs.
  * Кандидат в src/ui: Tabs с весом колонки (item.flex) и слотом trailing.
  */
+import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -27,6 +28,8 @@ type Props<K extends string> = {
 };
 
 function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilters, snow, style }: Props<K>) {
+  const styles = useStyles();
+  const { tab } = useDensity();
   const { c } = useTheme();
   return (
     <View style={[styles.row, style]}>
@@ -61,7 +64,7 @@ function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilte
         style={[styles.filter, { borderColor: c.border, backgroundColor: c.panel }]}
       >
         <Icon name="filter" size={15} color={c.text} />
-        {snow ? <SnowCap seed={51} inset={S.border} width={S.tab} /> : null}
+        {snow ? <SnowCap seed={51} inset={S.border} width={tab} /> : null}
       </Pressable>
     </View>
   );
@@ -69,18 +72,18 @@ function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilte
 
 export const FilterTabs = memo(FilterTabsInner) as typeof FilterTabsInner;
 
-const styles = StyleSheet.create({
-  row: { height: S.tab, flexDirection: 'row' },
-  tabs: { padding: 3, borderRadius: 9, flex: 1, flexDirection: 'row' },
+const useStyles = createDensityStyles(({ tab, px }) => StyleSheet.create({
+  row: { height: tab, flexDirection: 'row' },
+  tabs: { padding: px(3), borderRadius: 9, flex: 1, flexDirection: 'row' },
   /** Поля 6 как у кнопки в макете: при весах колонок они входят в ширину до деления остатка */
-  tab: { minWidth: 0, paddingHorizontal: 2, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  overlap: { marginLeft: 1 },
+  tab: { minWidth: 0, paddingHorizontal: px(2), borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  overlap: { marginLeft: px(1) },
   filter: {
-    width: S.tab,
+    width: tab,
     /** Зимой шире: сугробы свисают на 3 px с каждой стороны */
     marginLeft: WINTER ? 8 : 6,
     borderRadius: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

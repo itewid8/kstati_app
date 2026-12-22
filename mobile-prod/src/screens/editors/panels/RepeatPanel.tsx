@@ -3,6 +3,7 @@
  * дни недели (для недель) и окончание (никогда / до даты / N раз).
  * Значения совпадают с lib/types Repeat: unit = freq, weekdays 1 = пн … 7 = вс, until / count.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { Repeat } from '@/lib/types';
@@ -67,6 +68,7 @@ export type RepeatPanelProps = {
 };
 
 export const RepeatPanel = memo(function RepeatPanel(p: RepeatPanelProps) {
+  const styles = useStyles();
   const { preset, every, unit, weekdays, end, untilLabel, count, onEvery, onToggleWeekday, onCount } = p;
   const presets = useMemo<ChipItem<RepeatPreset>[]>(
     () => PRESETS.map((x) => ({ ...x, state: x.key === preset ? 'selected' : 'normal' })),
@@ -115,7 +117,7 @@ export const RepeatPanel = memo(function RepeatPanel(p: RepeatPanelProps) {
   );
 });
 
-const styles = StyleSheet.create({
-  every: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+  every: { flexDirection: 'row', alignItems: 'center', gap: px(6) },
   flex: { flex: 1, minWidth: 0 },
-});
+}));

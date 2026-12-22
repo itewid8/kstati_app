@@ -1,6 +1,7 @@
 /**
  * Мелкие кнопки окон редактирования: кнопка-строка со стрелкой, счётчик «− 1 +», кнопка «Без времени».
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -17,6 +18,7 @@ type LinkButtonProps = {
 
 /** Кнопка во всю ширину: подпись слева, «›» справа */
 export const LinkButton = memo(function LinkButton({ label, variant = 'value', onPress, style }: LinkButtonProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const action = variant === 'action';
   return (
@@ -42,6 +44,7 @@ type StepperProps = {
 
 /** «− 1 +»: кнопки 40×44 (зона шире за счёт hitSlop) и число между ними в общей рамке */
 export const Stepper = memo(function Stepper({ value, onDecrement, onIncrement }: StepperProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const button = [styles.stepButton, { backgroundColor: c.panel }];
   return (
@@ -66,6 +69,7 @@ type NoTimeProps = {
 
 /** «Без времени» 104×44 рядом с колесом времени; включённая — фон alt и рамка accent */
 export const NoTimeButton = memo(function NoTimeButton({ active, onPress }: NoTimeProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <Pressable
@@ -80,7 +84,7 @@ export const NoTimeButton = memo(function NoTimeButton({ active, onPress }: NoTi
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   text: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, letterSpacing: 0 },
   link: {
     borderWidth: S.hairline,
@@ -89,10 +93,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  linkValue: { height: 44, paddingHorizontal: 10 },
-  linkAction: { height: 44, paddingHorizontal: 12 },
-  stepper: { flexDirection: 'row', height: 44, borderWidth: S.hairline, borderRadius: 8, overflow: 'hidden' },
-  stepButton: { width: 40, alignItems: 'center', justifyContent: 'center' },
+  linkValue: { height: hit(44), paddingHorizontal: px(10) },
+  linkAction: { height: hit(44), paddingHorizontal: px(12) },
+  stepper: { flexDirection: 'row', height: hit(44), borderWidth: S.hairline, borderRadius: 8, overflow: 'hidden' },
+  stepButton: { width: hit(40), alignItems: 'center', justifyContent: 'center' },
   stepValue: {
     width: 28,
     borderLeftWidth: S.hairline,
@@ -100,5 +104,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  noTime: { width: 104, height: 44, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-});
+  noTime: { width: 104, height: hit(44), borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+}));

@@ -2,6 +2,7 @@
  * «Активность» (C-Activity): что сделали я и другие во всех группах, по дням. Без нижней навигации,
  * назад — кнопкой в верхней панели. Под заголовком — фильтры и «Прочитать все», дни прокручиваются до низа экрана.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -102,6 +103,7 @@ export const ActivityScreen = memo(function ActivityScreen({
   onOpenEvent,
   onMarkAllSeen,
 }: ActivityScreenProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const [filter, setFilter] = useState<Filter>('all');
   const fresh = useMemo(
@@ -173,17 +175,17 @@ export const ActivityScreen = memo(function ActivityScreen({
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
-  abs: { position: 'absolute', left: space.side, right: space.side },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  filter: { minHeight: 40, paddingHorizontal: 10, borderWidth: 1, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: px(6) },
+  filter: { minHeight: hit(40), paddingHorizontal: px(10), borderWidth: 1, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   label: { ...T.tabActive, fontSize: 14, lineHeight: 20, letterSpacing: 0, textTransform: 'none' },
-  summary: { minHeight: 44, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 },
-  readAll: { minHeight: 44, justifyContent: 'center' },
+  summary: { minHeight: hit(44), flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: px(12) },
+  readAll: { minHeight: hit(44), justifyContent: 'center' },
   readAllText: { textDecorationLine: 'underline' },
   scroll: { flex: 1 },
-  empty: { textAlign: 'center', paddingVertical: 32 },
-  days: { gap: 10 },
+  empty: { textAlign: 'center', paddingVertical: px(32) },
+  days: { gap: px(10) },
   day: { flexShrink: 0 },
-});
+}));

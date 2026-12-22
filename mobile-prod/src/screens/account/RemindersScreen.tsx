@@ -3,6 +3,7 @@
  * готовые варианты (добавленные — бледные) и свои правила. Снизу ОТМЕНА / СОХРАНИТЬ.
  * Презентационный экран: черновик — пропсами, окна своих правил — у вызывающего.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -89,6 +90,7 @@ type BlockProps = {
 };
 
 const Block = memo(function Block({ kind, block, onRemove, onAdd, onCustom }: BlockProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const chips: ChipItem<ReminderSpec>[] = block.presets.map((p) => ({ key: p.key, label: p.label, state: p.used ? 'used' : 'normal' }));
   const custom = (rule: CustomRule) => (onCustom && !block.full ? () => onCustom(kind, rule) : undefined);
@@ -143,6 +145,7 @@ const Block = memo(function Block({ kind, block, onRemove, onAdd, onCustom }: Bl
 });
 
 export const RemindersScreen = memo(function RemindersScreen(props: RemindersScreenProps) {
+  const styles = useStyles();
   const { timed, allDay, canSave, insets = NO_INSETS, onBack, onRemove, onAdd, onCustom, onCancel, onSave } = props;
   const { c } = useTheme();
   const [tab, setTab] = useState<ReminderKind>('timed');
@@ -174,14 +177,14 @@ export const RemindersScreen = memo(function RemindersScreen(props: RemindersScr
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   tabs: { borderRadius: 9, overflow: 'hidden', flexDirection: 'row', borderWidth: S.hairline },
-  tab: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
-  example: { paddingHorizontal: 8, paddingVertical: 6, borderTopWidth: S.hairline },
+  tab: { flex: 1, minWidth: 0, minHeight: hit(44), paddingHorizontal: px(6), alignItems: 'center', justifyContent: 'center' },
+  example: { paddingHorizontal: px(8), paddingVertical: px(6), borderTopWidth: S.hairline },
   note: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
-  rule: { minHeight: S.row, paddingLeft: 8, borderTopWidth: S.hairline, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  ruleBody: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: 4, justifyContent: 'center' },
-  remove: { width: 44, minHeight: 44, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  rule: { minHeight: hit(S.row), paddingLeft: px(8), borderTopWidth: S.hairline, flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  ruleBody: { flex: 1, minWidth: 0, minHeight: hit(44), paddingVertical: px(4), justifyContent: 'center' },
+  remove: { width: hit(44), minHeight: hit(44), alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   removeSign: { fontFamily: fonts.sans400, fontSize: 16 },
-  presets: { padding: 6, borderTopWidth: S.hairline },
-});
+  presets: { padding: px(6), borderTopWidth: S.hairline },
+}));

@@ -3,6 +3,7 @@
  * («За 2 ч до начала» + когда сработает, «×» — убрать), пресеты (уже добавленный — бледный) и свои правила.
  * Ключи пресетов — ReminderSpec из lib/remind (m15, d1@20:00 …), подписи готовит вызывающий.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -55,6 +56,7 @@ export type RemindPanelProps = {
 };
 
 export const RemindPanel = memo(function RemindPanel({ scope, reminders, presets, onScope, onRemove, onAdd, onCustom }: RemindPanelProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const chips: ChipItem<ReminderSpec>[] = presets.map((p) => ({ key: p.key, label: p.label, state: p.used ? 'used' : 'normal' }));
   return (
@@ -109,21 +111,21 @@ export const RemindPanel = memo(function RemindPanel({ scope, reminders, presets
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   box: { borderWidth: S.border },
   /** Строка 40 + разделитель 1px сверху (content-box в макете) */
-  reminder: { height: 40, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 10 },
+  reminder: { height: hit(40), flexDirection: 'row', alignItems: 'center', gap: px(8), paddingLeft: px(10) },
   divided: { height: 40 + S.hairline, borderTopWidth: S.hairline },
-  reminderText: { flex: 1, minWidth: 0, gap: 1 },
-  remove: { width: 36, height: 38, alignItems: 'center', justifyContent: 'center' },
+  reminderText: { flex: 1, minWidth: 0, gap: px(1) },
+  remove: { width: 36, height: hit(38), alignItems: 'center', justifyContent: 'center' },
   /** Кнопка 36 вместе с разделителем (border-box) */
   menuItem: {
     height: 36,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingLeft: 10,
-    paddingRight: 8,
+    paddingLeft: px(10),
+    paddingRight: px(8),
   },
   menuDivided: { borderTopWidth: S.hairline },
-});
+}));

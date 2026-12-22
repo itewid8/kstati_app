@@ -2,6 +2,7 @@
  * Тип дела в окне дела: четыре плитки — мини-иконка и подпись мелким шрифтом (ДЕЛО, ДЕНЬ РОЖДЕНИЯ, ВАЖНЫЙ ДЕНЬ,
  * ПУТЕШЕСТВИЕ). Выбранная залита цветом текста. Без onChange — только показывает (чужое дело).
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -9,6 +10,7 @@ import { TASK_KINDS, type TaskKind } from '@/lib/types';
 import { Icon, KIND_ICON, KIND_LABEL, fonts, size as S, useTheme } from '@/ui';
 
 export const KindPicker = memo(function KindPicker({ value, onChange }: { value: TaskKind; onChange?: (kind: TaskKind) => void }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={styles.row} accessibilityRole="radiogroup">
@@ -36,8 +38,8 @@ export const KindPicker = memo(function KindPicker({ value, onChange }: { value:
   );
 });
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 6 },
-  tile: { flex: 1, height: 56, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 2 },
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  row: { flexDirection: 'row', gap: px(6) },
+  tile: { flex: 1, height: hit(56), borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center', gap: px(4), paddingHorizontal: px(2) },
   label: { fontFamily: fonts.sans500, fontSize: 11, textAlign: 'center', lineHeight: 13 },
-});
+}));

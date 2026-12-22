@@ -2,6 +2,7 @@
  * Сетка пресетов 44px с зазором 6px (повтор, напоминания).
  * selected — фон alt, рамка accent и полужирный текст; used — уже добавлен (бледный текст).
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -25,6 +26,7 @@ type Props<K extends string> = {
 };
 
 function ChipGridInner<K extends string>({ items, columns = 3, weight = 'regular', onPress }: Props<K>) {
+  const styles = useStyles();
   const { c } = useTheme();
   const rows: ChipItem<K>[][] = [];
   for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
@@ -72,11 +74,11 @@ function ChipGridInner<K extends string>({ items, columns = 3, weight = 'regular
 
 export const ChipGrid = memo(ChipGridInner) as typeof ChipGridInner;
 
-const styles = StyleSheet.create({
-  grid: { gap: 6 },
-  row: { flexDirection: 'row', gap: 6 },
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  grid: { gap: px(6) },
+  row: { flexDirection: 'row', gap: px(6) },
   text: { fontFamily: fonts.sans500, fontSize: 11, letterSpacing: 0 },
   textStrong: { fontFamily: fonts.sans600, fontSize: 11, letterSpacing: 0 },
-  chip: { flex: 1, minWidth: 0, height: 44, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  chip: { flex: 1, minWidth: 0, height: hit(44), borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   empty: { flex: 1 },
-});
+}));

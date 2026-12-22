@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { useRowHeight } from '@/ui/ScaledText';
 import { useStore } from '@/lib/store';
 import { memo, type ReactNode } from 'react';
@@ -36,6 +37,7 @@ const LIFTED: ViewStyle = { borderTopWidth: 0 };
 
 /** Строка списка 44px: полоса, галочка в зоне 32px, название 13/16 и подпись 9/11 */
 export const ListRow = memo(function ListRow(props: Props) {
+  const styles = useStyles();
   const { title, meta, strip, checked = false, onToggle, checkLabel, onPress, onLongPress, right, rightInset = 8, checkAtEnd = false, style } = props;
   const { c } = useTheme();
   const compact = useStore((s) => s.compactLists);
@@ -83,6 +85,7 @@ type LinkProps = { onPress?: () => void; accessibilityLabel?: string };
 
 /** Квадратная кнопка 32px со стрелкой «открыть ссылку» для правого слота строки */
 export const RowLinkButton = memo(function RowLinkButton({ onPress, accessibilityLabel = 'Открыть ссылку' }: LinkProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <Pressable
@@ -96,27 +99,27 @@ export const RowLinkButton = memo(function RowLinkButton({ onPress, accessibilit
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   row: {
-    height: S.row,
+    height: hit(S.row),
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingLeft: 7,
+    gap: px(8),
+    paddingLeft: px(7),
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   strip: { position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderRadius: 2 },
   half: { flex: 1 },
   check: { marginLeft: -3 },
   checkEnd: { marginRight: -3 },
-  rowCheckEnd: { paddingLeft: 12 },
-  text: { flex: 1, minWidth: 0, gap: 1 },
+  rowCheckEnd: { paddingLeft: px(12) },
+  text: { flex: 1, minWidth: 0, gap: px(1) },
   link: {
-    width: S.rowAction,
-    height: S.rowAction,
+    width: hit(S.rowAction),
+    height: hit(S.rowAction),
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
-});
+}));

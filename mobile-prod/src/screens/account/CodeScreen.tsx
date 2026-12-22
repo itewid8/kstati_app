@@ -3,6 +3,7 @@
  * Шесть ячеек кода, повторная отправка с обратным отсчётом, переход ко входу.
  * Презентационный экран: код, отсчёт и ошибка — пропсами, проверка и отправка — у вызывающего.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -43,6 +44,7 @@ const NO_INSETS = { top: 0, bottom: 0 };
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
 export const CodeScreen = memo(function CodeScreen(props: CodeScreenProps) {
+  const styles = useStyles();
   const {
     email,
     code,
@@ -106,14 +108,14 @@ export const CodeScreen = memo(function CodeScreen(props: CodeScreenProps) {
   );
 });
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: space.side },
-  sentTo: { marginTop: 14, flexDirection: 'row', gap: 8 },
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  screen: { flex: 1, paddingHorizontal: px(space.side) },
+  sentTo: { marginTop: px(14), flexDirection: 'row', gap: px(8) },
   sentText: { fontFamily: fonts.mono400, fontSize: 9.5, letterSpacing: 0.57 },
   email: { flexShrink: 1 },
-  code: { marginTop: 22 },
-  error: { marginTop: 8, fontFamily: fonts.mono400, fontSize: 9.5, letterSpacing: 0.57 },
-  resend: { marginTop: 8, height: 40, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  login: { marginTop: 'auto', height: 40, alignItems: 'center', justifyContent: 'center' },
+  code: { marginTop: px(22) },
+  error: { marginTop: px(8), fontFamily: fonts.mono400, fontSize: 9.5, letterSpacing: 0.57 },
+  resend: { marginTop: px(8), height: hit(40), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  login: { marginTop: 'auto', height: hit(40), alignItems: 'center', justifyContent: 'center' },
   loginText: { fontFamily: fonts.mono400, fontSize: 10.5, letterSpacing: 0.84 },
-});
+}));

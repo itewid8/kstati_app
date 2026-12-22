@@ -2,6 +2,7 @@
  * Расходы на ИИ (из Настроек, прототип и отладка): сумма за период, команды, токены, цена команды,
  * столбики по дням (сегодня — акцентом), разбивка по источникам, последние команды (повтор — красным: это дорого). Презентационный экран: данные — пропсами.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -29,6 +30,7 @@ const BARS_H = 96;
 const sentence = (s: string) => s.charAt(0).toLocaleUpperCase('ru-RU') + s.slice(1).toLocaleLowerCase('ru-RU');
 
 export const SpendScreen = memo(function SpendScreen({ periods, view, insets = NO_INSETS, onBack, onPeriod, onRate }: SpendScreenProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const v = view && view !== 'error' ? view : null;
   return (
@@ -147,29 +149,29 @@ export const SpendScreen = memo(function SpendScreen({ periods, view, insets = N
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
-  content: { paddingHorizontal: space.side },
-  body: { marginTop: 12, gap: 8 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { minHeight: 44, minWidth: 44, paddingHorizontal: 12, borderWidth: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  content: { paddingHorizontal: px(space.side) },
+  body: { marginTop: px(12), gap: px(8) },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: px(6) },
+  chip: { minHeight: hit(44), minWidth: 44, paddingHorizontal: px(12), borderWidth: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   chipText: { fontFamily: fonts.sans500, fontSize: 13 },
-  wait: { marginTop: 24 },
-  box: { borderWidth: S.hairline, borderRadius: 10, padding: 12, gap: 6 },
+  wait: { marginTop: px(24) },
+  box: { borderWidth: S.hairline, borderRadius: 10, padding: px(12), gap: px(6) },
   total: { fontFamily: fonts.sans600, fontSize: 28, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
-  totals: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, gap: 8 },
-  cell: { flexGrow: 1, flexShrink: 1, flexBasis: 76, minWidth: 76, gap: 3 },
+  totals: { flexDirection: 'row', flexWrap: 'wrap', marginTop: px(8), gap: px(8) },
+  cell: { flexGrow: 1, flexShrink: 1, flexBasis: 76, minWidth: 76, gap: px(3) },
   cellValue: { fontFamily: fonts.sans500, fontSize: 17, fontVariant: ['tabular-nums'] },
-  chart: { padding: 10, gap: 6 },
-  bars: { height: BARS_H, flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
+  chart: { padding: px(10), gap: px(6) },
+  bars: { height: BARS_H, flexDirection: 'row', alignItems: 'flex-end', gap: px(2) },
   barSlot: { flex: 1, height: BARS_H, justifyContent: 'flex-end' },
   bar: { width: '100%', borderTopLeftRadius: 2, borderTopRightRadius: 2 },
   axis: { flexDirection: 'row', justifyContent: 'space-between' },
-  row: { minHeight: 52, paddingHorizontal: 10, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  text: { flex: 1, minWidth: 0, gap: 3 },
+  row: { minHeight: hit(52), paddingHorizontal: px(10), paddingVertical: px(6), flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  text: { flex: 1, minWidth: 0, gap: px(3) },
   title: { fontFamily: fonts.sans500, fontSize: 14 },
   meta: { fontFamily: fonts.sans500, fontSize: 13 },
   value: { fontFamily: fonts.sans500, fontSize: 13, fontVariant: ['tabular-nums'] },
   rate: { flexDirection: 'row' },
-  rateBtn: { width: 44, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-});
+  rateBtn: { width: hit(44), height: hit(44), borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+}));

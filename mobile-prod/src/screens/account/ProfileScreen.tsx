@@ -3,6 +3,7 @@
  * Вложенные разделы — через section: details (правка профиля) и security (пароль и удаление).
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -100,6 +101,7 @@ function groupMeta(g: ProfileGroup): string {
 }
 
 function AvatarSquare({ me }: { me: ProfileUser }) {
+  const styles = useStyles();
   const { c, person } = useTheme();
   return (
     <View style={[styles.avatar, { borderColor: c.hair }]}>
@@ -108,12 +110,13 @@ function AvatarSquare({ me }: { me: ProfileUser }) {
       <Text allowFontScaling={false} style={[styles.avatarText, { color: c.text }]}>
         {symbolOf(me.name, me.avatar)}
       </Text>
-      <SnowCap seed={4} width={76} />
+      <SnowCap seed={4} width={styles.avatar.width} />
     </View>
   );
 }
 
 function MemberStack({ members }: { members: NonNullable<ProfileGroup['members']> }) {
+  const styles = useStyles();
   const { c, person } = useTheme();
   return (
     <View style={styles.stack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -130,6 +133,7 @@ function MemberStack({ members }: { members: NonNullable<ProfileGroup['members']
 }
 
 function GroupButton({ sign, label, onPress }: { sign: string; label: string; onPress?: () => void }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <Pressable
@@ -145,6 +149,7 @@ function GroupButton({ sign, label, onPress }: { sign: string; label: string; on
 }
 
 export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenProps) {
+  const styles = useStyles();
   const {
     me,
     groups,
@@ -288,13 +293,13 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
   );
 });
 
-const styles = StyleSheet.create({
-  identity: { paddingTop: 4, flexDirection: 'row', alignItems: 'center', gap: 16 },
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  identity: { paddingTop: px(4), flexDirection: 'row', alignItems: 'center', gap: px(16) },
   pressed: { opacity: 0.6 },
-  block: { marginTop: 18 },
+  block: { marginTop: px(18) },
   avatar: {
-    width: 76,
-    height: 76,
+    width: px(76),
+    height: px(76),
     borderRadius: 10,
     flexShrink: 0,
     borderWidth: S.hairline,
@@ -314,15 +319,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  names: { flex: 1, minWidth: 0, gap: 3 },
+  names: { flex: 1, minWidth: 0, gap: px(3) },
   name: { fontFamily: fonts.sans500, fontSize: 26, lineHeight: 32, letterSpacing: -0.5 },
   subline: { fontFamily: fonts.sans400, fontSize: 13, letterSpacing: 0 },
-  editLink: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 3 },
+  editLink: { flexDirection: 'row', alignItems: 'center', gap: px(5), marginTop: px(3) },
   editLinkText: { flexShrink: 1, fontFamily: fonts.sans500 },
   stack: { flexDirection: 'row', flexShrink: 0 },
   member: {
-    width: 26,
-    height: 26,
+    width: px(26),
+    height: px(26),
     borderRadius: 6,
     borderWidth: 1,
     alignItems: 'center',
@@ -330,16 +335,16 @@ const styles = StyleSheet.create({
   },
   memberOverlap: { marginLeft: -6 },
   memberText: { fontFamily: fonts.sans600, fontSize: 11 },
-  empty: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 19, paddingVertical: 14 },
-  groupButtons: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  empty: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 19, paddingVertical: px(14) },
+  groupButtons: { flexDirection: 'row', gap: px(8), marginTop: px(8) },
   groupButton: {
     flexGrow: 1,
     flexShrink: 1,
-    minHeight: 44,
+    minHeight: hit(44),
     borderRadius: 6,
-    paddingHorizontal: 8,
+    paddingHorizontal: px(8),
     alignItems: 'center',
     justifyContent: 'center',
   },
   groupButtonText: { fontFamily: fonts.sans500, fontSize: 13, textAlign: 'center' },
-});
+}));

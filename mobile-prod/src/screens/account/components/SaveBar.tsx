@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -24,6 +25,7 @@ type Props = {
  * Стоит в колонке страницы последней — клавиатура поднимает её вместе со страницей
  */
 export const SaveBar = memo(function SaveBar({ canSave, busy = false, saveLabel = 'Сохранить', bottomInset = 0, onCancel, onSave }: Props) {
+  const styles = useStyles();
   const { c } = useTheme();
   const saveOff = !canSave || busy;
   return (
@@ -52,17 +54,17 @@ export const SaveBar = memo(function SaveBar({ canSave, busy = false, saveLabel 
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   bar: {
-    paddingTop: 16,
-    paddingHorizontal: space.side,
+    paddingTop: px(16),
+    paddingHorizontal: px(space.side),
     borderTopWidth: S.hairline,
     flexDirection: 'row',
-    gap: 8,
+    gap: px(8),
   },
   button: { height: BUTTON, borderWidth: S.hairline, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   label: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20 },
   /** 1 : 1.6 от основы 15px — как УДАЛИТЬ / СОХРАНИТЬ в окнах редактирования (EditorScaffold) */
   cancel: { flexGrow: 1, flexShrink: 1, flexBasis: 15 },
   save: { flexGrow: 1, flexShrink: 1, flexBasis: 15 },
-});
+}));

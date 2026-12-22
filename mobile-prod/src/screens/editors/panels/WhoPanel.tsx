@@ -2,6 +2,7 @@
  * Раскрытая строка «КТО» (C-EditWho): все в группе / выбрать, список участников группы —
  * буква в квадрате цвета человека, имя, занятость (занят — красным) и отметка цветом человека.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -39,6 +40,7 @@ export type WhoPanelProps = {
 };
 
 export const WhoPanel = memo(function WhoPanel({ mode, members, onMode, onToggleMember }: WhoPanelProps) {
+  const styles = useStyles();
   const { c, person, personInk } = useTheme();
   return (
     <>
@@ -83,18 +85,18 @@ export const WhoPanel = memo(function WhoPanel({ mode, members, onMode, onToggle
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   box: { borderWidth: S.border },
   /** Кнопка 44 вместе с разделителем (border-box) */
-  member: { height: S.row, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8 },
+  member: { height: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(10), paddingHorizontal: px(8) },
   divided: { borderTopWidth: S.hairline },
   avatar: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-  text: { flex: 1, minWidth: 0, gap: 1 },
+  text: { flex: 1, minWidth: 0, gap: px(1) },
   check: {
-    width: S.checkbox,
-    height: S.checkbox,
+    width: px(S.checkbox),
+    height: px(S.checkbox),
     borderWidth: S.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

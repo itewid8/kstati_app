@@ -3,6 +3,7 @@
  * input — вместо названия поле ввода (правка в окне); onRemove — «×» справа (убрать запись из ответа);
  * onPress — карточка открывает полный редактор («›» справа).
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
@@ -39,6 +40,7 @@ export type SheetCardProps = {
 const NONE: readonly PersonColor[] = [];
 
 export const SheetCard = memo(function SheetCard({ title, tag, meta, colors = NONE, struck, wrapTitle, input, onPress, onRemove }: SheetCardProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const ic = useInputColors();
   const body = (
@@ -88,9 +90,9 @@ export const SheetCard = memo(function SheetCard({ title, tag, meta, colors = NO
   );
 });
 
-const styles = StyleSheet.create({
-  card: { borderWidth: S.hairline, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, gap: 4 },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  card: { borderWidth: S.hairline, borderRadius: 10, paddingVertical: px(10), paddingHorizontal: px(12), gap: px(4) },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8) },
   title: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 15 },
   input: { padding: 0, minHeight: 20 },
   multiline: { maxHeight: 132, lineHeight: 20 },
@@ -98,6 +100,6 @@ const styles = StyleSheet.create({
   tag: { flexShrink: 1, maxWidth: '45%', fontFamily: fonts.sans500, fontSize: 13 },
   meta: { fontFamily: fonts.sans500, fontSize: 13 },
   /** Зона нажатия 44 без увеличения высоты карточки */
-  remove: { width: 44, height: 44, marginVertical: -12, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
+  remove: { width: hit(44), height: hit(44), marginVertical: -12, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
   icon: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
-});
+}));

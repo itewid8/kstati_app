@@ -1,3 +1,4 @@
+import { useDensity } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -40,19 +41,21 @@ export const IconButton = memo(function IconButton({
   style,
 }: Props) {
   const { c } = useTheme();
+  const { px } = useDensity();
+  const face = letter ? px(side) : side;
   const color = ink ?? c.text;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
-      hitSlop={Math.max(0, (44 - side) / 2)}
-      style={[styles.button, { width: side, height: side, borderColor: c.border, backgroundColor: fill ?? 'transparent' }, style]}
+      hitSlop={Math.max(0, (44 - face) / 2)}
+      style={[styles.button, { width: face, height: face, borderColor: c.border, backgroundColor: fill ?? 'transparent' }, style]}
     >
       {icon ? <Icon name={icon} size={icon === 'back' || icon === 'bell' ? 20 : iconSize} color={color} /> : null}
       {letter ? <Text style={[T.avatar, { color }]}>{letter}</Text> : null}
       {badge ? <View style={[styles.badge, { backgroundColor: c.red, boxShadow: `0 0 6px ${c.glow}` }]} /> : null}
-      {snow != null ? <SnowCap seed={snow} inset={S.border} width={side} /> : null}
+      {snow != null ? <SnowCap seed={snow} inset={S.border} width={face} /> : null}
     </Pressable>
   );
 });

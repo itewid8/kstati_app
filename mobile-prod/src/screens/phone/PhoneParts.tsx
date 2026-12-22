@@ -1,4 +1,5 @@
 /** Общие куски экранов календаря телефона: нет доступа / пусто, кнопка снизу */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -7,6 +8,7 @@ import { fonts, size as S, useTheme } from '@/ui';
 
 /** Нет доступа, нет модуля в сборке или пусто — строка и (если есть) одна кнопка */
 export const PhoneNotice = memo(function PhoneNotice({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={[styles.box, { borderColor: c.border, backgroundColor: c.panel }]}>
@@ -37,6 +39,7 @@ export function accessNotice(access: PhoneAccess | null, onAsk: () => void, onSe
 }
 
 export const Loading = memo(function Loading() {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={styles.loading}>
@@ -47,6 +50,7 @@ export const Loading = memo(function Loading() {
 
 /** Квадрат-галочка 20px */
 export const Tick = memo(function Tick({ on }: { on: boolean }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={[styles.tick, { borderColor: c.border, backgroundColor: on ? c.text : c.bg }]}>
@@ -55,12 +59,12 @@ export const Tick = memo(function Tick({ on }: { on: boolean }) {
   );
 });
 
-const styles = StyleSheet.create({
-  box: { borderWidth: S.hairline, borderRadius: 8, padding: 12, gap: 12 },
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  box: { borderWidth: S.hairline, borderRadius: 8, padding: px(12), gap: px(12) },
   text: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
-  button: { height: 44, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  button: { height: hit(44), borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontFamily: fonts.sans600, fontSize: 13 },
   loading: { height: 80, alignItems: 'center', justifyContent: 'center' },
   tick: { width: 20, height: 20, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   tickMark: { width: 10, height: 6, borderLeftWidth: 2, borderBottomWidth: 2, transform: [{ rotate: '-45deg' }], marginTop: -2 },
-});
+}));

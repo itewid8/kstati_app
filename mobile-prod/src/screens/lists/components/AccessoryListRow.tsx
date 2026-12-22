@@ -3,6 +3,7 @@
  * (C-Ideas: иконка «общая тема» 11px). Раскладка и отступы — как у ListRow с checkAtEnd.
  * Кандидат в src/ui: проп titleIcon у ListRow.
  */
+import { createDensityStyles } from '@/ui/density';
 import { useRowHeight } from '@/ui/ScaledText';
 import { useStore } from '@/lib/store';
 import { memo, type ReactNode } from 'react';
@@ -41,6 +42,7 @@ export const AccessoryListRow = memo(function AccessoryListRow({
   right,
   style,
 }: Props) {
+  const styles = useStyles();
   const { c } = useTheme();
   const compact = useStore((s) => s.compactLists);
   const rowHeight = useRowHeight(compact ? S.row : S.row + 12);
@@ -78,19 +80,19 @@ export const AccessoryListRow = memo(function AccessoryListRow({
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   row: {
-    height: S.row,
+    height: hit(S.row),
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingLeft: 12,
-    paddingRight: 8,
+    gap: px(8),
+    paddingLeft: px(12),
+    paddingRight: px(8),
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   check: { marginRight: -3 },
-  text: { flex: 1, minWidth: 0, gap: 1 },
-  titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  text: { flex: 1, minWidth: 0, gap: px(1) },
+  titleLine: { flexDirection: 'row', alignItems: 'center', gap: px(6) },
   title: { flexShrink: 1, minWidth: 0 },
   icon: { flexShrink: 0 },
-});
+}));

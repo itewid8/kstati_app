@@ -3,6 +3,7 @@
  * ручка, шапка (длительность + волна + ярлык действия), фраза, содержимое, ряд кнопок.
  * Окно и затемнение — BottomSheet из src/ui; между блоками 10.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -36,6 +37,7 @@ export const VoiceSheet = memo(function VoiceSheet({
   onClose,
   bottomInset,
 }: VoiceSheetProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   /** Расход с лимитом — две строки: показываем отдельным блоком, а не в шапке */
   const lines = header.note?.split('\n');
@@ -56,9 +58,9 @@ export const VoiceSheet = memo(function VoiceSheet({
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   phrase: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 22, letterSpacing: -0.36 },
-  spend: { gap: 2, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10 },
+  spend: { gap: px(2), paddingHorizontal: px(12), paddingVertical: px(10), borderRadius: 10 },
   spendTitle: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
   spendText: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
-});
+}));

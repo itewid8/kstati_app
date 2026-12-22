@@ -8,7 +8,8 @@
  * Основной шрифт приложения.
  */
 import { useUiScale, Text } from '@/ui/ScaledText';
-import { scaleFont } from '@/lib/uiScale';
+import { createDensityStyles } from '@/ui/density';
+import { scaleFont, scaleSpace } from '@/lib/uiScale';
 import { forwardRef, memo, useCallback, useImperativeHandle, useMemo, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
@@ -163,9 +164,9 @@ export const NoteEditor = memo(
         codeblock: { color: c.text, borderRadius: 8, backgroundColor: c.panel },
         code: { color: c.text, backgroundColor: c.panel },
         a: { color: person('blue'), textDecorationLine: 'underline' },
-        ol: { gapWidth: 10, marginLeft: 6, markerColor: c.text },
-        ul: { bulletColor: c.text, bulletSize: 5, marginLeft: 8, gapWidth: 12 },
-        ulCheckbox: { boxSize: 20, gapWidth: 10, marginLeft: 0, boxColor: c.accent },
+        ol: { gapWidth: scaleSpace(10, scale), marginLeft: scaleSpace(6, scale), markerColor: c.text },
+        ul: { bulletColor: c.text, bulletSize: 5, marginLeft: scaleSpace(8, scale), gapWidth: scaleSpace(12, scale) },
+        ulCheckbox: { boxSize: Math.max(16, scaleSpace(20, scale)), gapWidth: scaleSpace(10, scale), marginLeft: 0, boxColor: c.accent },
       }),
       [c, person, scale],
     );
@@ -231,10 +232,6 @@ function useMemoOnce<V>(make: () => V): [V] {
 
 /* ---------- Панель над клавиатурой ---------- */
 
-export const NOTE_TOOL = 44;
-/** Панель стилей: две строки по 44 и промежутки по 4 */
-export const NOTE_PANEL = 44 + 4 + 44 + 4;
-
 type ToolbarProps = {
   format: NoteFormat;
   /** Открыта панель стилей (Aa) */
@@ -263,6 +260,7 @@ const MARKS: ReadonlyArray<{ key: 'bold' | 'italic' | 'underline' | 'strike' | '
 /** Панель: Aa, чек-лист, список, номера и ГОТОВО; по Aa сверху — стили абзаца и начертания */
 export const NoteToolbar = memo(function NoteToolbar({ format, stylesOpen: open, onToggleStyles, onTool, onDone }: ToolbarProps) {
   const { c } = useTheme();
+  const s = useToolbarStyles();
   const cell = (on: boolean) => [s.tool, { backgroundColor: on ? c.alt : 'transparent' }];
   const ink = (on: boolean) => (on ? c.accent : c.text);
   return (
@@ -356,21 +354,21 @@ const markText = StyleSheet.create({
   quote: { fontFamily: fonts.sans700, fontSize: 16 },
 });
 
-const s = StyleSheet.create({
-  wrap: { gap: 4 },
-  panel: { gap: 4 },
-  row: { flexDirection: 'row', gap: 4 },
-  blocks: { height: 44, flexGrow: 0 },
-  blocksRow: { flexGrow: 1, gap: 4 },
-  tool: { height: NOTE_TOOL, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  blockCell: { flexGrow: 1, paddingHorizontal: 10 },
-  styleCell: { flex: 1, height: 44, paddingHorizontal: 2 },
+const useToolbarStyles = createDensityStyles(({ px, noteTool }) => StyleSheet.create({
+  wrap: { gap: px(4) },
+  panel: { gap: px(4) },
+  row: { flexDirection: 'row', gap: px(4) },
+  blocks: { height: noteTool, flexGrow: 0 },
+  blocksRow: { flexGrow: 1, gap: px(4) },
+  tool: { height: noteTool, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  blockCell: { flexGrow: 1, paddingHorizontal: px(10) },
+  styleCell: { flex: 1, height: noteTool, paddingHorizontal: 2 },
   main: { flex: 1 },
   done: { flex: 1.6 },
   aa: { fontFamily: fonts.sans600, fontSize: 17, letterSpacing: -0.3 },
   num: { fontFamily: fonts.sans600, fontSize: 15 },
   doneText: { fontFamily: fonts.sans600, fontSize: 14 },
-});
+}));
 
 /** Поле: стиль — простым объектом (у EnrichedTextInput свой тип стиля, без массивов) */
 const INPUT = { flex: 1, paddingTop: 4 } as const;

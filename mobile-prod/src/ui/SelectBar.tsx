@@ -3,11 +3,12 @@
  * характерных для типа записей, с числом записей, к которым действие применится («ЗАКРЫТЬ 3»).
  * Число 0 — кнопка бледная; опасное действие — красная рамка. Одна на все экраны с выбором.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { Icon } from './Icon';
-import { fonts, size as S } from './tokens';
+import { fonts } from './tokens';
 import { WIN } from './winter/season';
 import { useTheme } from './useTheme';
 
@@ -21,6 +22,7 @@ const normalCase = (label: string) =>
   label === label.toUpperCase() ? label.charAt(0) + label.slice(1).toLowerCase() : label;
 
 export const SelectBar = memo(function SelectBar({ actions, onCancel, style }: Props) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={[styles.bar, style]}>
@@ -52,12 +54,12 @@ export const SelectBar = memo(function SelectBar({ actions, onCancel, style }: P
   );
 });
 
-const styles = StyleSheet.create({
-  bar: { height: S.navHeight + WIN.nav - 10, marginBottom: 6, flexDirection: 'row', gap: 6, alignItems: 'stretch' },
-  cancel: { width: 44, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  button: { flex: 1, minWidth: 0, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
+const useStyles = createDensityStyles(({ nav, px, hit }) => StyleSheet.create({
+  bar: { height: Math.max(40, nav + WIN.nav - 10), marginBottom: px(6), flexDirection: 'row', gap: px(6), alignItems: 'stretch' },
+  cancel: { width: hit(44), borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  button: { flex: 1, minWidth: 0, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: px(2) },
   // Счётчик — отдельный элемент: при нехватке ширины целиком уходит на вторую строку
-  content: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 3 },
+  content: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: px(3) },
   text: { maxWidth: '100%', fontFamily: fonts.sans500, fontSize: 11, lineHeight: 14, textAlign: 'center' },
   off: { opacity: 0.4 },
-});
+}));

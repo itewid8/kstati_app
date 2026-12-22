@@ -4,6 +4,7 @@
  * Снизу: ничего не выбрано — Вернуть всё / Очистить всё, выбрано — Вернуть N / Удалить N (навсегда — с вопросом).
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -36,6 +37,7 @@ export type TrashScreenProps = {
 const NO_INSETS = { top: 0, bottom: 0 };
 
 const Row = memo(function Row({ row, onToggle, first }: { row: TrashRow; onToggle?: (k: string) => void; first: boolean }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <Pressable
@@ -55,6 +57,7 @@ const Row = memo(function Row({ row, onToggle, first }: { row: TrashRow; onToggl
 });
 
 export const TrashScreen = memo(function TrashScreen(props: TrashScreenProps) {
+  const styles = useStyles();
   const { filters, days, total, selected, restorable = selected || total, allSelected, insets = NO_INSETS } = props;
   const { c } = useTheme();
   return (
@@ -128,22 +131,22 @@ export const TrashScreen = memo(function TrashScreen(props: TrashScreenProps) {
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
-  content: { paddingHorizontal: space.side },
-  body: { marginTop: 12, gap: 8 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { height: 38, paddingHorizontal: 10, borderWidth: S.hairline, borderRadius: 8, justifyContent: 'center' },
+  content: { paddingHorizontal: px(space.side) },
+  body: { marginTop: px(12), gap: px(8) },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: px(6) },
+  chip: { height: hit(38), paddingHorizontal: px(10), borderWidth: S.hairline, borderRadius: 8, justifyContent: 'center' },
   chipText: { fontFamily: fonts.sans500, fontSize: 11 },
-  empty: { borderWidth: S.hairline, borderRadius: 8, padding: 12, gap: 4 },
-  day: { height: 26, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline },
+  empty: { borderWidth: S.hairline, borderRadius: 8, padding: px(12), gap: px(4) },
+  day: { height: 26, paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline },
   dayText: { fontFamily: fonts.sans500, fontSize: 11 },
-  row: { minHeight: 52, paddingHorizontal: 10, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  text: { flex: 1, minWidth: 0, gap: 3 },
+  row: { minHeight: hit(52), paddingHorizontal: px(10), paddingVertical: px(6), flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  text: { flex: 1, minWidth: 0, gap: px(3) },
   title: { fontFamily: fonts.sans500, fontSize: 14 },
   meta: { fontFamily: fonts.sans400, fontSize: 11 },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 16, paddingHorizontal: space.side, flexDirection: 'row', gap: 8, borderTopWidth: S.hairline },
-  button: { flex: 1, height: 44, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: px(16), paddingHorizontal: px(space.side), flexDirection: 'row', gap: px(8), borderTopWidth: S.hairline },
+  button: { flex: 1, height: hit(44), borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontFamily: fonts.sans600, fontSize: 13 },
   disabled: { opacity: 0.4 },
-});
+}));

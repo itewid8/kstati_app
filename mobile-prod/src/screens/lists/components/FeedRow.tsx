@@ -2,6 +2,7 @@
  * Событие ленты (C-Activity): квадрат-аватар 24px цветом человека, «Имя действие» 12.5/16
  * (переносится), под ним «17:40 · ГРУППА», справа красная точка непрочитанного.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -22,6 +23,7 @@ type Props = {
 };
 
 export const FeedRow = memo(function FeedRow({ letter, color, ink, name, text, meta, fresh, onPress, style }: Props) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <Pressable
@@ -47,18 +49,19 @@ export const FeedRow = memo(function FeedRow({ letter, color, ink, name, text, m
 
 /** Красная точка 7px со свечением — «новое» */
 export const NewDot = memo(function NewDot({ style }: { style?: StyleProp<ViewStyle> }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return <View style={[styles.dot, { backgroundColor: c.red, boxShadow: `0 0 6px ${c.glow}` }, style]} />;
 });
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 8, padding: 8, borderTopWidth: S.hairline },
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+  row: { flexDirection: 'row', gap: px(8), padding: px(8), borderTopWidth: S.hairline },
   avatar: { width: 28, height: 28, borderRadius: 8, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   letter: { fontFamily: fonts.sans600, fontSize: 12 },
-  body: { flex: 1, minWidth: 0, gap: 2 },
+  body: { flex: 1, minWidth: 0, gap: px(2) },
   text: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
   name: { fontFamily: fonts.sans600 },
   meta: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
   dot: { width: 7, height: 7, borderRadius: 4, flexShrink: 0 },
-  fresh: { marginTop: 4 },
-});
+  fresh: { marginTop: px(4) },
+}));

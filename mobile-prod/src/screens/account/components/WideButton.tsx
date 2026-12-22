@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -14,6 +15,7 @@ type Props = {
 
 /** Кнопка во всю ширину 44px: «Войти», «Получить код» */
 export const WideButton = memo(function WideButton({ label, variant = 'primary', disabled = false, onPress, style }: Props) {
+  const styles = useStyles();
   const { c } = useTheme();
   const primary = variant === 'primary';
   return (
@@ -34,7 +36,7 @@ export const WideButton = memo(function WideButton({ label, variant = 'primary',
   );
 });
 
-const styles = StyleSheet.create({
-  button: { minHeight: S.row, paddingHorizontal: 12, borderWidth: S.hairline, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
+  button: { minHeight: hit(S.row), paddingHorizontal: px(12), borderWidth: S.hairline, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   label: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20, textAlign: 'center' },
-});
+}));

@@ -1,3 +1,4 @@
+import { createDensityStyles, useDensity } from '@/ui/density';
 import { useRowHeight, Text } from '@/ui/ScaledText';
 import type { ReactNode } from 'react';
 import { useWindowDimensions, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -20,9 +21,10 @@ const glyphs = {
 };
 type Glyph = keyof typeof glyphs | 'filter' | 'trash' | 'lock' | 'mic' | 'bell' | 'calendar' | 'note' | 'bug' | 'help';
 function Mark({ name, color, size = 20 }: { name: Glyph; color: string; size?: number }) {
+  const { px } = useDensity();
   if (!(name in glyphs)) return <Icon name={name as Exclude<Glyph, keyof typeof glyphs>} color={color} size={size} strokeWidth={1.75} />;
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
+    <Svg width={px(size)} height={px(size)} viewBox="0 0 24 24">
       <Path d={glyphs[name as keyof typeof glyphs]} fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
@@ -38,6 +40,8 @@ type PageProps = {
 };
 
 export function AccountPage({ title, insets, onBack, status, onSync, footer, children }: PageProps) {
+  const { px } = useDensity();
+  const s = useStyles();
   const { c } = useTheme();
   const busy = status && status !== 'На связи';
   const color = busy ? c.accent : c.muted;
@@ -57,7 +61,7 @@ export function AccountPage({ title, insets, onBack, status, onSync, footer, chi
       </View>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 12, paddingBottom: 28 + (footer ? 0 : (insets?.bottom ?? 0)) }}
+        contentContainerStyle={{ paddingHorizontal: px(18), paddingTop: px(12), paddingBottom: px(28) + (footer ? 0 : (insets?.bottom ?? 0)) }}
         showsVerticalScrollIndicator={false}
       >
         {children}
@@ -67,9 +71,11 @@ export function AccountPage({ title, insets, onBack, status, onSync, footer, chi
   );
 }
 export function MenuSection({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+  const { px } = useDensity();
+  const s = useStyles();
   const { c } = useTheme();
   return (
-    <View style={{ marginTop: 22 }}>
+    <View style={{ marginTop: px(22) }}>
       <View style={[s.line, { gap: 8, marginBottom: 3 }]}>
         <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>
           {title}
@@ -81,9 +87,10 @@ export function MenuSection({ title, count, children }: { title: string; count?:
   );
 }
 export function MenuCard({ children }: { children: ReactNode }) {
+  const { px } = useDensity();
   const { c } = useTheme();
   return (
-    <View style={{ backgroundColor: c.panel, borderColor: c.hair, borderWidth: 1, borderRadius: 10, paddingHorizontal: 13 }}>{children}</View>
+    <View style={{ backgroundColor: c.panel, borderColor: c.hair, borderWidth: 1, borderRadius: 10, paddingHorizontal: px(13) }}>{children}</View>
   );
 }
 type RowProps = {
@@ -98,6 +105,7 @@ type RowProps = {
   first?: boolean;
 };
 export function MenuRow({ label, icon, meta, value, onPress, right, arrow = !!onPress, danger, first }: RowProps) {
+  const s = useStyles();
   const { c } = useTheme();
   const color = danger ? c.red : c.text;
   const body = (
@@ -138,6 +146,8 @@ export function MenuSwitch({
   value: boolean;
   onChange?: (value: boolean) => void;
 }) {
+  const { px } = useDensity();
+  const s = useStyles();
   const { c } = useTheme();
   return (
     <Pressable
@@ -153,15 +163,15 @@ export function MenuSwitch({
       <Text style={[s.label, { flex: 1, color: c.text }]}>{label}</Text>
       <View
         style={{
-          width: 44,
-          height: 26,
-          padding: 4,
+          width: px(44),
+          height: px(18) + 2 * px(4),
+          padding: px(4),
           borderRadius: 6,
           backgroundColor: value ? c.success : c.muted,
           alignItems: value ? 'flex-end' : 'flex-start',
         }}
       >
-        <View style={{ width: 18, height: 18, backgroundColor: c.bg, borderRadius: 3 }} />
+        <View style={{ width: px(18), height: px(18), backgroundColor: c.bg, borderRadius: 3 }} />
       </View>
     </Pressable>
   );
@@ -175,6 +185,8 @@ export function QuotaCard({
   quota?: { used: number; limit: number } | null;
   onPress?: () => void;
 }) {
+  const { px } = useDensity();
+  const s = useStyles();
   const { c } = useTheme();
   const narrow = useWindowDimensions().width < 350;
   const left = quota ? Math.max(0, quota.limit - quota.used) : 0;
@@ -187,10 +199,10 @@ export function QuotaCard({
       accessibilityHint={quota ? 'Использовано ' + quota.used + ' из ' + quota.limit + ', осталось ' + left : 'Лимит пока неизвестен'}
       onPress={onPress}
       disabled={!onPress}
-      style={({ pressed }) => [{ flexDirection: 'row', paddingVertical: 13, gap: 13, opacity: pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [{ flexDirection: 'row', paddingVertical: px(13), gap: px(13), opacity: pressed ? 0.6 : 1 }]}
     >
       <Mark name="waves" color={c.accent} />
-      <View style={{ flex: 1, gap: 7 }}>
+      <View style={{ flex: 1, gap: px(7) }}>
         <View style={[s.line, { gap: 4 }]}>
           <View style={[s.line, { flex: 1, flexWrap: 'wrap', columnGap: 7 }]}>
             <Text style={[s.label, { color: c.text }]}>Голосовые команды</Text>
@@ -218,13 +230,13 @@ export function QuotaCard({
     </Pressable>
   );
 }
-const s = StyleSheet.create({
-  head: { minHeight: 56, paddingLeft: 6, paddingRight: 18, flexDirection: 'row', alignItems: 'center', gap: 4 },
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
+  head: { minHeight: hit(56), paddingLeft: px(6), paddingRight: px(18), flexDirection: 'row', alignItems: 'center', gap: px(4) },
   headline: { flex: 1, fontFamily: fonts.sans600, fontSize: 24, lineHeight: 30, letterSpacing: -0.8 },
-  sync: { flexDirection: 'row', gap: 5, alignItems: 'center', minHeight: 44, maxWidth: '43%' },
+  sync: { flexDirection: 'row', gap: px(5), alignItems: 'center', minHeight: hit(44), maxWidth: '43%' },
   line: { flexDirection: 'row', alignItems: 'center' },
-  row: { minHeight: 52, gap: 11, paddingVertical: 10 },
+  row: { minHeight: hit(52), gap: px(11), paddingVertical: px(10) },
   title: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22, letterSpacing: -0.45 },
   label: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 20, letterSpacing: -0.25 },
   small: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17, letterSpacing: -0.12, fontVariant: ['tabular-nums'] },
-});
+}));

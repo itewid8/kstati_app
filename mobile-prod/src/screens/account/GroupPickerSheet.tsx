@@ -3,6 +3,7 @@
  * снизу НАСТРОЙКИ (текущей группы) и НОВАЯ ГРУППА. Вступление по коду — в профиле.
  * Презентационное нижнее окно: кладётся последним ребёнком (BottomSheet — absolute).
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ID } from '@/lib/types';
@@ -38,6 +39,7 @@ const CurrentMark = memo(function CurrentMark() {
 });
 
 export const GroupPickerSheet = memo(function GroupPickerSheet(props: GroupPickerSheetProps) {
+  const styles = useStyles();
   const { visible, groups, bottomInset = 0, onClose, onPick, onOpenSettings, onCreate } = props;
   return (
     <BottomSheet visible={visible} onClose={onClose} bottomInset={bottomInset}>
@@ -64,9 +66,9 @@ export const GroupPickerSheet = memo(function GroupPickerSheet(props: GroupPicke
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   list: { maxHeight: MAX_LIST },
-  actions: { flexDirection: 'row', gap: 8 },
+  actions: { flexDirection: 'row', gap: px(8) },
   settings: { flexGrow: 1, flexShrink: 1, flexBasis: 15 },
   create: { flexGrow: 1, flexShrink: 1, flexBasis: 15 },
-});
+}));

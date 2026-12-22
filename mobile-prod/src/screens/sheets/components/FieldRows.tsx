@@ -2,6 +2,7 @@
  * Таблица полей окна: тонкая рамка, строки ≥ 44px через линию 1px, слева подпись
  * в колонке 104px, справа значение или поле ввода.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
@@ -14,6 +15,7 @@ const AREA_MIN = 44;
 const AREA_MAX = 220;
 
 export const FieldBox = memo(function FieldBox({ children, faded }: { children: ReactNode; faded?: boolean }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return <View style={[styles.table, { borderColor: c.hair, backgroundColor: c.panel }, faded && styles.faded]}>{children}</View>;
 });
@@ -30,6 +32,7 @@ type LineProps = {
 };
 
 export const FieldLine = memo(function FieldLine({ label, first, onRemove, removeLabel, chevron, children }: LineProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={[styles.row, !first && [styles.rowSep, { borderTopColor: c.hair }]]}>
@@ -52,6 +55,7 @@ export const FieldLine = memo(function FieldLine({ label, first, onRemove, remov
 
 /** Строка с подписью сверху и полем на всю ширину — для длинного текста (заметка, ссылки) */
 export const FieldBlock = memo(function FieldBlock({ label, first, children }: { label: string; first?: boolean; children: ReactNode }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={[styles.block, !first && [styles.rowSep, { borderTopColor: c.hair }]]}>
@@ -87,6 +91,7 @@ export const FieldInput = memo(function FieldInput({
   multiline,
   placeholder,
 }: InputProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const ic = useInputColors();
   const plain = keyboardType !== 'default';
@@ -122,6 +127,7 @@ export const FieldInput = memo(function FieldInput({
 
 /** Значение только для чтения: одной строкой (бежит, если длинное) или обычным текстом в несколько строк (plain) */
 export const FieldText = memo(function FieldText({ text, plain }: { text: string; plain?: boolean }) {
+  const styles = useStyles();
   const { c } = useTheme();
   if (plain) return <Text style={[valueStyles.plain, styles.flex, { color: c.text }]}>{text}</Text>;
   return <Marquee style={[valueStyles.text, styles.flex, { color: c.text }]}>{text}</Marquee>;
@@ -136,6 +142,7 @@ const valueStyles = StyleSheet.create({
 
 /** Значение распознанного поля (C-Voice): ярлык, название, текст или люди */
 const RecognizedValue = memo(function RecognizedValue({ field }: { field: RecognizedField }) {
+  const styles = useStyles();
   const { c, person } = useTheme();
   if (field.kind === 'people') {
     return (
@@ -185,24 +192,24 @@ export const RecognizedRows = memo(function RecognizedRows({ fields, faded, onRe
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   table: { borderWidth: S.hairline, borderRadius: 10, overflow: 'hidden' },
   faded: { opacity: 0.5 },
-  row: { flexDirection: 'row', alignItems: 'stretch', minHeight: 44 },
+  row: { flexDirection: 'row', alignItems: 'stretch', minHeight: hit(44) },
   /** 44 + разделитель 1 */
-  rowSep: { minHeight: 45, borderTopWidth: S.hairline },
-  labelCell: { width: 104, flexShrink: 0, justifyContent: 'center', paddingLeft: 10, paddingRight: 4 },
+  rowSep: { minHeight: hit(44) + S.hairline, borderTopWidth: S.hairline },
+  labelCell: { width: px(104), flexShrink: 0, justifyContent: 'center', paddingLeft: px(10), paddingRight: px(4) },
   label: { fontFamily: fonts.sans500, fontSize: 13 },
-  valueCell: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10 },
-  trailing: { width: 44, alignItems: 'center', justifyContent: 'center' },
+  valueCell: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: px(10), paddingHorizontal: px(10) },
+  trailing: { width: hit(44), alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1, minWidth: 0 },
-  input: { flex: 1, minWidth: 0, minHeight: 44, paddingVertical: 6, paddingHorizontal: 0 },
+  input: { flex: 1, minWidth: 0, minHeight: hit(44), paddingVertical: px(6), paddingHorizontal: 0 },
   inputSans: { fontFamily: fonts.sans500, fontSize: 14 },
   inputMono: { fontFamily: fonts.sans500, fontSize: 14 },
-  block: { paddingHorizontal: 10, paddingTop: 8, paddingBottom: 4 },
-  blockLabel: { marginBottom: 2 },
+  block: { paddingHorizontal: px(10), paddingTop: px(8), paddingBottom: px(4) },
+  blockLabel: { marginBottom: px(2) },
   /** Длинные ссылки переносятся по любому символу, а не уезжают за край */
-  inputArea: { flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minHeight: AREA_MIN, maxHeight: AREA_MAX, paddingVertical: 4, wordBreak: 'break-all' } as never,
+  inputArea: { flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minHeight: AREA_MIN, maxHeight: AREA_MAX, paddingVertical: px(4), wordBreak: 'break-all' } as never,
   areaSans: { fontSize: 14, lineHeight: 20, wordBreak: 'normal' } as never,
   areaMono: { fontSize: 14, lineHeight: 20 },
-});
+}));

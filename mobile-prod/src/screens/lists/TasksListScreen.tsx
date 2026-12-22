@@ -1,4 +1,5 @@
 /** Список и календарь используют одни и те же шапку и переключатель. */
+import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -108,8 +109,10 @@ const sectionTitle: Record<string, string> = {
 };
 
 export const TasksListScreen = memo(function TasksListScreen(props: TasksListScreenProps) {
+  const styles = useStyles();
   const { groupLabel, me, sections, insets = NO_INSETS, selected, today, filter } = props;
   const { c, person, scheme } = useTheme();
+  const density = useDensity();
   const top = insets.top + WIN.calendar;
   const expanded = useMemo(() => new Set(props.expandedPlans ?? []), [props.expandedPlans]);
   const allowed = useMemo(() => props.pickable ? new Set(props.pickable) : null, [props.pickable]);
@@ -172,7 +175,7 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
           </Pressable>
         </View>
       ) : null}
-      <ScrollView style={[styles.abs, { top: top + CAL.viewTop + VIEW_HEIGHT + (filter ? 44 : 4), bottom: insets.bottom + S.contentBottom + WIN.bottom }]}
+      <ScrollView style={[styles.abs, { top: top + CAL.viewTop + VIEW_HEIGHT + (filter ? 44 : 4), bottom: insets.bottom + density.bottom + WIN.bottom }]}
         contentContainerStyle={{ paddingBottom: 12 }} showsVerticalScrollIndicator={false}>
         <ListMotion key={groupLabel}>
           {sections.length === 0 ? (
@@ -216,16 +219,16 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
   );
 });
 
-const styles = StyleSheet.create({
-  abs: { position: 'absolute', left: space.side, right: space.side },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  action: { minHeight: 44, justifyContent: 'center', paddingLeft: 4 },
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8) },
+  action: { minHeight: hit(44), justifyContent: 'center', paddingLeft: px(4) },
   actionText: { fontFamily: fonts.sans500, fontSize: 13 },
   heading: { fontFamily: fonts.sans600, fontSize: 16 },
   filter: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 13 },
   date: { fontFamily: fonts.sans500, fontSize: 12 },
-  section: { flex: 1, height: 44, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  empty: { fontFamily: fonts.sans400, fontSize: 14, paddingVertical: 40, textAlign: 'center' },
-  bulk: { flexDirection: 'row', height: 50, borderRadius: 10 },
+  section: { flex: 1, height: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(5) },
+  empty: { fontFamily: fonts.sans400, fontSize: 14, paddingVertical: px(40), textAlign: 'center' },
+  bulk: { flexDirection: 'row', height: hit(50), borderRadius: 10 },
   bulkItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-});
+}));

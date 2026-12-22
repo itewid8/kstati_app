@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { LinkCards } from './LinkCards';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -9,6 +10,7 @@ import { sentence } from './QuickTiles';
 
 /** Карточка записи в окне быстрых действий: полоса цвета людей, название и ярлык в строку, подпись */
 export const QuickCard = memo(function QuickCard({ card }: { card: Card }) {
+  const styles = useStyles();
   const { c } = useTheme();
   const { height } = useWindowDimensions();
   return (
@@ -29,10 +31,10 @@ export const QuickCard = memo(function QuickCard({ card }: { card: Card }) {
   );
 });
 
-const styles = StyleSheet.create({
-  card: { borderWidth: S.hairline, borderRadius: 10, overflow: 'hidden', paddingTop: 9, paddingBottom: 9, paddingLeft: 12, paddingRight: 10, gap: 3 },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+  card: { borderWidth: S.hairline, borderRadius: 10, overflow: 'hidden', paddingTop: px(9), paddingBottom: px(9), paddingLeft: px(12), paddingRight: px(10), gap: px(3) },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8) },
   title: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 15 },
   tag: { flexShrink: 1, maxWidth: '50%', fontFamily: fonts.sans500, fontSize: 13 },
   meta: { fontFamily: fonts.sans500, fontSize: 13 },
-});
+}));

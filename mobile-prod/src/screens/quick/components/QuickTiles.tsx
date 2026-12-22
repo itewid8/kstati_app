@@ -2,6 +2,7 @@
  * Ряды кнопок окна быстрых действий: плитки 60px (значок 18 + подпись) и ряд «Перенести» / «В тему» 44px.
  * Колонки равные, ряд в общей скруглённой рамке, между кнопками тонкий разделитель.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo, useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -65,6 +66,7 @@ function tileText(tile: QuickTile): string {
 type TileProps = { tile: QuickTile; first: boolean; onTile?: (key: QuickTileKey) => void };
 
 const Tile = memo(function Tile({ tile, first, onTile }: TileProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const press = useCallback(() => onTile?.(tile.key), [onTile, tile.key]);
   const label = tileText(tile);
@@ -87,6 +89,7 @@ const Tile = memo(function Tile({ tile, first, onTile }: TileProps) {
 });
 
 export const QuickTiles = memo(function QuickTiles({ tiles, onTile }: { tiles: readonly QuickTile[]; onTile?: (key: QuickTileKey) => void }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={[styles.row, { borderColor: c.hair, backgroundColor: c.panel }]}>
@@ -100,6 +103,7 @@ export const QuickTiles = memo(function QuickTiles({ tiles, onTile }: { tiles: r
 type SegmentProps = { segment: QuickSegment; first: boolean; onSegment?: (key: string) => void };
 
 const Segment = memo(function Segment({ segment, first, onSegment }: SegmentProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const press = useCallback(() => onSegment?.(segment.key), [onSegment, segment.key]);
   return (
@@ -120,6 +124,7 @@ const Segment = memo(function Segment({ segment, first, onSegment }: SegmentProp
 
 /** Подпись («Перенести») и ряд кнопок под ней */
 export const QuickSegments = memo(function QuickSegments({ section, onSegment, onUndo }: { section: QuickSection; onSegment?: (key: string) => void; onUndo?: () => void }) {
+  const styles = useStyles();
   const { c } = useTheme();
   if (section.dropdown) return <QuickDropdown section={section} current={section.dropdown.current} onSegment={onSegment} />;
   return (
@@ -143,6 +148,7 @@ export const QuickSegments = memo(function QuickSegments({ section, onSegment, o
 
 /** Подпись и раскрываемый список: строка с текущим значением, по нажатию — все варианты с прокруткой */
 const QuickDropdown = memo(function QuickDropdown({ section, current, onSegment }: { section: QuickSection; current: string; onSegment?: (key: string) => void }) {
+  const styles = useStyles();
   const { c } = useTheme();
   const [open, setOpen] = useState(false);
   const toggle = useCallback(() => setOpen((o) => !o), []);
@@ -188,24 +194,24 @@ const QuickDropdown = memo(function QuickDropdown({ section, current, onSegment 
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   row: { flexDirection: 'row', borderWidth: S.hairline, borderRadius: 10 },
-  dropHead: { height: 44, borderWidth: S.hairline, borderRadius: 10, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dropHead: { height: hit(44), borderWidth: S.hairline, borderRadius: 10, paddingHorizontal: px(12), flexDirection: 'row', alignItems: 'center', gap: px(8) },
   dropLabel: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14 },
   flip: { transform: [{ rotate: '180deg' }] },
   dropList: { maxHeight: 220, borderWidth: S.hairline, borderRadius: 10 },
-  dropItem: { height: 44, paddingHorizontal: 12, justifyContent: 'center' },
+  dropItem: { height: hit(44), paddingHorizontal: px(12), justifyContent: 'center' },
   /** Колонка сетки; кнопка в ней — на всю ширину */
   cell: { flex: 1, minWidth: 0, flexDirection: 'row' },
   joined: { borderLeftWidth: S.hairline },
-  tile: { flex: 1, minWidth: 0, height: 60, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  tile: { flex: 1, minWidth: 0, height: hit(60), alignItems: 'center', justifyContent: 'center', gap: px(6) },
   tileLabel: { maxWidth: '100%', fontFamily: fonts.sans500, fontSize: 13, letterSpacing: -0.2 },
-  section: { gap: 6 },
+  section: { gap: px(6) },
   sectionLabel: { fontFamily: fonts.sans500, fontSize: 13 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   /** Зона нажатия 44 заходит в отступы вокруг подписи, не раздвигая блок */
-  undo: { minHeight: 44, marginTop: -10, marginBottom: -6, marginRight: -8, paddingHorizontal: 8, justifyContent: 'center' },
+  undo: { minHeight: hit(44), marginTop: -10, marginBottom: -6, marginRight: -8, paddingHorizontal: px(8), justifyContent: 'center' },
   undoLabel: { fontFamily: fonts.sans500, fontSize: 13 },
-  segment: { flex: 1, minWidth: 0, height: 44, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center' },
+  segment: { flex: 1, minWidth: 0, height: hit(44), paddingHorizontal: px(2), alignItems: 'center', justifyContent: 'center' },
   segmentLabel: { maxWidth: '100%', fontFamily: fonts.sans500, fontSize: 13 },
-});
+}));

@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -15,6 +16,7 @@ type Props = {
 
 /** Плашка под записью (как пересечения в C-AskMove): полоса и рамка цвета тона, ярлык, текст, кнопка */
 export const Notice = memo(function Notice({ label, text, tone = 'red', action }: Props) {
+  const styles = useStyles();
   const { c } = useTheme();
   const ink = tone === 'red' ? c.red : c.muted;
   return (
@@ -36,11 +38,11 @@ export const Notice = memo(function Notice({ label, text, tone = 'red', action }
   );
 });
 
-const styles = StyleSheet.create({
-  box: { borderWidth: S.border, minHeight: 37, paddingLeft: 11, paddingRight: 4, flexDirection: 'row', alignItems: 'center', gap: 8 },
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+  box: { borderWidth: S.border, minHeight: 37, paddingLeft: px(11), paddingRight: px(4), flexDirection: 'row', alignItems: 'center', gap: px(8) },
   strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
   label: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.54 },
   text: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 12 },
-  button: { height: 26, borderWidth: S.border, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
+  button: { height: 26, borderWidth: S.border, paddingHorizontal: px(8), alignItems: 'center', justifyContent: 'center' },
   buttonLabel: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.72 },
-});
+}));

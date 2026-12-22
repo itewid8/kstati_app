@@ -10,6 +10,7 @@
  * уезжает, новый период въезжает с другой стороны пружиной. Стрелки ‹ › и «СЕГОДНЯ» дают тот же въезд.
  * Уменьшение движения в системе — переключение без анимации.
  */
+import { useDensity } from '@/ui/density';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -53,7 +54,7 @@ import { canEditTask } from '@/lib/visibility';
 import { useStore } from '@/lib/store';
 import { CalendarContentWrap } from '@/screens/calendar/components/CalendarScaffold';
 import { CalendarTouch, DragScroll, useCalendarTouch, type DragScrollState, type ArmCard } from '@/screens/calendar/components/useDragMove';
-import { WIN, fonts, size as S, useDesktop, useTheme } from '@/ui';
+import { WIN, fonts, useDesktop, useTheme } from '@/ui';
 import { useInsets } from '../common';
 import { moveCalendarTask } from '../lists/bulk';
 import { openQuickActions } from '../quick/quickStore';
@@ -108,6 +109,7 @@ type Props = {
 export function CalendarZoom({ view, children, yearScroll }: Props) {
   const { width, height } = useWindowDimensions();
   const insets = useInsets();
+  const { bottom: navInset } = useDensity();
   const reduced = useReducedMotion();
   const date = useStore((s) => s.calendarDate);
 
@@ -189,7 +191,7 @@ export function CalendarZoom({ view, children, yearScroll }: Props) {
         dir: d,
         x,
         y,
-        frame: { width, height, top: insets.top + WIN.calendar, bottom: insets.bottom + S.contentBottom + WIN.bottom },
+        frame: { width, height, top: insets.top + WIN.calendar, bottom: insets.bottom + navInset + WIN.bottom },
         today: toISODate(new Date()),
         yearScroll: view === 'year' ? (yearScroll?.current ?? 0) : 0,
       });
@@ -199,7 +201,7 @@ export function CalendarZoom({ view, children, yearScroll }: Props) {
       s.setCalendarDate(target.date);
       s.setTasksView(target.view);
     },
-    [view, width, height, insets, yearScroll],
+    [view, width, height, insets, yearScroll, navInset],
   );
 
   const commitPage = useCallback(
@@ -213,7 +215,7 @@ export function CalendarZoom({ view, children, yearScroll }: Props) {
   );
 
   const armTop = insets.top + WIN.calendar;
-  const armBottom = insets.bottom + S.contentBottom + WIN.bottom;
+  const armBottom = insets.bottom + navInset + WIN.bottom;
   const dragScroll = useRef<DragScrollState>({ port: null, hold: null, drag: false });
   const touch = useCalendarTouch({
     scroll: dragScroll,

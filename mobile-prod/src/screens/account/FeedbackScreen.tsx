@@ -2,6 +2,7 @@
  * Отзыв: ошибка или предложение — тип, текст (печатать или надиктовать), снизу ОТМЕНА / Отправить.
  * Презентационный экран: черновик, отправка и ошибка — у вызывающего.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { TextInput } from '@/ui/ScaledText';
@@ -40,6 +41,7 @@ const KINDS: Option<FeedbackKind>[] = [
 const NO_INSETS: PageInsets = { top: 0, bottom: 0 };
 
 export const FeedbackScreen = memo(function FeedbackScreen(props: FeedbackScreenProps) {
+  const styles = useStyles();
   const { kind, text, error, busy = false, dictate = 'idle', insets = NO_INSETS, onBack, onChangeKind, onChangeText, onCancel, onSend } = props;
   const { c } = useTheme();
   const ic = useInputColors();
@@ -96,9 +98,9 @@ export const FeedbackScreen = memo(function FeedbackScreen(props: FeedbackScreen
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   /** Круглая кнопка диктовки в правом нижнем углу поля */
-  mic: { position: 'absolute', right: 10, bottom: 10, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  mic: { position: 'absolute', right: 10, bottom: 10, width: hit(44), height: hit(44), borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   stop: { width: 14, height: 14 },
-  input: { minHeight: 180, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 60, fontFamily: fonts.sans400, fontSize: 15, lineHeight: 20 },
-});
+  input: { minHeight: 180, paddingHorizontal: px(12), paddingTop: px(12), paddingBottom: 60, fontFamily: fonts.sans400, fontSize: 15, lineHeight: 20 },
+}));

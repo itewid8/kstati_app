@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { memo, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { ScreenTitle, size as S, space, useTheme } from '@/ui';
@@ -41,6 +42,7 @@ type Props = {
  * снизу — плашка ОТМЕНА / СОХРАНИТЬ. Клавиатура поднимает плашку вместе со страницей
  */
 export const AccountPage = memo(function AccountPage(props: Props) {
+  const styles = useStyles();
   const { caption, title, insets, back = true, onBack, headerRight, banner, save, footer, children } = props;
   const { c } = useTheme();
   return (
@@ -81,10 +83,10 @@ export const AccountPage = memo(function AccountPage(props: Props) {
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   screen: { flex: 1 },
-  content: { flexGrow: 1, paddingHorizontal: space.side },
-  title: { marginTop: 14 },
-  body: { marginTop: 12, gap: 8 },
-  footer: { marginTop: 'auto', paddingTop: 24 },
-});
+  content: { flexGrow: 1, paddingHorizontal: px(space.side) },
+  title: { marginTop: px(14) },
+  body: { marginTop: px(12), gap: px(8) },
+  footer: { marginTop: 'auto', paddingTop: px(24) },
+}));

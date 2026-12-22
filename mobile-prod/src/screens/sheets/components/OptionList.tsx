@@ -4,6 +4,7 @@
  *  radio  — выбор одного: название + подпись, выбранный на мягком фоне с галочкой справа;
  *  check  — несколько: квадрат-галочка слева, название + подпись.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -24,6 +25,7 @@ type Props = {
 };
 
 export const OptionList = memo(function OptionList({ options, variant = 'action', onPress }: Props) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={[styles.box, { borderColor: c.hair, backgroundColor: c.panel }]}>
@@ -62,6 +64,7 @@ export const OptionList = memo(function OptionList({ options, variant = 'action'
 
 /** Пустой список: одна строка с текстом */
 export const OptionEmpty = memo(function OptionEmpty({ text }: { text: string }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={[styles.box, styles.row, { borderColor: c.hair, backgroundColor: c.panel }]}>
@@ -70,13 +73,13 @@ export const OptionEmpty = memo(function OptionEmpty({ text }: { text: string })
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   box: { borderWidth: S.hairline, borderRadius: 10, overflow: 'hidden' },
   label: { fontFamily: fonts.sans500, fontSize: 14 },
   meta: { fontFamily: fonts.sans500, fontSize: 13 },
   mark: { fontFamily: fonts.sans600, fontSize: 14 },
-  row: { minHeight: S.row, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 4 },
+  row: { minHeight: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(8), paddingHorizontal: px(12), paddingVertical: px(4) },
   divided: { minHeight: S.row + S.hairline, borderTopWidth: S.hairline },
   check: { marginLeft: -7 },
   flex: { flex: 1, minWidth: 0 },
-});
+}));

@@ -3,6 +3,7 @@
  * (top 150), «Архив» — к низу (bottom 98); обе секции сворачиваются по шапке.
  * Строка темы: когда и последняя запись, число записей; у общей темы — значок «люди».
  */
+import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -158,6 +159,7 @@ const TopicRow = memo(function TopicRow({ topic, selected, onLongPress, onToggle
 });
 
 export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
+  const styles = useStyles();
   const {
     me,
     people,
@@ -184,6 +186,7 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
   const picked = useMemo(() => new Set(props.selected ?? []), [props.selected]);
 
   // «＋» на телефоне — в нижней навигации справа от REC; на компьютере нижней навигации нет, он остаётся в шапке
+  const density = useDensity();
   const desktop = useDesktop();
   const actions = useMemo<TopBarAction[]>(
     () => [
@@ -215,15 +218,15 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
       <TopBar
         lead={desktop?{ kind: 'title', text: 'Заметки' }:{ kind: 'group',label: props.groupLabel || 'Личное',onPress:props.onPickGroup }}
         actions={actions} snow="buttons" style={[styles.abs, { top: insets.top + S.topBarTop + WIN.bar }]} />
-      {!desktop && <ScreenTitle title="Заметки" style={[styles.abs, { top: insets.top + S.titleTop + WIN.head }]} />}
+      {!desktop && <ScreenTitle title="Заметки" style={[styles.abs, { top: insets.top + density.titleTop + WIN.head }]} />}
       <Tabs
         items={tabs}
         value={selectedPersonId}
         onChange={onSelectPerson}
-        style={[styles.abs, { top: insets.top + (desktop?S.tabsTopCompact+WIN.tabsCompact:S.tabsTop+WIN.tabs) }]}
+        style={[styles.abs, { top: insets.top + (desktop?S.tabsTopCompact+WIN.tabsCompact:density.tabsTop+WIN.tabs) }]}
       />
 
-      <View style={[styles.abs, { top: insets.top + (desktop?S.contentTopCompact+WIN.contentCompact:S.contentTop+WIN.content), bottom: insets.bottom + S.contentBottom + WIN.bottom }]}>
+      <View style={[styles.abs, { top: insets.top + (desktop?S.contentTopCompact+WIN.contentCompact:density.contentTop+WIN.content), bottom: insets.bottom + density.bottom + WIN.bottom }]}>
         <SectionBox
           title="Записи"
           count={String(topics.length)}
@@ -291,11 +294,11 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   screen: { flex: 1 },
-  abs: { position: 'absolute', left: space.side, right: space.side },
+  abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
   /** Зимой между секциями лежит снег */
   spacer: { flexGrow: 1, flexShrink: 0, minHeight: 12 },
   /** «Архив» не выше ~5 строк, дальше прокрутка */
   archive: { flexShrink: 0, maxHeight: '45%' },
-});
+}));

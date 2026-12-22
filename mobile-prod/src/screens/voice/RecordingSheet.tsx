@@ -6,6 +6,7 @@
  *   tap: шапка и кнопки ОТМЕНА / ГОТОВО (REC ещё раз — тоже ГОТОВО).
  *   Разбор (header.live = false): записанная волна, «Разбираю запись…» и только «Отмена»; затемнение сплошное.
  */
+import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -32,16 +33,15 @@ export type RecordingSheetProps = {
 
 /** Зазор между окном и навигацией */
 const GAP = 8;
-/** BottomNav на телефоне: поля по бокам и 7 равных ячеек высотой CELL_H по центру; последняя — REC */
+/** BottomNav на телефоне: поля по бокам и 7 равных ячеек высотой navButton по центру; последняя — REC */
 const NAV_PAD = 6;
 const CELLS = 7;
-const CELL_H = 52;
-const CELL_PAD = (S.navHeight - CELL_H) / 2;
 /** На сколько «‹ ОТМЕНА» блекнет у порога отмены */
 const FADE = 0.65;
 
 /** «‹ ОТМЕНА» в полосе на месте кнопок разделов: едет влево за пальцем и блекнет к порогу */
 const CancelTrack = memo(function CancelTrack({ drag, bottom, width }: { drag?: RecDrag | null; bottom: number; width: number }) {
+  const styles = useStyles();
   const { c } = useTheme();
   const label = useAnimatedStyle(() => {
     const x = drag ? drag.x.value : 0;
@@ -68,16 +68,18 @@ export const RecordingSheet = memo(function RecordingSheet({
   bottomInset = 0,
   onClose,
 }: RecordingSheetProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const live = header.live === true;
   const desktop = useDesktop();
   const { width } = useWindowDimensions();
   /** Низ навигации и её верх (над ним — окно) */
+  const { nav, navButton } = useDensity();
   const navBottom = bottomInset + S.navBottom;
-  const navTop = navBottom + S.navHeight + WIN.nav;
+  const navTop = navBottom + nav + WIN.nav;
   /** Прорезь — ровно последняя ячейка (REC) */
-  const holeBottom = navBottom + CELL_PAD;
-  const holeTop = holeBottom + CELL_H;
+  const holeBottom = navBottom + (nav - navButton) / 2;
+  const holeTop = holeBottom + navButton;
   const holeLeft = NAV_PAD + ((width - 2 * NAV_PAD) * (CELLS - 1)) / CELLS;
   const scrim = { backgroundColor: c.scrim };
   // Компьютер: нижней навигации нет — окно записи по центру, затемнение целиком
@@ -118,35 +120,35 @@ export const RecordingSheet = memo(function RecordingSheet({
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ navButton, px }) => StyleSheet.create({
   above: { position: 'absolute', left: 0, right: 0, top: 0 },
   below: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   /** Слева от REC: ячейки разделов и поле навигации (ширина — по экрану) */
-  beside: { position: 'absolute', left: 0, height: CELL_H },
+  beside: { position: 'absolute', left: 0, height: navButton },
   /** Справа от REC: поле навигации */
-  edge: { position: 'absolute', right: 0, width: NAV_PAD, height: CELL_H },
+  edge: { position: 'absolute', right: 0, width: NAV_PAD, height: navButton },
   track: {
     position: 'absolute',
     left: NAV_PAD,
-    height: CELL_H,
+    height: navButton,
     borderWidth: 1,
     borderRadius: 10,
     alignItems: 'flex-end',
     justifyContent: 'center',
-    paddingRight: 18,
+    paddingRight: px(18),
   },
   sheet: {
     position: 'absolute',
-    left: space.side,
-    right: space.side,
+    left: px(space.side),
+    right: px(space.side),
     borderWidth: 1,
     borderRadius: 10,
-    padding: 12,
-    gap: 10,
+    padding: px(12),
+    gap: px(10),
   },
   cancel: { fontFamily: fonts.sans500, fontSize: 14 },
   hint: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
   wait: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20 },
   center: { alignItems: 'center', justifyContent: 'center' },
-  dialog: { width: DIALOG_WIDTH, maxWidth: '92%', borderWidth: 1, borderRadius: 10, padding: 16, gap: 12 },
-});
+  dialog: { width: DIALOG_WIDTH, maxWidth: '92%', borderWidth: 1, borderRadius: 10, padding: px(16), gap: px(12) },
+}));

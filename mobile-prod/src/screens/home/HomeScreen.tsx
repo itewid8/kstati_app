@@ -1,9 +1,10 @@
 // Домой
+import { createDensityStyles, useDensity } from '@/ui/density';
 import { useRowHeight, Text, TextInput } from '@/ui/ScaledText';
 import { router, useFocusEffect, usePathname } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { BottomNav, Icon, WIN, WINTER, SagGarland, SnowCap, Snowfall, size, fonts, useTheme, type IconName } from '@/ui';
+import { BottomNav, Icon, WIN, WINTER, SagGarland, SnowCap, Snowfall, fonts, useTheme, type IconName } from '@/ui';
 import { FeedbackShortcut } from '@/ui/FeedbackShortcut';
 import type { HomeEvent, HomeHit, HomeKind, HomeProps } from './types';
 
@@ -27,6 +28,7 @@ const dim = ({ pressed }: { pressed: boolean }) => (pressed ? { opacity: 0.55 } 
 function Row({ hit, h, meta, onOpen, onToggle }: {
   hit: HomeHit; h: number; meta?: string; onOpen: HomeProps['onOpen']; onToggle?: HomeProps['onToggle'];
 }) {
+  const s = useStyles();
   const t = useTheme(), c = t.c;
   const sub = meta ?? hit.sub;
   return (
@@ -61,6 +63,7 @@ function Row({ hit, h, meta, onOpen, onToggle }: {
 }
 
 function EventRow({ e, narrow, onEvent }: { e: HomeEvent; narrow: boolean; onEvent: HomeProps['onEvent'] }) {
+  const s = useStyles();
   const t = useTheme(), c = t.c;
   const action = [e.title, e.detail].filter(Boolean).join(' ');
   return (
@@ -84,6 +87,7 @@ function EventRow({ e, narrow, onEvent }: { e: HomeEvent; narrow: boolean; onEve
 function Head({ title, extra, link, linkLabel, onLink }: {
   title: string; extra?: string; link?: string; linkLabel?: string; onLink?: () => void;
 }) {
+  const s = useStyles();
   const c = useTheme().c;
   return (
     <View style={s.head}>
@@ -100,13 +104,16 @@ function Head({ title, extra, link, linkLabel, onLink }: {
 }
 
 function Empty({ text }: { text: string }) {
+  const s = useStyles();
   return <Text style={[s.empty, { color: useTheme().c.muted }]}>{text}</Text>;
 }
 
 export function HomeScreen(p: HomeProps) {
+  const s = useStyles();
   const t = useTheme(), c = t.c;
   const { width } = useWindowDimensions();
-  const side = Math.round(Math.min(17, Math.max(13, 13 + ((width - 320) * 4) / 70)));
+  const density = useDensity();
+  const side = density.px(Math.round(Math.min(17, Math.max(13, 13 + ((width - 320) * 4) / 70))));
   const rowH = useRowHeight(width < 360 ? 48 : 52);
   const narrow = width < 346;
   const searchPage = usePathname() === '/search';
@@ -143,7 +150,7 @@ export function HomeScreen(p: HomeProps) {
       {WINTER ? <Snowfall /> : null}
       <View style={{ paddingTop: p.insets.top + WIN.bar, borderBottomWidth: HAIR, borderBottomColor: c.hair }}>
         {WINTER ? <SagGarland width={width} top={p.insets.top - 2} /> : null}
-        <View style={[s.bar, { height: 52, paddingLeft: side, paddingRight: Math.max(4, side - 10) }]}>
+        <View style={[s.bar, { height: Math.max(44, density.px(52)), paddingLeft: side, paddingRight: Math.max(4, side - 10) }]}>
           {searching ? (
             <>
               <View style={[s.field, { backgroundColor: c.panel }]}>
@@ -202,7 +209,7 @@ export function HomeScreen(p: HomeProps) {
       </View>
 
       <ScrollView key={searching ? `results:${kind ?? 'all'}` : 'summary'} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: side, paddingTop: 14, paddingBottom: p.insets.bottom + size.navHeight + 28 }}>
+        contentContainerStyle={{ paddingHorizontal: side, paddingTop: density.px(14), paddingBottom: p.insets.bottom + density.nav + density.px(28) }}>
         {searching ? (
           !q ? <Empty text="Ищите среди дел, желаний, фильмов и заметок" />
           : found.length ? (
@@ -290,7 +297,7 @@ export function HomeScreen(p: HomeProps) {
                   </Pressable>
                 </View>
                 <Pressable accessibilityRole="button" accessibilityState={{ expanded: privacy }}
-                  onPress={() => setPrivacy(v => !v)} style={{ minHeight: 44, justifyContent: 'center' }}>
+                  onPress={() => setPrivacy(v => !v)} style={{ minHeight: density.hit(44), justifyContent: 'center' }}>
                   <Text style={[s.body, { color: c.accent }]}>Кто увидит мои записи?</Text>
                 </Pressable>
                 {privacy && <Text style={[s.body, { color: c.muted }]}>Пока вы без группы, записи видны только вам. Участники ваших групп увидят ваши желания. Заметки остаются личными, пока вы не поделитесь темой.</Text>}
@@ -320,63 +327,63 @@ export function HomeScreen(p: HomeProps) {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   root: { flex: 1 },
   grow: { flex: 1, minWidth: 0 },
   bar: { flexDirection: 'row', alignItems: 'center' },
-  group: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, minHeight: 44, paddingRight: 8 },
+  group: { flexDirection: 'row', alignItems: 'center', gap: px(4), flexShrink: 1, minHeight: hit(44), paddingRight: px(8) },
   groupT: { fontFamily: fonts.sans600, fontSize: 15, flexShrink: 1 },
-  btn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  btn: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', top: 10, right: 10, width: 8, height: 8, borderRadius: 4, borderWidth: 1.5 },
-  me: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  me: { width: px(30), height: px(30), borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   meT: { fontFamily: fonts.sans600, fontSize: 14 },
-  field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, height: 36, borderRadius: 10, paddingHorizontal: 10 },
+  field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: px(8), height: 36, borderRadius: 10, paddingHorizontal: px(10) },
   input: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 16, paddingVertical: 0 },
-  cancel: { minHeight: 44, justifyContent: 'center', paddingLeft: 12, paddingRight: 6 },
-  h1Row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  cancel: { minHeight: hit(44), justifyContent: 'center', paddingLeft: px(12), paddingRight: px(6) },
+  h1Row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: px(12) },
   h1: { fontFamily: fonts.sans600, fontSize: 30, lineHeight: 34, letterSpacing: -0.6 },
   date: { fontFamily: fonts.sans400, fontSize: 13, flexShrink: 1, textAlign: 'right' },
-  quick: { flexDirection: 'row', marginTop: 16, marginBottom: 6 },
-  qa: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 4 },
-  qaIcon: { width: 44, height: 38, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  quick: { flexDirection: 'row', marginTop: px(16), marginBottom: px(6) },
+  qa: { flex: 1, alignItems: 'center', gap: px(6), paddingVertical: px(4) },
+  qaIcon: { width: px(44), height: px(38), borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   plus: { position: 'absolute', right: -6, bottom: -4, width: 17, height: 17, borderRadius: 8.5, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   plusH: { position: 'absolute', width: 7, height: 1.5, borderRadius: 1 },
   plusV: { position: 'absolute', width: 1.5, height: 7, borderRadius: 1 },
   qaT: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },
   qaTN: { fontSize: 12, lineHeight: 15 },
-  sync: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, marginTop: 8, borderTopWidth: HAIR, borderBottomWidth: HAIR },
+  sync: { flexDirection: 'row', alignItems: 'center', gap: px(8), minHeight: hit(40), marginTop: px(8), borderTopWidth: HAIR, borderBottomWidth: HAIR },
   syncDot: { width: 6, height: 6, borderRadius: 3 },
   syncT: { flex: 1, fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 22, paddingBottom: 4 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: px(8), marginTop: px(22), paddingBottom: px(4) },
   headT: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 21, flexShrink: 1 },
   count: { fontFamily: fonts.mono500, fontSize: 12, flexShrink: 1 },
   link: { marginLeft: 'auto', minHeight: 32, justifyContent: 'center' },
   linkT: { fontFamily: fonts.sans500, fontSize: 13 },
   row: { flexDirection: 'row', alignItems: 'stretch', borderBottomWidth: HAIR },
-  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 },
-  stripe: { width: 2, alignSelf: 'stretch', borderRadius: 1, marginVertical: 2 },
+  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: px(10), paddingVertical: px(7) },
+  stripe: { width: 2, alignSelf: 'stretch', borderRadius: 1, marginVertical: px(2) },
   time: { fontFamily: fonts.mono500, fontSize: 12, minWidth: 40 },
   title: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
-  sub: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16, marginTop: 1 },
-  check: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginRight: -10 },
-  box: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  event: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 53, paddingVertical: 8, borderBottomWidth: HAIR },
-  avatar: { width: 29, height: 29, borderRadius: 14.5, alignItems: 'center', justifyContent: 'center' },
+  sub: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16, marginTop: px(1) },
+  check: { width: hit(44), minHeight: hit(44), alignItems: 'center', justifyContent: 'center', marginRight: -10 },
+  box: { width: px(20), height: px(20), borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  event: { flexDirection: 'row', alignItems: 'center', gap: px(10), minHeight: hit(53), paddingVertical: px(8), borderBottomWidth: HAIR },
+  avatar: { width: px(29), height: px(29), borderRadius: 14.5, alignItems: 'center', justifyContent: 'center' },
   avatarT: { fontFamily: fonts.sans600, fontSize: 13 },
   action: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17 },
   actor: { fontFamily: fonts.sans600 },
-  target: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20, marginTop: 1 },
+  target: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20, marginTop: px(1) },
   targetN: { fontSize: 14, lineHeight: 18 },
   evTime: { fontFamily: fonts.mono500, fontSize: 12, lineHeight: 16 },
-  empty: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18, paddingVertical: 12 },
-  more: { minHeight: 44, justifyContent: 'center' },
-  nothing: { paddingTop: 24 },
-  filters: { flexDirection: 'row', gap: 4, paddingTop: 2, paddingBottom: 10 },
-  filter: { flexGrow: 1, flexShrink: 1, height: 32, borderRadius: 8, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+  empty: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18, paddingVertical: px(12) },
+  more: { minHeight: hit(44), justifyContent: 'center' },
+  nothing: { paddingTop: px(24) },
+  filters: { flexDirection: 'row', gap: px(4), paddingTop: px(2), paddingBottom: px(10) },
+  filter: { flexGrow: 1, flexShrink: 1, height: 32, borderRadius: 8, paddingHorizontal: px(6), alignItems: 'center', justifyContent: 'center' },
   filterT: { fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16 },
-  invite: { marginTop: 22, paddingTop: 18, borderTopWidth: HAIR, gap: 8 },
+  invite: { marginTop: px(22), paddingTop: px(18), borderTopWidth: HAIR, gap: px(8) },
   body: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
-  btns: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  cta: { flexGrow: 1, minHeight: 44, paddingHorizontal: 16, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  btns: { flexDirection: 'row', flexWrap: 'wrap', gap: px(8), marginTop: px(8) },
+  cta: { flexGrow: 1, minHeight: hit(44), paddingHorizontal: px(16), borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   ctaT: { fontFamily: fonts.sans600, fontSize: 14 },
-});
+}));

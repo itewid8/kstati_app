@@ -2,6 +2,7 @@
  * Выбор записи для связи: поле поиска и список дел, фильмов, хотелок и заметок (другого типа, ещё не связанных).
  * Отдельное окно (Modal) — клавиатура поднимает его целиком, как InputSheet
  */
+import { createDensityStyles } from '@/ui/density';
 import { Fragment, memo, useEffect, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
@@ -45,6 +46,7 @@ const MAX_LIST = S.row * 7;
 const CHROME = 232;
 
 export const LinkPickerSheet = memo(function LinkPickerSheet({ visible, query, rows, bottomInset = 0, onQuery, onPick, onClose, selfTitle, selfType, filter = 'all', onFilter }: LinkPickerSheetProps) {
+  const styles = useStyles();
   const { c } = useTheme();
   const ic = useInputColors();
   const { height } = useWindowDimensions();
@@ -156,17 +158,17 @@ export const LinkPickerSheet = memo(function LinkPickerSheet({ visible, query, r
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   fill: { flex: 1 },
   hint: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
   emptyText: { textAlign: 'center' },
-  input: { height: 44, borderWidth: S.hairline, borderRadius: 10, paddingLeft: 12, paddingRight: 44, fontFamily: fonts.sans400, fontSize: 15 },
+  input: { height: hit(44), borderWidth: S.hairline, borderRadius: 10, paddingLeft: px(12), paddingRight: px(44), fontFamily: fonts.sans400, fontSize: 15 },
   title: { fontFamily: fonts.sans500, fontSize: 17, lineHeight: 22 },
-  clear: { position: 'absolute', right: 0, top: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  clear: { position: 'absolute', right: 0, top: 0, width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
   filters: { flexGrow: 0, flexShrink: 0 },
-  chips: { gap: 6 },
-  chip: { minHeight: 36, paddingHorizontal: 10, borderRadius: 10, justifyContent: 'center' },
-  group: { paddingHorizontal: 12, paddingVertical: 6 },
+  chips: { gap: px(6) },
+  chip: { minHeight: 36, paddingHorizontal: px(10), borderRadius: 10, justifyContent: 'center' },
+  group: { paddingHorizontal: px(12), paddingVertical: px(6) },
   list: { flexGrow: 0, flexShrink: 1, borderWidth: S.hairline, borderRadius: 10, overflow: 'hidden' },
-  empty: { minHeight: S.row, paddingHorizontal: 12, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
-});
+  empty: { minHeight: hit(S.row), paddingHorizontal: px(12), paddingVertical: px(12), alignItems: 'center', justifyContent: 'center' },
+}));

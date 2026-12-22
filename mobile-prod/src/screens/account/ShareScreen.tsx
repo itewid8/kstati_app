@@ -5,6 +5,7 @@
  * Переход на «Все» — подтверждение снизу (C-ShareAsk): сколько станет видно.
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -74,6 +75,7 @@ const WEB_SCROLL = Platform.OS === 'web' ? { transform: [] } : {};
 const BAR = 76;
 
 const Row = memo(function Row({ t, first, onToggle }: { t: ShareTask; first: boolean; onToggle?: (key: string) => void }) {
+  const styles = useStyles();
   const { c, person } = useTheme();
   return (
     <Pressable
@@ -108,6 +110,7 @@ const Row = memo(function Row({ t, first, onToggle }: { t: ShareTask; first: boo
 
 /** «ВСЕ ДЕЛА»: отметить или снять все дела разом */
 const AllRow = memo(function AllRow({ all, onPress }: { all: ShareScreenProps['all']; onPress?: () => void }) {
+  const styles = useStyles();
   const { c } = useTheme();
   const on = all === 'all';
   return (
@@ -128,6 +131,7 @@ const AllRow = memo(function AllRow({ all, onPress }: { all: ShareScreenProps['a
 });
 
 const AskSheet = memo(function AskSheet({ ask, bottom, onCancel, onConfirm }: { ask: ShareAsk; bottom: number; onCancel?: () => void; onConfirm?: () => void }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <BottomSheet visible onClose={onCancel} bottomInset={bottom} style={styles.askSheet}>
@@ -151,6 +155,7 @@ const AskSheet = memo(function AskSheet({ ask, bottom, onCancel, onConfirm }: { 
 });
 
 export const ShareScreen = memo(function ShareScreen(props: ShareScreenProps) {
+  const styles = useStyles();
   const { variant, caption, title, selectOnly, visible, total, tasks, ask, insets = NO_INSETS } = props;
   const { c } = useTheme();
   const join = variant === 'join';
@@ -196,32 +201,32 @@ export const ShareScreen = memo(function ShareScreen(props: ShareScreenProps) {
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
-  side: { position: 'absolute', left: space.side, right: space.side },
+  side: { position: 'absolute', left: px(space.side), right: px(space.side) },
   scroll: { position: 'absolute', left: 0, right: 0, ...WEB_SCROLL },
-  content: { paddingHorizontal: space.side, gap: 8 },
+  content: { paddingHorizontal: px(space.side), gap: px(8) },
   /** Кнопка 44 вместе с разделителем (border-box) */
-  row: { height: S.row, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 12, paddingRight: 10, borderTopWidth: S.hairline },
+  row: { height: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(10), paddingLeft: px(12), paddingRight: px(10), borderTopWidth: S.hairline },
   firstRow: {},
   /** «ВСЕ ДЕЛА» — 36 вместе с разделителем */
-  allRow: { height: 36, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 12, paddingRight: 10, borderTopWidth: S.hairline },
+  allRow: { height: 36, flexDirection: 'row', alignItems: 'center', gap: px(10), paddingLeft: px(12), paddingRight: px(10), borderTopWidth: S.hairline },
   allText: { flex: 1, fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.72 },
   dash: { width: 8, height: S.border },
   strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
   stripPart: { flex: 1 },
-  text: { flex: 1, minWidth: 0, gap: 1 },
-  check: { width: S.checkbox, height: S.checkbox, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  text: { flex: 1, minWidth: 0, gap: px(1) },
+  check: { width: px(S.checkbox), height: px(S.checkbox), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.hairline },
-  button: { height: 44, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  button: { height: hit(44), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   done: {},
-  askSheet: { gap: 12 },
+  askSheet: { gap: px(12) },
   askTitle: { fontFamily: fonts.sans600, fontSize: 20, lineHeight: 24, letterSpacing: -0.4 },
   /** В макете 40 — высота содержимого (content-box); рамку 1.5 Chromium рисует в 1px — эталон 42 */
-  askBox: { height: 42, borderWidth: S.border, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  askBox: { height: hit(42), borderWidth: S.border, paddingHorizontal: px(12), flexDirection: 'row', alignItems: 'center', gap: px(10) },
   askLabel: { flex: 1, fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.72 },
   askNum: { fontFamily: fonts.mono600, fontSize: 13 },
-  askButtons: { flexDirection: 'row', gap: 8 },
+  askButtons: { flexDirection: 'row', gap: px(8) },
   cancel: { flexGrow: 1, flexShrink: 1, flexBasis: 15 },
   confirm: { flexGrow: 1, flexShrink: 1, flexBasis: 15 },
-});
+}));

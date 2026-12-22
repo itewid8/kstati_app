@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -14,6 +15,7 @@ type Props<K extends string> = {
 
 /** Выбор из двух-трёх вариантов с зоной 44: «Только 10 окт | Все повторы» на общей подложке */
 function ScopeSwitchImpl<K extends string>({ options, value, onChange }: Props<K>) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={[styles.row, { backgroundColor: c.alt }]} accessibilityRole="radiogroup">
@@ -43,17 +45,17 @@ function ScopeSwitchImpl<K extends string>({ options, value, onChange }: Props<K
 
 export const ScopeSwitch = memo(ScopeSwitchImpl) as typeof ScopeSwitchImpl;
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', borderRadius: 10, padding: 2, gap: 2 },
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  row: { flexDirection: 'row', borderRadius: 10, padding: px(2), gap: px(2) },
   option: {
     flex: 1,
-    minHeight: 44,
+    minHeight: hit(44),
     borderWidth: 1,
     borderRadius: 8,
-    paddingHorizontal: 4,
+    paddingHorizontal: px(4),
     alignItems: 'center',
     justifyContent: 'center',
   },
   label: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16, textAlign: 'center' },
   labelOn: { fontFamily: fonts.sans600 },
-});
+}));

@@ -3,6 +3,7 @@
  * переносить их события; перенести списком; удалить все перенесённые. Нет доступа — «РАЗРЕШИТЬ».
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
+import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -37,6 +38,7 @@ const NO_INSETS = { top: 0, bottom: 0 };
 const noop = () => {};
 
 export const PhoneCalendarsScreen = memo(function PhoneCalendarsScreen(props: PhoneCalendarsScreenProps) {
+  const styles = useStyles();
   const { access, show, cals, imported, insets = NO_INSETS } = props;
   const { c } = useTheme();
   const on = cals.filter((x) => x.on).length;
@@ -110,21 +112,21 @@ export const PhoneCalendarsScreen = memo(function PhoneCalendarsScreen(props: Ph
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
-  content: { paddingHorizontal: space.side },
-  sections: { marginTop: 12, gap: 8 },
-  switchRow: { height: S.row, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  content: { paddingHorizontal: px(space.side) },
+  sections: { marginTop: px(12), gap: px(8) },
+  switchRow: { height: hit(S.row), paddingHorizontal: px(8), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   faded: { opacity: 0.4 },
-  cal: { minHeight: 52, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  calMain: { flex: 1, minHeight: 52, paddingLeft: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cal: { minHeight: hit(52), paddingRight: px(8), flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  calMain: { flex: 1, minHeight: hit(52), paddingLeft: px(8), flexDirection: 'row', alignItems: 'center', gap: px(10) },
   swatch: { width: 10, height: 10 },
-  calText: { flex: 1, minWidth: 0, gap: 2 },
+  calText: { flex: 1, minWidth: 0, gap: px(2) },
   calTitle: { fontFamily: fonts.sans500, fontSize: 14 },
   calMeta: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.5 },
-  dest: { height: 32, maxWidth: 120, paddingHorizontal: 8, borderWidth: S.border, justifyContent: 'center' },
+  dest: { height: 32, maxWidth: 120, paddingHorizontal: px(8), borderWidth: S.border, justifyContent: 'center' },
   destText: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.6 },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 16, paddingHorizontal: space.side, borderTopWidth: S.hairline },
-  button: { height: 44, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: px(16), paddingHorizontal: px(space.side), borderTopWidth: S.hairline },
+  button: { height: hit(44), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: 1 },
-});
+}));

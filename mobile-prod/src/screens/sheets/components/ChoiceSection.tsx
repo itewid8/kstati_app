@@ -1,3 +1,4 @@
+import { createDensityStyles } from '@/ui/density';
 import { memo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
@@ -6,6 +7,7 @@ import { ChipGrid, type ChipItem } from '../../editors/components/ChipGrid';
 
 /** Подпись блока и содержимое под ней */
 export const SheetSection = memo(function SheetSection({ label, children }: { label: string; children: ReactNode }) {
+  const styles = useStyles();
   const { c } = useTheme();
   return (
     <View style={styles.section}>
@@ -33,7 +35,7 @@ function ChoiceSectionInner<K extends string>({ label, items, columns = 3, onPre
 
 export const ChoiceSection = memo(ChoiceSectionInner) as typeof ChoiceSectionInner;
 
-const styles = StyleSheet.create({
-  section: { gap: 6 },
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+  section: { gap: px(6) },
   label: { fontFamily: fonts.sans500, fontSize: 13 },
-});
+}));

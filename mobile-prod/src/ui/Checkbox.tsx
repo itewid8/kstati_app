@@ -1,3 +1,4 @@
+import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
@@ -33,6 +34,8 @@ export const Checkbox = memo(function Checkbox({
   checkedFill,
   style,
 }: Props) {
+  const styles = useStyles();
+  const { hit } = useDensity();
   const { c } = useTheme();
   const scale = useSharedValue(1);
   const first = useRef(true);
@@ -52,7 +55,7 @@ export const Checkbox = memo(function Checkbox({
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       hitSlop={4}
-      style={[styles.tap, { width: tapWidth, height: tapHeight }, style]}
+      style={[styles.tap, { width: hit(tapWidth), height: hit(tapHeight) }, style]}
     >
       <Animated.View
         style={[
@@ -70,8 +73,8 @@ export const Checkbox = memo(function Checkbox({
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   tap: { flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
-  box: { width: S.checkbox, height: S.checkbox, alignItems: 'center', justifyContent: 'center' },
+  box: { width: px(S.checkbox), height: px(S.checkbox), alignItems: 'center', justifyContent: 'center' },
   empty: { borderWidth: S.border },
-});
+}));
