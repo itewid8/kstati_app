@@ -12,7 +12,13 @@ const docs = [
   { id: 4, name: 'Брат', shortDescription: 'Демобилизованный Данила едет в Петербург', year: 1997, type: 'movie', rating: { kp: 8.3 }, votes: { kp: 600000 }, genres: [{ name: 'криминал' }], countries: [{ name: 'Россия' }] },
 ];
 
-assert.deepEqual(pickFilm(docs, 'дюна', null), { kpId: 2, rating: 7.8, year: 2021, genres: ['scifi', 'drama', 'action'], kind: 'movie', origin: 'foreign', description: '' }, 'самый известный с таким названием');
+assert.deepEqual(pickFilm(docs, 'дюна', null), { kpId: 2, kpIsSeries: false, rating: 7.8, year: 2021, genres: ['scifi', 'drama', 'action'], kind: 'movie', origin: 'foreign', description: '' }, 'самый известный с таким названием');
+assert.equal(pickFilm(docs, 'Дюна', 1999), null, 'указанный год не найден');
+assert.equal(pickFilm([null, { ...docs[0], id: 0 }], 'Дюна', null), null);
+assert.equal(pickFilm([{ ...docs[0], type: 'animated-series' }], 'Дюна', null)?.kpIsSeries, true);
+assert.equal(pickFilm([{ ...docs[0], isSeries: true }], 'Дюна', null)?.kpIsSeries, true);
+assert.equal(pickFilm([{ ...docs[0], type: 'tv-show', isSeries: false }], 'Дюна', null)?.kpIsSeries, false);
+assert.equal(pickFilm([{ ...docs[0], type: 'tv-series' }], 'Дюна', null)?.kpIsSeries, true);
 assert.equal(pickFilm(docs, 'Дюна', 1984)?.kpId, 1, 'год назван — этот год');
 assert.equal(pickFilm(docs, 'Брат', null)?.origin, 'ru');
 assert.equal(pickFilm(docs, 'Дюна часть вторая', null)?.kpId, 3, 'знаки препинания не мешают');
@@ -66,6 +72,20 @@ await store.putItem({ type: 'watch', id: 'w3', groupId: 'g', title: 'Дюна', 
 assert.deepEqual(await data.enrichWatch(S as any, 'g'), { updated: 1, left: 0 });
 assert.equal((await watch('w3')).rating, 7.8);
 assert.deepEqual(await data.enrichWatch(S as any, 'g'), { updated: 0, left: 0 }, 'второй раз — нечего');
+const changeYear = (year: number) => data.apply(S, {
+  op: 'watch.put', watch: { id: 'w3', groupId: 'g', title: 'Дюна', kind: 'movie', genres: [], origin: null, year, watchedAt: null },
+} as any);
+await changeYear(1984);
+assert.equal((await watch('w3')).kpId, 1, 'смена только года обновляет фильм');
+await changeYear(1999);
+const missing = await watch('w3');
+assert.deepEqual([missing.year, missing.kpId, missing.kpIsSeries, missing.rating, missing.poster, missing.description], [1999, null, undefined, null, undefined, '']);
+await changeYear(2021);
+const restored = await watch('w3');
+assert.deepEqual([restored.kpId, restored.kpIsSeries, restored.rating], [2, false, 7.8]);
+const before = calls;
+await changeYear(2021);
+assert.equal(calls, before, 'обычное сохранение не запускает повторный поиск');
 Object.assign(config, saved);
 
 console.log('✓ ПоискКино: выбор фильма, кэш, лимит');

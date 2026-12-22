@@ -294,6 +294,7 @@ function withFilm(
     }),
     rating: film?.rating ?? null,
     kpId: film?.kpId ?? null,
+    ...(film?.kpIsSeries !== undefined && { kpIsSeries: film.kpIsSeries }),
     ...(film?.poster && { poster: film.poster }),
     description: film?.description ?? '',
     suggestion: suggest,
@@ -301,10 +302,11 @@ function withFilm(
   };
 }
 
-/** Название не меняли — данные фильма как были */
+/** Название и год не меняли — данные фильма как были */
 const keepFilm = (p: WatchItem): Partial<WatchItem> => ({
   rating: p.rating ?? null,
   kpId: p.kpId ?? null,
+  ...(p.kpIsSeries !== undefined && { kpIsSeries: p.kpIsSeries }),
   ...(p.poster && { poster: p.poster }),
   ...(p.description !== undefined && { description: p.description }),
   suggestion: p.suggestion ?? null,
@@ -713,14 +715,14 @@ export class Data {
         await this.memberGroup(user, op.watch.groupId);
         const old = await s.getItem(op.watch.groupId, op.watch.id);
         if (old && old.type !== 'watch') throw new HttpError(409, 'conflict');
-        // Рейтинг Кинопоиска и пустые поля — из ПоискКино: для новой записи или нового названия; иначе как было
+        // Фильм определяют название и год, включая смену года у ремейков.
         const prev = old?.type === 'watch' ? old : null;
-        const fresh = !prev || prev.title !== op.watch.title;
+        const fresh = !prev || prev.title !== op.watch.title || prev.year !== op.watch.year;
         const found = fresh ? await lookupFilm(s, op.watch.title, op.watch.year, this.films) : null;
         const item: Item = {
           type: 'watch',
           ...op.watch,
-          // Новое название, но поиск не состоялся — данные прежнего фильма убираем, запись дополнится позже (/watch/enrich)
+          // Если поиск не состоялся, запись дополнится позже (/watch/enrich).
           ...(found ? withFilm(op.watch, found, now) : fresh ? { rating: null, kpId: null, description: '', suggestion: null } : prev ? keepFilm(prev) : {}),
           addedBy: old?.type === 'watch' ? old.addedBy : user.id,
           createdAt: old?.createdAt ?? now,

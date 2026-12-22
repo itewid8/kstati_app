@@ -113,6 +113,7 @@ export type WatchItem = {
   rating?: number | null;
   /** id фильма на Кинопоиске */
   kpId?: number | null;
+  kpIsSeries?: boolean;
   /** Короткое описание с Кинопоиска */
   description?: string;
   poster?: string;
