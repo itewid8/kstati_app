@@ -12,7 +12,7 @@ import { AccountHeader } from '../account/components/AccountHeader';
 import { FeedRow } from './components/FeedRow';
 
 export type FeedPerson = {
-  /** «Карина» */
+  /** Имя автора */
   name: string;
   /** «К» */
   letter: string;
@@ -26,7 +26,7 @@ export type FeedEvent = {
   text: string;
   /** «17:40» */
   time: string;
-  /** «Мы с Кариной»; пусто — места нет */
+  /** Название группы, если есть */
   group: string;
   /** Ещё не просмотрено */
   fresh?: boolean;

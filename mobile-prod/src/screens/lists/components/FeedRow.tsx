@@ -15,7 +15,7 @@ type Props = {
   ink: string;
   name: string;
   text: string;
-  /** «17:40 · МЫ С КАРИНОЙ» */
+  /** «17:40 · ГРУППА» */
   meta: string;
   fresh?: boolean;
   onPress?: () => void;
