@@ -82,7 +82,7 @@ export function giftStatus(w: Wish, s: Pick<Snapshot, 'me' | 'users'>): string {
   return name ? `Подарит ${name}` : 'Уже дарят';
 }
 
-/** Строка «Хочу»: статус чужой брони (если передан s), иначе описание без URL, иначе домен */
+/** Строка «Хочу»: статус чужой брони (если передан s) и описание без URL через «·», если нет ни того ни другого — домен */
 export function wishRow(w: Wish, colors: ColorMap, meId?: ID, s?: Pick<Snapshot, 'me' | 'users'>): WishRow {
   const link = safeLink(w.link);
   const links = wishLinks(w.link, w.note);
@@ -90,7 +90,7 @@ export function wishRow(w: Wish, colors: ColorMap, meId?: ID, s?: Pick<Snapshot,
   return {
     id: wishKey(w),
     title: w.title,
-    note: (s ? giftStatus(w, s) : '') || about || (links[0] ? linkDomain(links[0]) : ''),
+    note: [s ? giftStatus(w, s) : '', about].filter(Boolean).join(' · ') || (links[0] ? linkDomain(links[0]) : ''),
     link,
     links,
     own: meId ? w.ownerId === meId : undefined,

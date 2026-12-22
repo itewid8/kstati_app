@@ -36,6 +36,14 @@ describe('Домой', () => {
     assert.equal(data.search('без даты')[0]?.id, 'none');
   });
 
+  test('в поиске обещанное желание остаётся открытым до получения', () => {
+    const w = { id: 'w', ownerId: 'k', title: 'Камера', link: '', note: '', createdAt: '', giftedBy: 's' };
+    for (const receivedAt of [null, '2026-10-06T12:00:00.000Z']) {
+      const hit = home(snapshot({ wishes: [{ ...w, receivedAt }] })).search('Камера')[0];
+      assert.equal(hit?.done, !!receivedAt);
+    }
+  });
+
   test('поиск по названию, описанию и ссылке, точные совпадения выше, чужие закрытые записи исключены', () => {
     const s = snapshot({
       tasks: [task('t', CLOCK.today, null, 'Плёнка', ['s']), task('lost', null, null, 'Пленка', ['k'], { in: ['left'] })],

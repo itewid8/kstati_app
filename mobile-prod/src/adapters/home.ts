@@ -132,7 +132,7 @@ function records(s: Snapshot, colors: ColorMap): Rec[] {
   }
   for (const w of s.wishes) {
     if (!people.has(w.ownerId)) continue;
-    add({ key: `${w.ownerId}/${w.id}`, kind: 'wish', id: w.id, title: w.title, done: !!(w.receivedAt || (w.ownerId !== me && w.giftedBy)), color: colorOf(colors, w.ownerId) }, 'Желание', linesOf(w.note, w.link), nameOf(w.ownerId));
+    add({ key: `${w.ownerId}/${w.id}`, kind: 'wish', id: w.id, title: w.title, done: !!w.receivedAt, color: colorOf(colors, w.ownerId) }, 'Желание', linesOf(w.note, w.link), nameOf(w.ownerId));
   }
   for (const w of s.watch) {
     if (!groups.has(w.groupId)) continue;

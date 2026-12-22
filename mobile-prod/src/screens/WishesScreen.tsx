@@ -7,6 +7,7 @@
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { Text } from '@/ui/ScaledText';
 import { Icon } from '@/ui/Icon';
 import type { ID, PersonColor } from '@/lib/types';
@@ -144,7 +145,8 @@ const WishItem = memo(function WishItem({ wish, owner, onToggleGift, onOpenLink,
   const links = wish.links?.length ?? 0;
   const steady = {
     rowSize: 56,
-    rightInset: 0,
+    // Гасит marginRight: -3 у галочки и шеврона: иначе фокус прокручивает список вбок
+    rightInset: 3,
     titleStyle: styles.title,
     label: [wish.title, owner, wish.note].filter(Boolean).join(', '),
     metaContent: owner || wish.note ? (
@@ -171,8 +173,16 @@ const WishItem = memo(function WishItem({ wish, owner, onToggleGift, onOpenLink,
           onPress={onOpenLink && !selecting ? () => onOpenLink(wish) : undefined}
           style={styles.link}
         >
-          <Icon name="link" size={18} color={c.muted} />
-          <Text style={[styles.meta, { color: c.muted }]}>{links}</Text>
+          <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+            <Path
+              d="M10 14a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 10a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"
+              stroke={c.accent}
+              strokeWidth={1.6}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
+          <Text style={[styles.meta, { color: c.accent }]}>{links}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -322,7 +332,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
                 <ListRow
                   title={g.title}
                   rowSize={56}
-                  rightInset={0}
+                  rightInset={3}
                   titleStyle={styles.title}
                   label={[g.title, g.from].filter(Boolean).join(', ')}
                   metaContent={g.from ? <Text numberOfLines={1} style={[styles.meta, { color: c.muted }]}>{g.from}</Text> : undefined}
