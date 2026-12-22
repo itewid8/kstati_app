@@ -7,6 +7,7 @@ import { syncNow } from '@/lib/sync';
 import { DEMO, useStore } from '@/lib/store';
 import { BottomNav, fonts, useTheme } from '@/ui';
 import { OfflineSky } from '@/screens/account/components/OfflineSky';
+import { GroupInvitation } from '@/screens/home/HomeScreen';
 import { resetTo, signedInOnly, useChrome, useInsets } from '../common';
 import { accountRoutes } from './routes';
 
@@ -205,11 +206,11 @@ type GateTab = 'tasks' | 'watch';
 const GATE_TEXT: Record<GateTab, { title: string; text: string }> = {
   tasks: {
     title: 'Дела',
-    text: 'Дела живут в группе. Создайте свою или вступите по коду от близких — тогда дела можно будет добавлять через «+» и голосом.',
+    text: 'Для календаря нужна группа. Участников можно пригласить позже.',
   },
   watch: {
     title: 'Смотреть',
-    text: 'Фильмы и сериалы — общий список группы. Создайте свою или вступите по коду от близких, чтобы собирать, что посмотреть вместе.',
+    text: 'Чтобы вести общий список фильмов, создайте группу или введите код приглашения.',
   },
 };
 
@@ -223,41 +224,30 @@ const openGroupMenu = () =>
     ],
   });
 
-const gateBtn = { flex: 1, height: 46, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 } as const;
-
 const GroupGateView = signedInOnly(function GroupGateView({ tab }: { tab: GateTab }) {
   const insets = useInsets();
   const { c } = useTheme();
+  const { width } = useWindowDimensions();
   const { onNavigate, onRec } = useChrome(tab);
   const t = GATE_TEXT[tab];
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <View style={{ paddingTop: insets.top + 17, paddingHorizontal: 17, gap: 10 }}>
-        <Text accessibilityRole="header" style={{ fontFamily: fonts.sans600, fontSize: 30, color: c.text }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          paddingTop: insets.top + 17,
+          paddingHorizontal: width <= 350 ? 13 : 17,
+          paddingBottom: 86 + insets.bottom,
+        }}
+      >
+        <Text accessibilityRole="header" style={{ fontFamily: fonts.sans600, fontSize: 26, lineHeight: 32, color: c.text }}>
           {t.title}
         </Text>
-        <Text style={{ fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19, color: c.muted }}>{t.text}</Text>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={create}
-            style={({ pressed }) => [gateBtn, { backgroundColor: c.accent, opacity: pressed ? 0.7 : 1 }]}
-          >
-            <Text numberOfLines={1} style={{ fontFamily: fonts.sans600, fontSize: 15, color: c.bg }}>
-              Создать группу
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={join}
-            style={({ pressed }) => [gateBtn, { backgroundColor: c.accentSoft, opacity: pressed ? 0.7 : 1 }]}
-          >
-            <Text numberOfLines={1} style={{ fontFamily: fonts.sans600, fontSize: 15, color: c.accent }}>
-              Войти по коду
-            </Text>
-          </Pressable>
+        <Text style={{ marginTop: 8, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19, color: c.muted }}>{t.text}</Text>
+        <View style={{ marginTop: 9 }}>
+          <GroupInvitation onCreate={create} onJoin={join} />
         </View>
-      </View>
+      </ScrollView>
       <BottomNav
         active={tab}
         onSelect={onNavigate}

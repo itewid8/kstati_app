@@ -143,6 +143,96 @@ function KindMark({ kind, path, w, h, icon, plus }: {
   );
 }
 
+const CREATE_PATH = 'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12.5 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM19 7v8m-4-4h8';
+const JOIN_PATH = 'M9 3 6 21M18 3l-3 18M4 9h17M3 15h17';
+
+function InvitationRow({ label, path, onPress }: { label: string; path: string; onPress: () => void }) {
+  const s = useStyles();
+  const c = useTheme().c;
+  const { px } = useDensity();
+  return (
+    <Pressable onPress={() => onPress()} style={(st) => [s.inviteRow, dim(st)]} accessibilityRole="button" accessibilityLabel={label}>
+      <Svg width={px(21)} height={px(21)} viewBox="0 0 24 24" fill="none">
+        <Path d={path} stroke={c.text} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </Svg>
+      <Text style={[s.inviteRowT, { color: c.text }]}>{label}</Text>
+      <Svg width={px(18)} height={px(18)} viewBox="0 0 24 24" fill="none">
+        <Path d="M8 4l8 8-8 8" stroke={c.muted} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </Svg>
+    </Pressable>
+  );
+}
+
+/** Создать группу, вступить по коду и пояснение о видимости записей */
+export function GroupInvitation({ onCreate, onJoin }: { onCreate: () => void; onJoin: () => void }) {
+  const s = useStyles();
+  const c = useTheme().c;
+  const [privacy, setPrivacy] = useState(false);
+  return (
+    <View>
+      <InvitationRow label="Создать группу" path={CREATE_PATH} onPress={onCreate} />
+      <View style={[s.inviteLine, { backgroundColor: c.hair }]} />
+      <InvitationRow label="Вступить по коду" path={JOIN_PATH} onPress={onJoin} />
+      <Pressable onPress={() => setPrivacy((v) => !v)} style={(st) => [s.question, dim(st)]} accessibilityRole="button"
+        accessibilityState={{ expanded: privacy }} aria-expanded={privacy}>
+        <Text style={[s.questionT, { color: c.accent }]}>Кто увидит мои записи?</Text>
+        <View style={privacy ? s.flipped : null}><Icon name="chevronDown" size={18} color={c.accent} /></View>
+      </Pressable>
+      {privacy ? (
+        <Text style={[s.inviteText, { color: c.muted }]}>Участники увидят список «Хочу». Видимость дел вы выберете до вступления. Личные заметки останутся у вас.</Text>
+      ) : null}
+    </View>
+  );
+}
+
+type InviteReason = 'group' | 'task' | 'watch';
+const INVITE_TITLE: Record<InviteReason, string> = { group: 'Планируйте вместе', task: 'Дела и календарь', watch: 'Фильмы' };
+const SOLO_TEXT = 'Для дел и фильмов нужна группа. Желания и заметки можно добавлять сразу.';
+const NEED_GROUP_TEXT = 'Для этого нужна группа. Пригласить участников можно позже.';
+
+/** Приглашение в группу. Следующий экран открывается, только когда шторка снята */
+function InviteSheet({ visible, reason, side, narrow, onClose, onCreateGroup, onJoinGroup }: {
+  visible: boolean; reason: InviteReason; side: number; narrow: boolean;
+  onClose: () => void; onCreateGroup: () => void; onJoinGroup: () => void;
+}) {
+  const s = useStyles();
+  const c = useTheme().c;
+  const { px } = useDensity();
+  const picked = useRef<'create' | 'join' | null>(null);
+  useEffect(() => {
+    if (visible) picked.current = null;
+  }, [visible]);
+  const pick = (next: 'create' | 'join') => {
+    if (!visible || picked.current) return;
+    picked.current = next;
+    onClose();
+  };
+  const onClosed = () => {
+    const next = picked.current;
+    picked.current = null;
+    if (next === 'create') onCreateGroup();
+    else if (next === 'join') onJoinGroup();
+  };
+  return (
+    <Sheet visible={visible} onClose={onClose} onClosed={onClosed} compact>
+      <View style={{ paddingHorizontal: side, paddingBottom: px(9) + px(narrow ? 12 : 17) }}>
+        <View style={[s.addHead, s.inviteHead]}>
+          <Text style={[s.addTitle, narrow && s.addTitleN, { color: c.text }]} accessibilityRole="header" numberOfLines={1}>{INVITE_TITLE[reason]}</Text>
+          <Pressable onPress={onClose} style={(st) => [s.btn, s.addClose, dim(st)]} accessibilityRole="button" accessibilityLabel="Закрыть">
+            <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
+              <Path d="M6 6l12 12M6 18 18 6" stroke={c.text} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            </Svg>
+          </Pressable>
+        </View>
+        <Text style={[s.inviteText, { color: c.muted }]}>{reason === 'group' ? SOLO_TEXT : NEED_GROUP_TEXT}</Text>
+        <View style={s.inviteActions}>
+          <GroupInvitation onCreate={() => pick('create')} onJoin={() => pick('join')} />
+        </View>
+      </View>
+    </Sheet>
+  );
+}
+
 /** Плюс внизу: выбор вида. Редактор открывается, только когда шторка снята */
 function AddSheet({ visible, side, narrow, onClose, onCreate }: {
   visible: boolean; side: number; narrow: boolean; onClose: () => void; onCreate: HomeProps['onCreate'];
@@ -205,10 +295,23 @@ export function HomeScreen(p: HomeProps) {
     else router.replace('/home');
   }, [searchPage]);
   const [kind, setKind] = useState<HomeKind | null>(null);
-  const [privacy, setPrivacy] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  // Хранится отдельно, чтобы заголовок не менялся, пока шторка закрывается
+  const [inviteReason, setInviteReason] = useState<InviteReason>('group');
   const [more, setMore] = useState(false);
   const [adding, setAdding] = useState(false);
   const closeAdd = useCallback(() => setAdding(false), []);
+  const closeInvite = useCallback(() => setInviting(false), []);
+  const openInvite = (reason: InviteReason) => {
+    setInviteReason(reason);
+    setInviting(true);
+  };
+  /** Дела и фильмы живут в группе: без неё сначала приглашение */
+  const createItem = (next: HomeKind) => {
+    if (!p.hasGroups && (next === 'task' || next === 'watch')) openInvite(next);
+    else p.onCreate(next);
+  };
+  const groupLabel = p.hasGroups ? p.groupLabel : 'Личное';
   const searching = query !== null;
   // Высота рисунка с контуром — 36 клеток. Он не должен растягивать строку заголовка.
   const snowman = useSnowman(density.px(narrow ? 36 : 42) / 36);
@@ -257,8 +360,8 @@ export function HomeScreen(p: HomeProps) {
             </>
           ) : (
             <>
-              <Pressable onPress={p.onPickGroup} style={(st) => [s.group, dim(st)]} accessibilityRole="button" accessibilityLabel={`Группа: ${p.groupLabel}`}>
-                <Text style={[s.groupT, { color: c.text }]} numberOfLines={1}>{p.groupLabel}</Text>
+              <Pressable onPress={() => { if (p.hasGroups) p.onPickGroup(); else openInvite('group'); }} style={(st) => [s.group, dim(st)]} accessibilityRole="button" accessibilityLabel={`Группа: ${groupLabel}`}>
+                <Text style={[s.groupT, { color: c.text }]} numberOfLines={1}>{groupLabel}</Text>
                 <View style={{ width: 14, flexShrink: 0 }}><Icon name="chevronDown" size={14} color={c.muted} /></View>
               </Pressable>
               <View style={s.grow} />
@@ -336,16 +439,13 @@ export function HomeScreen(p: HomeProps) {
               </View>
               {WINTER ? <View pointerEvents="none" style={s.snowman}><PixelSprite art={snowman} /></View> : null}
             </View>
-            {!p.hasGroups && <Head first title="Личные списки" />}
             <View style={[s.quick, { borderBottomColor: c.hair, gap: narrow ? 0 : 2 }]}>
-              {KINDS.filter(([k])=>p.hasGroups||k==='wish'||k==='note').map(([kind, label, , path]) => {
-                return (
-                  <Pressable key={kind} onPress={() => p.hasGroups ? p.onCreate(kind) : p.onNavigate(kind==='wish'?'wishes':'ideas')} style={(st) => [s.qa, dim(st)]} accessibilityRole="button" accessibilityLabel={p.hasGroups?`Создать: ${label}`:kind==='wish'?'Хочу':'Заметки'}>
-                    <KindMark kind={kind} path={path} w={44} h={38} icon={22} plus={p.hasGroups ? 17 : 0} />
-                    <Text style={[s.qaT, narrow && s.qaTN, { color: c.text }]} numberOfLines={1}>{p.hasGroups?label:kind==='wish'?'Хочу':'Заметки'}</Text>
-                  </Pressable>
-                );
-              })}
+              {KINDS.map(([kind, label, , path]) => (
+                <Pressable key={kind} onPress={() => createItem(kind)} style={(st) => [s.qa, dim(st)]} accessibilityRole="button" accessibilityLabel={`Создать: ${label}`}>
+                  <KindMark kind={kind} path={path} w={44} h={38} icon={22} plus={17} />
+                  <Text style={[s.qaT, narrow && s.qaTN, { color: c.text }]} numberOfLines={1}>{label}</Text>
+                </Pressable>
+              ))}
             </View>
             {sync ? (
               <Pressable onPress={p.onSync} style={(st) => [s.sync, { borderColor: c.hair }, dim(st)]} accessibilityRole="button">
@@ -369,22 +469,12 @@ export function HomeScreen(p: HomeProps) {
                 ) : null}
               </>
             ) : (
-              <View style={[s.invite, { borderTopColor: c.hair }]}>
+              <View style={s.invite}>
                 <Text style={[s.headT, { color: c.text }]} accessibilityRole="header">Планируйте вместе</Text>
-                <Text style={[s.body, { color: c.muted }]}>Для дел и фильмов нужна группа. Желания и заметки можно добавлять сразу.</Text>
-                <View style={s.btns}>
-                  <Pressable onPress={p.onCreateGroup} style={(st) => [s.cta, { backgroundColor: c.accent }, dim(st)]} accessibilityRole="button">
-                    <Text style={[s.ctaT, { color: c.bg }]}>Создать группу</Text>
-                  </Pressable>
-                  <Pressable onPress={p.onJoinGroup} style={(st) => [s.cta, { backgroundColor: c.accentSoft }, dim(st)]} accessibilityRole="button">
-                    <Text style={[s.ctaT, { color: c.accent }]}>Вступить по коду</Text>
-                  </Pressable>
+                <Text style={[s.inviteText, s.inviteLead, { color: c.muted }]}>{SOLO_TEXT}</Text>
+                <View style={s.inviteActions}>
+                  <GroupInvitation onCreate={p.onCreateGroup} onJoin={p.onJoinGroup} />
                 </View>
-                <Pressable accessibilityRole="button" accessibilityState={{ expanded: privacy }}
-                  onPress={() => setPrivacy(v => !v)} style={{ minHeight: density.hit(44), justifyContent: 'center' }}>
-                  <Text style={[s.body, { color: c.accent }]}>Кто увидит мои записи?</Text>
-                </Pressable>
-                {privacy && <Text style={[s.body, { color: c.muted }]}>Пока вы без группы, записи видны только вам. Участники ваших групп увидят ваши желания. Заметки остаются личными, пока вы не поделитесь темой.</Text>}
               </View>
             )}
             <Head title="Активность" link="Вся лента" onLink={p.onOpenFeed} />
@@ -411,7 +501,9 @@ export function HomeScreen(p: HomeProps) {
         if (tab !== 'home') p.onNavigate(tab);
       }} onAdd={() => setAdding(true)} onRec={p.onRec}
         style={{ position: 'absolute', left: 0, right: 0, bottom: p.insets.bottom }} />}
-      <AddSheet visible={adding} side={side} narrow={narrow} onClose={closeAdd} onCreate={p.onCreate} />
+      <AddSheet visible={adding} side={side} narrow={narrow} onClose={closeAdd} onCreate={createItem} />
+      <InviteSheet visible={inviting} reason={inviteReason} side={side} narrow={narrow} onClose={closeInvite}
+        onCreateGroup={p.onCreateGroup} onJoinGroup={p.onJoinGroup} />
     </View>
   );
 }
@@ -483,9 +575,15 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   filters: { flexDirection: 'row', gap: px(4), paddingTop: px(2), paddingBottom: px(10) },
   filter: { flexGrow: 1, flexShrink: 1, height: 32, borderRadius: 8, paddingHorizontal: px(6), alignItems: 'center', justifyContent: 'center' },
   filterT: { fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16 },
-  invite: { marginTop: px(22), paddingTop: px(18), borderTopWidth: HAIR, gap: px(8) },
-  body: T.secondary,
-  btns: { flexDirection: 'row', flexWrap: 'wrap', gap: px(8), marginTop: px(8) },
-  cta: { flexGrow: 1, minHeight: hit(44), paddingHorizontal: px(16), borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  ctaT: { fontFamily: fonts.sans600, fontSize: 14 },
+  invite: { paddingTop: px(8) },
+  inviteHead: { marginBottom: px(4) },
+  inviteText: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
+  inviteLead: { marginTop: px(8) },
+  inviteActions: { marginTop: px(9) },
+  inviteRow: { flexDirection: 'row', alignItems: 'center', gap: px(12), minHeight: hit(51) },
+  inviteRowT: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20 },
+  inviteLine: { height: 1 },
+  question: { flexDirection: 'row', alignItems: 'center', gap: px(4), minHeight: hit(44) },
+  questionT: { flexShrink: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19, letterSpacing: -0.16 },
+  flipped: { transform: [{ rotate: '180deg' }] },
 }));

@@ -85,7 +85,7 @@ async function checkAuth(width, theme, finish) {
       await page.getByPlaceholder('Ещё раз').fill(sample);
       await tap(finish === 'register' ? 'Создать аккаунт' : 'Сохранить и войти');
       await page.waitForURL('**/home');
-      await byText('Личные списки').waitFor();
+      await byText('Планируйте вместе').waitFor();
       assert.equal(completed, finish);
       assert.equal(verified, 1);
       assert.equal(sent, 1);
@@ -188,13 +188,13 @@ async function checkAuth(width, theme, finish) {
     assert.equal(signIns, 2);
     await button('Повторить').waitFor();
     await page.getByText(/^На этом устройстве ещё нет копии/).waitFor();
-    assert.equal(await byText('Личные списки').count(), 0);
+    assert.equal(await byText('Планируйте вместе').count(), 0);
     await snap('offline');
     online = true;
     await tap('Повторить');
     await byText('Загружаем записи…').waitFor();
     await snap('loading');
-    await byText('Личные списки').waitFor();
+    await byText('Планируйте вместе').waitFor();
     await byText('Создать группу').waitFor();
     await snap('home');
     assert.deepEqual(errors, []);

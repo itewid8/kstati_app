@@ -164,12 +164,17 @@ async function checkHome(browser, width, theme, scale, solo = false) {
     await page.goto(origin + '/home');
     await button('Добавить').waitFor();
     await page.evaluate(() => document.fonts.ready);
-    if (solo) await button('Вступить по коду').waitFor();
+    if (solo) {
+      await button('Вступить по коду').waitFor();
+      const privacy = button('Кто увидит мои записи?');
+      await privacy.click();
+      await page.getByText(/^Участники увидят список/).waitFor();
+      await privacy.click();
+      for (const name of ['Дело','Желание','Фильм','Заметка']) await button('Создать: ' + name).waitFor();
+    }
     if (scale === 100) {
-      if (!solo) {
-        const first = await button('Создать: Дело').boundingBox();
-        assert.equal(first.y, width === 320 ? 104 : 115);
-      }
+      const first = await button('Создать: Дело').boundingBox();
+      assert.equal(first.y, width === 320 ? 104 : 115);
       const cells = [
         ...['Домой', 'Дела', 'Хочу', 'Смотреть', 'Заметки'].map(name => page.getByRole('tab', { name, exact: true })),
         button('Добавить'), button('Голосовая команда'),
@@ -244,7 +249,10 @@ async function checkHome(browser, width, theme, scale, solo = false) {
         await open();
         await button(name).tap();
         await heading.waitFor({ state: 'hidden' });
-        if (solo && (i === 0 || i === 2)) await button('Войти по коду').waitFor();
+        if (solo && (i === 0 || i === 2)) {
+          await page.getByText(i === 0 ? 'Дела и календарь' : 'Фильмы', {exact:true}).last().waitFor();
+          await button('Вступить по коду').waitFor();
+        }
         else if (i === 0) await page.getByText('Повтор', { exact: true }).last().waitFor();
         else if (i === 1) {
           const description = page.getByRole('textbox', { name: 'Описание' }).last();
@@ -593,13 +601,17 @@ async function checkFilm(browser, width, theme) {
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
   for (const width of [320, 390]) {
+    if (process.env.SOLO_ONLY) {
+      await Promise.all(['light','dark'].map(theme => checkHome(browser, width, theme, 100, true)));
+      continue;
+    }
     await Promise.all(['light', 'dark'].map(theme => checkHome(browser, width, theme, 100)));
     await Promise.all([checkHome(browser, width, 'light', 110), checkHome(browser, width, 'dark', 75)]);
     await Promise.all(['light', 'dark'].map(theme => checkWatch(browser, width, theme)));
     await Promise.all(['light', 'dark'].map(theme => checkFilm(browser, width, theme)));
     await Promise.all([75, 80].map(scale => check(browser, width, scale)));
   }
-  await checkHome(browser, 320, 'light', 100, true);
+  if (!process.env.SOLO_ONLY) await checkHome(browser, 320, 'light', 100, true);
 } finally {
   await browser.close();
 }
