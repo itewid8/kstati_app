@@ -47,6 +47,9 @@ export function useScreenSize(): [ScreenSize, (e: LayoutChangeEvent) => void] {
   const [size, setSize] = useState<ScreenSize | null>(null);
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
+    // При переходе в редактор скрытый экран на вебе получает размер 0 × 0.
+    // Сохраняем последний кадр, чтобы колонки и SVG не получили отрицательную ширину.
+    if (width <= GRID.left + GRID.right || height <= 0) return;
     setSize((prev) => (prev && prev.width === width && prev.height === height ? prev : { width, height }));
   }, []);
   return [size ?? { width: win.width, height: win.height }, onLayout];

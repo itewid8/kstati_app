@@ -1,0 +1,69 @@
+// После expo export -p web, с playwright-core и Chrome: node scripts/ui-scale.mjs dist-web
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+
+const dir = path.resolve(process.argv[2] || 'dist-web');
+const origin = 'https://layout.test';
+
+async function check(browser, width, scale) {
+  const height = width === 320 ? 640 : 844;
+  const page = await browser.newPage({
+    viewport: { width, height }, isMobile: true, hasTouch: true,
+    colorScheme: width === 320 ? 'light' : 'dark', serviceWorkers: 'block',
+  });
+  page.setDefaultTimeout(9000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => {
+    if (m.type() === 'error' && /negative value|<svg> attribute/i.test(m.text())) errors.push(m.text());
+  });
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    const file = path.resolve(dir, '.' + (url.pathname === '/ideas' ? '/index.html' : decodeURIComponent(url.pathname)));
+    return file.startsWith(dir + path.sep) ? route.fulfill({ path: file }) : route.abort();
+  });
+  await page.addInitScript(uiScale => {
+    const me = { id: 'me', name: 'Автор' };
+    const group = { id: 'g', name: 'Группа', ownerId: me.id, memberIds: [me.id], adminIds: [], category: 'family' };
+    const createdAt = new Date().toISOString();
+    const date = new Date().toLocaleDateString('sv-SE');
+    const ideas = Array.from({ length: 18 }, (_, i) => ({
+      id: 'n' + i, ownerId: me.id, topicId: null, text: 'Запись ' + i + '\nПодробности', createdAt, updatedAt: createdAt,
+    }));
+    const tasks = [{ id: 't', title: 'Прогулка', groupId: group.id, createdBy: me.id, people: [],
+      date, time: '09:00', endTime: '10:00', createdAt }];
+    const state = { session: { token: 'local-only' }, me, users: [me], groups: [group], currentGroupId: group.id,
+      tasks, tasksView: 'week', calendarDate: date, ideas, uiScale, compactLists: true };
+    localStorage.setItem('kstati:kstati-state', JSON.stringify({ state, version: 6 }));
+  }, scale);
+  try {
+    await page.goto(origin + '/ideas');
+    const button = name => page.getByRole('button', { name, exact: true }).last();
+    const row = await button('Запись 0').boundingBox();
+    assert.equal(row?.height, scale === 75 ? 38 : 40);
+    const mic = await button('Голосовая команда').boundingBox();
+    assert.ok(mic && mic.height >= 44 && mic.y + mic.height <= height);
+    // При запуске редактора скрытая вкладка календаря получает размер 0 × 0.
+    await page.getByRole('tab', { name: 'Дела', exact: true }).tap();
+    await page.getByText('Прогулка', { exact: true }).first().waitFor();
+    await page.getByRole('tab', { name: 'Заметки', exact: true }).tap();
+    await button('Новая заметка').tap();
+    await page.locator('[contenteditable=true]').last().tap();
+    await page.keyboard.insertText('Проверка');
+    await button('Готово').tap();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('kstati:kstati-state')).state.ideas.length === 19);
+    assert.deepEqual(errors, []);
+    console.log('PASS', width, scale);
+  } finally {
+    await page.close();
+  }
+}
+
+const browser = await chromium.launch({ channel: 'chrome' });
+try {
+  for (const width of [320, 390]) await Promise.all([75, 80].map(scale => check(browser, width, scale)));
+} finally {
+  await browser.close();
+}
