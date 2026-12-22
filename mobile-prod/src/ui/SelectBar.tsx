@@ -19,7 +19,7 @@ export const SelectBar = memo(function SelectBar({ actions, onCancel, style }: P
   const { c } = useTheme();
   return (
     <View style={[styles.bar, style]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Выйти из выбора" onPress={onCancel} style={[styles.cancel, { borderColor: c.border, backgroundColor: c.panel }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Выйти из выбора" onPress={onCancel} style={[styles.cancel, { borderColor: c.border, backgroundColor: c.alt }]}>
         <Icon name="close" size={16} color={c.text} />
       </Pressable>
       {actions.map((a) => {
@@ -44,9 +44,9 @@ export const SelectBar = memo(function SelectBar({ actions, onCancel, style }: P
 });
 
 const styles = StyleSheet.create({
-  bar: { height: S.navHeight + WIN.nav, flexDirection: 'row', gap: 6, alignItems: 'stretch' },
-  cancel: { width: 44, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  button: { flex: 1, borderWidth: S.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  text: { fontFamily: fonts.mono600, fontSize: 10, letterSpacing: 0.6 },
+  bar: { height: S.navHeight + WIN.nav - 10, marginBottom: 6, flexDirection: 'row', gap: 6, alignItems: 'stretch' },
+  cancel: { width: 44, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  button: { flex: 1, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  text: { fontFamily: fonts.sans500, fontSize: 11 },
   off: { opacity: 0.4 },
 });

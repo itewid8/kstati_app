@@ -184,14 +184,14 @@ describe('подписи раскладок (C-Widget*)', () => {
   });
   test('цвета по умолчанию — как в макете', () => {
     const c = faceColors(DEFAULT_WIDGET_PREFS, 'light');
-    assert.equal(c.card, 'rgba(244,243,239,0.94)');
-    assert.equal(c.recFill, '#F4F3EF');
-    assert.equal(c.recBorder, '#CFCEC8');
+    assert.equal(c.card, 'rgba(255,254,250,0.94)');
+    assert.equal(c.recFill, '#FFFEFA');
+    assert.equal(c.recBorder, '#DBDCD5');
     assert.equal(c.headBg, 'transparent');
   });
   test('прозрачность шапки: своя заливка у «авто», светлый — сплошной, пока не задано', () => {
-    assert.equal(faceColors({ ...DEFAULT_WIDGET_PREFS, headOpacity: 0.5 }, 'light').headBg, 'rgba(244,243,239,0.5)');
-    assert.equal(faceColors({ ...DEFAULT_WIDGET_PREFS, head: 'dark' }, 'light').headBg, 'rgba(21,21,21,1)');
+    assert.equal(faceColors({ ...DEFAULT_WIDGET_PREFS, headOpacity: 0.5 }, 'light').headBg, 'rgba(255,254,250,0.5)');
+    assert.equal(faceColors({ ...DEFAULT_WIDGET_PREFS, head: 'dark' }, 'light').headBg, 'rgba(32,33,33,1)');
     assert.equal(faceColors({ ...DEFAULT_WIDGET_PREFS, head: 'dark', headOpacity: 0 }, 'light').headBg, 'transparent');
   });
 });

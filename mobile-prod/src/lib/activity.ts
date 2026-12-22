@@ -16,7 +16,7 @@ const FIELD: Record<string, string> = {
   people: 'кто участвует',
 };
 
-const q = (s?: string) => `«${s ?? '—'}»`;
+const q = (s?: string) => s ? `«${s}»` : 'личное дело';
 
 /** Правка только даты, времени или длительности — это перенос */
 const MOVE_FIELDS = new Set(['date', 'time', 'end']);
@@ -24,25 +24,25 @@ const MOVE_FIELDS = new Set(['date', 'time', 'end']);
 /** «перенёс» / «перенесла» / «перенёс(ла)»: у глагола беглая «ё» — окончание pastEnd не подходит */
 const moved = (u?: Pick<User, 'gender'> | null) => (u?.gender === 'f' ? 'перенесла' : u?.gender === 'm' ? 'перенёс' : 'перенёс(ла)');
 
-/** Действие без имени: «добавила дело «Баня» на сб 4 окт» */
-export function activityText(e: Activity, actor: User | undefined, users: User[]): string {
-  const end = pastEnd(actor);
+/** Действие без имени: «добавила дело «Баня» на сб 4 окт»; you — своё событие: «(Вы) добавили …» */
+export function activityText(e: Activity, actor: User | undefined, users: User[], you = false): string {
+  const end = you ? 'и' : pastEnd(actor);
   const v = (stem: string) => `${stem}${end}`;
   const when = e.date ? taskWhen(e.date, e.time ?? null) : '';
   switch (e.kind) {
     case 'task.add':
-      return `${v('добавил')} дело ${q(e.title)}${when ? ` на ${when}` : ''}`;
+      return `${v('добавил')} ${e.title ? `дело ${q(e.title)}` : 'личное дело'}${when ? ` на ${when}` : ''}`;
     case 'task.done':
       return `${v('отметил')} ${q(e.title)}${e.date ? ` (${shortDate(e.date)})` : ''}`;
     case 'task.undone':
       return `${v('снял')} отметку с ${q(e.title)}`;
     case 'task.edit': {
-      if (e.fields?.length && e.fields.every((x) => MOVE_FIELDS.has(x)) && when) return `${moved(actor)} ${q(e.title)} на ${when}`;
+      if (e.fields?.length && e.fields.every((x) => MOVE_FIELDS.has(x)) && when) return `${you ? 'перенесли' : moved(actor)} ${q(e.title)} на ${when}`;
       const f = (e.fields ?? []).map((x) => FIELD[x]).filter(Boolean);
       return `${v('изменил')} ${q(e.title)}${f.length ? `: ${f.join(', ')}` : ''}${e.fields?.some((x) => x === 'date' || x === 'time') && when ? ` → ${when}` : ''}`;
     }
     case 'task.delete':
-      return e.fields?.includes('occurrence') ? `${v('удалил')} один раз ${q(e.title)} (${e.date ? shortDate(e.date) : ''})` : `${v('удалил')} дело ${q(e.title)}`;
+      return e.fields?.includes('occurrence') ? `${v('удалил')} один раз ${q(e.title)} (${e.date ? shortDate(e.date) : ''})` : `${v('удалил')} ${e.title ? `дело ${q(e.title)}` : 'личное дело'}`;
     case 'watch.add':
       return `${v('добавил')} в «Смотреть» ${q(e.title)}`;
     case 'watch.done':
@@ -58,6 +58,7 @@ export function activityText(e: Activity, actor: User | undefined, users: User[]
     case 'member.join':
       return `${v('вступил')} в группу`;
     case 'member.leave':
+      if (you) return 'вышли из группы';
       return actor?.gender === 'f' ? 'вышла из группы' : actor?.gender === 'm' ? 'вышел из группы' : 'вышел(а) из группы';
     case 'member.remove':
       return `${v('исключил')} ${users.find((u) => u.id === e.target)?.name ?? 'участника'}`;
@@ -65,5 +66,11 @@ export function activityText(e: Activity, actor: User | undefined, users: User[]
       return `${v('переименовал')} группу в ${q(e.title)}`;
     case 'topic.share':
       return `${v('открыл')} тему ${q(e.title)} группе`;
+    case 'idea.add':
+      return `${v('добавил')} заметку${e.title ? ` ${q(e.title)}` : ''}`;
+    case 'idea.edit':
+      return `${v('изменил')} заметку${e.title ? ` ${q(e.title)}` : ''}`;
+    case 'idea.delete':
+      return `${v('удалил')} заметку${e.title ? ` ${q(e.title)}` : ''}`;
   }
 }

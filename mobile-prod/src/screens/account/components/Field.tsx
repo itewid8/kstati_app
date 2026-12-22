@@ -1,4 +1,4 @@
-import { forwardRef } from 'react';
+import { forwardRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { fonts, size as S, useInputColors, useTheme } from '@/ui';
 
@@ -28,19 +28,21 @@ type Props = {
   accessibilityLabel?: string;
 };
 
-/** Поле ввода 44px как в окне ввода (InputSheet): Geist 15 на панели, рамка 1.5px */
+/** Поле ввода 44px: Geist 16 (меньше — Safari на iOS увеличивает страницу при фокусе), тонкая рамка */
 export const Field = forwardRef<TextInput, Props>(function Field(
   { value, onChangeText, placeholder, prefix, framed = true, divider = !framed, invalid = false, onSubmitEditing, accessibilityLabel, ...input },
   ref,
 ) {
   const { c } = useTheme();
   const ic = useInputColors();
+  const [focused, setFocused] = useState(false);
   return (
     <View
       style={[
         styles.box,
         { backgroundColor: c.panel },
-        framed && { borderWidth: S.border, borderColor: c.border },
+        framed && styles.framed,
+        framed && { borderColor: invalid ? c.red : focused ? c.accent : c.hair },
         divider && { borderTopWidth: S.hairline, borderTopColor: c.hair },
       ]}
     >
@@ -54,6 +56,8 @@ export const Field = forwardRef<TextInput, Props>(function Field(
         placeholderTextColor={c.muted}
         selectionColor={ic.selectionColor}
         cursorColor={ic.cursorColor}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onSubmitEditing={onSubmitEditing ? () => onSubmitEditing() : undefined}
         accessibilityLabel={accessibilityLabel ?? placeholder}
         style={[styles.text, styles.input, { color: c.text }]}
@@ -65,9 +69,10 @@ export const Field = forwardRef<TextInput, Props>(function Field(
 
 const styles = StyleSheet.create({
   box: { minHeight: S.row, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12 },
+  framed: { borderWidth: S.hairline, borderRadius: 10, overflow: 'hidden' },
   strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
-  text: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 20 },
+  text: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
   prefix: { marginRight: 2 },
   /** outlineWidth 0 — без рамки фокуса браузера (стенд сверки); рамка поля — у обёртки */
-  input: { flex: 1, minWidth: 0, paddingVertical: 11, paddingHorizontal: 0, outlineWidth: 0 },
+  input: { flex: 1, minWidth: 0, paddingVertical: 10, paddingHorizontal: 0, outlineWidth: 0 },
 });

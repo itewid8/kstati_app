@@ -52,12 +52,12 @@ export const NewDot = memo(function NewDot({ style }: { style?: StyleProp<ViewSt
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8, padding: 8, borderTopWidth: S.hairline },
-  avatar: { width: 24, height: 24, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
-  letter: { fontFamily: fonts.mono600, fontSize: 11 },
+  avatar: { width: 28, height: 28, borderRadius: 8, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
+  letter: { fontFamily: fonts.sans600, fontSize: 12 },
   body: { flex: 1, minWidth: 0, gap: 2 },
-  text: { fontFamily: fonts.sans400, fontSize: 12.5, lineHeight: 16 },
+  text: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
   name: { fontFamily: fonts.sans600 },
-  meta: { fontFamily: fonts.mono400, fontSize: 9, lineHeight: 11, letterSpacing: 0.36 },
+  meta: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
   dot: { width: 7, height: 7, borderRadius: 4, flexShrink: 0 },
   fresh: { marginTop: 4 },
 });

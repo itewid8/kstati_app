@@ -8,7 +8,6 @@ import * as Clipboard from 'expo-clipboard';
 import { router, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
-import { upper } from '@/adapters/common/ru';
 import { uid } from '@/lib/ids';
 import { isBlankNote, notePlain, parseNote } from '@/lib/note';
 import { useStore } from '@/lib/store';
@@ -18,6 +17,7 @@ import { noteRef } from '@/lib/linked';
 import { LinksContainer } from '../links';
 import { NEW_NOTE, nav, signedInOnly, useInsets } from '../common';
 import { holdIdea } from '../quick/quickStore';
+import { pickNotePhoto } from './pickNotePhoto';
 
 const back = (topicId: ID | null) => (router.canGoBack() ? router.back() : router.navigate(topicId ? nav.topic(topicId) : nav.tab('ideas')));
 
@@ -25,6 +25,11 @@ const AUTOSAVE_MS = 1000;
 
 /** Новая заметка начинается с названия */
 const NEW_TEXT = '# ';
+
+const MAX_PHOTOS = 3;
+
+/** Текст заметки, в которой только фото */
+const PHOTO_TEXT = 'Фото';
 
 export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: routeTopic }: { id: ID; topicId: ID | null }) {
   // Новая заметка получает id сразу: при сохранении она уже в теме
@@ -34,7 +39,9 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
   const topicId = idea ? idea.topicId : routeTopic;
   const topicTitle = useStore((s) => (topicId ? s.topics.find((t) => t.id === topicId)?.title : undefined));
   const insets = useInsets();
-  const editable = !idea || idea.ownerId === meId;
+  // Аккаунт, под которым открыли экран: после смены аккаунта отсюда ничего не пишем
+  const [accountId] = useState(meId);
+  const editable = meId === accountId && (!idea || idea.ownerId === meId);
   const existed = useRef(!!idea);
   if (idea) existed.current = true;
 
@@ -42,6 +49,29 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
   const [initial] = useState(() => idea?.text ?? NEW_TEXT);
   const current = useRef(initial);
   const saved = useRef(initial);
+
+  /** Свежее состояние для записи; null — писать нельзя: сменился аккаунт, заметка чужая или уже удалена */
+  const writable = useCallback(() => {
+    const st = useStore.getState();
+    if (!st.me || st.me.id !== accountId) return null;
+    const live = st.ideas.find((x) => x.id === id);
+    if (live ? live.ownerId !== accountId : existed.current) return null;
+    return { st, live };
+  }, [accountId, id]);
+
+  /** Записать текст вместе с фото; без своих правок текст берётся из хранилища — он может быть новее */
+  const put = useCallback(
+    ({ st, live }: NonNullable<ReturnType<typeof writable>>, photos?: string[]) => {
+      const text = current.current;
+      const next = live && text === saved.current ? live.text : text;
+      st.putNote(id, live ? live.topicId : topicId, isBlankNote(parseNote(next)) ? PHOTO_TEXT : next, photos);
+      saved.current = text;
+      // Сразу, не дожидаясь рендера: удалённую после этого заметку нельзя создать заново
+      if (useStore.getState().ideas.some((x) => x.id === id)) existed.current = true;
+    },
+    [id, topicId],
+  );
+
   /**
    * В хранилище (оттуда — на сервер): пустая новая не создаётся; очищенная удаляется при уходе (final),
    * а пока пишут — просто не сохраняется (иначе экран закрылся бы посреди правки)
@@ -49,15 +79,17 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
   const commit = useCallback(
     (final = true) => {
       if (!editable || current.current === saved.current) return;
-      const st = useStore.getState();
+      const target = writable();
+      if (!target) return;
       const text = current.current;
-      if (isBlankNote(parseNote(text))) {
+      const photos = target.live?.photos ?? [];
+      if (isBlankNote(parseNote(text)) && !photos.length) {
         if (!final) return;
-        if (st.ideas.some((x) => x.id === id)) st.dropIdea(id);
-      } else st.putNote(id, topicId, text);
-      saved.current = text;
+        if (target.live) target.st.dropIdea(id);
+        saved.current = text;
+      } else put(target);
     },
-    [editable, id, topicId],
+    [editable, id, put, writable],
   );
 
   // Сохраняется на ходу — через секунду после последней правки, как на iPhone
@@ -76,12 +108,52 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
   const commitRef = useRef(commit);
   commitRef.current = commit;
   useEffect(() => navigation.addListener('beforeRemove', () => commitRef.current()), [navigation]);
-  useEffect(
-    () => () => {
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       if (timer.current) clearTimeout(timer.current);
       commitRef.current();
+    };
+  }, []);
+
+  const photos = idea?.photos;
+  const picking = useRef(false);
+  const onAddPhoto = useCallback(async () => {
+    if (picking.current || !writable()) return;
+    picking.current = true;
+    Keyboard.dismiss();
+    try {
+      const photo = await pickNotePhoto();
+      if (!photo || !mounted.current) return;
+      // Пока выбирали, заметку могли удалить или изменить, а аккаунт — сменить
+      const target = writable();
+      if (!target) return;
+      const now = target.live?.photos ?? [];
+      if (now.length >= MAX_PHOTOS) {
+        target.st.notice(`Можно добавить до ${MAX_PHOTOS} фото`);
+        return;
+      }
+      put(target, [...now, photo]);
+    } catch {
+      if (mounted.current) useStore.getState().notice('Не удалось добавить фото');
+    } finally {
+      picking.current = false;
+    }
+  }, [put, writable]);
+  const onRemovePhoto = useCallback(
+    (index: number) => {
+      const photo = photos?.[index];
+      const target = writable();
+      if (!photo || !target?.live) return;
+      // Список мог сдвинуться (двойное нажатие, другой телефон) — убираем именно то фото, на котором крестик
+      const now = target.live.photos ?? [];
+      const at = now[index] === photo ? index : now.indexOf(photo);
+      if (at < 0) return;
+      put(target, now.filter((_, i) => i !== at));
     },
-    [],
+    [photos, put, writable],
   );
 
   const onCopy = useCallback(() => {
@@ -108,7 +180,7 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
     if (useStore.getState().ideas.some((x) => x.id === id)) holdIdea(id);
   }, [id, commit]);
 
-  const caption = useMemo(() => `ЗАМЕТКА · ${upper(topicTitle ?? 'Без темы')}`, [topicTitle]);
+  const caption = useMemo(() => topicTitle ?? 'Без темы', [topicTitle]);
   const linkSelf = useMemo(() => (idea ? noteRef(idea) : null), [idea]);
   const links = useMemo(() => (linkSelf ? <LinksContainer self={linkSelf} /> : null), [linkSelf]);
 
@@ -125,6 +197,9 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
       onCopy={onCopy}
       onDone={onDone}
       links={links}
+      photos={photos}
+      onAddPhoto={editable && (photos?.length ?? 0) < MAX_PHOTOS ? onAddPhoto : undefined}
+      onRemovePhoto={editable ? onRemovePhoto : undefined}
     />
   );
 });

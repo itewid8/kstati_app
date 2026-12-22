@@ -1,9 +1,9 @@
 /** Текст целыми строками, геометрия видов (что под пальцами), щипок между видами */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutDayColumn } from './dayColumn';
+import { layoutDayColumn, layoutWeekColumn } from './dayColumn';
 import { fitRows, fitTextLines, linesOf, textRoom } from './textFit';
-import { monthCellAt, monthLayout, weekColumnAt, yearLayout, yearMonthAt, type ViewFrame } from './viewGeometry';
+import { GRID, monthCellAt, monthLayout, weekColumnAt, yearLayout, yearMonthAt, type ViewFrame } from './viewGeometry';
 import { ZOOM, zoomCommits, zoomDir, zoomEnterScale, zoomExitScale, zoomFollow, zoomNext, zoomProgress, zoomShift } from './zoom';
 
 /** Дело недели: название 9.5, время и кто 8.5, зазор 1 */
@@ -112,9 +112,38 @@ const PHONE: ViewFrame = { width: 393, height: 852, top: 59, bottom: 34 + 98 };
 const SE: ViewFrame = { width: 375, height: 667, top: 20, bottom: 98 };
 
 describe('geometry', () => {
+  test('все семь дат в шапке, неделе и месяце соответствуют одной колонке', () => {
+    for (const width of [320, 390]) {
+      const frame = { ...MOCK, width, top: 22, height: width === 320 ? 640 : 844 };
+      for (const weeks of [4, 5, 6]) {
+        const { gridTop, rowH, panelTop, panelMax } = monthLayout(weeks, frame);
+        assert.ok(panelMax >= 122);
+        assert.ok(gridTop + rowH * weeks <= panelTop);
+        for (let col = 0; col < 7; col++) {
+          const x = GRID.left + (col + 0.5) * (width - GRID.left - GRID.right) / 7;
+          assert.equal(weekColumnAt(x, width), col);
+          assert.deepEqual(monthCellAt(x, gridTop + 12, weeks, frame), { col, row: 0 });
+        }
+      }
+    }
+  });
+
+  test('три пересекающихся дела недели читаются отдельно и не сдвигают поздний ужин', () => {
+    const events = [
+      { id: 'call', start: 570, end: 630 }, { id: 'visit', start: 555, end: 630 },
+      { id: 'parcel', start: 575, end: 600 }, { id: 'dinner', start: 1140, end: 1155 },
+    ];
+    const blocks = layoutWeekColumn(events, { colWidth: 38, hourPx: 48, h0: 8, hEnd: 21 });
+    assert.deepEqual(blocks.map((b) => b.id), ['visit', 'call', 'parcel', 'dinner']);
+    blocks.forEach((b, i) => {
+      assert.ok(b.h >= 44 && b.w === 36);
+      if (i) assert.ok(b.y >= blocks[i - 1].y + blocks[i - 1].h + 2);
+    });
+    assert.equal(blocks[3].y, 11 * 48 + 1);
+  });
   test('неделя: колонка под пальцем, за краями — крайняя', () => {
-    assert.equal(weekColumnAt(44 + 1, 390), 0);
-    assert.equal(weekColumnAt(44 + 320 / 7 + 1, 390), 1);
+    assert.equal(weekColumnAt(26 + 1, 390), 0);
+    assert.equal(weekColumnAt(26 + 338 / 7 + 1, 390), 1);
     assert.equal(weekColumnAt(363, 390), 6);
     assert.equal(weekColumnAt(10, 390), 0);
     assert.equal(weekColumnAt(389, 390), 6);
@@ -127,9 +156,9 @@ describe('geometry', () => {
 
   test('месяц на низком экране: панель дня поднимается над навигацией', () => {
     const l = monthLayout(5, SE);
-    assert.equal(l.panelTop, 667 - 98 - 87);
-    assert.equal(l.panelMax, 87);
-    assert.ok(156 + 20 + 1.5 + 5 * l.rowH + 8 <= l.panelTop);
+    assert.equal(l.panelTop, 667 - 98 - 122);
+    assert.equal(l.panelMax, 122);
+    assert.ok(156 + 20 + 5 * l.rowH + 8 <= l.panelTop);
   });
 
   test('месяц: ячейка под пальцем, вне сетки по высоте — null', () => {
@@ -139,8 +168,8 @@ describe('geometry', () => {
     assert.equal(monthCellAt(200, 600, 5, MOCK), null);
   });
 
-  test('год по макету: строка 138, квадраты 12', () => {
-    assert.deepEqual(yearLayout(MOCK), { gridTop: 162, rowH: 138, dayH: 12, gridH: 570 });
+  test('год по макету: строка 137, квадраты 12', () => {
+    assert.deepEqual(yearLayout(MOCK), { gridTop: 180, rowH: 137, dayH: 12, gridH: 566 });
   });
 
   test('год на телефоне: декабрь над навигацией', () => {
@@ -149,7 +178,7 @@ describe('geometry', () => {
       assert.ok(l.gridTop + l.gridH <= f.height - f.bottom, `${f.width}×${f.height}`);
       assert.ok(l.dayH >= 6 && l.dayH <= 12);
     }
-    assert.equal(yearLayout(PHONE).dayH, 12);
+    assert.equal(yearLayout(PHONE).dayH, 11);
   });
 
   test('год: месяц под пальцем', () => {

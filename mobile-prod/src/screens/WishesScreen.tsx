@@ -5,7 +5,7 @@
  * внутри своей рамки, шапка секции остаётся на месте.
  */
 import { memo, useCallback, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { ID, PersonColor } from '@/lib/types';
 import {
   BottomNav,
@@ -28,7 +28,6 @@ import {
   type TopBarAction,
   useDesktop,
   Snowfall,
-  SunkSprite,
   WIN,
   WINTER,
 } from '@/ui';
@@ -49,6 +48,8 @@ export type WishRow = {
   link?: string | null;
   /** Цвет владельца — полоса слева */
   ownerColor: PersonColor;
+  /** Уже подарена/получена, но до нового фокуса остаётся в «Хочу» */
+  checked?: boolean;
 };
 
 export type GiftedRow = {
@@ -56,6 +57,8 @@ export type GiftedRow = {
   title: string;
   /** «ОТ КАРИНЫ» */
   from: string;
+  /** Галочка (по умолчанию true); false — возвращена, но до нового фокуса остаётся в «Подарено» */
+  checked?: boolean;
 };
 
 export type WishSection = 'wishes' | 'gifted';
@@ -77,6 +80,8 @@ export type WishesScreenProps = SelectionProps & {
   gifted: GiftedRow[];
   wishesOpen: boolean;
   giftedOpen: boolean;
+  /** Сколько ещё не подарено (по умолчанию wishes.length) */
+  wishesCount?: number;
   /** Сколько подарено всего (по умолчанию gifted.length) */
   giftedCount?: number;
   hasNews?: boolean;
@@ -89,7 +94,7 @@ export type WishesScreenProps = SelectionProps & {
   onOpenLink?: (wish: WishRow) => void;
   onOpenWish?: (id: ID) => void;
   /** Удержание хотелки (быстрые действия): id и нажатая строка */
-  onLongPressWish?: (id: ID, lift: LiftTarget) => void;
+  onLongPressWish?: (id: ID, lift?: LiftTarget) => void;
   onToggleSection?: (section: WishSection) => void;
   onAdd?: () => void;
   onOpenFeed?: () => void;
@@ -105,7 +110,7 @@ type WishItemProps = {
   onToggleGift?: (id: ID, gifted: boolean) => void;
   onOpenLink?: (wish: WishRow) => void;
   onOpenWish?: (id: ID) => void;
-  onLongPressWish?: (id: ID, lift: LiftTarget) => void;
+  onLongPressWish?: (id: ID, lift?: LiftTarget) => void;
 };
 
 const WishItem = memo(function WishItem({ wish, onToggleGift, onOpenLink, onOpenWish, onLongPressWish, selected, canSelect, onToggleSelect }: WishItemProps & {
@@ -134,8 +139,9 @@ const WishItem = memo(function WishItem({ wish, onToggleGift, onOpenLink, onOpen
       title={wish.title}
       meta={wish.note}
       strip={person(wish.ownerColor)}
-      checkLabel="Подарено"
-      onToggle={onToggleGift ? () => onToggleGift(wish.id, true) : undefined}
+      checked={!!wish.checked}
+      checkLabel={wish.checked ? 'Вернуть в список' : 'Подарено'}
+      onToggle={onToggleGift ? () => onToggleGift(wish.id, !wish.checked) : undefined}
       onPress={onOpenWish ? () => onOpenWish(wish.id) : undefined}
       onLongPress={onLongPressWish ? (lift) => onLongPressWish(wish.id, lift) : undefined}
       rightInset={6}
@@ -153,6 +159,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
     gifted,
     wishesOpen,
     giftedOpen,
+    wishesCount = wishes.length,
     giftedCount = gifted.length,
     hasNews,
     insets = NO_INSETS,
@@ -204,20 +211,21 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
       {WINTER ? <Snowfall /> : null}
       <TopBar lead={{ kind: 'title', text: 'Хочу' }} actions={actions} snow="buttons" style={[styles.top, { top: insets.top + S.topBarTop + WIN.bar }]} />
-      <Tabs items={tabs} value={selectedPersonId} onChange={onSelectPerson} snow={WINTER ? 31 : undefined} style={[styles.tabs, { top: insets.top + S.tabsTopCompact + WIN.tabsCompact }]} />
+      <Tabs items={tabs} value={selectedPersonId} onChange={onSelectPerson} style={[styles.tabs, { top: insets.top + S.tabsTopCompact + WIN.tabsCompact }]} />
 
       <View style={[styles.content, { top: insets.top + S.contentTopCompact + WIN.contentCompact, bottom: insets.bottom + S.contentBottom + WIN.bottom }]}>
         {/* Другой человек — новый список целиком, без анимации строк */}
         <ListMotion key={selectedPersonId}>
         <SectionBox
-          title="ХОЧУ"
-          count={pad2(wishes.length)}
-          collapsed={!wishesOpen && !selecting}
+          title="Хочу"
+          count={pad2(wishesCount)}
+          collapsed={!wishesOpen}
           onToggle={selecting ? undefined : toggleWishes}
           action={selectAction(props, wishes.some((w) => canPick(w.id)))}
           scrollable
-          snow={WINTER ? 19 : undefined}
+
         >
+          {!wishes.length ? <Text style={{ color: c.muted, paddingVertical: 20, textAlign: 'center' }}>Здесь появятся желания</Text> : null}
           {wishes.map((w) => (
             <RowMotion key={w.id}>
               <WishItem
@@ -235,33 +243,33 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
         </SectionBox>
         <View style={styles.spacer} />
         <SectionBox
-          title="ПОДАРЕНО"
+          title="Подарено"
           variant="muted"
           count={pad2(giftedCount)}
           collapsed={!giftedOpen}
           onToggle={toggleGifted}
           scrollable
-          snow={WINTER ? 7 : undefined}
-          decor={WINTER ? <SunkSprite kind="man" cell={1.5} frac={0.25} lip={3} seed={66} side="right" x={40} /> : null}
           style={styles.gifted}
         >
           {gifted.map((g) => (
             <RowMotion key={g.id}>
               {selecting ? (
-                <ListRow
+                <DoneRow
                   title={g.title}
                   meta={g.from}
                   checked={picked.has(g.id)}
                   checkLabel="Выбрать"
                   onToggle={props.onToggleSelect ? () => props.onToggleSelect!(g.id) : undefined}
-                  onPress={props.onToggleSelect ? () => props.onToggleSelect!(g.id) : undefined}
                 />
               ) : (
               <DoneRow
                 title={g.title}
                 meta={g.from}
-                checkLabel="Вернуть в список"
-                onToggle={onToggleGift ? () => onToggleGift(g.id, false) : undefined}
+                checked={g.checked ?? true}
+                onPress={() => onOpenWish?.(g.id)}
+                onLongPress={onLongPressWish ? () => onLongPressWish(g.id) : undefined}
+                checkLabel={g.checked === false ? 'Подарено' : 'Вернуть в список'}
+                onToggle={onToggleGift ? () => onToggleGift(g.id, g.checked === false) : undefined}
               />
               )}
             </RowMotion>
@@ -290,7 +298,7 @@ const styles = StyleSheet.create({
   content: { position: 'absolute', left: space.side, right: space.side },
   /** Не меньше 10px между секциями, когда «Хочу» длинный */
   /** Зимой над «Подарено» стоит снеговик в сугробе */
-  spacer: { flexGrow: 1, minHeight: WINTER ? 56 : 10 },
+  spacer: { minHeight: 12 },
   /** «Подарено» не выше ~5 строк, дальше прокрутка */
   gifted: { flexShrink: 0, maxHeight: S.border * 2 + S.sectionHeader + S.doneRow * 5 },
   nav: { position: 'absolute', left: space.side, right: space.side },

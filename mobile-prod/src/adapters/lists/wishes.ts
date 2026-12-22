@@ -35,10 +35,18 @@ export const isOpenWish = (w: Pick<Wish, 'ownerId' | 'receivedAt' | 'giftedBy'>,
 export function safeLink(raw: string | null | undefined): string | null {
   const link = raw?.trim() ?? '';
   if (!link || /[\s\u0000-\u001f\u007f]/.test(link)) return null;
-  if (/^https?:\/\/[^/?#]+/i.test(link)) return link;
-  // Есть схема, но не http(s) — не открываем
-  if (/^[a-z][a-z0-9+.-]*:/i.test(link)) return null;
-  return /^[^/?#.]+\.[^/?#]+/.test(link) ? `https://${link}` : null;
+  const url = /^https?:\/\//i.test(link) ? link : /^[^/?#.:]+\.[^/?#]+/.test(link) && !/^[a-z][a-z0-9+.-]*:/i.test(link) ? `https://${link}` : null;
+  if (!url || url.includes('\\') || !/^https?:\/\/[^/?#]+/i.test(url)) return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname && !parsed.username && !parsed.password ? url : null;
+  } catch { return null; }
+}
+
+/** Не запрашиваем сайты из личных заметок. Показываем адрес, переход только по нажатию. */
+export function wishLinks(primary: string | null | undefined, note: string): string[] {
+  const links = [primary, ...(note.match(/https?:\/\/[^\s<>"«»]+/gi) ?? []).map((v) => v.replace(/[.,;!?\])]+$/, ''))];
+  return Array.from(new Set(links.map(safeLink).filter((v): v is string => !!v))).slice(0, 3);
 }
 
 /** «OZON.RU» из «https://www.ozon.ru/product/…» */
@@ -57,6 +65,51 @@ function giftedFrom(w: Wish, s: Pick<Snapshot, 'me' | 'users'>): string {
 
 /** Когда подарено: отметка владельца или дарителя */
 const giftedAt = (w: Wish) => w.receivedAt ?? w.giftedAt ?? '';
+
+/** Строка «Хочу»: заметка, домен ссылки, полоса владельца (без сведений о подарке) */
+export function wishRow(w: Wish, colors: ColorMap): WishRow {
+  const link = safeLink(w.link);
+  return {
+    id: wishKey(w),
+    title: w.title,
+    note: [w.note.trim(), link ? linkDomain(link) : ''].filter(Boolean).join(' · '),
+    link,
+    ownerColor: colorOf(colors, w.ownerId),
+  };
+}
+
+/** Раскладка, закреплённая на время просмотра: только id строк каждой секции в показанном порядке */
+export type Pinned = { top: readonly ID[]; bottom: readonly ID[] };
+
+/**
+ * Строки не переезжают между секциями и не меняют порядок до нового фокуса: отмеченная остаётся на месте
+ * с актуальной галочкой (checked). Новые встают на своё естественное место, удалённые и скрытые исчезают.
+ * asTop/asBottom строят строку для другой секции — только для записей, видимых сейчас (права и фильтры — как в адаптере)
+ */
+export function pinSections<A extends { id: ID; checked?: boolean }, B extends { id: ID; checked?: boolean }>(
+  top: A[],
+  bottom: B[],
+  pin: Pinned | null,
+  asTop: (id: ID) => A | undefined,
+  asBottom: (id: ID) => B | undefined,
+): { top: A[]; bottom: B[] } {
+  if (!pin) return { top, bottom };
+  const seen = new Set([...pin.top, ...pin.bottom]);
+  const lay = <R extends { id: ID; checked?: boolean }>(ids: readonly ID[], own: R[], other: readonly { id: ID }[], as: (id: ID) => R | undefined, done: boolean) => {
+    const here = new Map(own.map((r) => [r.id, r]));
+    const moved = new Set(other.map((r) => r.id));
+    const out: R[] = [];
+    for (const id of ids) {
+      const r = here.get(id) ?? (moved.has(id) ? as(id) : undefined);
+      if (r) out.push(here.has(id) ? r : { ...r, checked: done });
+    }
+    own.forEach((r, i) => {
+      if (!seen.has(r.id)) out.splice(Math.min(i, out.length), 0, r);
+    });
+    return out;
+  };
+  return { top: lay(pin.top, top, bottom, asTop, true), bottom: lay(pin.bottom, bottom, top, asBottom, false) };
+}
 
 export type WishesSnapshot = Pick<Snapshot, 'me' | 'users' | 'groups' | 'wishes' | 'activity' | 'activitySeen'>;
 
@@ -81,16 +134,7 @@ export function wishesProps(s: WishesSnapshot, colors: ColorMap, ui: WishesUi): 
 
   const wishes: WishRow[] = mine
     .filter((w) => isOpenWish(w, meId))
-    .map((w) => {
-      const link = safeLink(w.link);
-      return {
-        id: wishKey(w),
-        title: w.title,
-        note: [upper(w.note.trim()), link ? linkDomain(link) : ''].filter(Boolean).join(' · '),
-        link,
-        ownerColor: colorOf(colors, w.ownerId),
-      };
-    });
+    .map((w) => wishRow(w, colors));
 
   const gifted: GiftedRow[] = mine
     .filter((w) => !isOpenWish(w, meId))

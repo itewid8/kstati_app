@@ -1,14 +1,15 @@
 /**
  * Настройки виджета (макет C-WidgetSettings). Сверху закреплены «Назад», заголовок, превью на обоях и вкладки
- * размеров 1×1 / 2×1 / 2×2 / 4×2 / 4×4 — превью видно, пока листаешь настройки. Ниже: КНОПКА REC (показывать, цвет),
+ * размеров 1×1 / 2×1 / 2×2 / 4×2 / 4×4 — превью видно, пока листаешь настройки. Ниже: Кнопка записи (показывать, цвет),
  * ФОН (цвет, прозрачность полоской до 100%), ШАПКА (цвет, прозрачность), ЦВЕТА (названия, время), ГРУППЫ (Я и группы, несколько).
- * Превью — виджет в настоящих размерах, уменьшенный, чтобы целиком влезть в рамку (4×4 заметно выше 4×2). Снизу ОТМЕНА / СОХРАНИТЬ.
+ * Превью — виджет в настоящих размерах, уменьшенный, чтобы целиком влезть в рамку (4×4 заметно выше 4×2). Снизу Отмена / Сохранить.
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
 import { memo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { faceColors, headAlpha, WIDGET_OPACITY_MIN, type WidgetPrefs, type WidgetTone } from '@/lib/widgetData';
-import { fonts, size as S, useTheme } from '@/ui';
+import { Toggle } from '../account/components/Toggle';
+import { IconButton, fonts, size as S, useTheme } from '@/ui';
 import { Slider } from './components/Slider';
 import { Wallpaper } from './Wallpaper';
 import { FaceDays, FaceNext, FaceRec, FaceStack, type FaceDay, type FaceHeader, type FaceItem } from './WidgetFace';
@@ -72,16 +73,7 @@ export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: Wi
         <Section title="КНОПКА REC">
           <View style={styles.toggleRow}>
             <Text style={[styles.label, { color: c.text }]}>Показывать</Text>
-            <Pressable
-              accessibilityRole="switch"
-              accessibilityState={{ checked: prefs.mic }}
-              accessibilityLabel="Кнопка REC"
-              onPress={() => set({ mic: !prefs.mic })}
-              style={[styles.toggle, { borderColor: c.border, backgroundColor: c.bg }, !prefs.mic && styles.toggleOff]}
-            >
-              {prefs.mic ? <View style={[styles.toggleDot, { backgroundColor: c.red }]} /> : null}
-              <View style={[styles.toggleKnob, { backgroundColor: prefs.mic ? c.text : c.muted }]} />
-            </Pressable>
+            <Toggle value={prefs.mic} onChange={(mic) => set({ mic })} accessibilityLabel="Кнопка записи" />
           </View>
           <Labeled label="Цвет">
             <Segments options={TONES} value={prefs.micTone} onChange={(micTone) => set({ micTone })} />
@@ -131,7 +123,7 @@ export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: Wi
                   onPress={() => toggleGroup(g.id)}
                   style={[styles.groupRow, i > 0 && { height: 41, borderTopWidth: 1, borderTopColor: c.hair }]}
                 >
-                  <View style={[styles.check, { borderColor: c.border, backgroundColor: on ? c.text : c.bg }]}>
+                  <View style={[styles.check, { borderColor: c.hair, backgroundColor: on ? c.text : c.bg }]}>
                     {on ? <Text style={[styles.checkMark, { color: c.bg }]}>✓</Text> : null}
                   </View>
                   <Text numberOfLines={1} style={[styles.label, styles.groupName, { color: c.text }]}>
@@ -146,17 +138,10 @@ export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: Wi
 
       <View style={[styles.top, { height: insets.top + TOP + 1, backgroundColor: c.bg, borderBottomColor: c.border }]}>
         <View style={[styles.head, { top: insets.top + 8 }]}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Назад"
-            onPress={onCancel}
-            style={[styles.back, { borderColor: c.border, backgroundColor: c.panel }]}
-          >
-            <Text style={[styles.backText, { color: c.text }]}>‹</Text>
-          </Pressable>
+          <IconButton icon="back" iconSize={S.iconSmall} accessibilityLabel="Назад" onPress={onCancel} />
           <Text style={[styles.title, { color: c.text }]}>Виджет</Text>
         </View>
-        <View style={[styles.stage, { top: insets.top + 60, borderColor: c.border }]}>
+        <View style={[styles.stage, { top: insets.top + 60, borderColor: c.hair }]}>
           <Wallpaper dark={preview.dark} />
           <View style={StyleSheet.absoluteFill} onLayout={onStage} pointerEvents="none" />
           {stage ? <Preview size={size} prefs={prefs} data={preview} box={stage} /> : null}
@@ -176,17 +161,17 @@ export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: Wi
           <Pressable
             accessibilityRole="button"
             onPress={onCancel}
-            style={[styles.saveBtn, { flexGrow: 1, flexBasis: 14, borderColor: c.border, backgroundColor: c.panel }]}
+            style={[styles.saveBtn, { flexGrow: 1, flexBasis: 14, borderColor: c.hair, backgroundColor: c.panel }]}
           >
-            <Text style={[styles.saveText, { color: c.text }]}>ОТМЕНА</Text>
+            <Text style={[styles.saveText, { color: c.text }]}>Отмена</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             disabled={!canSave}
             onPress={onSave}
-            style={[styles.saveBtn, { flexGrow: 1, flexBasis: 14, borderColor: c.border, backgroundColor: c.text, opacity: canSave ? 1 : 0.4 }]}
+            style={[styles.saveBtn, { flexGrow: 1, flexBasis: 14, borderColor: c.hair, backgroundColor: c.text, opacity: canSave ? 1 : 0.4 }]}
           >
-            <Text style={[styles.saveText, { color: c.bg }]}>СОХРАНИТЬ</Text>
+            <Text style={[styles.saveText, { color: c.bg }]}>Сохранить</Text>
           </Pressable>
         </View>
       </View>
@@ -215,10 +200,10 @@ const Preview = memo(function Preview({ size, prefs, data, box }: { size: Widget
 function Section({ title, count, children }: { title: string; count?: string; children: ReactNode }) {
   const { c } = useTheme();
   return (
-    <View style={[styles.section, { borderColor: c.border, backgroundColor: c.panel }]}>
-      <View style={[styles.sectionHead, { backgroundColor: c.text }]}>
-        <Text style={[styles.sectionText, { color: c.bg }]}>{title}</Text>
-        {count ? <Text style={[styles.sectionText, { color: c.bg }]}>{count}</Text> : null}
+    <View style={[styles.section, { borderColor: c.hair, backgroundColor: c.panel }]}>
+      <View style={[styles.sectionHead, { backgroundColor: c.alt }]}>
+        <Text style={[styles.sectionText, { color: c.text }]}>{title.charAt(0) + title.slice(1).toLowerCase()}</Text>
+        {count ? <Text style={[styles.sectionText, { color: c.text }]}>{count}</Text> : null}
       </View>
       {children}
     </View>
@@ -264,10 +249,10 @@ function Segments<K extends string>({
             onPress={onChange ? () => onChange(o.key) : undefined}
             style={[
               styles.segment,
-              { height, marginLeft: i ? -S.border : 0, flexBasis: i ? S.border : 0, borderColor: c.border, backgroundColor: on ? c.text : c.panel },
+              { height, marginLeft: i ? -S.border : 0, flexBasis: i ? S.border : 0, borderColor: c.hair, backgroundColor: on ? c.text : c.panel },
             ]}
           >
-            <Text numberOfLines={1} style={[styles.segmentText, { color: on ? c.bg : c.text, fontFamily: on ? fonts.mono600 : fonts.mono400 }]}>
+            <Text numberOfLines={1} style={[styles.segmentText, { color: on ? c.bg : c.text, fontFamily: on ? fonts.sans600 : fonts.sans400 }]}>
               {o.label}
             </Text>
           </Pressable>
@@ -282,29 +267,14 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   top: { position: 'absolute', left: 0, right: 0, top: 0, borderBottomWidth: S.border },
   head: { position: 'absolute', left: 16, right: 16, height: 40, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  back: { width: 40, height: 40, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  backText: { fontFamily: fonts.sans400, fontSize: 16 },
-  title: { fontFamily: fonts.sans700, fontSize: 26, letterSpacing: -1.04 },
-  stage: { position: 'absolute', left: 16, right: 16, height: STAGE, borderWidth: S.border, overflow: 'hidden' },
+  title: { fontFamily: fonts.sans600, fontSize: 18, letterSpacing: -0.2 },
+  stage: { position: 'absolute', left: 16, right: 16, height: STAGE, borderWidth: S.hairline, borderRadius: 8, overflow: 'hidden' },
   sizes: { position: 'absolute', left: 16, right: 16 },
   form: { paddingHorizontal: 16, gap: 8 },
-  section: { borderWidth: S.border },
-  sectionHead: { height: 22, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sectionText: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.72 },
+  section: { borderRadius: 10, overflow: 'hidden' },
+  sectionHead: { height: 32, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sectionText: { fontFamily: fonts.sans600, fontSize: 11 },
   toggleRow: { height: 44, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  toggle: {
-    width: 48,
-    height: 26,
-    borderWidth: S.border,
-    paddingLeft: 6,
-    paddingRight: 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  toggleOff: { justifyContent: 'flex-start', paddingLeft: 2 },
-  toggleDot: { width: 7, height: 7, borderRadius: 4 },
-  toggleKnob: { width: 18, height: 18 },
   labeled: { paddingVertical: 6, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1 },
   label: { fontFamily: fonts.sans500, fontSize: 13 },
   // Подпись — колонка 100: «Прозрачность» помещается целиком
@@ -312,14 +282,14 @@ const styles = StyleSheet.create({
   labelText: { width: 120 },
   segments: { flexDirection: 'row' },
   // Как grid с margin-left −1.5 в макете: первая ячейка — дорожка, остальные шире на 1.5
-  segment: { flexGrow: 1, borderWidth: S.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
-  segmentText: { fontSize: 8.5, letterSpacing: 0.51 },
+  segment: { flexGrow: 1, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
+  segmentText: { fontSize: 10 },
   groupRow: { height: 40, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
   groupName: { flex: 1 },
-  check: { width: 18, height: 18, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  check: { width: 18, height: 18, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   checkMark: { fontSize: 12, lineHeight: 14 },
   saveBar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: 1 },
   saveRow: { position: 'absolute', left: 16, right: 16, height: 44, flexDirection: 'row', gap: 8 },
-  saveBtn: { borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  saveText: { fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: 1.05 },
+  saveBtn: { borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  saveText: { fontFamily: fonts.sans600, fontSize: 13 },
 });

@@ -2,7 +2,7 @@
  * Перенести списком: события телефона за неделю / 30 дней / 3 месяца. Сверху — фишки календарей (нажатие скрывает),
  * затем повторяющиеся серии отдельным блоком (одной строкой с правилом), дальше — по дням. Нажатие на шапку дня
  * выбирает весь день. Уже перенесённые — бледные «ПЕРЕНЕСЕНО»; изменённые в телефоне — «ОБНОВИТЬ».
- * Снизу: куда (по календарям / только мне / группа), «ВЫБРАТЬ ВСЕ», «ПЕРЕНЕСТИ N».
+ * Снизу: куда (по календарям / только мне / группа), «Выбрать все», «Перенести N».
  */
 import { memo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -114,7 +114,7 @@ export const PhoneImportScreen = memo(function PhoneImportScreen(props: PhoneImp
         contentContainerStyle={[styles.content, { paddingTop: insets.top + S.topBarTop, paddingBottom: insets.bottom + (ready ? 170 : 24) }]}
         showsVerticalScrollIndicator={false}
       >
-        <AccountHeader caption="КАЛЕНДАРИ ТЕЛЕФОНА" title="Перенести" onBack={props.onBack} />
+        <AccountHeader caption="Календари телефона" title="Перенести" onBack={props.onBack} />
         <View style={styles.body}>
           {notice ?? (
             <>
@@ -158,9 +158,9 @@ export const PhoneImportScreen = memo(function PhoneImportScreen(props: PhoneImp
               ) : (
                 <>
                   <SectionBox
-                    title="СОБЫТИЯ"
+                    title="События"
                     count={String(sections.reduce((n, x) => n + x.rows.length, 0))}
-                    action={props.onToggleAll && { label: allChecked ? 'СНЯТЬ ВСЕ' : 'ВЫБРАТЬ ВСЕ', onPress: props.onToggleAll }}
+                    action={props.onToggleAll && { label: allChecked ? 'Снять все' : 'Выбрать все', onPress: props.onToggleAll }}
                   />
                   {sections.map((sec) => (
                   <View key={sec.key} style={[styles.box, { borderColor: c.border, backgroundColor: c.panel }]}>
@@ -204,7 +204,7 @@ export const PhoneImportScreen = memo(function PhoneImportScreen(props: PhoneImp
               onPress={props.onTransfer}
               style={[styles.button, styles.main, { borderColor: c.text, backgroundColor: c.text }, !selected && styles.faded]}
             >
-              <Text style={[styles.buttonText, { color: c.bg }]}>{selected ? `ПЕРЕНЕСТИ ${selected}` : 'ПЕРЕНЕСТИ'}</Text>
+              <Text style={[styles.buttonText, { color: c.bg }]}>{selected ? `Перенести ${selected}` : 'Перенести'}</Text>
             </Pressable>
           </View>
         </View>
@@ -227,30 +227,30 @@ const styles = StyleSheet.create({
   destChip: { maxWidth: 130, flexDirection: 'row', alignItems: 'center', gap: 4, height: 32 },
   resultRow: { height: 40, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: S.hairline },
   split: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  splitText: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.5 },
+  splitText: { fontFamily: fonts.sans400, fontSize: 11 },
   screen: { flex: 1 },
   content: { paddingHorizontal: space.side },
   body: { marginTop: 12, gap: 8 },
-  box: { borderWidth: S.border },
+  box: { borderWidth: S.hairline, borderRadius: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { height: 32, paddingHorizontal: 10, borderWidth: S.border, justifyContent: 'center' },
-  chipText: { fontFamily: fonts.mono500, fontSize: 9.5, letterSpacing: 0.7 },
+  chip: { height: 32, paddingHorizontal: 10, borderWidth: S.hairline, borderRadius: 8, justifyContent: 'center' },
+  chipText: { fontFamily: fonts.sans500, fontSize: 11 },
   head: { height: S.sectionHeader, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  headText: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.72 },
+  headText: { fontFamily: fonts.sans600, fontSize: 11 },
   row: { minHeight: S.row, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: S.hairline },
   faded: { opacity: 0.4 },
   time: { width: 38, fontFamily: fonts.mono600, fontSize: 11 },
   titleWrap: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 5 },
   title: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14 },
   cal: { maxWidth: 96, fontFamily: fonts.mono400, fontSize: 8.5, letterSpacing: 0.4 },
-  update: { height: 28, paddingHorizontal: 8, borderWidth: S.border, justifyContent: 'center' },
-  updateText: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.7 },
+  update: { height: 28, paddingHorizontal: 8, borderWidth: S.hairline, borderRadius: 8, justifyContent: 'center' },
+  updateText: { fontFamily: fonts.sans600, fontSize: 11 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 12, paddingHorizontal: space.side, gap: 10, borderTopWidth: S.hairline },
-  destRow: { height: 40, paddingHorizontal: 10, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  destLabel: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.72 },
-  destValue: { flex: 1, fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: 0.8 },
+  destRow: { height: 40, paddingHorizontal: 10, borderWidth: S.hairline, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  destLabel: { fontFamily: fonts.sans400, fontSize: 11 },
+  destValue: { flex: 1, fontFamily: fonts.sans600, fontSize: 13 },
   buttons: { flexDirection: 'row', gap: 8 },
-  button: { flex: 1, height: 44, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  button: { flex: 1, height: 44, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   main: { flex: 2 },
-  buttonText: { fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: 1 },
+  buttonText: { fontFamily: fonts.sans600, fontSize: 13 },
 });

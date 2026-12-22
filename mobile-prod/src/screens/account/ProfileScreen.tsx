@@ -50,13 +50,14 @@ export type ProfileScreenProps = {
   onChangePassword?: () => void;
   onLogout?: () => void;
   onDeleteAccount?: () => void;
+  /** Записей в очереди отправки и среди отклонённых (правки одной записи — одна); 0 или нет — строки нет */
+  syncIssues?: number;
+  onOpenSyncIssues?: () => void;
 };
 
 const NO_INSETS = { top: 0, bottom: 0 };
 
-const GENDER_LABEL: Record<Gender, string> = { m: 'МУЖСКОЙ', f: 'ЖЕНСКИЙ' };
-
-const upper = (s: string) => s.toLocaleUpperCase('ru-RU');
+const GENDER_LABEL: Record<Gender, string> = { m: 'Мужской', f: 'Женский' };
 
 export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenProps) {
   const {
@@ -77,10 +78,12 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
     onChangePassword,
     onLogout,
     onDeleteAccount,
+    syncIssues,
+    onOpenSyncIssues,
   } = props;
   const { c, person, personInk } = useTheme();
-  const nick = me.nick ? `@${upper(me.nick)}` : '';
-  const subline = [nick, upper(me.email)].filter(Boolean).join(' · ');
+  const nick = me.nick ? `@${me.nick}` : '';
+  const subline = [nick, me.email].filter(Boolean).join(' · ');
   const symbol = me.avatar || me.name.slice(0, 1).toLocaleUpperCase('ru-RU');
 
   return (
@@ -96,7 +99,7 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
           <Text accessibilityRole="header" style={[styles.name, { color: c.text }]}>
             {me.name}
           </Text>
-          <Marquee style={[accountText.rowValue, { color: c.muted }]}>
+          <Marquee style={[accountText.rowValue, styles.subline, { color: c.muted }]}>
             {subline}
           </Marquee>
         </View>
@@ -104,7 +107,7 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
           accessibilityRole="button"
           accessibilityLabel="Цвет и символ"
           onPress={onEditAvatar}
-          style={[styles.avatar, { borderColor: c.border, backgroundColor: person(me.color) }]}
+          style={[styles.avatar, { borderColor: c.hair, backgroundColor: person(me.color) }]}
         >
           <Text style={[styles.avatarText, { color: personInk(me.color) }]}>{symbol}</Text>
           <View style={[styles.editBadge, { backgroundColor: c.text }]}>
@@ -114,10 +117,10 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
       </View>
 
       <View style={styles.sections}>
-        <SectionBox title="ПРОФИЛЬ">
-          <AccountRow label="Имя" value={upper(me.name)} onPress={onEditName} />
+        <SectionBox title="Профиль">
+          <AccountRow label="Имя" value={me.name} onPress={onEditName} />
           <AccountRow label="Никнейм" value={nick} onPress={onEditNick} />
-          <AccountRow label="Пол" value={me.gender ? GENDER_LABEL[me.gender] : 'НЕ УКАЗАН'} onPress={onEditGender} />
+          <AccountRow label="Пол" value={me.gender ? GENDER_LABEL[me.gender] : 'Не указан'} onPress={onEditGender} />
           <AccountRow
             label="Цвет"
             chevron={false}
@@ -125,12 +128,12 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
           />
         </SectionBox>
 
-        <SectionBox title="ГРУППЫ">
+        <SectionBox title="Группы">
           {groups.map((g) => (
             <AccountRow
               key={g.id}
               label={g.name}
-              value={`${upper(CATEGORY_LABEL[g.category])} · ${g.memberCount}`}
+              value={`${CATEGORY_LABEL[g.category]} · ${g.memberCount}`}
               onPress={onOpenGroup ? () => onOpenGroup(g.id) : undefined}
             />
           ))}
@@ -138,9 +141,12 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
           <AccountRow label="Вступить по коду" onPress={onJoinGroup} />
         </SectionBox>
 
-        <SectionBox title="ПРИЛОЖЕНИЕ И АККАУНТ">
+        <SectionBox title="Приложение и аккаунт">
           <AccountRow label="Настройки приложения" onPress={onOpenAppSettings} />
           <AccountRow label="Сменить пароль" onPress={onChangePassword} />
+          {syncIssues ? (
+            <AccountRow label="Неотправленные изменения" value={String(syncIssues)} onPress={onOpenSyncIssues} />
+          ) : null}
           <AccountRow label="Выйти" chevron={false} onPress={onLogout} />
           <AccountRow label="Удалить аккаунт" chevron={false} danger onPress={onDeleteAccount} />
         </SectionBox>
@@ -153,25 +159,27 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: space.side },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: {
-    width: 64,
-    height: 64,
+    width: 56,
+    height: 56,
+    borderRadius: 10,
     flexShrink: 0,
-    borderWidth: S.border,
+    borderWidth: S.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  /** Сдвиг на 1px как в макете: там буква в <button> с хвостом letter-spacing справа */
-  avatarText: { fontFamily: fonts.sans700, fontSize: 30, letterSpacing: -1.2, top: 1, left: -1 },
+  avatarText: { fontFamily: fonts.sans600, fontSize: 24 },
   editBadge: {
     position: 'absolute',
-    right: -S.border,
-    bottom: -S.border,
+    right: -4,
+    bottom: -4,
+    borderRadius: 10,
     width: 20,
     height: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
   names: { flex: 1, minWidth: 0, gap: 4 },
-  name: { fontFamily: fonts.sans700, fontSize: 32, lineHeight: 34, letterSpacing: -1.6 },
+  name: { fontFamily: fonts.sans600, fontSize: 24, lineHeight: 30, letterSpacing: -0.5 },
+  subline: { fontFamily: fonts.sans500, fontSize: 13, letterSpacing: 0 },
   sections: { marginTop: 14, gap: 8 },
 });

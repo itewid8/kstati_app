@@ -8,8 +8,21 @@ import { normTitle } from './dupes';
 import { uid } from './ids';
 import { newTaskShare } from './visibility';
 import { dayNo, instance, isoOf, nextOpen, occurrences } from './recur';
-import { daysBetween, hhmm, normalizeEnd, shiftIso, toMin } from './span';
+import { same } from './merge';
+import { daysBetween, hhmm, normalizeEnd, peopleOf, shiftIso, toMin } from './span';
 import type { ChangeDraft, ChangePatch, DraftItem, ID, Idea, Task, TaskReminderOverride, Topic, WatchItem, Wish } from './types';
+
+/** При переименовании старый постер и описание нельзя показывать до повторного поиска. */
+function withFilmTitle(item: WatchItem, title: string): WatchItem {
+  if (title === item.title) return item;
+  const next = { ...item, title };
+  delete next.kpId;
+  delete next.description;
+  delete next.rating;
+  delete next.poster;
+  delete next.suggestion;
+  return next;
+}
 
 /** Списки, которые меняют карточка и голос */
 export type Lists = {
@@ -81,12 +94,71 @@ export const ownTopic = (topics: Topic[], meId: ID, title: string) => topics.fin
 
 const lastDone = (t: Task): string | null => t.doneDates?.[t.doneDates.length - 1] ?? null;
 
+/* ---------- выделенный раз серии ---------- */
+
+/**
+ * Значимые поля раза — с серией сравниваются только они (через same). Пустое описание — как без него, люди — как peopleOf,
+ * kind по умолчанию task, only — false; false в share — явное скрытие от группы; у напоминаний [] ≠ «нет».
+ * Не сравниваются: служебные поля, повтор и отметки (отметку раз уносит в серию), seriesOrigin, вычисляемые in/hidden/occ
+ */
+function occFields(t: Task) {
+  const n = normalizeEnd(t);
+  return {
+    groupId: n.groupId,
+    createdBy: n.createdBy,
+    title: n.title,
+    note: n.note || '',
+    date: n.date ?? null,
+    time: n.time ?? null,
+    endDate: n.endDate ?? null,
+    endTime: n.endTime ?? null,
+    people: [...peopleOf(t)].sort(),
+    parentId: n.parentId ?? null,
+    kind: n.kind ?? 'task',
+    celebrant: n.celebrant ?? null,
+    only: !!n.only,
+    share: n.share ?? {},
+    reminders: n.reminders ?? null,
+    ext: n.ext ?? null,
+  };
+}
+
+/**
+ * Выделенный раз (seriesOrigin) снова такой же, как актуальный раз серии, — вернуть его в серию: убрать свой пропуск
+ * и отдельное дело, отметку — в doneDates, его напоминания — убрать. Не склеиваем: серии нет, нет пропуска,
+ * дата не из серии, на дату несколько исключений, дело не моё (meId) или серия другого владельца, есть подзадачи или связи (linked)
+ */
+function rejoinSeries(
+  tasks: Task[],
+  overrides: Record<ID, TaskReminderOverride>,
+  eid: ID,
+  meId: ID | undefined,
+  linked?: ReadonlySet<ID>,
+): { tasks: Task[]; overrides: Record<ID, TaskReminderOverride>; id: ID } | null {
+  const e = tasks.find((t) => t.id === eid);
+  const o = e?.seriesOrigin;
+  if (!e || !o || e.repeat || e.createdBy !== meId || linked?.has(eid) || tasks.some((t) => t.parentId === eid)) return null;
+  const s = tasks.find((t) => t.id === o.id && t.id !== eid);
+  const skips = s?.skipDates ?? [];
+  if (!s?.repeat || !s.date || s.createdBy !== e.createdBy || !skips.includes(o.date)) return null;
+  if (tasks.some((t) => t.id !== eid && t.seriesOrigin?.id === o.id && t.seriesOrigin?.date === o.date)) return null;
+  if (!occurrences({ ...s, skipDates: [] }, o.date, o.date).includes(o.date)) return null;
+  if (!same(occFields(e), occFields(instance(s, o.date))) || !same(overrides[eid], overrides[s.id])) return null;
+  const done = new Set(s.doneDates ?? []);
+  if (e.doneAt) done.add(o.date);
+  else done.delete(o.date);
+  const back: Task = { ...s, skipDates: skips.filter((d) => d !== o.date), doneDates: [...done].sort() };
+  const rest = { ...overrides };
+  delete rest[eid];
+  return { tasks: syncParent(tasks.filter((t) => t.id !== eid).map((t) => (t.id === s.id ? back : t)), e.parentId), overrides: rest, id: s.id };
+}
+
 /* ---------- сохранение карточки ---------- */
 
 /** id сохранённых записей (новых и изменённых) по порядку карточки; ideaTopicId — тема первой идеи */
 export type SavedIds = ID[] & { ideaTopicId?: ID | null };
 
-export type SaveCtx = { meId: ID; currentGroupId: ID | null; now: string };
+export type SaveCtx = { meId: ID; currentGroupId: ID | null; now: string; linkedTaskIds?: ReadonlySet<ID> };
 
 /**
  * Сохранить черновики. ids — по одному на каждую запись, которую удалось сохранить:
@@ -97,6 +169,7 @@ export function saveDraftItems(lists: Lists, items: readonly DraftItem[], ctx: S
   const { meId, currentGroupId, now } = ctx;
   let { tasks, wishes, watch, overrides, topics, ideas } = lists;
   const ids: ID[] = [];
+  const touched: ID[] = [];
   let ideaTopicId: ID | null | undefined;
   // Новая тема из карточки создаётся один раз, даже если её назвали у нескольких идей
   const topicFor = (title: string): ID => {
@@ -127,8 +200,12 @@ export function saveDraftItems(lists: Lists, items: readonly DraftItem[], ctx: S
       // Подзадачу вынули из плана или перенесли в другой — прежний план пересчитываем
       const oldParent = id ? tasks.find((t) => t.id === id)?.parentId : null;
       if (id) {
-        if (has(tasks, id)) ids.push(id);
-        tasks = tasks.map((t) => (t.id === id ? { ...t, ...fields, ...(rep && { doneAt: null }) } : t));
+        if (has(tasks, id)) {
+          ids.push(id);
+          touched.push(id);
+        }
+        // Выделенный раз стал своей серией — связь снята явным null (так уйдёт на сервер)
+        tasks = tasks.map((t) => (t.id === id ? { ...t, ...fields, ...(rep && { doneAt: null }), ...(rep && t.seriesOrigin && { seriesOrigin: null }) } : t));
       } else {
         id = uid();
         tasks = [...tasks, { id, ...place, createdBy: meId, doneAt: null, createdAt: now, ...fields }];
@@ -160,7 +237,7 @@ export function saveDraftItems(lists: Lists, items: readonly DraftItem[], ctx: S
       const wid = it.id;
       if (wid) {
         if (has(watch, wid)) ids.push(wid);
-        watch = watch.map((w) => (w.id === wid ? { ...w, ...it.data } : w));
+        watch = watch.map((w) => (w.id === wid ? { ...withFilmTitle(w, it.data.title), ...it.data } : w));
       } else if (currentGroupId) {
         const w: WatchItem = { id: uid(), groupId: currentGroupId, addedBy: meId, watchedAt: null, createdAt: now, ...it.data };
         watch = [w, ...watch];
@@ -194,6 +271,14 @@ export function saveDraftItems(lists: Lists, items: readonly DraftItem[], ctx: S
       if (ideaTopicId === undefined) ideaTopicId = topicId;
     }
   }
+  // Выделенный раз вернули как в серии — он снова раз серии; вместо его id — id серии
+  for (const eid of touched) {
+    const back = rejoinSeries(tasks, overrides, eid, meId, ctx.linkedTaskIds);
+    if (!back) continue;
+    tasks = back.tasks;
+    overrides = back.overrides;
+    for (let i = 0; i < ids.length; i++) if (ids[i] === eid) ids[i] = back.id;
+  }
   const saved: SavedIds = ideaTopicId === undefined ? ids : Object.assign(ids, { ideaTopicId });
   return { lists: { tasks, wishes, watch, overrides, topics, ideas }, ids: saved };
 }
@@ -226,7 +311,7 @@ export function editSeriesOcc(lists: Lists, id: ID, occ: string, scope: SeriesSc
   let rest: Task[];
   if (scope === 'one') {
     const done = t0.doneDates?.includes(occ);
-    added = { ...once, ...fields, id: nid, createdAt: now, repeat: null, doneDates: [], skipDates: [], doneAt: done ? now : null };
+    added = { ...once, ...fields, id: nid, createdAt: now, repeat: null, doneDates: [], skipDates: [], doneAt: done ? now : null, seriesOrigin: { id, date: occ } };
     rest = lists.tasks.map((t) => (t.id === id ? skipOcc(t, occ) : t));
   } else {
     // Счётчик повторов → дата последнего раза прежней серии (со сдвигом)
@@ -257,6 +342,11 @@ export function editSeriesOcc(lists: Lists, id: ID, occ: string, scope: SeriesSc
           }
         : t,
     );
+    // Связанные будущие исключения того же владельца, чей раз пропущен в серии, — теперь от новой серии (дата со сдвигом)
+    rest = rest.map((t) => {
+      const o = t.seriesOrigin;
+      return o?.id === id && o.date > occ && t.createdBy === t0.createdBy && t0.skipDates?.includes(o.date) ? { ...t, seriesOrigin: { id: nid, date: shift(o.date) } } : t;
+    });
   }
   const tasks = syncParent([...rest, added], added.parentId);
   const own = mine ?? lists.overrides[id];
@@ -266,7 +356,7 @@ export function editSeriesOcc(lists: Lists, id: ID, occ: string, scope: SeriesSc
 
 /* ---------- голосовые правки ---------- */
 
-export type ChangeCtx = { meId: ID | undefined; now: string };
+export type ChangeCtx = { meId: ID | undefined; now: string; linkedTaskIds?: ReadonlySet<ID> };
 
 /** Рабочее состояние правок: списки меняются по ходу, single — дела, где правили отдельный раз серии */
 type Work = Lists & { single: Set<ID> };
@@ -301,7 +391,7 @@ export function applyTaskChange(w: Work, ch: ChangeDraft, occ: string | null, ct
     // Перенос одного раза: из серии он выпадает, вместо него — отдельное дело без повтора на новую дату
     const { occ: _occ, ...once } = instance(t0, occ);
     const moved: Task = normalizeEnd(
-      keepDuration(once, { ...once, ...taskPatch(p), id: uid(), createdAt: ctx.now, repeat: null, doneDates: [], skipDates: [] }, p),
+      keepDuration(once, { ...once, ...taskPatch(p), id: uid(), createdAt: ctx.now, repeat: null, doneDates: [], skipDates: [], seriesOrigin: { id, date: occ } }, p),
     );
     w.tasks = [...w.tasks.map((t) => (t.id === id ? skipOcc(t, occ) : t)), moved];
     const mine = w.overrides[id];
@@ -319,6 +409,7 @@ export function applyTaskChange(w: Work, ch: ChangeDraft, occ: string | null, ct
             ...t,
             ...taskPatch(p),
             ...(p.repeat !== undefined && { repeat: p.repeat, doneAt: null }),
+            ...(p.repeat && t.seriesOrigin && { seriesOrigin: null }),
             ...(stamp !== undefined && { doneAt: stamp }),
           },
   );
@@ -340,7 +431,7 @@ export function applyItemChange(w: Work, ch: ChangeDraft, ctx: ChangeCtx): void 
     );
   if (ch.type === 'watch')
     w.watch = w.watch.map((x) =>
-      x.id !== id ? x : { ...x, ...(p.title !== undefined && { title: p.title }), ...(stamp !== undefined && { watchedAt: stamp }) },
+      x.id !== id ? x : { ...withFilmTitle(x, p.title ?? x.title), ...(stamp !== undefined && { watchedAt: stamp }) },
     );
 }
 
@@ -397,5 +488,14 @@ export function applyChangeList(lists: Lists, changes: readonly ChangeDraft[], c
     else applyItemChange(w, ch, ctx);
   }
   const { single, ...rest } = w;
-  return { lists: { ...rest, tasks: normalizeTasks(lists.tasks, w.tasks, changes, single) }, deleted };
+  let tasks = normalizeTasks(lists.tasks, w.tasks, changes, single);
+  let overrides = rest.overrides;
+  // Выделенный раз после правки снова как в серии — возвращаем в серию
+  for (const eid of new Set(changes.filter((ch) => ch.type === 'task' && ch.action !== 'delete').map((ch) => ch.chosen))) {
+    const back = rejoinSeries(tasks, overrides, eid, ctx.meId, ctx.linkedTaskIds);
+    if (!back) continue;
+    tasks = back.tasks;
+    overrides = back.overrides;
+  }
+  return { lists: { ...rest, tasks, overrides }, deleted };
 }

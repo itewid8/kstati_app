@@ -1,6 +1,6 @@
 /**
- * Ряды кнопок окна быстрых действий: плитки 60px (значок 18 + подпись) и ряд «ПЕРЕНЕСТИ» / «В ТЕМУ» 32px.
- * Колонки равные, соседние кнопки делят рамку 1.5px (сдвиг −1.5, как margin-left в макете поверх сетки колонок).
+ * Ряды кнопок окна быстрых действий: плитки 60px (значок 18 + подпись) и ряд «Перенести» / «В тему» 44px.
+ * Колонки равные, ряд в общей скруглённой рамке, между кнопками тонкий разделитель.
  */
 import { memo, useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -46,33 +46,49 @@ const TileGlyph = memo(function TileGlyph({ glyph, color }: { glyph: Glyph; colo
   );
 });
 
+/** Подпись целиком заглавными кириллицей — в обычный регистр; остальные строки без изменений */
+export function sentence(label: string): string {
+  if (!/[А-ЯЁ]/.test(label) || label !== label.toLocaleUpperCase('ru-RU')) return label;
+  const lower = label.toLocaleLowerCase('ru-RU');
+  return lower.charAt(0).toLocaleUpperCase('ru-RU') + lower.slice(1);
+}
+
+/** Для дела подпись — команда, а не состояние */
+function tileText(tile: QuickTile): string {
+  const text = sentence(tile.label);
+  if (tile.key !== 'done') return text;
+  if (text === 'Готово') return 'Выполнить';
+  return text === 'Не готово' ? 'Вернуть' : text;
+}
+
 type TileProps = { tile: QuickTile; first: boolean; onTile?: (key: QuickTileKey) => void };
 
 const Tile = memo(function Tile({ tile, first, onTile }: TileProps) {
   const { c } = useTheme();
   const press = useCallback(() => onTile?.(tile.key), [onTile, tile.key]);
-  const filled = !!tile.primary && !tile.disabled;
-  const ink = tile.disabled ? c.faint : filled ? c.bg : c.text;
+  const label = tileText(tile);
+  const ink = tile.disabled ? c.faint : tile.primary ? c.accent : c.text;
   return (
     <View style={styles.cell}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={tile.label}
+        accessibilityLabel={label}
         accessibilityState={{ disabled: !!tile.disabled }}
         disabled={tile.disabled || !onTile}
         onPress={press}
-        style={[styles.tile, !first && styles.joined, { borderColor: c.border, backgroundColor: filled ? c.text : c.panel }]}
+        style={[styles.tile, !first && styles.joined, { borderColor: c.hair }]}
       >
         <TileGlyph glyph={GLYPH_OF[tile.key]} color={ink} />
-        <Text style={[styles.tileLabel, { color: ink }]}>{tile.label}</Text>
+        <Marquee style={[styles.tileLabel, { color: ink }]}>{label}</Marquee>
       </Pressable>
     </View>
   );
 });
 
 export const QuickTiles = memo(function QuickTiles({ tiles, onTile }: { tiles: readonly QuickTile[]; onTile?: (key: QuickTileKey) => void }) {
+  const { c } = useTheme();
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, { borderColor: c.hair, backgroundColor: c.panel }]}>
       {tiles.map((t, i) => (
         <Tile key={t.key} tile={t} first={i === 0} onTile={onTile} />
       ))}
@@ -89,26 +105,33 @@ const Segment = memo(function Segment({ segment, first, onSegment }: SegmentProp
     <View style={styles.cell}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={segment.label}
+        accessibilityLabel={sentence(segment.label)}
         accessibilityState={{ disabled: !!segment.disabled }}
         disabled={segment.disabled || !onSegment}
         onPress={press}
-        style={[styles.segment, !first && styles.joined, { borderColor: c.border, backgroundColor: c.panel }]}
+        style={[styles.segment, !first && styles.joined, { borderColor: c.hair }]}
       >
-        <Marquee style={[styles.segmentLabel, { color: segment.disabled ? c.faint : c.text }]}>{segment.label}</Marquee>
+        <Marquee style={[styles.segmentLabel, { color: segment.disabled ? c.faint : c.text }]}>{sentence(segment.label)}</Marquee>
       </Pressable>
     </View>
   );
 });
 
-/** Подпись («ПЕРЕНЕСТИ») и ряд кнопок под ней */
-export const QuickSegments = memo(function QuickSegments({ section, onSegment }: { section: QuickSection; onSegment?: (key: string) => void }) {
+/** Подпись («Перенести») и ряд кнопок под ней */
+export const QuickSegments = memo(function QuickSegments({ section, onSegment, onUndo }: { section: QuickSection; onSegment?: (key: string) => void; onUndo?: () => void }) {
   const { c } = useTheme();
   if (section.dropdown) return <QuickDropdown section={section} current={section.dropdown.current} onSegment={onSegment} />;
   return (
     <View style={styles.section}>
-      <Text style={[styles.sectionLabel, { color: c.muted }]}>{section.label}</Text>
-      <View style={styles.row}>
+      <View style={styles.sectionHead}>
+        <Text style={[styles.sectionLabel, { color: c.muted }]}>{sentence(section.label)}</Text>
+        {onUndo ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Отменить перенос" onPress={onUndo} style={styles.undo}>
+            <Text style={[styles.undoLabel, { color: c.accent }]}>Отменить</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <View style={[styles.row, { borderColor: c.hair, backgroundColor: c.panel }]}>
         {section.segments.map((s, i) => (
           <Segment key={s.key} segment={s} first={i === 0} onSegment={onSegment} />
         ))}
@@ -124,23 +147,23 @@ const QuickDropdown = memo(function QuickDropdown({ section, current, onSegment 
   const toggle = useCallback(() => setOpen((o) => !o), []);
   return (
     <View style={styles.section}>
-      <Text style={[styles.sectionLabel, { color: c.muted }]}>{section.label}</Text>
+      <Text style={[styles.sectionLabel, { color: c.muted }]}>{sentence(section.label)}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${section.label}: ${current}`}
+        accessibilityLabel={`${sentence(section.label)}: ${sentence(current)}`}
         disabled={!onSegment}
         onPress={toggle}
-        style={[styles.dropHead, { borderColor: c.border, backgroundColor: open ? c.text : c.panel }]}
+        style={[styles.dropHead, { borderColor: c.hair, backgroundColor: open ? c.alt : c.panel }]}
       >
-        <Marquee style={[styles.dropLabel, { color: open ? c.bg : c.text }]}>{current}</Marquee>
+        <Marquee style={[styles.dropLabel, { color: c.text }]}>{sentence(current)}</Marquee>
         <View style={open && styles.flip}>
-          <Icon name="chevronDown" size={12} color={open ? c.bg : c.text} />
+          <Icon name="chevronDown" size={12} color={c.muted} />
         </View>
       </Pressable>
       {open ? (
         <ScrollView
-          style={[styles.dropList, { borderColor: c.border, backgroundColor: c.panel }]}
+          style={[styles.dropList, { borderColor: c.hair, backgroundColor: c.panel }]}
           nestedScrollEnabled
           keyboardShouldPersistTaps="handled"
         >
@@ -148,13 +171,13 @@ const QuickDropdown = memo(function QuickDropdown({ section, current, onSegment 
             <Pressable
               key={s.key}
               accessibilityRole="button"
-              accessibilityLabel={s.label}
+              accessibilityLabel={sentence(s.label)}
               disabled={s.disabled || !onSegment}
               onPress={() => onSegment?.(s.key)}
               style={({ pressed }) => [styles.dropItem, i > 0 && { borderTopWidth: S.hairline, borderTopColor: c.hair }, pressed && { backgroundColor: c.hair }]}
             >
               <Text numberOfLines={1} style={[styles.dropLabel, { color: s.disabled ? c.faint : c.text }]}>
-                {s.label}
+                {sentence(s.label)}
               </Text>
             </Pressable>
           ))}
@@ -165,19 +188,23 @@ const QuickDropdown = memo(function QuickDropdown({ section, current, onSegment 
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row' },
-  dropHead: { height: 36, borderWidth: S.border, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dropLabel: { flex: 1, minWidth: 0, fontFamily: fonts.mono600, fontSize: 10, letterSpacing: 0.4 },
+  row: { flexDirection: 'row', borderWidth: S.hairline, borderRadius: 10 },
+  dropHead: { height: 44, borderWidth: S.hairline, borderRadius: 10, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dropLabel: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14 },
   flip: { transform: [{ rotate: '180deg' }] },
-  dropList: { maxHeight: 220, marginTop: -S.border - 5, borderWidth: S.border },
-  dropItem: { height: 36, paddingHorizontal: 10, justifyContent: 'center' },
-  /** Колонка сетки; кнопка в ней — на всю ширину плюс 1.5 влево (общая рамка с соседом) */
+  dropList: { maxHeight: 220, borderWidth: S.hairline, borderRadius: 10 },
+  dropItem: { height: 44, paddingHorizontal: 12, justifyContent: 'center' },
+  /** Колонка сетки; кнопка в ней — на всю ширину */
   cell: { flex: 1, minWidth: 0, flexDirection: 'row' },
-  joined: { marginLeft: -S.border },
-  tile: { flex: 1, height: 60, borderWidth: S.border, alignItems: 'center', justifyContent: 'center', gap: 7 },
-  tileLabel: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.72 },
-  section: { gap: 5 },
-  sectionLabel: { fontFamily: fonts.mono400, fontSize: 8.5, letterSpacing: 0.68 },
-  segment: { flex: 1, minWidth: 0, height: 32, borderWidth: S.border, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center' },
-  segmentLabel: { maxWidth: '100%', fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.36 },
+  joined: { borderLeftWidth: S.hairline },
+  tile: { flex: 1, minWidth: 0, height: 60, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  tileLabel: { maxWidth: '100%', fontFamily: fonts.sans500, fontSize: 13, letterSpacing: -0.2 },
+  section: { gap: 6 },
+  sectionLabel: { fontFamily: fonts.sans500, fontSize: 13 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  /** Зона нажатия 44 заходит в отступы вокруг подписи, не раздвигая блок */
+  undo: { minHeight: 44, marginTop: -10, marginBottom: -6, marginRight: -8, paddingHorizontal: 8, justifyContent: 'center' },
+  undoLabel: { fontFamily: fonts.sans500, fontSize: 13 },
+  segment: { flex: 1, minWidth: 0, height: 44, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center' },
+  segmentLabel: { maxWidth: '100%', fontFamily: fonts.sans500, fontSize: 13 },
 });

@@ -38,6 +38,19 @@ declare module 'react-native' {
     pageY: number;
     timestamp: number;
   }>;
+  export type PanResponderInstance = { panHandlers: Pick<ViewProps, 'onStartShouldSetResponder' | 'onResponderGrant' | 'onResponderRelease'> };
+  export const PanResponder: {
+    create(config: {
+      onStartShouldSetPanResponder?: () => boolean;
+      onPanResponderTerminationRequest?: () => boolean;
+      onShouldBlockNativeResponder?: () => boolean;
+      onPanResponderGrant?: (event: GestureResponderEvent) => void;
+      onPanResponderStart?: (event: GestureResponderEvent, state: { numberActiveTouches: number }) => void;
+      onPanResponderMove?: (event: GestureResponderEvent, state: { numberActiveTouches: number }) => void;
+      onPanResponderRelease?: (event: GestureResponderEvent) => void;
+      onPanResponderTerminate?: () => void;
+    }): PanResponderInstance;
+  };
   export type AccessibilityActionInfo = { name: string; label?: string };
   export type AccessibilityActionEvent = NativeSyntheticEvent<{ actionName: string }>;
   export type NativeScrollEvent = {

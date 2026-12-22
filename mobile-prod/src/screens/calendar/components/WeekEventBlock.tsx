@@ -1,22 +1,11 @@
-/**
- * Дело в колонке недели (C-Week): форма из layoutDayColumn — SVG-контур со скруглёнными ступеньками,
- * заливка цветом людей (несколько — горизонтальный градиент на всю ширину блока) и полоса 2px по левому краю,
- * повторяющая ступеньки (обводка 4px края, обрезанная контуром).
- *
- * Текст в макете обрезан clip-path по контуру. В RN текст рисуется в каждой полосе формы (Band) отдельно —
- * в окне overflow: hidden со сдвигом на верх полосы, так что вместе полосы показывают один непрерывный столбец
- * текста, обрезанный по ступенькам (без скруглений углов 4px). Каждая полоса — своя зона нажатия:
- * узкий хвост основы под гостем остаётся у основы.
- *
- * По высоте рисуются только строки, которые влезают в блок целиком (fitTextLines): у короткого дела нет
- * обрезанного по высоте куска текста, а если не влезает и строка названия — блок без текста.
- */
+/** Дело недели. Время остаётся видимым при сокращении названия.
+ * Контур задаётся раскладкой, полосы и заливка показывают участников. */
 import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { ClipPath, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { COLUMN, fitTextLines, textRoom, timeOptions, titlePlan, type ColumnBlock, type TimeRow } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
-import { useHatchId, HatchPattern, LONG_PRESS_MS, Marquee, fonts, useLift, useTheme, type LiftHandler } from '@/ui';
+import { useHatchId, HatchPattern, Icon, LONG_PRESS_MS, Marquee, fonts, useLift, useTheme, type LiftHandler } from '@/ui';
 import { EventMarks } from './EventMarks';
 import { hardStops, useSvgId } from './PeopleColor';
 import { useTextLines } from './useTextLines';
@@ -26,36 +15,39 @@ const EDGE_STROKE = 4;
 /** Отступ текста от правого края блока */
 const TEXT_RIGHT = 1;
 const EPS = 1e-3;
-/** Название 8px Geist 600: пробел 0.236em плюс трекинг −0.08 — расстояние между словами */
-const TITLE_SIZE = 8;
-const TITLE_TRACKING = -0.08;
-/** Время 7px Geist Mono, трекинг −0.14; значки 7px через 2 */
-const MONO_SIZE = 7;
-const MONO_TRACKING = -0.14;
-const MARK = 7;
+/** Вся типографика карточки — Geist Medium 9.5/11 (320–390): название, время, кто */
+const FONT = 9.5;
+const TITLE_SIZE = FONT;
+const TITLE_TRACKING = -0.1;
+/** Время тем же кеглем; значки 8px через 2 */
+const MONO_SIZE = FONT;
+const MONO_TRACKING = -0.1;
+const MARK = 8;
 const MARK_GAP = 2;
-/** Строки: название 9.5, время и кто 8.5, зазор 1 */
-const LINE = { title: 9.5, mono: 8.5 } as const;
+/** Галочка «сделано» перед названием */
+const CHECK = 8;
+const CHECK_GAP = 2;
+const LINE = { title: 11, mono: 11 } as const;
 const LINE_HEIGHTS = [LINE.title, LINE.mono, LINE.mono] as const;
-const GAP = 1;
+const GAP = 0;
 
 /**
  * Название (titlePlan): переносится по словам, слово шире колонки — по слогам с дефисом (мягкие переносы);
  * если и слог не влезает — одна бегущая строка. Обычный перенос телефона по буквам не нужен — ширина считается заранее
  */
-type TitleProps = { title: string; width: number; color: string; done?: boolean; onLayout?: (e: LayoutChangeEvent) => void };
+type TitleProps = { maxLines: number; title: string; width: number; color: string; onLayout?: (e: LayoutChangeEvent) => void };
 
-const Title = memo(function Title({ title, width, color, done, onLayout }: TitleProps) {
+const Title = memo(function Title({ title, width, color, onLayout, maxLines }: TitleProps) {
   const plan = useMemo(() => titlePlan(title, width, TITLE_SIZE, TITLE_TRACKING), [title, width]);
-  const style = [styles.title, { color }, done && styles.done];
+  const style = [styles.title, { color }];
   if (plan.marquee)
     return (
-      <View onLayout={onLayout}>
+      <View onLayout={onLayout} style={{ width }}>
         <Marquee style={style}>{title}</Marquee>
       </View>
     );
   return (
-    <Text onLayout={onLayout} android_hyphenationFrequency="normal" style={style}>
+    <Text numberOfLines={maxLines} onLayout={onLayout} android_hyphenationFrequency="normal" style={[style, { width }]}>
       {plan.text}
     </Text>
   );
@@ -86,6 +78,8 @@ type Props = {
 export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
   const { colX, gridY, block, title, time, who, done, colors, onPress, onLongPress } = props;
   const { c } = useTheme();
+  const ink = done ? c.muted : c.text;
+  const a11y = [title, time, who, done ? 'сделано' : '', props.hidden ? 'скрыто от группы' : ''].filter(Boolean).join(', ');
   // Копия — в начале координат рамки: колонка и сетка сдвинуты на положение блока
   const lift = useLift(onLongPress, 'block', () => (
     <WeekEventBlock {...props} colX={-block.x} gridY={-block.y} onPress={undefined} onLongPress={undefined} />
@@ -97,15 +91,19 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
   const { x, y, w, h, bands, path, edgePath, textInsetTop, textInsetLeft } = block;
   const multi = colors.length > 1;
   const textWidth = Math.max(0, w - textInsetLeft - TEXT_RIGHT);
+  /** Галочка «сделано» стоит перед названием и забирает у него ширину */
+  const titleWidth = Math.max(0, textWidth - (done ? CHECK + CHECK_GAP : 0));
 
   const [lines, measure] = useTextLines(LINE_HEIGHTS);
   // Время: целиком, двумя строками (начало / конец) или никак — значки стоят перед первой строкой
-  const marks = [done, props.kind && props.kind !== 'task', props.repeat].filter(Boolean).length;
+  const marks = [props.kind && props.kind !== 'task', props.repeat].filter(Boolean).length;
   const marksW = marks ? marks * MARK + (marks - 1) * MARK_GAP + MARK_GAP : 0;
   const options = useMemo(() => timeOptions(time, textWidth, marksW, MONO_SIZE, MONO_TRACKING), [time, textWidth, marksW]);
   const room = textRoom(bands, textInsetTop, COLUMN.STRIP);
+  // Место под фактическое время обязательно, даже когда наложение сдвинуло карточку.
+  const titleLimit = (timeN: number) => Math.max(1, Math.floor((room - timeN * LINE.mono) / LINE.title));
   const segs = (timeN: number) => [
-    { lineHeight: LINE.title, lines: lines[0] ?? 1 },
+    { lineHeight: LINE.title, lines: Math.min(lines[0] ?? 1, titleLimit(timeN)) },
     { lineHeight: LINE.mono, lines: timeN, gapBefore: GAP },
     { lineHeight: LINE.mono, lines: who ? (lines[2] ?? 1) : 0, gapBefore: GAP },
   ];
@@ -124,14 +122,21 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
   const firstText = bands.findIndex((b) => b.right - b.left > COLUMN.STRIP + EPS);
   const text = (measured: boolean) => (
     <View style={[styles.text, { width: textWidth, height: fit.height }]}>
-      <Title title={title} width={textWidth} color={c.text} done={done} onLayout={measured ? measure[0] : undefined} />
+      <View style={styles.titleRow}>
+        {done ? (
+          <View style={styles.check}>
+            <Icon name="check" size={CHECK} color={c.success} />
+          </View>
+        ) : null}
+        <Title maxLines={titleLimit(rows.length)} title={title} width={titleWidth} color={ink} onLayout={measured ? measure[0] : undefined} />
+      </View>
       {rows.length && fit.lines[1] ? (
         <View>
           {rows.map((r, i) => (
             <View key={i} style={[styles.timeRow, { height: LINE.mono }]}>
-              {r.marks ? <EventMarks done={done} kind={props.kind} repeat={props.repeat} size={MARK} lineHeight={LINE.mono} /> : null}
+              {r.marks ? <EventMarks kind={props.kind} repeat={props.repeat} size={MARK} lineHeight={LINE.mono} /> : null}
               {r.text ? (
-                <Text numberOfLines={1} style={[styles.mono, { color: c.text }]}>
+                <Text numberOfLines={1} style={[styles.time, { color: ink }]}>
                   {r.text}
                 </Text>
               ) : null}
@@ -188,7 +193,7 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
             key={i}
             accessible={i === 0}
             accessibilityRole="button"
-            accessibilityLabel={i === 0 ? `${title}, ${time}, ${who}` : undefined}
+            accessibilityLabel={i === 0 ? a11y : undefined}
             onPress={onPress}
             onLongPress={lift.onLongPress}
             {...lift.menu}
@@ -211,8 +216,11 @@ const styles = StyleSheet.create({
   shift: { position: 'absolute' },
   /** Окно текста высотой в целые строки: что ниже — не видно */
   text: { overflow: 'hidden', gap: GAP },
-  title: { fontFamily: fonts.sans600, fontSize: TITLE_SIZE, lineHeight: LINE.title, letterSpacing: TITLE_TRACKING },
-  done: { textDecorationLine: 'line-through' },
+  title: { fontFamily: fonts.sans500, fontSize: TITLE_SIZE, lineHeight: LINE.title, letterSpacing: TITLE_TRACKING },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: CHECK_GAP },
+  check: { height: LINE.title, justifyContent: 'center', flexShrink: 0 },
   timeRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', gap: MARK_GAP },
-  mono: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: 7, lineHeight: LINE.mono, letterSpacing: -0.14 },
+  /** Время не шире колонки: при нехватке — многоточие, а не наезд */
+  time: { flexShrink: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: MONO_SIZE, lineHeight: LINE.mono, letterSpacing: MONO_TRACKING, fontVariant: ['tabular-nums'] },
+  mono: { flexShrink: 0, fontFamily: fonts.sans500, fontSize: MONO_SIZE, lineHeight: LINE.mono, letterSpacing: MONO_TRACKING },
 });

@@ -1,5 +1,6 @@
-import { memo } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { finishHold, LONG_PRESS_MS } from './lift';
+import { memo, useRef } from 'react';
+import { Pressable, StyleSheet, Text, type StyleProp, type View, type ViewStyle } from 'react-native';
 import { Checkbox } from './Checkbox';
 import { Marquee } from './Marquee';
 import { size as S, type as T } from './tokens';
@@ -9,21 +10,27 @@ type Props = {
   title: string;
   /** Справа моноширинным: «ОТ КАРИНЫ», «28 СЕН» */
   meta?: string;
+  /** Галочка (по умолчанию отмечена); снятая — строка задержалась в истории до нового фокуса */
+  checked?: boolean;
+  onPress?: () => void;
+  onLongPress?: () => void;
   onToggle?: () => void;
   /** Что делает снятие галочки: «Вернуть в список» */
   checkLabel: string;
   style?: StyleProp<ViewStyle>;
 };
 
-/** Строка «сделано» 34px: отмеченная галочка, зачёркнутое название */
-export const DoneRow = memo(function DoneRow({ title, meta, onToggle, checkLabel, style }: Props) {
+export const DoneRow = memo(function DoneRow({ title, meta, checked = true, onPress, onLongPress, onToggle, checkLabel, style }: Props) {
+  const ref = useRef<View>(null);
   const { c } = useTheme();
   return (
-    <View style={[styles.row, { borderTopColor: c.hair }, style]}>
-      <Checkbox checked onPress={onToggle} accessibilityLabel={checkLabel} tapWidth={34} tapHeight={33} />
+    <Pressable ref={ref} onPress={onPress} delayLongPress={LONG_PRESS_MS}
+      onLongPress={onLongPress ? () => { finishHold(ref.current); onLongPress(); } : undefined}
+      accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={title} style={[styles.row, { borderTopColor: c.hair }, style]}>
+      <Checkbox checked={checked} onPress={onToggle} accessibilityLabel={`${checkLabel}: ${title}`} tapWidth={40} tapHeight={40} />
       <Marquee style={[T.doneTitle, styles.title, { color: c.muted }]}>{title}</Marquee>
       {meta ? <Text style={[T.doneMeta, { color: c.muted }]}>{meta}</Text> : null}
-    </View>
+    </Pressable>
   );
 });
 
@@ -34,7 +41,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     paddingRight: 8,
-    borderTopWidth: S.hairline,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  title: { flex: 1, minWidth: 0, textDecorationLine: 'line-through' },
+  title: { flex: 1, minWidth: 0 },
 });

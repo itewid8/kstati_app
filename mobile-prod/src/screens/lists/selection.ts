@@ -20,6 +20,6 @@ export type SelectionProps = {
 
 /** Кнопка в шапке списка: «ВЫБРАТЬ» или «ВЫБРАТЬ ВСЕ / СНЯТЬ ВСЕ» */
 export function selectAction(p: SelectionProps, hasItems: boolean): { label: string; onPress: () => void } | undefined {
-  if (p.selected) return p.onSelectAll ? { label: p.allSelected ? 'СНЯТЬ ВСЕ' : 'ВЫБРАТЬ ВСЕ', onPress: p.onSelectAll } : undefined;
-  return p.onStartSelect && hasItems ? { label: 'ВЫБРАТЬ', onPress: p.onStartSelect } : undefined;
+  if (p.selected) return p.onCancelSelect ? { label: `Отмена · ${p.selected.length}`, onPress: p.onCancelSelect } : undefined;
+  return p.onStartSelect && hasItems ? { label: 'Выбрать', onPress: p.onStartSelect } : undefined;
 }

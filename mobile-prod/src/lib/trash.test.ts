@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addToTrash, daysLeft, removedEntries, restore, trashKey, trashTitle, type TrashLists } from './trash';
-import type { Idea, Task, Topic } from './types';
+import { addToTrash, canRestore, daysLeft, removedEntries, restore, trashKey, trashTitle, type TrashEntry, type TrashLists } from './trash';
+import type { Idea, Task, Topic, WatchItem, Wish } from './types';
 
 const task = (id: string, parentId: string | null = null): Task => ({ id, groupId: 'g', title: id, date: null, time: null, createdBy: 'me', doneAt: null, createdAt: '2026-10-01', parentId });
 const topic = (id: string): Topic => ({ id, ownerId: 'me', title: `Тема ${id}`, groupIds: [], createdAt: '2026-10-01' });
@@ -43,5 +43,51 @@ describe('недавно удалённые', () => {
   test('название заметки — из заголовка', () => {
     const [e] = removedEntries({ ideas: [idea('i', null)] }, empty(), NOW, 'p');
     assert.equal(trashTitle(e!), 'Заметка i');
+  });
+
+  const film = (id: string, groupId: string) => ({ id, groupId, title: id }) as unknown as WatchItem;
+  const wish = (id: string, ownerId = 'me') => ({ id, ownerId, title: id }) as unknown as Wish;
+
+  test('вернуть нельзя: просрочено, без входа, фильм без группы, чужое, дело недоступной группы', () => {
+    const now = Date.parse(NOW);
+    const groups = [{ id: 'g', memberIds: ['me'] }];
+    const [f] = removedEntries({ watch: [film('film', 'g')] }, empty(), NOW, 'p');
+    assert.equal(canRestore(f!, 'me', groups, now), true);
+    assert.equal(canRestore(f!, 'me', [], now), false, 'группы больше нет');
+    assert.equal(canRestore(f!, 'me', [{ id: 'g', memberIds: ['u2'] }], now), false, 'уже не участник');
+    assert.equal(canRestore(f!, undefined, groups, now), false, 'без входа');
+    assert.equal(canRestore(f!, 'me', groups, now + 30 * 86_400_000), false, '30 суток прошло');
+    const [their] = removedEntries({ topics: [{ ...topic('x'), ownerId: 'u2' }] }, empty(), NOW, 'p');
+    assert.equal(canRestore(their!, 'me', groups, now), false);
+    const [theirWish] = removedEntries({ wishes: [wish('w', 'u2')] }, empty(), NOW, 'p');
+    assert.equal(canRestore(theirWish!, 'me', groups, now), false);
+    const [personal] = removedEntries({ tasks: [{ ...task('p'), groupId: '@me' }] }, empty(), NOW, 'p');
+    assert.equal(canRestore(personal!, 'me', [], now), true);
+    const [grp] = removedEntries({ tasks: [task('q')] }, empty(), NOW, 'p');
+    assert.equal(canRestore(grp!, 'me', [], now), false);
+    assert.equal(canRestore(grp!, 'me', groups, now), true);
+  });
+
+  test('недоступное остаётся в корзине, остальное возвращается отдельно, без дублей', () => {
+    const now = Date.parse(NOW);
+    const ok = (e: TrashEntry) => canRestore(e, 'me', [], now);
+    const trash = removedEntries(
+      { watch: [film('film', 'g')], wishes: [wish('w')], topics: [{ ...topic('t'), ownerId: 'u2' }], ideas: [idea('i', 't')] },
+      empty(),
+      NOW,
+      'p',
+    );
+    const lost = restore(empty(), trash, new Set(['watch:film']), ok);
+    assert.equal(lost.count, 0);
+    assert.equal(lost.lists.watch.length, 0);
+    assert.equal(lost.trash.length, trash.length);
+    const r = restore(empty(), trash, new Set(['watch:film', 'wish:w', 'topic:t']), ok);
+    assert.equal(r.count, 1);
+    assert.deepEqual(r.lists.wishes.map((w) => w.id), ['w']);
+    assert.deepEqual(r.trash.map(trashKey), ['watch:film', 'topic:t', 'idea:i'], 'заметка чужой темы через тему не вернулась');
+    const again = restore({ ...empty(), wishes: [wish('w')] }, trash, new Set(['wish:w']), ok);
+    assert.equal(again.count, 0);
+    assert.equal(again.lists.wishes.length, 1);
+    assert.ok(!again.trash.some((e) => trashKey(e) === 'wish:w'));
   });
 });

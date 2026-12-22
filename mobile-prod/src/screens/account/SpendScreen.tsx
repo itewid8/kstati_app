@@ -1,6 +1,6 @@
 /**
  * Расходы на ИИ (из Настроек, прототип и отладка): сумма за период, команды, токены, цена команды,
- * столбики по дням (сегодня — красным), разбивка по источникам, последние команды (повтор — красным: это дорого). Презентационный экран: данные — пропсами.
+ * столбики по дням (сегодня — акцентом), разбивка по источникам, последние команды (повтор — красным: это дорого). Презентационный экран: данные — пропсами.
  */
 import { memo } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -24,6 +24,9 @@ export type SpendScreenProps = {
 const NO_INSETS = { top: 0, bottom: 0 };
 const BARS_H = 96;
 
+/** Подпись периода обычным регистром */
+const sentence = (s: string) => s.charAt(0).toLocaleUpperCase('ru-RU') + s.slice(1).toLocaleLowerCase('ru-RU');
+
 export const SpendScreen = memo(function SpendScreen({ periods, view, insets = NO_INSETS, onBack, onPeriod, onRate }: SpendScreenProps) {
   const { c } = useTheme();
   const v = view && view !== 'error' ? view : null;
@@ -33,7 +36,7 @@ export const SpendScreen = memo(function SpendScreen({ periods, view, insets = N
       contentContainerStyle={[styles.content, { paddingTop: insets.top + S.topBarTop, paddingBottom: insets.bottom + 40 }]}
       showsVerticalScrollIndicator={false}
     >
-      <AccountHeader caption="НАСТРОЙКИ" title="Расходы на ИИ" onBack={onBack} />
+      <AccountHeader caption="Настройки" title="Расходы на ИИ" onBack={onBack} />
       <View style={styles.body}>
         <View style={styles.chips}>
           {periods.map((p) => (
@@ -42,36 +45,36 @@ export const SpendScreen = memo(function SpendScreen({ periods, view, insets = N
               accessibilityRole="radio"
               accessibilityState={{ selected: p.on }}
               onPress={onPeriod ? () => onPeriod(p.key) : undefined}
-              style={[styles.chip, { borderColor: c.border, backgroundColor: p.on ? c.text : c.panel }]}
+              style={[styles.chip, { borderColor: p.on ? c.accent : c.hair, backgroundColor: p.on ? c.alt : c.panel }]}
             >
-              <Text style={[styles.chipText, { color: p.on ? c.bg : c.text }]}>{p.label}</Text>
+              <Text style={[styles.chipText, { color: c.text }]}>{sentence(p.label)}</Text>
             </Pressable>
           ))}
         </View>
 
         {view === null ? <ActivityIndicator color={c.muted} style={styles.wait} /> : null}
         {view === 'error' ? (
-          <View style={[styles.box, { borderColor: c.border, backgroundColor: c.panel }]}>
+          <View style={[styles.box, { borderColor: c.hair, backgroundColor: c.panel }]}>
             <Text style={[styles.title, { color: c.text }]}>Нет связи с сервером</Text>
           </View>
         ) : null}
 
         {v ? (
           <>
-            <View style={[styles.box, { borderColor: c.border, backgroundColor: c.panel }]}>
+            <View style={[styles.box, { borderColor: c.hair, backgroundColor: c.panel }]}>
               <Text style={[styles.total, { color: c.text }]}>{v.total}</Text>
-              <Text style={[styles.meta, { color: c.muted }]}>{v.todayLine.toUpperCase()}</Text>
+              <Text style={[styles.meta, { color: c.muted }]}>{v.todayLine}</Text>
               <View style={styles.totals}>
                 {v.totals.map((t) => (
                   <View key={t.label} style={styles.cell}>
                     <Text style={[styles.cellValue, { color: c.text }]}>{t.value}</Text>
-                    <Text style={[styles.meta, { color: c.muted }]}>{t.label.toUpperCase()}</Text>
+                    <Text style={[styles.meta, { color: c.muted }]}>{t.label}</Text>
                   </View>
                 ))}
               </View>
             </View>
 
-            <SectionBox title="ПО ДНЯМ" count={v.barsMax}>
+            <SectionBox title="По дням" count={v.barsMax}>
               <View style={[styles.chart, { backgroundColor: c.panel }]}>
                 <View style={styles.bars} accessibilityLabel="Расход по дням">
                   {v.bars.map((b) => (
@@ -79,25 +82,25 @@ export const SpendScreen = memo(function SpendScreen({ periods, view, insets = N
                       <View
                         style={[
                           styles.bar,
-                          { height: Math.max(b.kop ? 2 : 1, Math.round(b.share * BARS_H)), backgroundColor: b.today ? c.red : b.kop ? c.text : c.hair },
+                          { height: Math.max(b.kop ? 2 : 1, Math.round(b.share * BARS_H)), backgroundColor: b.today ? c.accent : b.kop ? c.muted : c.hair },
                         ]}
                       />
                     </View>
                   ))}
                 </View>
                 <View style={styles.axis}>
-                  <Text style={[styles.meta, { color: c.muted }]}>{v.bars[0]?.label.toUpperCase()}</Text>
-                  <Text style={[styles.meta, { color: c.muted }]}>{v.bars.at(-1)?.label.toUpperCase()}</Text>
+                  <Text style={[styles.meta, { color: c.muted }]}>{v.bars[0]?.label}</Text>
+                  <Text style={[styles.meta, { color: c.muted }]}>{v.bars.at(-1)?.label}</Text>
                 </View>
               </View>
             </SectionBox>
 
-            <SectionBox title="ОТКУДА">
+            <SectionBox title="Откуда">
               {v.sources.map((s, i) => (
                 <View key={s.key} style={[styles.row, { backgroundColor: c.panel }, i > 0 && { borderTopWidth: S.hairline, borderTopColor: c.hair }]}>
                   <View style={styles.text}>
                     <Text style={[styles.title, { color: c.text }]}>{s.label}</Text>
-                    <Text style={[styles.meta, { color: c.muted }]}>{s.meta.toUpperCase()}</Text>
+                    <Text style={[styles.meta, { color: c.muted }]}>{s.meta}</Text>
                   </View>
                   <Text style={[styles.value, { color: c.text }]}>{s.value}</Text>
                 </View>
@@ -105,12 +108,12 @@ export const SpendScreen = memo(function SpendScreen({ periods, view, insets = N
             </SectionBox>
 
             {v.recent.length ? (
-              <SectionBox title="ПОСЛЕДНИЕ КОМАНДЫ" count={String(v.recent.length)}>
+              <SectionBox title="Последние команды" count={String(v.recent.length)}>
                 {v.recent.map((r, i) => (
                   <View key={r.key} style={[styles.row, { backgroundColor: c.panel }, i > 0 && { borderTopWidth: S.hairline, borderTopColor: c.hair }]}>
                     <View style={styles.text}>
                       <Text numberOfLines={2} style={[styles.title, { color: c.text }]}>{r.text}</Text>
-                      <Text style={[styles.meta, { color: r.warn ? c.red : c.muted }]}>{r.meta.toUpperCase()}</Text>
+                      <Text style={[styles.meta, { color: r.warn ? c.red : c.muted }]}>{r.meta}</Text>
                     </View>
                     <Text style={[styles.value, { color: r.warn ? c.red : c.text }]}>{r.value}</Text>
                     {r.id && onRate ? (
@@ -123,11 +126,10 @@ export const SpendScreen = memo(function SpendScreen({ periods, view, insets = N
                               accessibilityRole="button"
                               accessibilityLabel={good ? 'Разобрано верно' : 'Разобрано неверно'}
                               accessibilityState={{ selected: on }}
-                              hitSlop={6}
                               onPress={() => onRate(r.id!, good)}
-                              style={({ pressed }) => [styles.rateBtn, { borderColor: c.border, backgroundColor: on ? c.text : 'transparent', transform: [{ scale: pressed ? 0.92 : 1 }] }]}
+                              style={({ pressed }) => [styles.rateBtn, { backgroundColor: on ? c.alt : 'transparent', transform: [{ scale: pressed ? 0.92 : 1 }] }]}
                             >
-                              <Icon name={good ? 'thumbUp' : 'thumbDown'} size={14} color={on ? c.bg : c.text} />
+                              <Icon name={good ? 'thumbUp' : 'thumbDown'} size={18} color={on ? c.accent : c.muted} />
                             </Pressable>
                           );
                         })}
@@ -149,24 +151,24 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: space.side },
   body: { marginTop: 12, gap: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { height: 32, paddingHorizontal: 10, borderWidth: S.border, justifyContent: 'center' },
-  chipText: { fontFamily: fonts.mono500, fontSize: 9.5, letterSpacing: 0.7 },
+  chip: { minHeight: 44, minWidth: 44, paddingHorizontal: 12, borderWidth: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  chipText: { fontFamily: fonts.sans500, fontSize: 13 },
   wait: { marginTop: 24 },
-  box: { borderWidth: S.border, padding: 12, gap: 6 },
-  total: { fontFamily: fonts.sans600, fontSize: 34, letterSpacing: -1, fontVariant: ['tabular-nums'] },
-  totals: { flexDirection: 'row', marginTop: 8, gap: 8 },
-  cell: { flex: 1, gap: 3 },
+  box: { borderWidth: S.hairline, borderRadius: 10, padding: 12, gap: 6 },
+  total: { fontFamily: fonts.sans600, fontSize: 28, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  totals: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, gap: 8 },
+  cell: { flexGrow: 1, flexShrink: 1, flexBasis: 76, minWidth: 76, gap: 3 },
   cellValue: { fontFamily: fonts.sans500, fontSize: 17, fontVariant: ['tabular-nums'] },
   chart: { padding: 10, gap: 6 },
   bars: { height: BARS_H, flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   barSlot: { flex: 1, height: BARS_H, justifyContent: 'flex-end' },
-  bar: { width: '100%' },
+  bar: { width: '100%', borderTopLeftRadius: 2, borderTopRightRadius: 2 },
   axis: { flexDirection: 'row', justifyContent: 'space-between' },
   row: { minHeight: 52, paddingHorizontal: 10, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 10 },
   text: { flex: 1, minWidth: 0, gap: 3 },
   title: { fontFamily: fonts.sans500, fontSize: 14 },
-  meta: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.4 },
-  value: { fontFamily: fonts.mono500, fontSize: 12, fontVariant: ['tabular-nums'] },
-  rate: { flexDirection: 'row', gap: 6 },
-  rateBtn: { width: 30, height: 26, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  meta: { fontFamily: fonts.sans500, fontSize: 13 },
+  value: { fontFamily: fonts.sans500, fontSize: 13, fontVariant: ['tabular-nums'] },
+  rate: { flexDirection: 'row' },
+  rateBtn: { width: 44, height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
 });

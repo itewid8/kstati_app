@@ -54,6 +54,7 @@ export const WeekContainer = () => {
       {...chrome}
       {...data}
       {...layer}
+      selectedDate={date}
       onOpenPhone={openPhoneKey}
       onPrev={prevWeek}
       onNext={nextWeek}

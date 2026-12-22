@@ -1,8 +1,10 @@
 import { PERSONAL, PERSONAL_NAME } from '@/lib/visibility';
 import { router } from 'expo-router';
-import { useCallback, useMemo } from 'react';
+import { GroupReturn } from '@/ui/GroupReturn';
+import { toTab } from './go';
+import { useCallback, useContext, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { meBadge } from '@/adapters/common/people';
+import { meBadge, wishOwnerOf } from '@/adapters/common/people';
 import { upper } from '@/adapters/common/ru';
 import { useStore } from '@/lib/store';
 import type { PersonColor } from '@/lib/types';
@@ -18,7 +20,7 @@ export type Chrome = {
   me: { letter: string; color: PersonColor };
   /** Точка на колокольчике: в ленте есть непросмотренное */
   hasNews: boolean;
-  /** Текущая группа заглавными: «МЫ С КАРИНОЙ» */
+  /** Для календаря оставляем исходный регистр названия группы */
   groupLabel: string;
   onNavigate: (tab: NavTab) => void;
   onRec: () => void;
@@ -36,8 +38,16 @@ const rec = () => toggleRecording();
 
 /** active — вкладка экрана: её кнопка возвращает к началу вкладки (из плана — к календарю) */
 export function useChrome(active: NavTab): Chrome {
+  const fromGroup = useContext(GroupReturn);
   const people = useStore(useShallow((s) => ({ me: s.me ?? NO_ME, users: s.users, groups: s.groups })));
-  const hasNews = useStore((s) => (s.activity[0]?.id ?? '') > s.activitySeen);
+  // Колокольчик — только чужое: свои события и скрытый подарок моей хотелки (сюрприз) не в счёт
+  const hasNews = useStore((s) => {
+    const meId = s.me?.id;
+    const top = s.activity.find(
+      (e) => e.actor !== meId && !(e.kind === 'wish.done' && (e.scope === `u:${meId}` || wishOwnerOf(e, s.wishes) === meId)),
+    );
+    return (top?.id ?? '') > s.activitySeen;
+  });
   const groupName = useStore((s) => (s.currentGroupId === PERSONAL ? PERSONAL_NAME : (s.groups.find((g) => g.id === s.currentGroupId)?.name ?? '')));
   const colors = usePersonColors(people);
   const badge = useMemo(() => meBadge(people, colors), [people, colors]);
@@ -46,15 +56,15 @@ export function useChrome(active: NavTab): Chrome {
 
   // Чужая вкладка — переключение (стек той вкладки сохраняется), своя — к её началу
   const onNavigate = useCallback(
-    (tab: NavTab) => (tab === active ? router.dismissTo(nav.tab(tab)) : router.navigate(nav.tab(tab))),
-    [active],
+    (tab: NavTab) => (fromGroup ? toTab(tab) : tab === active ? router.dismissTo(nav.tab(tab)) : router.navigate(nav.tab(tab))),
+    [active, fromGroup],
   );
 
   return useMemo(
     () => ({
       me,
       hasNews,
-      groupLabel: upper(groupName),
+      groupLabel: active === 'tasks' || active === 'watch' ? groupName : upper(groupName),
       onNavigate,
       onRec: rec,
       onOpenFeed: openFeed,
@@ -62,6 +72,6 @@ export function useChrome(active: NavTab): Chrome {
       onPickGroup: openGroupSheet,
       onOpenGroup: openGroupSheet,
     }),
-    [me, hasNews, groupName, onNavigate],
+    [me, hasNews, groupName, onNavigate, active],
   );
 }

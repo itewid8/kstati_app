@@ -6,7 +6,9 @@ import { router } from 'expo-router';
 import { useMemo, useReducer, useRef, type Dispatch, type RefObject } from 'react';
 import { shiftDay } from '@/adapters/calendar/events';
 import type { Snapshot } from '@/adapters/snapshot';
-import { draftToItem, reduceEditor, type EditorAction, type EditorDraft, type EditorState } from '@/adapters/editors/draft';
+import { draftFromTask, draftToItem, reduceEditor, type EditorAction, type EditorDraft, type EditorState } from '@/adapters/editors/draft';
+import { shortDate } from '@/lib/dates';
+import { canEditTask } from '@/lib/visibility';
 import { memberIds, remindList, timeText, withSpec, withoutSpec } from '@/adapters/editors/panels';
 import type { IsoDate } from '@/lib/calendarLayout';
 import { useStore } from '@/lib/store';
@@ -20,6 +22,7 @@ import type { VisiblePanelProps } from '@/screens/editors/panels/VisiblePanel';
 import type { WhoMode, WhoPanelProps } from '@/screens/editors/panels/WhoPanel';
 import { visibleGroups } from '@/adapters/editors/visible';
 import { nav } from '../common/nav';
+import { pickSnapshot } from '../common/useSnapshot';
 
 export type EditorDispatch = Dispatch<EditorAction>;
 
@@ -68,6 +71,158 @@ export function removeTask(id: ID, occ?: string) {
 export function endSeriesBefore(id: ID, occ: IsoDate) {
   useStore.getState().endSeries(id, shiftDay(occ, -1));
   leaveEditor();
+}
+
+/* ---------- Сохранение поверх правок, пришедших, пока окно открыто ---------- */
+
+/** Связки полей: сливаются целиком («когда» — дата, время, конец и повтор вместе) */
+export type MergeGroup = 'title' | 'when' | 'people' | 'note' | 'shared' | 'kind' | 'visible' | 'plan';
+const GROUPS: Record<MergeGroup, readonly (keyof EditorDraft)[]> = {
+  title: ['title'],
+  when: ['date', 'time', 'endDate', 'endTime', 'repeat', 'occ', 'seriesDate'],
+  people: ['people'],
+  note: ['note'],
+  shared: ['shared'],
+  kind: ['kind', 'celebrant'],
+  visible: ['only', 'share'],
+  plan: ['parentId'],
+};
+const GROUP_NAMES: Record<MergeGroup, string> = {
+  title: 'название',
+  when: 'когда',
+  people: 'кто',
+  note: 'описание',
+  shared: 'общие напоминания',
+  kind: 'тип',
+  visible: 'видимость',
+  plan: 'план',
+};
+/** Время колеса «без времени» едет вместе с «когда» */
+const WHEN_UI: readonly (keyof EditorDraft)[] = ['lastTime', 'lastEndTime'];
+
+/** Сравнение без учёта порядка ключей; undefined — как null */
+const norm = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(norm);
+  if (!v || typeof v !== 'object') return v ?? null;
+  const o = v as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.keys(o)
+      .filter((k) => o[k] !== undefined)
+      .sort()
+      .map((k) => [k, norm(o[k])]),
+  );
+};
+const json = (v: unknown) => JSON.stringify(norm(v));
+const same = (a: EditorDraft, b: EditorDraft, keys: readonly (keyof EditorDraft)[]) => keys.every((k) => json(a[k]) === json(b[k]));
+
+export type DraftMerge = { mine: EditorDraft; theirs: EditorDraft; conflicts: MergeGroup[] };
+
+/**
+ * Трёхстороннее слияние (чистая функция): base — дело при открытии окна, mine — мой черновик,
+ * theirs — дело сейчас (draftFromTask(task, st, occ)). Нетронутое мной — актуальное; тронутое только мной — моё;
+ * поменяли оба по-разному — conflicts. mine / theirs — итог при выборе «Мой вариант» / «Вариант группы»
+ * (бесконфликтное в обоих одинаковое). Личные напоминания — всегда мои; id, автор и группа — актуальные
+ */
+export function mergeDrafts(base: EditorDraft, mine: EditorDraft, theirs: EditorDraft): DraftMerge {
+  let a: EditorDraft = { ...theirs, mine: mine.mine };
+  let b = a;
+  const conflicts: MergeGroup[] = [];
+  for (const g of Object.keys(GROUPS) as MergeGroup[]) {
+    const keys = GROUPS[g];
+    // Не трогали или поменяли так же, как группа — берём актуальное
+    if (same(mine, base, keys) || same(mine, theirs, keys)) continue;
+    const pick = Object.fromEntries([...keys, ...(g === 'when' ? WHEN_UI : [])].map((k) => [k, mine[k]])) as Partial<EditorDraft>;
+    a = { ...a, ...pick };
+    if (same(theirs, base, keys)) b = { ...b, ...pick };
+    else conflicts.push(g);
+  }
+  return { mine: a, theirs: b, conflicts };
+}
+
+/** «Когда» для выбора варианта: дата, время, конец, повтор */
+function whenText(d: EditorDraft): string {
+  if (!d.date) return 'без даты';
+  const start = `${shortDate(d.date)}${d.time ? ` ${d.time}` : ''}`;
+  const endDay = d.endDate && d.endDate !== d.date ? shortDate(d.endDate) : '';
+  const end = endDay || d.endTime ? ` – ${[endDay, d.endTime].filter(Boolean).join(' ')}` : '';
+  return `${start}${end}${d.repeat ? ' · повтор' : ''}`;
+}
+
+/** С чем сливать: дело при открытии окна (у новой подзадачи — сам черновик) и были ли права (на дело или план) */
+export type SaveBase = { draft: EditorDraft; editable: boolean };
+
+export function saveBase(d: EditorDraft): SaveBase {
+  const s = pickSnapshot(useStore.getState());
+  const task = s.tasks.find((t) => t.id === (d.id ?? d.parentId));
+  if (!task) return { draft: d, editable: true };
+  return { draft: d.id ? draftFromTask(task, s, d.occ) : d, editable: canEditTask(task, s.groups, s.me.id) };
+}
+
+/** Отпечаток того, с чем сливали: данные снова изменились — перечитываем */
+function seenOf(d: EditorDraft): string {
+  const s = pickSnapshot(useStore.getState());
+  return json([s.tasks.find((t) => t.id === (d.id ?? d.parentId)) ?? null, s.groups]);
+}
+
+/** Слияние со свежими данными. null — сохранять нельзя (сообщение показано, окно остаётся, копий не делаем) */
+function checkSave(base: SaveBase, d: EditorDraft): { merge: DraftMerge; seen: string } | null {
+  const st = useStore.getState();
+  const s = pickSnapshot(st);
+  const seen = seenOf(d);
+  const fail = (text: string) => {
+    st.notice(text);
+    return null;
+  };
+  if (!d.id) {
+    if (!d.parentId) return { merge: { mine: d, theirs: d, conflicts: [] }, seen };
+    const plan = s.tasks.find((t) => t.id === d.parentId);
+    if (!plan) return fail('Плана уже нет — подзадача не сохранена');
+    if (base.editable && !canEditTask(plan, s.groups, s.me.id)) return fail('Нет прав менять план — подзадача не сохранена');
+    // Видимость подзадачи — как у плана сейчас, если её не меняли
+    const vis = same(d, base.draft, ['only', 'share']) ? { only: !!plan.only, share: plan.share ?? {} } : {};
+    const r: EditorDraft = { ...d, groupId: plan.groupId, ...vis };
+    return { merge: { mine: r, theirs: r, conflicts: [] }, seen };
+  }
+  const task = s.tasks.find((t) => t.id === d.id);
+  if (!task) return fail('Дела уже нет — изменения не сохранены');
+  const occ = base.draft.occ;
+  const theirs = draftFromTask(task, s, occ);
+  const until = task.repeat?.until;
+  if (occ && (!theirs.occ || (until && until < occ) || (theirs.seriesDate && theirs.seriesDate > occ))) {
+    return fail('Этого повтора уже нет — изменения не сохранены');
+  }
+  const merge = mergeDrafts(base.draft, d, theirs);
+  const all = Object.values(GROUPS).flat();
+  if (!canEditTask(task, s.groups, s.me.id) && !same(merge.mine, theirs, all)) return fail('Нет прав менять дело — изменения не сохранены');
+  return { merge, seen };
+}
+
+/**
+ * «СОХРАНИТЬ» поверх правок, пришедших, пока окно открыто: commit получает итоговый черновик и recheck
+ * (перед следующим выбором: данные снова изменились — всё заново, false). Конфликт — «Мой вариант / Вариант группы»,
+ * без выбора окно не закрывается
+ */
+export function saveMerged(base: SaveBase, d: EditorDraft, commit: (r: EditorDraft, recheck: () => boolean) => void): void {
+  const c = checkSave(base, d);
+  if (!c) return;
+  const recheck = () => {
+    if (seenOf(d) === c.seen) return true;
+    saveMerged(base, d, commit);
+    return false;
+  };
+  const { mine, theirs, conflicts } = c.merge;
+  if (!conflicts.length) return commit(mine, recheck);
+  const when = conflicts.includes('when');
+  const choose = (r: EditorDraft) => () => {
+    if (recheck()) commit(r, recheck);
+  };
+  useStore.getState().setMenu({
+    title: `Пока вы правили, изменили: ${conflicts.map((g) => GROUP_NAMES[g]).join(', ')}`,
+    actions: [
+      { label: when ? `Мой вариант · ${whenText(mine)}` : 'Мой вариант', onPress: choose(mine) },
+      { label: when ? `Вариант группы · ${whenText(theirs)}` : 'Вариант группы', onPress: choose(theirs) },
+    ],
+  });
 }
 
 type Picker = Pick<DatePickerProps, 'onSelectDay' | 'onShift' | 'onToggleView' | 'onSelectMonth' | 'onChangeTime' | 'onToggleNoTime'>;

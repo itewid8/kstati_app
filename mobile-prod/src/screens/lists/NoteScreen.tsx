@@ -6,8 +6,8 @@
  * Чужая — только читать. Презентационный экран: текст — пропсами, правки — колбэками.
  */
 import { memo, useCallback, useRef, useState, type Ref, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { TopBar, size as S, space, useTheme, type TopBarAction } from '@/ui';
+import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Icon, TopBar, size as S, space, useTheme, type TopBarAction } from '@/ui';
 import { NO_FORMAT, NOTE_PANEL, NOTE_TOOL, NoteEditor, NoteToolbar, type NoteEditorHandle, type NoteFormat, type NoteTool } from './components/NoteEditor';
 import { useKeyboardOverlap } from './components/NoteLines';
 
@@ -16,6 +16,9 @@ export type NoteScreenProps = {
   caption: string;
   /** Текст заметки при открытии: первая строка «# …» — название */
   initial: string;
+  photos?: string[];
+  onAddPhoto?: () => void;
+  onRemovePhoto?: (index: number) => void;
   /** Своя заметка: правится, есть панель */
   editable: boolean;
   /** Новая заметка — курсор сразу в названии */
@@ -35,9 +38,9 @@ export type NoteScreenProps = {
 const NO_INSETS = { top: 0, bottom: 0 };
 /** Текст — под верхней панелью */
 const TOP = S.topBarTop + S.topBarHeight + 8;
-/** Панель: отступы сверху и снизу 12, над клавиатурой — 8 */
-const BAR_PAD = 12;
-const KB_GAP = 8;
+/** Панель: отступы сверху и снизу 8, над клавиатурой — 4 */
+const BAR_PAD = 8;
+const KB_GAP = 4;
 
 export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
   const { caption, initial, editable, autoFocus, editor, insets = NO_INSETS, onChange, onBack, onMore, onCopy, onDone, links } = props;
@@ -87,7 +90,9 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
     onDone?.();
   }, [onDone]);
 
+  const [preview, setPreview] = useState<string | null>(null);
   const actions: TopBarAction[] = [];
+  if (editable && props.onAddPhoto) actions.push({ key: 'photo', icon: 'photo', accessibilityLabel: 'Добавить фото', onPress: props.onAddPhoto });
   if (onCopy) actions.push({ key: 'copy', icon: 'copy', accessibilityLabel: 'Скопировать в буфер обмена', onPress: onCopy });
   if (onMore) actions.push({ key: 'more', icon: 'dots', accessibilityLabel: 'Ещё', onPress: onMore });
 
@@ -102,6 +107,30 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
     <View ref={root} style={[styles.screen, { backgroundColor: c.bg }]}>
       <TopBar lead={{ kind: 'back', label: caption, onBack }} actions={actions} style={[styles.side, { top: insets.top + S.topBarTop }]} />
       <View style={[styles.body, { top: insets.top + TOP, bottom }]}>
+        {props.photos?.length ? (
+          <View style={styles.photos}>
+            {props.photos.map((photo, index) => (
+              <View key={index} style={styles.thumbnail}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Открыть фото ${index + 1}`} onPress={() => setPreview(photo)} style={StyleSheet.absoluteFill}>
+                  <Image source={{ uri: 'data:image/jpeg;base64,' + photo }} style={styles.photo} />
+                </Pressable>
+                {editable && props.onRemovePhoto ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Удалить фото ${index + 1}`} onPress={() => props.onRemovePhoto?.(index)} hitSlop={8} style={styles.remove}>
+                    <Icon name="close" color="#fff" size={17} />
+                  </Pressable>
+                ) : null}
+              </View>
+            ))}
+            {preview && props.photos.includes(preview) ? (
+              <Modal transparent animationType="fade" onRequestClose={() => setPreview(null)}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Закрыть фото" onPress={() => setPreview(null)} style={styles.full}>
+                  <Image resizeMode="contain" style={StyleSheet.absoluteFill} source={{ uri: 'data:image/jpeg;base64,' + preview }} />
+                  <View style={[styles.remove, { top: insets.top + 12, right: 12, height: 44, width: 44 }]}><Icon name="close" color="#fff" size={23} /></View>
+                </Pressable>
+              </Modal>
+            ) : null}
+          </View>
+        ) : null}
         <NoteEditor
           ref={setEditor}
           initial={initial}
@@ -133,6 +162,11 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
 });
 
 const styles = StyleSheet.create({
+  photos: { flexDirection: 'row', gap: 8, paddingBottom: 10 },
+  thumbnail: { width: '30%', maxWidth: 100, aspectRatio: 1 },
+  photo: { width: '100%', height: '100%', borderRadius: 10 },
+  full: { flex: 1, backgroundColor: 'rgba(0,0,0,0.94)' },
+  remove: { position: 'absolute', right: 3, top: 3, width: 28, height: 28, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', alignItems: 'center' },
   screen: { flex: 1 },
   side: { position: 'absolute', left: space.side, right: space.side },
   body: { position: 'absolute', left: space.side, right: space.side },

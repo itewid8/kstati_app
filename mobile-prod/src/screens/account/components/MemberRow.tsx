@@ -60,9 +60,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   avatar: { width: 28, height: 28, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
-  symbol: { fontFamily: fonts.mono600, fontSize: 12 },
+  symbol: { fontFamily: fonts.sans600, fontSize: 13 },
   main: { flex: 1, gap: 1 },
   name: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 16 },
-  role: { height: 20, paddingHorizontal: 6, borderWidth: S.border, justifyContent: 'center' },
-  roleText: { fontFamily: fonts.mono600, fontSize: 8.5, letterSpacing: 0.68, lineHeight: 17 },
+  role: { height: 23, paddingHorizontal: 6, borderRadius: 6, borderWidth: S.hairline, justifyContent: 'center' },
+  roleText: { fontFamily: fonts.sans500, fontSize: 11, lineHeight: 17 },
 });

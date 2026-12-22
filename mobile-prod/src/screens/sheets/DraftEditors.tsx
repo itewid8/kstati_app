@@ -3,6 +3,8 @@
  * карточка с полем названия вверху, ниже — таблица полей и плитки выбора. Дело правится в полном окне дела.
  */
 import { memo, useCallback, useMemo } from 'react';
+import { wishLinks } from '@/adapters/lists/wishes';
+import { LinkCards } from '../quick/components/LinkCards';
 import { Pressable } from 'react-native';
 import { GENRE_LABEL, KIND_LABEL, ORIGIN_LABEL, type Genre, type IdeaDraft, type Kind, type Origin, type PersonColor, type TopicDraft, type WatchDraft, type WishDraft } from '@/lib/types';
 import type { ChipItem } from '../editors/components/ChipGrid';
@@ -51,6 +53,7 @@ export const WishDraftEditor = memo(function WishDraftEditor({ head, value, onCh
           <FieldInput value={value.link} onChangeText={(link) => set({ link: link.replace(/\n/g, '') })} accessibilityLabel="Ссылка" keyboardType="url" mono multiline />
         </FieldBlock>
       </FieldBox>
+      <LinkCards urls={wishLinks(value.link, value.note)} />
     </>
   );
 });

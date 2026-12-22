@@ -23,6 +23,14 @@ const asMockup = (e: TimedEvent): TimedEvent => ({
 });
 
 describe('weekProps (C-Week)', () => {
+  test('с воскресенья на понедельник в обеих неделях одна строка с теми же датами', () => {
+    const night = { ...WEEK_TASKS[0]!, date: '2026-12-27', time: '23:30', endDate: '2026-12-28', endTime: '07:15' };
+    for (const date of [night.date, night.endDate]) {
+      const w = weekProps(calendarSnapshot([night]), CLOCK, colors, { date, hidden: [] });
+      assert.deepEqual(w.bars.map((b) => b.rangeLabel), ['27 дек 23:30 → 28 дек 07:15']);
+      assert.equal(Object.values(w.events).flat().length, 0);
+    }
+  });
   test('шапка: понедельник недели из любого её дня, сегодня, сейчас, вкладки людей группы', () => {
     const f = weekFixture();
     const w = week('2026-10-08');
@@ -61,12 +69,13 @@ describe('weekProps (C-Week)', () => {
     assert.deepEqual(w.hiddenPeople, ['k']);
   });
 
-  test('ночное дело через полночь: «23:00 →» вечером и «→ 06:00» утром', () => {
+  test('ночное дело через полночь: единая строка с обоими краями', () => {
     const night = { ...WEEK_TASKS[0]!, id: 'night', title: 'Ночной поезд', time: '23:00', endDate: '2026-10-06', endTime: '06:00', people: ['o'] };
     const w = weekProps(calendarSnapshot([night]), CLOCK, colors, { date: '2026-10-05', hidden: [] });
-    assert.deepEqual(w.bars, []);
-    assert.deepEqual(w.events['2026-10-05'], [{ id: 'night', title: 'Ночной поезд', start: 1380, end: 1440, people: ['o'], toNextDay: true }]);
-    assert.deepEqual(w.events['2026-10-06'], [{ id: 'night', title: 'Ночной поезд', start: 0, end: 360, people: ['o'], fromPrevDay: true }]);
+    assert.equal(w.bars.length, 1);
+    assert.equal(w.bars[0]?.id, 'night');
+    assert.equal(w.bars[0]?.rangeLabel, '5 окт 23:00 → 6 окт 06:00');
+    assert.deepEqual(w.events, {});
   });
 
   test('чужая группа: дела Карины не видны, мои скрытые от группы — видны мне заштрихованными, без даты — нет', () => {

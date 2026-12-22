@@ -27,7 +27,7 @@ const EVENTS: Activity[] = [
   ev('2026-10-05T14:40:00.000Z', 'k', 'task.add', { title: 'Баня', date: '2026-10-10', time: '15:00' }),
   ev('2026-10-05T11:12:00.000Z', 'k', 'task.done', { title: 'Забрать посылку' }),
   ev('2026-10-05T08:05:00.000Z', 'd', 'task.add', { title: 'Шашлыки на даче', date: '2026-10-17', groupId: 'g2' }),
-  ev('2026-10-05T07:00:00.000Z', 's', 'task.add', { title: 'Своё — не показываем' }),
+  ev('2026-10-05T07:00:00.000Z', 's', 'task.add', { title: 'Моё дело' }),
   ev('2026-10-04T18:30:00.000Z', 'k', 'task.edit', { title: 'Йога', date: '2026-10-05', time: '19:00', fields: ['date', 'time'] }),
   ev('2026-10-04T15:02:00.000Z', 'l', 'topic.share', { title: 'Подарки на НГ', groupId: 'g2' }),
   ev('2026-10-04T09:47:00.000Z', 'k', 'watch.add', { title: 'Разделение' }),
@@ -45,7 +45,7 @@ const SEEN = EVENTS[3]?.id ?? '';
 
 describe('activityProps (C-Activity)', () => {
   const fx = activityFixture();
-  const got = activityProps(s, colors, CLOCK, SEEN);
+  const got = activityProps({ ...s, activity: EVENTS.filter((e) => e.actor !== s.me.id) }, colors, CLOCK, SEEN);
 
   test('дни, люди, время, группы и «новое» как в макете', () => {
     assert.equal(got.caption, fx.caption);
@@ -72,10 +72,14 @@ describe('activityProps (C-Activity)', () => {
     assert.equal(texts[9], 'вступил в группу');
   });
 
-  test('без просмотренного всё новое; свои события не показываются', () => {
+  test('свои события видны рядом с чужими и никогда не считаются новыми', () => {
     const all = activityProps(s, colors, CLOCK, '');
-    assert.ok(all.days.every((d) => d.events.every((e) => e.fresh)));
-    assert.equal(all.days.flatMap((d) => d.events).length, EVENTS.length - 1);
+    const events = all.days.flatMap((d) => d.events);
+    assert.equal(events.length, EVENTS.length);
+    assert.equal(events[3]?.person.name, 'Вы');
+    assert.equal(events[3]?.text, 'добавили дело «Моё дело»');
+    assert.equal(events[3]?.fresh, false);
+    assert.ok(events.every((e, i) => i === 3 || e.fresh));
   });
 
   test('сюрприз: подарок моей хотелки в ленте не виден (по scope и по id хотелки)', () => {

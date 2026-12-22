@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { openConfirm } from '@/components/ActionMenu';
 import { useStore } from '@/lib/store';
-import { TRASH_LABEL, daysLeft, trashKey, trashTitle, type TrashKind } from '@/lib/trash';
+import { TRASH_LABEL, canRestore, daysLeft, trashKey, trashTitle, type TrashKind } from '@/lib/trash';
 import { MONTHS_SHORT } from '@/screens/calendar/format';
 import { TrashScreen, type TrashDay } from '@/screens/account/TrashScreen';
 import { useInsets } from '../common';
@@ -15,6 +15,8 @@ const FILTERS: { key: 'all' | TrashKind | 'notes'; label: string }[] = [
   { key: 'watch', label: 'СМОТРЕТЬ' },
   { key: 'notes', label: 'ЗАМЕТКИ' },
 ];
+type FilterKey = (typeof FILTERS)[number]['key'];
+const inFilter = (e: { kind: TrashKind }, f: FilterKey) => f === 'all' || (f === 'notes' ? e.kind === 'topic' || e.kind === 'idea' : e.kind === f);
 const pad = (n: number) => String(n).padStart(2, '0');
 const word = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'ЗАПИСЬ' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'ЗАПИСИ' : 'ЗАПИСЕЙ');
 
@@ -22,15 +24,30 @@ const word = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'ЗАПИСЬ' : [
 export function TrashContainer() {
   const insets = useInsets();
   const trash = useStore((s) => s.trash);
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]['key']>('all');
+  const meId = useStore((s) => s.me?.id);
+  const groups = useStore((s) => s.groups);
+  const [filter, setFilter] = useState<FilterKey>('all');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // у фильтра не осталось записей (вернули последнюю) — назад на «ВСЕ», иначе пустой экран без фишек
+  const active: FilterKey = trash.some((e) => inFilter(e, filter)) ? filter : 'all';
+  useEffect(() => {
+    if (active !== filter) setFilter('all');
+  }, [active, filter]);
+  const allowed = useCallback((e: (typeof trash)[number]) => canRestore(e, meId, groups), [meId, groups]);
+  const titleOf = useCallback((e: (typeof trash)[number]) => (allowed(e) ? trashTitle(e) : 'Запись недоступна'), [allowed]);
 
-  const shown = useMemo(
-    () => trash.filter((e) => filter === 'all' || (filter === 'notes' ? e.kind === 'topic' || e.kind === 'idea' : e.kind === filter)),
-    [trash, filter],
-  );
+  const shown = useMemo(() => trash.filter((e) => inFilter(e, active)), [trash, active]);
   const keys = useMemo(() => shown.map(trashKey), [shown]);
   const chosen = keys.filter((k) => selected.has(k));
+  // есть выбор — действуем только по нему, даже если он опустел; пропавшие ключи убираем, чтобы подпись кнопок была честной
+  const picking = selected.size > 0;
+  useEffect(() => {
+    setSelected((cur) => {
+      const live = new Set(keys);
+      const next = [...cur].filter((k) => live.has(k));
+      return next.length === cur.size ? cur : new Set(next);
+    });
+  }, [keys]);
 
   const days = useMemo<TrashDay[]>(() => {
     const today = new Date();
@@ -46,13 +63,13 @@ export function TrashContainer() {
       map.get(k)!.rows.push({
         key: trashKey(e),
         type: TRASH_LABEL[e.kind],
-        title: trashTitle(e),
-        meta: `${pad(d.getHours())}:${pad(d.getMinutes())} · ${left ? `ОСТАЛОСЬ ${left} ДН.` : 'УДАЛИТСЯ СЕГОДНЯ'}`,
+        title: titleOf(e),
+        meta: `${pad(d.getHours())}:${pad(d.getMinutes())} · ${left ? `ОСТАЛОСЬ ${left} ДН.` : 'УДАЛИТСЯ СЕГОДНЯ'}${allowed(e) ? '' : ' · НЕТ ДОСТУПА'}`,
         checked: selected.has(trashKey(e)),
       });
     }
     return [...map.values()];
-  }, [shown, selected]);
+  }, [shown, selected, allowed, titleOf]);
 
   const toggle = useCallback((ks: readonly string[]) => {
     setSelected((cur) => {
@@ -63,28 +80,47 @@ export function TrashContainer() {
     });
   }, []);
 
-  const target = chosen.length ? chosen : keys;
+  const target = picking ? chosen : keys;
+  const targetSet = new Set(target);
+  const targetEntries = shown.filter((e) => targetSet.has(trashKey(e)));
+  const restoreKeys = targetEntries.filter((e) => allowed(e)).map(trashKey);
   const onRestore = () => {
-    const n = useStore.getState().restoreTrash(target);
+    if (!restoreKeys.length) return;
+    const n = useStore.getState().restoreTrash(restoreKeys);
     useStore.getState().notice(`Возвращено: ${n}`);
     setSelected(new Set());
   };
-  const onPurge = () =>
+  const onPurge = () => {
+    const n = targetEntries.length;
+    if (!n) return;
+    const snap = new Map(targetEntries.map((e) => [trashKey(e), { batch: e.batch, deletedAt: e.deletedAt }] as const));
+    const names = targetEntries.slice(0, 3).map((e) => `«${titleOf(e)}»`).join(', ');
+    const rest = n > 3 ? ` и ещё ${n - 3}` : '';
     openConfirm({
-      title: `Удалить навсегда ${target.length} ${word(target.length).toLowerCase()}? Вернуть будет нельзя`,
+      title: `Удалить навсегда ${n} ${word(n).toLowerCase()}: ${names}${rest}? Вернуть будет нельзя`,
       action: 'УДАЛИТЬ НАВСЕГДА',
       onConfirm: () => {
-        useStore.getState().purgeTrash(target);
+        // только те же удаления (тот же batch и deletedAt): вернули и удалили заново, пока открыт диалог, — не трогаем
+        const same = useStore
+          .getState()
+          .trash.filter((e) => {
+            const s = snap.get(trashKey(e));
+            return !!s && s.batch === e.batch && s.deletedAt === e.deletedAt;
+          })
+          .map(trashKey);
+        if (same.length) useStore.getState().purgeTrash(same);
         setSelected(new Set());
       },
     });
+  };
 
   return (
     <TrashScreen
-      filters={FILTERS.filter((f) => f.key === 'all' || trash.some((e) => (f.key === 'notes' ? e.kind === 'topic' || e.kind === 'idea' : e.kind === f.key))).map((f) => ({ ...f, on: f.key === filter }))}
+      filters={FILTERS.filter((f) => f.key === 'all' || trash.some((e) => inFilter(e, f.key))).map((f) => ({ ...f, on: f.key === active }))}
       days={days}
       total={shown.length}
       selected={chosen.length}
+      restorable={restoreKeys.length}
       allSelected={!!keys.length && chosen.length === keys.length}
       insets={insets}
       onBack={back}

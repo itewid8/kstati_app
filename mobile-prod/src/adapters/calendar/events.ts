@@ -64,7 +64,8 @@ export function planIndex(tasks: readonly Task[]): PlanIndex {
 }
 
 /** Полоса над сеткой: дело без времени, длиннее суток или план с подзадачами */
-export const isBar = (t: Task, plans: PlanIndex) => !t.time || isLong(t) || plans.ids.has(t.id);
+const isNight = (t: Task) => !!t.time && !!t.endTime && isMulti(t) && !isLong(t) && lastDay(t) !== t.date;
+export const isBar = (t: Task, plans: PlanIndex) => !t.time || isLong(t) || isNight(t) || plans.ids.has(t.id);
 
 /** Месяц в подписях полос: «8–10 окт», «7 окт 07:00» (родительный падеж, строчными) */
 const MON = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'] as const;
@@ -101,7 +102,9 @@ export function toBar(t: Task, plans?: PlanIndex): CalendarBar | null {
   return {
     id: taskKey(t),
     title: t.title,
-    ...(meta ? { meta } : {}),
+    ...(meta && isNight(t) && !plans?.ids.has(t.id)
+      ? { rangeLabel: meta.replace(/^ · /, '') }
+      : meta ? { meta } : {}),
     startDate: t.date,
     endDate: lastDay(t) ?? t.date,
     people: peopleOf(t),
@@ -167,4 +170,13 @@ export function monthAnchor(y: number, m: number, today: IsoDate): IsoDate {
 export function shiftMonth(y: number, m: number, n: number): { y: number; m: number } {
   const i = y * 12 + (m - 1) + n;
   return { y: Math.floor(i / 12), m: (i % 12) + 1 };
+}
+
+/** Дней в месяце m (1…12) года y — арифметикой, без Date (нет ошибок часового пояса) */
+const daysIn = (y: number, m: number): number =>
+  m === 2 ? (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 29 : 28) : m === 4 || m === 6 || m === 9 || m === 11 ? 30 : 31;
+
+/** Число day в месяце m (1…12) года y; нет такого числа — последнее число месяца (31 → 28 февраля) */
+export function dayInMonth(y: number, m: number, day: number): IsoDate {
+  return `${y}-${pad2(m)}-${pad2(Math.min(Math.max(1, day), daysIn(y, m)))}`;
 }

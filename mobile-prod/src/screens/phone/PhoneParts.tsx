@@ -25,9 +25,9 @@ export function accessNotice(access: PhoneAccess | null, onAsk: () => void, onSe
     case null:
       return <Loading />;
     case 'ask':
-      return <PhoneNotice text="Нет доступа к календарю телефона" action="РАЗРЕШИТЬ" onAction={onAsk} />;
+      return <PhoneNotice text="Нет доступа к календарю телефона" action="Разрешить" onAction={onAsk} />;
     case 'blocked':
-      return <PhoneNotice text="Доступ к календарю запрещён в настройках телефона" action="ОТКРЫТЬ НАСТРОЙКИ" onAction={onSettings} />;
+      return <PhoneNotice text="Доступ к календарю запрещён в настройках телефона" action="Открыть настройки" onAction={onSettings} />;
     case 'unavailable':
       return <PhoneNotice text="Календарь телефона появится в новой сборке приложения" />;
     default:
@@ -55,11 +55,11 @@ export const Tick = memo(function Tick({ on }: { on: boolean }) {
 });
 
 const styles = StyleSheet.create({
-  box: { borderWidth: S.border, padding: 12, gap: 12 },
+  box: { borderWidth: S.hairline, borderRadius: 8, padding: 12, gap: 12 },
   text: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
-  button: { height: 44, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: 1 },
+  button: { height: 44, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontFamily: fonts.sans600, fontSize: 13 },
   loading: { height: 80, alignItems: 'center', justifyContent: 'center' },
-  tick: { width: 20, height: 20, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  tick: { width: 20, height: 20, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   tickMark: { width: 10, height: 6, borderLeftWidth: 2, borderBottomWidth: 2, transform: [{ rotate: '-45deg' }], marginTop: -2 },
 });

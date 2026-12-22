@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TASKS } from '@/adapters/common/fixture';
 import { applyChangeList, editSeriesOcc, saveDraftItems, type Lists } from './edits';
+import { occurrences } from './recur';
 import type { DraftItem, Task } from './types';
 
 const lists = (): Lists => ({
@@ -17,6 +18,17 @@ const ctx = (currentGroupId: string | null) => ({ meId: 's', currentGroupId, now
 const newTask = (title: string, parentId: string | null = null): DraftItem => ({ key: title, type: 'task', data: { title, date: null, time: null, parentId } });
 
 describe('saveDraftItems', () => {
+  test('после переименования у фильма не остаётся постер и описание прежнего названия', () => {
+    const data = { title: 'Кино', kind: null, genres: [], origin: null, year: null };
+    const first = saveDraftItems(lists(), [{ key: 'm', type: 'watch', data }], ctx('g1')).lists;
+    const item = first.watch[0]!;
+    Object.assign(item, { kpId: 42, poster: 'poster.jpg', description: 'Старый фильм' });
+    const renamed = saveDraftItems(first, [{ key: 'm', id: item.id, type: 'watch', data: { ...data, title: 'Новый фильм' } }], ctx('g1')).lists;
+    assert.equal(renamed.watch[0]?.kpId, undefined);
+    assert.equal(renamed.watch[0]?.poster, undefined);
+    assert.equal(renamed.watch[0]?.description, undefined);
+    assert.equal(first.watch[0]?.kpId, 42);
+  });
   test('новое дело: id созданной записи', () => {
     const r = saveDraftItems(lists(), [newTask('Купить хлеб')], ctx('g1'));
     assert.equal(r.ids.length, 1);
@@ -135,5 +147,140 @@ describe('editSeriesOcc (правка раза серии из окна)', () =>
   test('не серия — ничего не меняется', () => {
     const r = editSeriesOcc({ ...base(), tasks: [{ ...yoga, repeat: null }] }, 'yoga', '2026-10-19', 'one', item({}), '');
     assert.equal(r.id, null);
+  });
+});
+
+describe('возврат выделенного раза в серию', () => {
+  const series: Task = {
+    id: 's1', groupId: 'g1', createdBy: 's', title: 'Тренировка', note: '', date: '2026-12-21', time: '18:00', endTime: '19:00', doneAt: null, createdAt: '',
+    repeat: { freq: 'week', every: 1, weekdays: [1, 2, 3], until: '2026-12-23' }, doneDates: [], skipDates: [],
+  };
+  const start = (): Lists => ({ ...lists(), tasks: [series], overrides: {} });
+  const sctx = { meId: 's', currentGroupId: 'g1', now: '2026-12-20T10:00:00.000Z' };
+  const draft = (id: string, data: Partial<Extract<DraftItem, { type: 'task' }>['data']>): Extract<DraftItem, { type: 'task' }> => ({
+    key: id, type: 'task', id, data: { title: 'Тренировка', date: '2026-12-22', time: '18:00', endTime: '19:00', note: '', repeat: null, ...data },
+  });
+  const timesOn = (tasks: Task[], d: string) =>
+    tasks.flatMap((t) => (t.repeat ? occurrences(t, d, d).map(() => t.time) : t.date === d ? [t.time] : []));
+
+  test('one на 19:00, вручную вернули 18:00 — раз снова в серии; серия на 20:00 — по одному занятию в день', () => {
+    const one = editSeriesOcc(start(), 's1', '2026-12-22', 'one', draft('s1', { time: '19:00', endTime: '20:00', repeat: series.repeat }), sctx.now);
+    const eid = one.id!;
+    assert.deepEqual(one.lists.tasks.find((t) => t.id === eid)?.seriesOrigin, { id: 's1', date: '2026-12-22' });
+    const kept = saveDraftItems(one.lists, [draft(eid, {})], { ...sctx, linkedTaskIds: new Set([eid]) });
+    assert.ok(kept.lists.tasks.some((t) => t.id === eid), 'связанное дело не склеивается');
+    const back = saveDraftItems(one.lists, [draft(eid, {})], sctx);
+    assert.deepEqual([...back.ids], ['s1']);
+    assert.deepEqual(back.lists.tasks.map((t) => t.id), ['s1']);
+    assert.deepEqual(back.lists.tasks[0]?.skipDates, []);
+    const all = saveDraftItems(back.lists, [draft('s1', { date: '2026-12-21', time: '20:00', endTime: '21:00', repeat: series.repeat })], sctx);
+    for (const d of ['2026-12-21', '2026-12-22', '2026-12-23']) assert.deepEqual(timesOn(all.lists.tasks, d), ['20:00'], d);
+  });
+
+  test('голосом: перенос раза и обратно — раз снова в серии, отметка сохраняется', () => {
+    const c = { meId: 's', now: sctx.now };
+    const marked: Lists = { ...start(), tasks: [{ ...series, doneDates: ['2026-12-22'] }] };
+    const moved = applyChangeList(marked, [{ key: 'a', action: 'update', type: 'task', candidates: ['s1'], chosen: 's1', occ: '2026-12-22', patch: { time: '19:00' } }], c);
+    const e = moved.lists.tasks.find((t) => t.id !== 's1')!;
+    assert.deepEqual(e.seriesOrigin, { id: 's1', date: '2026-12-22' });
+    assert.ok(e.doneAt);
+    const back = applyChangeList(moved.lists, [{ key: 'b', action: 'update', type: 'task', candidates: [e.id], chosen: e.id, patch: { time: '18:00' } }], c);
+    assert.deepEqual(back.lists.tasks.map((t) => [t.id, t.skipDates, t.doneDates]), [['s1', [], ['2026-12-22']]]);
+  });
+
+  type TD = Partial<Extract<DraftItem, { type: 'task' }>['data']>;
+  /** Выделить 22-е (на 19:00) из серии через окно дела */
+  const split = (l: Lists, data: TD = {}) =>
+    editSeriesOcc(l, 's1', '2026-12-22', 'one', draft('s1', { time: '19:00', endTime: '20:00', ...data }), sctx.now);
+  const alone = (l: Lists, id: string) => l.tasks.some((t) => t.id === id);
+
+  test('регрессия: пустые люди серии = [автор] у исключения из карточки — 22-е возвращается', () => {
+    const one = split(start(), { people: ['s'] });
+    const back = saveDraftItems(one.lists, [draft(one.id!, { people: ['s'] })], sctx);
+    assert.deepEqual([...back.ids], ['s1']);
+    assert.deepEqual(back.lists.tasks.map((t) => [t.id, t.skipDates]), [['s1', []]]);
+  });
+
+  test('регрессия: share {g1: false} — явное скрытие, не «как в серии»; only: false и пустой share — как без них', () => {
+    const one = split(start());
+    assert.ok(alone(saveDraftItems(one.lists, [draft(one.id!, { share: { g1: false } })], sctx).lists, one.id!));
+    assert.deepEqual([...saveDraftItems(one.lists, [draft(one.id!, { only: false, share: {} })], sctx).ids], ['s1']);
+    const hid = split({ ...start(), tasks: [{ ...series, share: { g1: false } }] });
+    assert.deepEqual([...saveDraftItems(hid.lists, [draft(hid.id!, {})], sctx).ids], ['s1'], 'одинаковое скрытие');
+  });
+
+  test('исключение после «этот и следующие» переходит в новую серию и возвращается в неё', () => {
+    const one = editSeriesOcc(start(), 's1', '2026-12-23', 'one', draft('s1', { date: '2026-12-23', time: '19:00', endTime: '20:00' }), sctx.now);
+    const eid = one.id!;
+    const fol = editSeriesOcc(one.lists, 's1', '2026-12-22', 'following', draft('s1', { time: '20:00', endTime: '21:00', repeat: series.repeat }), sctx.now);
+    const nid = fol.id!;
+    assert.deepEqual(fol.lists.tasks.find((t) => t.id === eid)?.seriesOrigin, { id: nid, date: '2026-12-23' });
+    assert.deepEqual(fol.lists.tasks.find((t) => t.id === nid)?.skipDates, ['2026-12-23']);
+    const back = saveDraftItems(fol.lists, [draft(eid, { date: '2026-12-23', time: '20:00', endTime: '21:00' })], sctx);
+    assert.deepEqual([...back.ids], [nid]);
+    assert.ok(!alone(back.lists, eid));
+    assert.deepEqual(back.lists.tasks.find((t) => t.id === nid)?.skipDates, []);
+  });
+
+  test('«этот и следующие» переносит происхождение только своего исключения с пропуском в серии', () => {
+    const stray: Task = { ...series, id: 'x', repeat: null, date: '2026-12-23', seriesOrigin: { id: 's1', date: '2026-12-23' } };
+    const go = (s: Task, x: Task) =>
+      editSeriesOcc({ ...start(), tasks: [s, x] }, 's1', '2026-12-22', 'following', draft('s1', { repeat: series.repeat }), sctx.now).lists.tasks.find((t) => t.id === 'x')?.seriesOrigin;
+    assert.deepEqual(go(series, stray), { id: 's1', date: '2026-12-23' }, 'в серии нет пропуска');
+    assert.deepEqual(go({ ...series, skipDates: ['2026-12-23'] }, { ...stray, createdBy: 'k' }), { id: 's1', date: '2026-12-23' }, 'чужое');
+  });
+
+  test('заметка и напоминания не теряются: раз остаётся отдельным; пустая заметка — как без неё', () => {
+    const one = split(start());
+    const eid = one.id!;
+    const kept = (d: TD) => alone(saveDraftItems(one.lists, [draft(eid, d)], sctx).lists, eid);
+    assert.ok(kept({ note: 'Взять коврик' }), 'заметка');
+    assert.ok(kept({ shared: [] }), 'общие: не напоминать');
+    assert.ok(kept({ mine: [] }), 'свои: не напоминать');
+    assert.ok(kept({ mine: ['m30'] }), 'свои');
+    const { note: _note, ...bare } = series;
+    const two = split({ ...start(), tasks: [bare] });
+    assert.deepEqual([...saveDraftItems(two.lists, [draft(two.id!, { note: '' })], sctx).ids], ['s1']);
+  });
+
+  test('подзадача: раз в плане или с подзадачами не возвращается в серию', () => {
+    const plan: Task = { id: 'plan', groupId: 'g1', createdBy: 's', title: 'План', date: null, time: null, doneAt: null, createdAt: '' };
+    const one = split({ ...start(), tasks: [series, plan] });
+    const inPlan = saveDraftItems(one.lists, [draft(one.id!, { parentId: 'plan' })], sctx);
+    assert.equal(inPlan.lists.tasks.find((t) => t.id === one.id)?.parentId, 'plan');
+    const kid: Task = { ...plan, id: 'kid', title: 'Шаг', parentId: one.id! };
+    assert.ok(alone(saveDraftItems({ ...one.lists, tasks: [...one.lists.tasks, kid] }, [draft(one.id!, {})], sctx).lists, one.id!));
+  });
+
+  test('возврат раза не трогает пропуск другой даты', () => {
+    const one = split({ ...start(), tasks: [{ ...series, skipDates: ['2026-12-23'] }] });
+    const back = saveDraftItems(one.lists, [draft(one.id!, {})], sctx);
+    assert.deepEqual(back.lists.tasks.map((t) => [t.id, t.skipDates]), [['s1', ['2026-12-23']]]);
+  });
+
+  test('без происхождения (связь снята) — дело не склеивается с серией', () => {
+    const one = split(start());
+    const loose: Lists = { ...one.lists, tasks: one.lists.tasks.map((t) => (t.id === one.id ? { ...t, seriesOrigin: null } : t)) };
+    const r = saveDraftItems(loose, [draft(one.id!, {})], sctx);
+    assert.deepEqual([...r.ids], [one.id]);
+    assert.equal(r.lists.tasks.length, 2);
+  });
+
+  test('чужое исключение не убирается — ни карточкой, ни голосом', () => {
+    const one = split(start());
+    const eid = one.id!;
+    assert.ok(alone(saveDraftItems(one.lists, [draft(eid, {})], { ...sctx, meId: 'k' }).lists, eid));
+    const v = applyChangeList(one.lists, [{ key: 'v', action: 'update', type: 'task', candidates: [eid], chosen: eid, patch: { time: '18:00' } }], { meId: 'k', now: sctx.now });
+    assert.ok(alone(v.lists, eid));
+  });
+
+  test('выделенный раз стал своей серией — seriesOrigin: null и в карточке, и голосом', () => {
+    const one = split(start());
+    const eid = one.id!;
+    const rep = { freq: 'day' as const, every: 1 };
+    const card = saveDraftItems(one.lists, [draft(eid, { repeat: rep })], sctx);
+    assert.equal(card.lists.tasks.find((t) => t.id === eid)?.seriesOrigin, null);
+    const voice = applyChangeList(one.lists, [{ key: 'r', action: 'update', type: 'task', candidates: [eid], chosen: eid, patch: { repeat: rep } }], { meId: 's', now: sctx.now });
+    assert.equal(voice.lists.tasks.find((t) => t.id === eid)?.seriesOrigin, null);
   });
 });

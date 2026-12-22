@@ -25,6 +25,15 @@ function openEvent(id: ID) {
     return toTab('wishes');
   }
   if (e.kind === 'topic.share' && e.itemId) return toTopic(e.itemId);
+  if (e.scope === 'self:' + st.me?.id && e.itemId) {
+    if (e.kind !== 'idea.delete' && e.kind.startsWith('idea.') && st.ideas.some((i) => i.id === e.itemId && i.ownerId === st.me?.id)) {
+      return router.push(nav.note(e.itemId));
+    }
+    if (e.kind !== 'task.delete' && e.kind.startsWith('task.') && st.tasks.some((t) => t.id === e.itemId && t.createdBy === st.me?.id)) {
+      return openTaskEditor(e.itemId);
+    }
+    return st.notice('Запись больше недоступна');
+  }
   if (!e.groupId || !st.groups.some((g) => g.id === e.groupId)) return;
   st.selectGroup(e.groupId);
   if (e.kind.startsWith('watch.')) return toTab('watch');

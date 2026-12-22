@@ -112,6 +112,9 @@ export type TaskKind = (typeof TASK_KINDS)[number];
 /** Именинник дня рождения: участник группы (id и имя) или просто имя */
 export type Celebrant = { id?: ID; name: string };
 
+/** Откуда выделен отдельный раз серии: id родительской серии и исходная дата этого раза (YYYY-MM-DD) */
+export type SeriesOrigin = { id: ID; date: string };
+
 export type Task = {
   id: ID;
   /**
@@ -150,6 +153,8 @@ export type Task = {
   only?: boolean;
   /** Перенесено из календаря телефона: календарь, событие, отпечаток содержимого (только у своих дел) */
   ext?: { cal: string; id: string; h: string } | null;
+  /** Выделенный раз повторяющейся серии: откуда он (только у своих дел); null — связь снята */
+  seriesOrigin?: SeriesOrigin | null;
   /** Отметки по группам: true — показать, false — скрыть; нет — по режиму группы (только у своих дел) */
   share?: Record<ID, boolean>;
   /** Чужое дело: в каких моих группах видно (присылает сервер) */
@@ -205,6 +210,7 @@ export type LinkRef = { type: LinkType; id: ID; owner: ID };
 export type Link = { id: ID; ownerId: ID; a: LinkRef; b: LinkRef; createdAt: string };
 
 export type Idea = {
+  photos?: string[];
   id: ID;
   ownerId: ID;
   /** null — «Без темы» */
@@ -244,6 +250,8 @@ export type WatchItem = {
   rating?: number | null;
   /** Короткое описание с Кинопоиска */
   description?: string;
+  kpId?: number | null;
+  poster?: string;
   /** Точно такого названия на Кинопоиске нет — похоже, имели в виду этот фильм */
   suggestion?: { title: string; year: number | null } | null;
   addedBy: ID;
@@ -309,7 +317,11 @@ export type ActivityKind =
   | 'member.leave'
   | 'member.remove'
   | 'group.rename'
-  | 'topic.share';
+  | 'topic.share'
+  /** Только свои приватные (scope self:<id>): itemId без title */
+  | 'idea.add'
+  | 'idea.edit'
+  | 'idea.delete';
 
 export type Activity = {
   scope: string;

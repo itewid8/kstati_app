@@ -1,12 +1,13 @@
-import { memo, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { memo, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon, type IconName } from './Icon';
+import { GroupBack } from './GroupReturn';
 import { IconButton } from './IconButton';
 import { Marquee } from './Marquee';
 import { size as S, space, type as T } from './tokens';
 import { useTheme } from './useTheme';
 import { useDesktop } from './desktop';
-import { Garland, SnowCap } from './winter/Winter';
+import { SagGarland } from './winter/Winter';
 import { WINTER } from './winter/season';
 
 export type TopBarAction = {
@@ -51,22 +52,13 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
   const desktop = useDesktop();
   const actions = desktop ? all.filter((a) => a.key !== 'feed' && a.key !== 'me') : all;
   const winter = WINTER && !!snow;
-  const [barW, setBarW] = useState(0);
-  // Точки крепления гирлянды — нижние углы кнопок (как в макете «Зима в Кстати»)
-  const garland = useMemo(() => {
-    const n = actions.length;
-    if (!winter || desktop || after || !barW || !n) return null;
-    const step = S.iconButton + space.barGap;
-    const right0 = barW - n * step;
-    const rights = actions.map((_, k) => right0 + (k + 1) * step);
-    if (snow === 'full' && lead.kind === 'group') {
-      return { hooks: [0, right0 / 2, right0, ...rights], per: [3, 3, ...rights.map(() => 2)] };
-    }
-    const hooks = rights.flatMap((r) => [r - S.iconButton, r]);
-    return { hooks, per: hooks.slice(1).map((_, i) => (i % 2 ? 0 : 2)) };
-  }, [winter, desktop, after, barW, actions, snow, lead.kind]);
+  const { width } = useWindowDimensions();
   return (
-    <View style={[styles.bar, style]} onLayout={winter ? (e) => setBarW(e.nativeEvent.layout.width) : undefined}>
+    <View style={[styles.bar, style]}>
+      {winter && !desktop ? <View pointerEvents="none" style={{ position: 'absolute', left: -space.side, top: -24 }}>
+        <SagGarland width={width} top={0} />
+      </View> : null}
+      {lead.kind === 'title' || lead.kind === 'group' ? <GroupBack /> : null}
       {lead.kind === 'back' ? (
         <IconButton icon="back" accessibilityLabel="Назад" onPress={lead.onBack} iconSize={S.iconSmall} />
       ) : null}
@@ -77,11 +69,10 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
           accessibilityRole="button"
           accessibilityLabel={lead.label}
           onPress={lead.onPress}
-          style={[styles.group, { borderColor: c.border, backgroundColor: c.panel }]}
+          style={styles.group}
         >
-          <Marquee style={[T.group, styles.flex, { color: c.text }]}>{lead.label}</Marquee>
+          <Marquee style={[T.group, { flexShrink: 1 }, { color: c.text }]}>{lead.label}</Marquee>
           <Icon name="chevronDown" size={12} color={c.text} strokeWidth={2.5} />
-          {winter ? <SnowCap seed={21} inset={S.border} /> : null}
         </Pressable>
       ) : lead.kind === 'title' ? (
         <Marquee style={[T.barTitle, styles.flex, styles.titleTail, { color: c.text }]}>
@@ -94,9 +85,8 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
       )}
       {after}
       {actions.map(({ key, ...a }, k) => (
-        <IconButton key={key} {...a} iconSize={iconSize} snow={winter ? 22 + k : undefined} />
+        <IconButton key={key} {...a} iconSize={iconSize} snow={winter && !!a.letter ? 22 + k : undefined} />
       ))}
-      {garland ? <Garland hooks={garland.hooks} per={garland.per} top={S.topBarHeight - 4} /> : null}
     </View>
   );
 });
@@ -109,8 +99,7 @@ const styles = StyleSheet.create({
   group: {
     flex: 1,
     height: S.topBarHeight,
-    borderWidth: S.border,
-    paddingHorizontal: 12,
+    paddingRight: 4,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,

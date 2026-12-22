@@ -4,7 +4,8 @@ import type { PlanItem, TaskItem, TaskSection } from '@/screens/lists/TasksListS
 import { tasksListFixture } from '@/screens/fixtures/lists/tasks';
 import { CLOCK, snapshot, task } from '../common/fixture';
 import { colorMap } from '../common/people';
-import { sectionOf, tasksListProps, tasksListSections } from './tasksList';
+import type { Task } from '@/lib/types';
+import { sectionOf, tasksListAnchor, tasksListProps, tasksListSections } from './tasksList';
 
 const DONE = '2026-10-05T07:00:00.000Z';
 
@@ -31,6 +32,15 @@ const colors = colorMap(s);
 const byId = (secs: TaskSection[], id: string) => secs.find((x) => x.id === id);
 
 describe('tasksListProps (C-List)', () => {
+  test('фильтр календаря убирает личные строки, сохраняет имена в общих и не меняет якорь', () => {
+    const anchor = tasksListAnchor(s, CLOCK);
+    const visible = tasksListSections(s, colors, CLOCK, [], anchor, ['k'], new Map([['k', 'Карина'], ['s', 'Саша']]));
+    const rows = visible.flatMap((section) => section.items);
+    assert.ok(!rows.some((row) => row.id === 'parcel' || row.id === 'trip'));
+    const both = rows.find((item) => item.id === 'dinner');
+    assert.equal(both?.kind === 'task' && both.names, 'Саша, Карина');
+    assert.ok(anchor.rows.some((r) => r.key === 'parcel'));
+  });
   const props = tasksListProps({ ...s, collapsedSections: [] }, colors, CLOCK);
   const fx = tasksListFixture();
 
@@ -143,5 +153,108 @@ describe('разделы списка', () => {
         ['done', true, [['yoga@2026-09-28', true], ['yoga@2026-09-21', true]]],
       ],
     );
+  });
+});
+
+describe('раскладка закреплена до повторного входа', () => {
+  type Change = (list: Task[]) => Task[];
+  const patch =
+    (id: string, p: Partial<Task>): Change =>
+    (list) =>
+      list.map((t) => (t.id === id ? { ...t, ...p } : t));
+  const rows = (secs: TaskSection[]) => secs.map((x) => [x.id, x.items.map((i) => [i.id, i.kind === 'task' && i.done])]);
+  /** Вход со списком before, затем изменения; закреплённая раскладка и обычная (повторный вход) */
+  const run = (before: Task[], ...changes: Change[]) => {
+    const anchor = tasksListAnchor(snapshot({ tasks: before }), CLOCK);
+    const after = snapshot({ tasks: changes.reduce((list, f) => f(list), before) });
+    return {
+      anchor,
+      after,
+      pinned: rows(tasksListSections(after, colors, CLOCK, [], anchor)),
+      fresh: rows(tasksListSections(after, colors, CLOCK)),
+    };
+  };
+
+  test('строка, пришедшая после входа, сохраняет раздел при отметке и после смены даты', () => {
+    const empty = tasksListAnchor(snapshot({ tasks: [] }), CLOCK);
+    const t = task('new', null, null, 'Позвонить', ['s']);
+    const added = tasksListAnchor(snapshot({ tasks: [t] }), CLOCK, empty);
+    const check = (item: Task, anchor: typeof added) =>
+      rows(tasksListSections(snapshot({ tasks: [{ ...item, doneAt: DONE }] }), colors, CLOCK, [], anchor));
+    assert.deepEqual(check(t, added), [['none', [['new', true]]]]);
+    const moved = { ...t, date: '2026-10-04' };
+    const updated = tasksListAnchor(snapshot({ tasks: [moved] }), CLOCK, added);
+    assert.deepEqual(check(moved, updated), [['past', [['new', true]]]]);
+  });
+
+  test('без даты: отмеченное остаётся в БЕЗ ДАТЫ, снятое — в СДЕЛАНО; в другой день якорь не действует', () => {
+    const r = run(
+      [
+        task('n1', null, null, 'Открытое', ['s'], { createdAt: '2026-09-01T09:00:00.000Z' }),
+        task('n2', null, null, 'Сделанное', ['s'], { createdAt: '2026-09-20T09:00:00.000Z', doneAt: '2026-09-21T09:00:00.000Z' }),
+      ],
+      patch('n1', { doneAt: DONE }),
+      patch('n2', { doneAt: null }),
+    );
+    assert.deepEqual(r.pinned, [['none', [['n1', true]]], ['done', [['n2', false]]]]);
+    assert.deepEqual(r.fresh, [['none', [['n2', false]]], ['done', [['n1', true]]]]);
+    const tomorrow = { today: '2026-10-06' };
+    assert.deepEqual(rows(tasksListSections(r.after, colors, tomorrow, [], r.anchor)), rows(tasksListSections(r.after, colors, tomorrow)));
+  });
+
+  test('прошедшее: отметка не уносит в СДЕЛАНО, снятое не уходит из СДЕЛАНО, порядок прежний', () => {
+    const r = run(
+      [
+        task('a', '2026-10-01', null, 'А', ['s']),
+        task('b', '2026-10-02', null, 'Б', ['s']),
+        task('c', '2026-09-30', null, 'В', ['s'], { doneAt: DONE }),
+      ],
+      patch('a', { doneAt: DONE }),
+      patch('c', { doneAt: null }),
+    );
+    assert.deepEqual(r.pinned, [['past', [['a', true], ['b', false]]], ['done', [['c', false]]]]);
+    assert.deepEqual(r.fresh, [['past', [['c', false], ['b', false]]], ['done', [['a', true]]]]);
+  });
+
+  test('серия: сегодняшний и будущий раз отмечаются на месте, снятый прошедший не пропадает', () => {
+    const r = run(
+      [
+        task('yoga', '2026-09-21', '19:00', 'Йога', ['s'], { repeat: { freq: 'week', every: 1 }, doneDates: ['2026-09-28'] }),
+        task('run', '2026-10-07', null, 'Бег', ['s'], { repeat: { freq: 'week', every: 1 } }),
+      ],
+      patch('yoga', { doneDates: ['2026-10-05'] }),
+      patch('run', { doneDates: ['2026-10-07'] }),
+    );
+    assert.deepEqual(r.pinned, [
+      ['today', [['yoga@2026-10-05', true]]],
+      ['week', [['run@2026-10-07', true]]],
+      ['done', [['yoga@2026-09-28', false]]],
+    ]);
+    assert.deepEqual(r.fresh, [
+      ['today', [['yoga@2026-10-05', true]]],
+      ['later', [['yoga@2026-10-12', false], ['run@2026-10-14', false]]],
+    ]);
+  });
+
+  test('отмена: отметить и снять — строка там же, где при входе', () => {
+    const r = run(
+      [task('a', '2026-10-01', null, 'А', ['s']), task('n', null, null, 'Б', ['s']), task('t', '2026-10-06', null, 'В', ['s'])],
+      patch('a', { doneAt: DONE }),
+      patch('n', { doneAt: DONE }),
+      patch('a', { doneAt: null }),
+    );
+    assert.deepEqual(r.pinned, [['past', [['a', false]]], ['none', [['n', true]]], ['tomorrow', [['t', false]]]]);
+  });
+
+  test('новая дата, название, добавление и удаление отражаются сразу', () => {
+    const r = run(
+      [task('a', '2026-10-01', null, 'А', ['s']), task('b', '2026-10-02', null, 'Б', ['s']), task('c', '2026-10-03', null, 'В', ['s'])],
+      patch('a', { date: '2026-10-06' }),
+      patch('b', { title: 'Б2', doneAt: DONE }),
+      (list) => [...list.filter((t) => t.id !== 'c'), task('d', '2026-10-01', null, 'Г', ['s'])],
+    );
+    assert.deepEqual(r.pinned, [['past', [['d', false], ['b', true]]], ['tomorrow', [['a', false]]]]);
+    const past = tasksListSections(r.after, colors, CLOCK, [], r.anchor)[0];
+    assert.equal(past.items[1].title, 'Б2');
   });
 });

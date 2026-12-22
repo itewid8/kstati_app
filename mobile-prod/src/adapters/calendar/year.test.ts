@@ -9,6 +9,17 @@ import { yearLevel, yearProps } from './year';
 const colors = colorMap(calendarSnapshot([]));
 
 describe('yearProps (C-Year)', () => {
+  test('при фильтрации остаётся общее дело, меняются годовой счётчик, месяц и цвет дня', () => {
+    const data = calendarSnapshot([
+      task('solo', '2026-10-05', null, 'Личное', ['k']),
+      task('both', '2026-10-05', null, 'Общее', ['s', 'k']),
+    ]);
+    const y = yearProps(data, CLOCK, colors, { year: 2026 }, ['k']);
+    assert.equal(y.total, 1);
+    assert.equal(y.monthCounts[9], 1);
+    assert.deepEqual(y.days['2026-10-05'], { people: ['s'], level: yearLevel(1) });
+    assert.ok(y.people.some((p) => p.id === 'k'));
+  });
   test('легенда и сегодня как в макете (занятость в макете случайная — проверяется правило)', () => {
     const f = yearFixture();
     const y = yearProps(calendarSnapshot([], { groups: [PAIR, FRIENDS] }), CLOCK, colors, { year: 2026 });

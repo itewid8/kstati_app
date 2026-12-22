@@ -26,7 +26,6 @@ import {
   type TopBarAction,
   useDesktop,
   Snowfall,
-  SunkSprite,
   WIN,
   WINTER,
 } from '@/ui';
@@ -44,6 +43,8 @@ export type WatchItem = {
   year: string;
   /** Кто добавил — полоса слева */
   addedByColor: PersonColor;
+  /** Уже посмотрели, но до нового фокуса остаётся в очереди */
+  checked?: boolean;
 };
 
 export type WatchedItem = {
@@ -51,6 +52,8 @@ export type WatchedItem = {
   title: string;
   /** «28 СЕН» */
   date: string;
+  /** Галочка (по умолчанию true); false — возвращён, но до нового фокуса остаётся в «Посмотрели» */
+  checked?: boolean;
 };
 
 export type WatchSection = 'queue' | 'watched';
@@ -63,6 +66,8 @@ export type WatchScreenProps = SelectionProps & {
   watched: WatchedItem[];
   queueOpen: boolean;
   watchedOpen: boolean;
+  /** Сколько в очереди (по умолчанию queue.length) */
+  queueCount?: number;
   /** Сколько посмотрели всего (по умолчанию watched.length) */
   watchedCount?: number;
   hasNews?: boolean;
@@ -75,7 +80,7 @@ export type WatchScreenProps = SelectionProps & {
   onToggleWatched?: (id: ID, watched: boolean) => void;
   onOpenItem?: (id: ID) => void;
   /** Удержание фильма в очереди (быстрые действия): id и нажатая строка */
-  onLongPressItem?: (id: ID, lift: LiftTarget) => void;
+  onLongPressItem?: (id: ID, lift?: LiftTarget) => void;
   onToggleSection?: (section: WatchSection) => void;
   onAdd?: () => void;
   onOpenFeed?: () => void;
@@ -86,16 +91,16 @@ export type WatchScreenProps = SelectionProps & {
 
 const NO_INSETS = { top: 0, bottom: 0 };
 const FILTERS: ReadonlyArray<FilterTab<WatchFilter>> = [
-  { key: 'all', label: 'ВСЁ' },
-  { key: 'movies', label: 'ФИЛЬМЫ', flex: 1.4 },
-  { key: 'series', label: 'СЕРИАЛЫ', flex: 1.4 },
+  { key: 'all', label: 'Всё' },
+  { key: 'movies', label: 'Фильмы', flex: 1.4 },
+  { key: 'series', label: 'Сериалы', flex: 1.4 },
 ];
 
 type QueueRowProps = {
   item: WatchItem;
   onToggleWatched?: (id: ID, watched: boolean) => void;
   onOpenItem?: (id: ID) => void;
-  onLongPressItem?: (id: ID, lift: LiftTarget) => void;
+  onLongPressItem?: (id: ID, lift?: LiftTarget) => void;
 };
 
 const QueueRow = memo(function QueueRow({ item, onToggleWatched, onOpenItem, onLongPressItem, selected, onToggleSelect }: QueueRowProps & {
@@ -123,8 +128,9 @@ const QueueRow = memo(function QueueRow({ item, onToggleWatched, onOpenItem, onL
       title={item.title}
       meta={item.meta}
       strip={person(item.addedByColor)}
-      checkLabel="Посмотрели"
-      onToggle={onToggleWatched ? () => onToggleWatched(item.id, true) : undefined}
+      checked={!!item.checked}
+      checkLabel={item.checked ? 'Вернуть в очередь' : 'Посмотрели'}
+      onToggle={onToggleWatched ? () => onToggleWatched(item.id, !item.checked) : undefined}
       onPress={onOpenItem ? () => onOpenItem(item.id) : undefined}
       onLongPress={onLongPressItem ? (lift) => onLongPressItem(item.id, lift) : undefined}
       right={<Text style={[T.rowValue, { color: c.text }]}>{item.year}</Text>}
@@ -141,6 +147,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
     watched,
     queueOpen,
     watchedOpen,
+    queueCount = queue.length,
     watchedCount = watched.length,
     hasNews,
     insets = NO_INSETS,
@@ -197,21 +204,22 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
         value={filter}
         onChange={onChangeFilter}
         onOpenFilters={onOpenFilters}
-        snow={WINTER}
+
         style={[styles.abs, { top: insets.top + S.tabsTop + WIN.tabs }]}
       />
 
       <View style={[styles.abs, { top: insets.top + S.contentTop + WIN.content, bottom: insets.bottom + S.contentBottom + WIN.bottom }]}>
         <ListMotion key={filter}>
         <SectionBox
-          title="В ОЧЕРЕДИ"
-          count={pad2(queue.length)}
-          collapsed={!queueOpen && !selecting}
+          title="В очереди"
+          count={pad2(queueCount)}
+          collapsed={!queueOpen}
           onToggle={selecting ? undefined : toggleQueue}
           action={selectAction(props, queue.length > 0)}
           scrollable
-          snow={WINTER ? 19 : undefined}
+
         >
+          {!queue.length ? <Text style={{ color: c.muted, paddingVertical: 20, textAlign: 'center' }}>В очереди пока ничего нет</Text> : null}
           {queue.map((item) => (
             <RowMotion key={item.id}>
               <QueueRow
@@ -227,33 +235,33 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
         </SectionBox>
         <View style={styles.spacer} />
         <SectionBox
-          title="ПОСМОТРЕЛИ"
+          title="Посмотрели"
           variant="muted"
           count={pad2(watchedCount)}
           collapsed={!watchedOpen}
           onToggle={toggleWatched}
           scrollable
-          snow={WINTER ? 7 : undefined}
-          decor={WINTER ? <WatchScene /> : null}
           style={styles.watched}
         >
           {watched.map((w) => (
             <RowMotion key={w.id}>
               {selecting ? (
-                <ListRow
+                <DoneRow
                   title={w.title}
                   meta={w.date}
                   checked={picked.has(w.id)}
                   checkLabel="Выбрать"
                   onToggle={props.onToggleSelect ? () => props.onToggleSelect!(w.id) : undefined}
-                  onPress={props.onToggleSelect ? () => props.onToggleSelect!(w.id) : undefined}
                 />
               ) : (
               <DoneRow
                 title={w.title}
                 meta={w.date}
-                checkLabel="Вернуть в очередь"
-                onToggle={onToggleWatched ? () => onToggleWatched(w.id, false) : undefined}
+                checked={w.checked ?? true}
+                onPress={() => onOpenItem?.(w.id)}
+                onLongPress={onLongPressItem ? () => onLongPressItem(w.id) : undefined}
+                checkLabel={w.checked === false ? 'Посмотрели' : 'Вернуть в очередь'}
+                onToggle={onToggleWatched ? () => onToggleWatched(w.id, w.checked === false) : undefined}
               />
               )}
             </RowMotion>
@@ -275,20 +283,11 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
   );
 });
 
-/** Зимняя сцена на сугробе «Посмотрели»: две ёлки и снеговик (как в макете) */
-const WatchScene = () => (
-  <>
-    <SunkSprite kind="tree" cell={2.4} frac={0.18} lip={3} seed={67} side="left" x={75} />
-    <SunkSprite kind="man" cell={2} frac={0.25} lip={3} seed={68} side="left" x={152} />
-    <SunkSprite kind="tree" cell={1.8} frac={0.18} lip={3} seed={69} side="right" x={77} />
-  </>
-);
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   abs: { position: 'absolute', left: space.side, right: space.side },
   /** Зимой над «Посмотрели» — ёлки и снеговик в сугробе */
-  spacer: { flexGrow: 1, minHeight: WINTER ? 70 : 10 },
+  spacer: { minHeight: 12 },
   /** «Посмотрели» не выше ~5 строк, дальше прокрутка */
   watched: { flexShrink: 0, maxHeight: S.border * 2 + S.sectionHeader + S.doneRow * 5 },
 });

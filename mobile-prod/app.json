@@ -28,8 +28,8 @@
       "shortName": "Кстати",
       "lang": "ru",
       "favicon": "./assets/icon.png",
-      "themeColor": "#1E1E1E",
-      "backgroundColor": "#E7E6E1"
+      "themeColor": "#141515",
+      "backgroundColor": "#F7F6F1"
     },
     "ios": {
       "bundleIdentifier": "ru.kstati.app",

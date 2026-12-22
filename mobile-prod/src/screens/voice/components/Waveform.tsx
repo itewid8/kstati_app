@@ -32,7 +32,8 @@ export const Waveform = memo(function Waveform({ levels, live = false, bars = le
     const v = levels[i];
     const filled = v != null;
     const height = filled ? Math.max(BAR_MIN, Math.round(v * scale)) : BAR_MIN;
-    const color = !live ? c.hairStrong : !filled ? c.hair : v > LOUD ? c.red : c.text;
+    // Нет сигнала — бледная точка, как и недописанный хвост: голос не изображаем
+    const color = !filled || v <= 0 ? c.hair : !live ? c.hairStrong : v > LOUD ? c.red : c.text;
     items.push(<View key={i} style={[styles.bar, { height, backgroundColor: color }]} />);
   }
   return (
@@ -50,5 +51,6 @@ const styles = StyleSheet.create({
   wave: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 2, overflow: 'hidden' },
   live: { height: 32, justifyContent: 'center' },
   muted: { height: 24 },
-  bar: { width: 3 },
+  /** На узком экране столбики сжимаются, чтобы края волны не обрезались */
+  bar: { width: 3, minWidth: 1, flexShrink: 1, borderRadius: 1.5 },
 });

@@ -21,7 +21,7 @@ const SIDE = 16;
 const clampInt = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.floor(v)));
 
 /** Сетка часов (неделя, день): подписи часов слева, поле вкладок людей справа */
-export const GRID = { left: 44, right: 26 } as const;
+export const GRID = { left: 26, right: 26 } as const;
 
 /** Колонка недели под точкой x: 0…6, за краями сетки — крайняя */
 export const weekColumnAt = (x: number, width: number): number => {
@@ -31,17 +31,17 @@ export const weekColumnAt = (x: number, width: number): number => {
 
 /** Вертикаль месяца (C-Month, px от верха экрана без safe area) */
 export const MONTH_GRID = {
-  weekdaysTop: 140,
+  weekdaysTop: 136,
   gridTop: 156,
   /** Панель выбранного дня по макету; на низком экране поднимается, чтобы её не закрыла навигация */
   panelTop: 552,
   /** Зазор между сеткой и панелью дня */
   gap: 8,
-  rule: 1.5,
+  rule: 0,
   /** Строка 77px при 5 неделях */
   maxRow: 77,
-  /** Панели дня нужно место хотя бы на шапку и две строки: рамки 3 + шапка 22 + 2 × 31 */
-  minPanel: 87,
+  /** Панели дня нужно место хотя бы на шапку и две строки: шапка 34 + 2 × 44 */
+  minPanel: 122,
 } as const;
 
 export type MonthLayout = {
@@ -57,7 +57,7 @@ export const monthLayout = (weeks: number, f: ViewFrame): MonthLayout => {
   const M = MONTH_GRID;
   const gridTop = f.top + M.gridTop;
   const floor = f.height - f.bottom;
-  const panelTop = Math.min(f.top + M.panelTop, floor - M.minPanel);
+  const panelTop = Math.min(f.top + M.panelTop, floor - M.minPanel, gridTop + weeks * M.maxRow + M.gap + M.rule + 3);
   const rowH = Math.max(0, Math.min(M.maxRow, Math.floor((panelTop - M.gap - gridTop - M.rule) / Math.max(1, weeks))));
   return { gridTop, rowH, panelTop, panelMax: Math.max(0, floor - panelTop) };
 };
@@ -67,14 +67,13 @@ export const monthCellAt = (x: number, y: number, weeks: number, f: ViewFrame): 
   const { gridTop, rowH } = monthLayout(weeks, f);
   const y0 = gridTop + MONTH_GRID.rule;
   if (rowH <= 0 || y < y0 || y >= y0 + weeks * rowH) return null;
-  const cellW = (f.width - 2 * SIDE) / 7;
-  return { row: clampInt((y - y0) / rowH, 0, weeks - 1), col: cellW > 0 ? clampInt((x - SIDE) / cellW, 0, 6) : 0 };
+  return { row: clampInt((y - y0) / rowH, 0, weeks - 1), col: weekColumnAt(x, f.width) };
 };
 
 /** Вертикаль года (C-Year, px от верха экрана без safe area) */
 export const YEAR_GRID = {
-  legendTop: 140,
-  gridTop: 162,
+  legendTop: 136,
+  gridTop: 180,
   /** Строка карточек по макету; на низком экране ниже, чтобы декабрь не ушёл под навигацию */
   row: 138,
   gap: 6,

@@ -40,13 +40,13 @@ export const ShareIcon = memo(function ShareIcon({ size, color, strokeWidth = 2 
 export const BrandTile = memo(function BrandTile() {
   const { c } = useTheme();
   return (
-    <View accessible accessibilityLabel="Кстати" style={[styles.tile, { borderColor: c.border }]}>
+    <View accessible accessibilityLabel="Кстати" style={styles.tile}>
       <Svg width={30} height={30} viewBox="0 0 100 100">
-        <Rect x={21} y={39} width={7} height={22} rx={3.5} fill={BRAND.bar} />
-        <Rect x={32.5} y={29} width={7} height={42} rx={3.5} fill={BRAND.bar} />
+        <Rect x={21} y={39} width={7} height={22} rx={3.5} fill={c.text} />
+        <Rect x={32.5} y={29} width={7} height={42} rx={3.5} fill={c.text} />
         <Rect x={46.5} y={19.5} width={7} height={61} rx={3.5} fill={BRAND.accent} />
-        <Rect x={60.5} y={29} width={7} height={42} rx={3.5} fill={BRAND.bar} />
-        <Rect x={72} y={39} width={7} height={22} rx={3.5} fill={BRAND.bar} />
+        <Rect x={60.5} y={29} width={7} height={42} rx={3.5} fill={c.text} />
+        <Rect x={72} y={39} width={7} height={22} rx={3.5} fill={c.text} />
       </Svg>
     </View>
   );
@@ -56,8 +56,6 @@ const styles = StyleSheet.create({
   tile: {
     width: S.iconButton,
     height: S.iconButton,
-    borderWidth: S.border,
-    backgroundColor: BRAND.tile,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -25,9 +25,9 @@ export const OnboardingScreen = memo(function OnboardingScreen({ insets = NO_INS
       insets={insets}
       back={false}
       headerRight={<BrandTile />}
-      footer={<TextLink label="ПОЗЖЕ →" onPress={onLater} />}
+      footer={<TextLink label="Позже" onPress={onLater} />}
     >
-      <SectionBox title="ГРУППА">
+      <SectionBox title="Общие списки">
         <AccountRow label="Создать группу" value="+" onPress={onCreate} />
         <AccountRow label="Вступить по коду" onPress={onJoin} />
       </SectionBox>

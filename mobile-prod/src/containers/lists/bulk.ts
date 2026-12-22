@@ -6,14 +6,16 @@ import * as Clipboard from 'expo-clipboard';
 import { shiftDay } from '@/adapters/calendar/events';
 import { parseKey } from '@/adapters/common/tasks';
 import { parseWishKey } from '@/adapters/lists/wishes';
+import { draftFromTask, draftToItem } from '@/adapters/editors/draft';
 import { moveChange } from '@/adapters/quick/convert';
 import { moveBy, moveToDate, nextSaturday } from '@/adapters/quick/task';
 import { toISODate } from '@/lib/dates';
 import { syncParent, toggleOcc } from '@/lib/edits';
 import { notePlain } from '@/lib/note';
-import { instance } from '@/lib/recur';
+import { dayNo, instance, isoOf, occurrences, shiftRepeat } from '@/lib/recur';
+import { canEditTask } from '@/lib/visibility';
 import { useStore } from '@/lib/store';
-import type { ID, Task } from '@/lib/types';
+import type { ID, Repeat, Task } from '@/lib/types';
 import { withUndo } from '../quick/actions';
 
 /* ---------- Дела ---------- */
@@ -78,11 +80,153 @@ export function moveTasks(keys: readonly string[], to: MoveTarget) {
 export function moveTaskBy(key: string, days: number, minutes: number) {
   const st = useStore.getState();
   const r = resolve(key, st.tasks);
-  if (!r) return;
+  if (!r || !canEditTask(r.t, st.groups, st.me?.id)) return;
   const base = r.occ ? instance(r.t, r.occ) : r.t;
   const patch = moveBy(base, days, minutes);
   if (!patch) return;
   withUndo('Перенесено', () => useStore.getState().applyChanges([{ ...moveChange(r.t, r.occ, patch), key: `drag:${key}` }]));
+}
+
+/** Что правим в серии из меню переноса */
+type SeriesScope = 'one' | 'following' | 'all';
+
+/** Что переносим перетаскиванием (заново из хранилища): дело есть, права есть, раз серии живой, сдвиг ненулевой */
+function dragTarget(key: string, days: number, minutes: number) {
+  const st = useStore.getState();
+  const { id, occ } = parseKey(key);
+  const t = st.tasks.find((x) => x.id === id);
+  const meId = st.me?.id;
+  if (!t || !meId || !canEditTask(t, st.groups, meId)) return null;
+  // Серию двигает только её автор: права администратора группы чужую серию не переносят
+  if (t.repeat && t.createdBy !== meId) return null;
+  // Ключ раза — только у серии, а у серии — только ключ раза
+  if ((!!t.repeat && !!t.date) !== !!occ) return null;
+  if (occ && (t.skipDates?.includes(occ) || !occurrences(t, occ, occ).length)) return null;
+  const patch = moveBy(occ ? instance(t, occ) : t, days, minutes);
+  if (!patch?.date) return null;
+  return { st, t, occ: occ || null, patch, date: patch.date };
+}
+
+/** Отмена, созданная переносом, заодно листает календарь обратно на origin, если человек всё ещё на landing */
+function pageOnUndo(before: unknown, origin: string, landing: string) {
+  const u = useStore.getState().undo;
+  if (!u || u === before || !u.restore) return;
+  const restore = u.restore;
+  const wrap: NonNullable<typeof u> = {
+    ...u,
+    restore: () => {
+      const here = useStore.getState().calendarDate === landing;
+      restore();
+      // Исходная отмена снимает только себя, а в хранилище — обёртка: убираем, чтобы «ВЕРНУТЬ» не висело
+      if (useStore.getState().undo === wrap) useStore.setState({ undo: null });
+      if (here) useStore.getState().setCalendarDate(origin);
+    },
+  };
+  useStore.setState({ undo: wrap });
+}
+
+const shiftDates = (list: readonly string[], n: number) => list.map((x) => isoOf(dayNo(x) + n));
+
+/** Сложный недельный ритм (несколько дней) shiftRepeat не трогает — дни недели по кругу на delta */
+const rotateWeek = (r: Repeat | null, was: Repeat | null | undefined, delta: number): Repeat | null => {
+  const wd = r && r === was && r.freq === 'week' ? (r.weekdays ?? []) : [];
+  return r && wd.length && delta % 7 ? { ...r, weekdays: wd.map((w) => ((((w - 1 + delta) % 7) + 7) % 7) + 1) } : r;
+};
+
+/** Выбор в меню серии: всё проверяется заново, календарь — на landing */
+function applySeriesMove(key: string, days: number, minutes: number, origin: string, landing: string, scope: SeriesScope, seen: Task) {
+  const m = dragTarget(key, days, minutes);
+  // Серия изменилась, пока было открыто меню, — ничего не затираем
+  if (!m?.occ || m.t !== seen) {
+    useStore.getState().setCalendarDate(origin);
+    useStore.getState().notice('Не перенесено: дело изменилось');
+    return;
+  }
+  const { st, t, patch, date } = m;
+  const occ = m.occ;
+  const delta = dayNo(date) - dayNo(occ);
+  const d = draftFromTask(t, st, occ);
+  // Длительность — как посчитал moveBy: конец едет вместе с началом
+  const moved = {
+    ...d,
+    date,
+    time: patch.time !== undefined ? patch.time : d.time,
+    endDate: patch.endDate !== undefined ? patch.endDate : d.endDate,
+    endTime: patch.endTime !== undefined ? patch.endTime : d.endTime,
+  };
+  st.setCalendarDate(landing);
+  const before = useStore.getState().undo;
+  if (scope === 'all') {
+    const start = isoOf(dayNo(t.date ?? occ) + delta);
+    let repeat = rotateWeek(shiftRepeat(t.repeat, t.date, start), t.repeat, delta);
+    // Отметки и пропуски едут, только если разы серии правда сдвинулись (у дня и недели — всегда, даже на целые недели)
+    const shifted = delta !== 0 && (repeat !== t.repeat || t.repeat?.freq === 'day' || t.repeat?.freq === 'week');
+    // Конец серии едет вместе с ней, иначе последний раз теряется
+    if (shifted && repeat?.until) repeat = { ...repeat, until: isoOf(dayNo(repeat.until) + delta) };
+    withUndo('Перенесено', () => {
+      useStore.getState().saveItems([draftToItem({ ...moved, repeat })]);
+      if (!shifted) return;
+      // В той же отмене: отметки, пропуски и привязка выделенных разов (сами выделенные разы остаются на местах)
+      const tasks = useStore.getState().tasks;
+      const skips = tasks.find((x) => x.id === t.id)?.skipDates ?? [];
+      useStore.setState({
+        tasks: tasks.map((x) => {
+          if (x.id === t.id)
+            return { ...x, ...(x.doneDates && { doneDates: shiftDates(x.doneDates, delta) }), ...(x.skipDates && { skipDates: shiftDates(x.skipDates, delta) }) };
+          const o = x.seriesOrigin;
+          return o?.id === t.id && x.createdBy === t.createdBy && skips.includes(o.date) ? { ...x, seriesOrigin: { id: o.id, date: isoOf(dayNo(o.date) + delta) } } : x;
+        }),
+      });
+    });
+    pageOnUndo(before, origin, landing);
+    return;
+  }
+  let repeat = scope === 'following' ? rotateWeek(shiftRepeat(t.repeat, occ, date), t.repeat, delta) : d.repeat;
+  // Конец новой серии (дата без счётчика) едет вместе с разом
+  if (scope === 'following' && delta && repeat?.until && !repeat.count) repeat = { ...repeat, until: isoOf(dayNo(repeat.until) + delta) };
+  // Отметки переносит сам saveSeriesEdit (editSeriesOcc), undo создаёт он же
+  const id = st.saveSeriesEdit(t.id, occ, scope, draftToItem({ ...moved, repeat }, { occurrence: true }));
+  if (!id) {
+    useStore.getState().setCalendarDate(origin);
+    return;
+  }
+  pageOnUndo(before, origin, landing);
+}
+
+/**
+ * Перетаскивание в мобильном календаре (до отпускания календарь листался с origin на landing).
+ * Обычное дело переносится сразу; раз серии — через меню, до ответа календарь на origin и ничего не сохранено.
+ * Отказ (дело пропало, нет прав, раз не из серии или пропущен, сдвига нет) — назад на origin без сохранения
+ */
+export function moveCalendarTask(key: string, days: number, minutes: number, origin: string, landing: string): void {
+  const st = useStore.getState();
+  const m = dragTarget(key, days, minutes);
+  if (!m) {
+    st.setCalendarDate(origin);
+    return;
+  }
+  if (!m.occ) {
+    const { t, patch } = m;
+    st.setCalendarDate(landing);
+    const before = useStore.getState().undo;
+    withUndo('Перенесено', () => useStore.getState().applyChanges([{ ...moveChange(t, null, patch), key: `drag:${key}` }]));
+    pageOnUndo(before, origin, landing);
+    return;
+  }
+  const { t } = m;
+  const occ = m.occ;
+  // До ответа — исходная страница: закрыли меню без выбора — ничего не меняется
+  st.setCalendarDate(origin);
+  const first = occurrences(t, t.date ?? occ, occ, 1)[0] === occ;
+  const pick = (scope: SeriesScope) => () => applySeriesMove(key, days, minutes, origin, landing, scope, t);
+  st.setMenu({
+    title: 'Перенести повтор',
+    actions: [
+      { label: 'Только этот раз', onPress: pick('one') },
+      ...(first ? [] : [{ label: 'Этот и все следующие', onPress: pick('following') }]),
+      { label: 'Все повторы', onPress: pick('all') },
+    ],
+  });
 }
 
 /* ---------- Смотреть ---------- */

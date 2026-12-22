@@ -1,11 +1,12 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { Linking } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { useSelection } from '../common/useSelection';
 import type { SelectAction } from '@/ui';
 import { giftMany, setReceivedMany, wishStates } from './bulk';
 import { emptyDraft } from '@/components/CardSheet';
-import { ALL_PEOPLE, WISH_SECTIONS, parseWishKey, safeLink, wishesProps, type WishesSnapshot } from '@/adapters/lists/wishes';
+import { ALL_PEOPLE, WISH_SECTIONS, parseWishKey, pinSections, safeLink, wishKey, wishRow, wishesProps, type Pinned, type WishesSnapshot } from '@/adapters/lists/wishes';
 import { useStore } from '@/lib/store';
 import type { ID } from '@/lib/types';
 import { WishesScreen, type WishRow, type WishSection } from '@/screens/WishesScreen';
@@ -58,6 +59,27 @@ const pickWishes = (s: StoreState): WishesSnapshot => ({
   activitySeen: s.activitySeen,
 });
 
+/** Закреплённая раскладка (только id и порядок): заново при новом фокусе экрана и смене ctx */
+export function usePin(ctx: string, top: readonly { id: ID }[], bottom: readonly { id: ID }[]): Pinned | null {
+  const [focus, setFocus] = useState(0);
+  useFocusEffect(useCallback(() => setFocus((n) => n + 1), []));
+  const key = `${focus}|${ctx}`;
+  const [pin, setPin] = useState<(Pinned & { key: string }) | null>(null);
+  const live = pin?.key === key ? pin : null;
+  useEffect(() => {
+    if (!live) return setPin({ key, top: top.map((r) => r.id), bottom: bottom.map((r) => r.id) });
+    // Состав изменился: новые id — туда, где их уже показывает pinSections, удалённые — прочь, остальное на местах
+    const next = pinSections([...top], [...bottom], live, asId, asId);
+    const t = next.top.map((r) => r.id);
+    const b = next.bottom.map((r) => r.id);
+    if (!sameIds(t, live.top) || !sameIds(b, live.bottom)) setPin({ key, top: t, bottom: b });
+  }, [live, key, top, bottom]);
+  return live;
+}
+
+const asId = (id: ID) => ({ id });
+const sameIds = (a: readonly ID[], b: readonly ID[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
 /** C-Wishes: вишлисты — я и люди всех моих групп */
 export const WishesContainer = signedInOnly(function Wishes() {
   const s = useStore(useShallow(pickWishes));
@@ -71,6 +93,25 @@ export const WishesContainer = signedInOnly(function Wishes() {
   const selected = data.selectedPersonId;
   // Вкладка другого человека: открывать его хотелки нельзя
   const other = selected !== meId && selected !== ALL_PEOPLE;
+  // Отметки не двигают строки до нового фокуса, смены пользователя или человека
+  const pin = usePin(`${meId}|${selected}`, data.wishes, data.gifted);
+  const layout = useMemo(() => {
+    const find = (key: ID) => s.wishes.find((w) => wishKey(w) === key);
+    return pinSections(
+      data.wishes,
+      data.gifted,
+      pin,
+      (key) => {
+        const w = find(key);
+        return w && wishRow(w, colors);
+      },
+      (key) => {
+        const w = find(key);
+        // Возвращённая остаётся внизу без подписи: «от кого» своей хотелки не раскрываем
+        return w && { id: key, title: w.title, from: '' };
+      },
+    );
+  }, [data.wishes, data.gifted, pin, s.wishes, colors]);
 
   // Выбор: свои — получено / удалить; чужие — подарю (если сервер умеет); из «Подарено» — вернуть
   const pickable = useMemo(
@@ -122,11 +163,15 @@ export const WishesContainer = signedInOnly(function Wishes() {
     <WishesScreen
       {...data}
       insets={insets}
+      wishes={layout.top}
+      gifted={layout.bottom}
+      wishesCount={data.wishes.length}
+      giftedCount={data.gifted.length}
       onSelectPerson={onSelectPerson}
       onToggleGift={toggleGift}
       onOpenLink={openLink}
-      onOpenWish={other ? undefined : openWish}
-      onLongPressWish={holdWish}
+      onOpenWish={holdWish}
+      onLongPressWish={other ? holdWish : openWish}
       onToggleSection={toggleSection}
       onAdd={onAdd}
       onOpenFeed={onOpenFeed}

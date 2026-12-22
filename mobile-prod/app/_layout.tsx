@@ -125,6 +125,7 @@ export default function RootLayout() {
                 <Stack.Screen name="group/join" />
                 <Stack.Screen name="group/new" />
                 <Stack.Screen name="group/share" />
+                <Stack.Screen name="group/shared" />
                 <Stack.Screen name="note/[id]" />
               </Stack.Protected>
             </Stack>

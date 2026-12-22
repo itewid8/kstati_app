@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { size as S, useTheme } from '@/ui';
+import { useTheme } from '@/ui';
 import { accountText } from './accountTheme';
 
 export type Option<K extends string> = { key: K; label: string };
@@ -11,7 +11,7 @@ type Props<K extends string> = {
   onChange?: (key: K) => void;
 };
 
-/** Выбор одного варианта: равные кнопки 32px на панели, выбранная залита цветом текста */
+/** Выбор одного варианта: равные кнопки 40px на панели, выбранная залита цветом текста */
 function OptionGridInner<K extends string>({ options, value, onChange }: Props<K>) {
   const { c } = useTheme();
   return (
@@ -25,7 +25,7 @@ function OptionGridInner<K extends string>({ options, value, onChange }: Props<K
             accessibilityState={{ selected: on }}
             accessibilityLabel={o.label}
             onPress={onChange ? () => onChange(o.key) : undefined}
-            style={[styles.option, { borderColor: c.border, backgroundColor: on ? c.text : c.panel }]}
+            style={[styles.option, { backgroundColor: on ? c.text : c.panel }]}
           >
             <Text numberOfLines={1} style={[on ? accountText.optionActive : accountText.option, { color: on ? c.bg : c.text }]}>
               {o.label}
@@ -40,12 +40,12 @@ function OptionGridInner<K extends string>({ options, value, onChange }: Props<K
 export const OptionGrid = memo(OptionGridInner) as typeof OptionGridInner;
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', padding: 6, gap: 6 },
+  grid: { flexDirection: 'row', padding: 3, gap: 2, borderRadius: 10 },
   option: {
     flex: 1,
     flexBasis: 0,
-    height: 32,
-    borderWidth: S.border,
+    height: 40,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },

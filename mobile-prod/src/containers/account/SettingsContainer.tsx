@@ -6,9 +6,14 @@ import { useShallow } from 'zustand/react/shallow';
 import { settingsProps, voiceLangOf } from '@/adapters/account/settings';
 import { fetchVoiceQuota } from '@/lib/api';
 import { contactSupport, openPrivacy } from '@/lib/links';
+import type { Op } from '@/lib/ops';
+import { supersedeKey, type Quarantined } from '@/lib/quarantine';
+import { flushStorage, storageFailed } from '@/lib/storage';
 import { useStore } from '@/lib/store';
+import { syncNow } from '@/lib/sync';
+import { openSyncIssues } from './syncIssues';
 import type { MicMode, ThemePref } from '@/lib/types';
-import { SettingsScreen, type RecognitionLang } from '@/screens/account/SettingsScreen';
+import { SettingsScreen, type RecognitionLang, type SyncStatus } from '@/screens/account/SettingsScreen';
 import { useVpnActive } from '../../../modules/kstati-net';
 import { nav, useInsets } from '../common';
 import { backToProfile } from './back';
@@ -35,6 +40,99 @@ const openNoteImport = () => router.push(noteImportRoute);
 const openTrash = () => router.push('/settings/trash');
 const toggleBug = (on: boolean) => useStore.getState().setBugButton(on);
 
+/** Очередь по записям: правки одной записи (supersedeKey) — одна; retrying уже стоит в очереди — не удваиваем */
+function syncCounts(outbox: readonly Op[], quarantine: readonly Quarantined[]): SyncStatus {
+  const pending = new Set(outbox.map(supersedeKey));
+  for (const q of quarantine) if (q.state !== 'done') pending.add(supersedeKey(q.op));
+  const rejected = new Set<string>();
+  for (const q of quarantine) {
+    if (q.state !== 'done') continue;
+    const k = supersedeKey(q.op);
+    if (!pending.has(k)) rejected.add(k);
+  }
+  return { pending: pending.size, rejected: rejected.size };
+}
+
+/** Сервер на связи — тем же правилом, что ячейка «СЕРВЕР» */
+const serverOnline = () => {
+  const s = useStore.getState();
+  return settingsProps({
+    theme: s.theme,
+    micMode: s.micMode,
+    voiceLang: s.voiceLang,
+    reminders: s.reminders,
+    voiceQuota: s.voiceQuota,
+    net: s.net,
+    vpnOn: false,
+    version: VERSION,
+  }).serverOnline;
+};
+
+const storageProblem = () => {
+  useStore.getState().setMenu({
+    title: 'Телефон не сохраняет данные: изменения пока только в памяти',
+    actions: [{ label: 'Повторить сохранение', onPress: () => void retryStorage() }],
+  });
+};
+
+async function retryStorage() {
+  try {
+    await flushStorage();
+  } catch {
+    /* итог — по storageFailed */
+  }
+  if (storageFailed()) storageProblem();
+  else useStore.getState().notice('Данные сохранены на телефоне');
+}
+
+/** Итог отправки только по факту: сессия, сеть, очередь и карантин после syncNow */
+function syncReport(before: SyncStatus): string {
+  const s = useStore.getState();
+  const after = syncCounts(s.outbox, s.quarantine);
+  const waiting = after.pending ? `: ждут отправки ${after.pending}` : '';
+  if (!s.session) return `Нет входа в аккаунт${waiting}`;
+  if (!serverOnline()) return `Нет связи с сервером${waiting}`;
+  const fresh = after.rejected - before.rejected;
+  if (fresh > 0) return `Сервер отклонил: ${fresh}. Разобрать — в «Синхронизация»`;
+  if (after.pending) return `Ещё не отправлено: ${after.pending}`;
+  return after.rejected ? `Очередь пуста, отклонено ранее: ${after.rejected}` : 'Всё отправлено';
+}
+
+let sending = false;
+
+async function sendNow() {
+  if (sending) return;
+  sending = true;
+  const start = useStore.getState();
+  const session = start.session;
+  const before = syncCounts(start.outbox, start.quarantine);
+  try {
+    await syncNow();
+  } catch {
+    /* итог сверяем по очереди и карантину */
+  } finally {
+    sending = false;
+  }
+  if (useStore.getState().session !== session) return;
+  if (storageFailed()) {
+    storageProblem();
+    return;
+  }
+  const s = useStore.getState();
+  if (!s.undo?.restore) s.notice(syncReport(before));
+}
+
+const openSync = () => {
+  const s = useStore.getState();
+  const actions: { label: string; onPress: () => void }[] = [{ label: 'Отправить сейчас', onPress: () => void sendNow() }];
+  if (s.outbox.length || s.quarantine.length) actions.push({ label: 'Посмотреть изменения', onPress: openSyncIssues });
+  if (storageFailed()) actions.push({ label: 'Повторить сохранение на устройстве', onPress: () => void retryStorage() });
+  s.setMenu({
+    title: 'Синхронизация',
+    actions: actions.map((a) => ({ ...a, onPress: () => { if (useStore.getState().session === s.session) a.onPress(); } })),
+  });
+};
+
 /** Выбор на экране, ещё не сохранённый: только то, что меняли */
 type Draft = { theme?: ThemePref; micMode?: MicMode; language?: RecognitionLang; remindersOn?: boolean };
 
@@ -58,6 +156,9 @@ export function SettingsContainer() {
   const [draft, setDraft] = useState<Draft>({});
   const bugButton = useStore((s) => s.bugButton);
   const trashCount = useStore((s) => s.trash.length);
+  const outbox = useStore((s) => s.outbox);
+  const quarantine = useStore((s) => s.quarantine);
+  const syncStatus = useMemo(() => syncCounts(outbox, quarantine), [outbox, quarantine]);
   const saved = useMemo(() => settingsProps({ ...st, vpnOn, version: VERSION }), [st, vpnOn]);
   const data = useMemo(() => ({ ...saved, ...draft }), [saved, draft]);
   const canSave =
@@ -66,8 +167,11 @@ export function SettingsContainer() {
   useFocusEffect(
     useCallback(() => {
       let alive = true;
+      const session = useStore.getState().session;
       void fetchVoiceQuota().then((q) => {
-        if (alive && q) useStore.getState().setVoiceQuota(q);
+        const s = useStore.getState();
+        // Пока ждали ответ, могли выйти или сменить аккаунт — чужой лимит не показываем
+        if (alive && q && s.session === session) s.setVoiceQuota(q);
       });
       return () => {
         alive = false;
@@ -111,6 +215,8 @@ export function SettingsContainer() {
       trashCount={trashCount}
       onOpenTrash={openTrash}
       onOpenFeedback={openFeedback}
+      syncStatus={syncStatus}
+      onOpenSync={openSync}
       bugButton={bugButton}
       onToggleBugButton={toggleBug}
       onCancel={backToProfile}

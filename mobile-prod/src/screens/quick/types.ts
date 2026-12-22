@@ -16,6 +16,9 @@ export type QuickTile = {
 
 /** Карточка записи: полоса цвета людей, название, ярлык справа, подпись */
 export type QuickCard = {
+  description?: string;
+  poster?: string;
+  links?: string[];
   title: string;
   /** «КАЖДУЮ НЕДЕЛЮ», «OZON.RU», «РЕМОНТ» */
   tag?: string;
@@ -53,4 +56,6 @@ export type QuickActionsSheetProps = QuickSheetData & {
   onSegment?: (key: string) => void;
   onClose?: () => void;
   onDelete?: () => void;
+  /** ОТМЕНИТЬ справа в строке «ПЕРЕНЕСТИ»: есть только после переноса дела */
+  onUndo?: () => void;
 };

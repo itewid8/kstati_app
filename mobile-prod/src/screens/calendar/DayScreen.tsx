@@ -1,13 +1,13 @@
 /**
  * День (C-Day). Презентационный экран: дела дня, полосы и люди приходят пропсами, действия — колбэками.
  *
- * Раскладка как в макете: черта 1.5px (top 152), полосы на весь день по 22px с 160, волосяная линия на 6px ниже
- * и сетка часов на 4px ниже неё — до верха навигации. Сетка от x 44 шириной до поля вкладок (26 справа).
- * Видимые часы — hourRange (±1 ч от дел и «сейчас»); пересекающиеся дела стоят рядом в дорожках (layoutDayLanes),
- * короткое дело не ниже 34px.
+ * Сверху полоса недели (WeekStrip, top 136, 48px), под ней с 184 — расписание в одном вертикальном ScrollView:
+ * ночные дела (через полночь, rangeLabel) своими рядами 26/32, затем полосы на весь день 22/26, волосяная линия и сетка.
+ * Час не ниже 58px (у дел подряд — выше, чтобы блоки по 44px не налезали); не влезает — прокрутка, влезает — сетка до низа.
+ * Координаты внутри ScrollView свои; для захвата (arm) экранный y = верх окна − scrollY.
  */
-import { memo, useCallback, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { memo, useCallback, useContext, useMemo } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import {
   hourRange,
   layoutDayLanes,
@@ -20,18 +20,19 @@ import {
 } from '@/lib/calendarLayout';
 import type { ID } from '@/lib/types';
 import { WIN, size as S, useDesktop, useTheme, type LiftTarget } from '@/ui';
-import { AllDayBar, DAY_BAR } from './components/AllDayBar';
+import { AllDayBar, DAY_BAR, type AllDayBarSize } from './components/AllDayBar';
 import { CAL, CalendarScaffold, NO_INSETS, useScreenSize } from './components/CalendarScaffold';
 import { DayEventBlock } from './components/DayEventBlock';
 import { DAY_PHONE, PhoneBlock } from './components/PhoneBlock';
+import { useScheduleScroll } from './components/useScheduleScroll';
 import { HourLines } from './components/HourLines';
 import { useLongPressId } from './components/longPress';
-import { useDragMove } from './components/useDragMove';
+import { CalendarTouch, useDragMove } from './components/useDragMove';
 import { NowMarker } from './components/NowMarker';
 import { usePeopleColors, usePeopleMap } from './components/PeopleColor';
-import { PeriodArrows, PeriodNote, PeriodTitle, PeriodWeekday, TodayButton } from './components/PeriodBar';
+import { PeriodArrows, PeriodNote, PeriodTitle, TodayButton, WeekStrip } from './components/PeriodBar';
 import { PersonTabs } from './components/PersonTabs';
-import { MONTHS_SHORT, WEEKDAYS, hhmm, namesOf, pad2, parts, peopleOf, timeRange, weekday } from './format';
+import { MONTHS_SHORT, addDays, hhmm, namesOf, pad2, parts, peopleOf, timeRange, weekday } from './format';
 import type { CalendarBar, CalendarChromeProps, CalendarPerson, PersonFilterProps, PhoneLayerProps, PhoneSlot, TimedEvent } from './types';
 
 export type DayScreenProps = CalendarChromeProps &
@@ -52,6 +53,8 @@ export type DayScreenProps = CalendarChromeProps &
     onPrev?: () => void;
     onNext?: () => void;
     onToday?: () => void;
+    /** Выбор дня в полосе недели */
+    onSelectDate?: (iso: IsoDate) => void;
     onOpenEvent?: (id: ID) => void;
     onOpenBar?: (id: ID) => void;
     /** Удержание дела или полосы (быстрые действия): id и нажатый блок */
@@ -66,16 +69,24 @@ const SNAP_MIN = 15;
 
 const NO_PHONE: readonly PhoneSlot[] = [];
 
-/** Вертикаль дня (px от верха экрана, без safe area) */
+/** Вертикаль дня: strip и scroll — от верха экрана без safe area, остальное — внутри прокрутки */
 const D = {
-  rule: 140,
-  barsTop: 148,
+  strip: 136,
+  scroll: 184,
+  barsTop: 8,
   barPitch: 26,
+  nightPitch: 32,
   hairGap: 6,
   gridGap: 4,
-  /** Короткое дело всё равно читается: не ниже 34px */
-  minBlock: 34,
+  /** Короткое дело всё равно читается: не ниже 44px */
+  minBlock: 44,
+  /** Час не ниже 58px; у дел подряд — до 96px */
+  minHour: 58,
+  maxHour: 96,
 } as const;
+
+/** Ночное дело (через полночь): размер полосы дня, но 26px */
+const NIGHT_BAR: AllDayBarSize = { ...DAY_BAR, height: 26 };
 
 /** « · ВЕСЬ ДЕНЬ · САНЯ», « · 8–10 ОКТ · САНЯ, КАРИНА» */
 function barMeta(bar: CalendarBar, names: string): string {
@@ -87,7 +98,7 @@ function barMeta(bar: CalendarBar, names: string): string {
       : a.m === b.m
         ? `${a.d}–${b.d} ${MONTHS_SHORT[a.m - 1]}`
         : `${a.d} ${MONTHS_SHORT[a.m - 1]} – ${b.d} ${MONTHS_SHORT[b.m - 1]}`;
-  return ` · ${span} · ${names.toUpperCase()}`;
+  return ` · ${span} · ${names}`;
 }
 
 type ItemProps = {
@@ -104,7 +115,10 @@ const DayEvent = memo(function DayEvent({
   onLongPressEvent,
   hourPx,
   onMoveEvent,
+  originY,
 }: ItemProps & {
+  /** Экранный y верха содержимого прокрутки (с учётом scrollY) */
+  originY: () => number;
   hourPx: number;
   onMoveEvent?: (id: ID, days: number, minutes: number) => void;
   event: TimedEvent;
@@ -123,7 +137,13 @@ const DayEvent = memo(function DayEvent({
     [hourPx, onMoveEvent, event.id],
   );
   const drag = useDragMove(desktop && !!onMoveEvent, drop);
-  const who = namesOf(peopleOf(event.people, byId)).toUpperCase() + (event.parentTitle ? ` · ${event.parentTitle.toUpperCase()}` : '');
+  const arm = useContext(CalendarTouch);
+  const tap = useCallback(
+    () =>
+      arm?.({ key: String(event.id), title: event.title, x: gridX + lane.x, y: originY() + gridY + lane.y, w: lane.w, h: lane.h, hourPx, dayIdx: 0, bar: false }),
+    [arm, event.id, event.title, gridX, gridY, lane, hourPx, originY],
+  );
+  const who = namesOf(peopleOf(event.people, byId)) + (event.parentTitle ? ` · ${event.parentTitle}` : '');
   return (
     <View
       ref={drag.ref}
@@ -144,8 +164,8 @@ const DayEvent = memo(function DayEvent({
       hidden={event.hidden}
       kind={event.kind}
       colors={colors}
-      onPress={onOpenEvent ? open : undefined}
-      onLongPress={hold}
+      onPress={arm ? tap : onOpenEvent ? open : undefined}
+      onLongPress={arm ? (onOpenEvent ? open : undefined) : hold}
     />
     </View>
   );
@@ -160,7 +180,12 @@ const DayBar = memo(function DayBar({
   onOpenBar,
   onLongPressBar,
   onOpenPhone,
+  size,
+  originY,
 }: ItemProps & {
+  size: AllDayBarSize;
+  /** Экранный y верха содержимого прокрутки (с учётом scrollY) */
+  originY: () => number;
   onOpenPhone?: (key: ID) => void;
   bar: CalendarBar;
   x: number;
@@ -172,23 +197,31 @@ const DayBar = memo(function DayBar({
   const colors = usePeopleColors(bar.people, byId);
   const open = useCallback(() => (bar.phone ? onOpenPhone : onOpenBar)?.(bar.id), [onOpenBar, onOpenPhone, bar.id, bar.phone]);
   const hold = useLongPressId(bar.id, bar.phone ? undefined : onLongPressBar);
+  const ctxArm = useContext(CalendarTouch);
+  const arm = bar.phone ? null : ctxArm;
+  const tap = useCallback(
+    () => arm?.({ key: String(bar.id), title: bar.title, x, y: originY() + y, w: width, h: size.height, hourPx: 0, dayIdx: 0, bar: true }),
+    [arm, bar.id, bar.title, x, y, width, size.height, originY],
+  );
+  const names = namesOf(peopleOf(bar.people, byId));
   return (
     <AllDayBar
       x={x}
       y={y}
       width={width}
-      size={DAY_BAR}
+      size={size}
       phone={bar.phone}
       title={bar.title}
-      meta={barMeta(bar, namesOf(peopleOf(bar.people, byId)))}
+      meta={bar.rangeLabel ? (names ? ` · ${names}` : undefined) : barMeta(bar, names)}
+      rangeLabel={bar.rangeLabel}
       colors={colors}
       hidden={bar.hidden}
       kind={bar.kind}
       done={bar.done}
       plan={bar.plan}
       repeat={bar.repeat}
-      onPress={onOpenBar || onOpenPhone ? open : undefined}
-      onLongPress={hold}
+      onPress={arm ? tap : onOpenBar || onOpenPhone ? open : undefined}
+      onLongPress={arm ? (onOpenBar ? open : undefined) : hold}
     />
   );
 });
@@ -206,6 +239,7 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
     onPrev,
     onNext,
     onToday,
+    onSelectDate,
     onOpenEvent,
     onOpenBar,
     onLongPressEvent,
@@ -225,20 +259,52 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
   const gx = CAL.gridLeft;
   const gw = screen.width - CAL.gridLeft - CAL.gridRight;
   const top = insets.top;
+  const week = useMemo(() => {
+    const mon = addDays(date, -weekday(date));
+    return Array.from({ length: 7 }, (_, i) => addDays(mon, i));
+  }, [date]);
 
-  const barRows = useMemo(() => packAllDayBars(bars, date, 1), [bars, date]);
-  const barById = useMemo(() => new Map(bars.map((b) => [b.id, b])), [bars]);
+  // Ночные (через полночь, rangeLabel) — свои ряды сверху, в packAllDayBars не попадают
+  const nightBars = useMemo(() => bars.filter((b) => !!b.rangeLabel), [bars]);
+  const dayBars = useMemo(() => bars.filter((b) => !b.rangeLabel), [bars]);
+  const barRows = useMemo(() => packAllDayBars(dayBars, date, 1), [dayBars, date]);
+  const barById = useMemo(() => new Map(dayBars.map((b) => [b.id, b])), [dayBars]);
   const rows = barRows.rowCount;
-  const hairY = rows ? top + D.barsTop + rows * D.barPitch - (D.barPitch - DAY_BAR.height) + D.hairGap : null;
-  const gridY = hairY !== null ? hairY + D.gridGap : top + D.barsTop;
-  const gridBottom = screen.height - insets.bottom - S.contentBottom - WIN.bottom;
+  const dayBarsTop = D.barsTop + nightBars.length * D.nightPitch;
+  const barsEnd = rows
+    ? dayBarsTop + rows * D.barPitch - (D.barPitch - DAY_BAR.height)
+    : nightBars.length
+      ? dayBarsTop - (D.nightPitch - NIGHT_BAR.height)
+      : null;
+  const hairY = barsEnd !== null ? barsEnd + D.hairGap : null;
+  const gridY = hairY !== null ? hairY + D.gridGap : D.barsTop;
+
+  // Окно прокрутки: под полосой недели до верха навигации
+  const scrollTop = top + D.scroll;
+  const viewH = Math.max(0, screen.height - scrollTop - insets.bottom - S.contentBottom - WIN.bottom);
 
   const range = useMemo(() => hourRange([...events, ...phone], nowShown), [events, phone, nowShown]);
-  const hourPx = Math.max(1, gridBottom - gridY) / (range.hEnd - range.h0);
+  const hours = Math.max(1, range.hEnd - range.h0);
+  // Дела подряд (следующее не раньше конца предыдущего): шаг начал, чтобы блоки по 44px не налезали
+  const tight = useMemo(() => {
+    let g = Infinity;
+    for (let i = 1; i < events.length; i++) {
+      const a = events[i - 1];
+      const b = events[i];
+      if (b.start >= a.end && b.start > a.start) g = Math.min(g, b.start - a.start);
+    }
+    return g;
+  }, [events]);
+  const minHour = Math.min(D.maxHour, Math.max(D.minHour, ((D.minBlock + 4) * 60) / tight));
+  const hourPx = Math.max(minHour, (viewH - gridY) / hours);
   const lanes = useMemo(
     () => layoutDayLanes(events, { width: gw, hourPx, h0: range.h0, hEnd: range.hEnd, minHeight: D.minBlock }),
     [events, gw, hourPx, range],
   );
+  const contentH = lanes.reduce((h, lane) => Math.max(h, gridY + lane.y + lane.h + 2), Math.max(viewH, gridY + hours * hourPx));
+  const scrolls = contentH > viewH + 0.5;
+  const { scrollRef, onScroll, originY } = useScheduleScroll(date, scrollTop, viewH, contentH,
+    nowShown === undefined ? undefined : gridY + minuteToY(nowShown, { hourPx, h0: range.h0 }));
   const evById = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
   const phoneBlocks = useMemo(
     () => layoutPhoneColumn(phone, events, { colWidth: gw, hourPx, h0: range.h0, hEnd: range.hEnd }),
@@ -249,7 +315,6 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
   const { y, m, d } = parts(date);
   const period = (
     <>
-      <PeriodWeekday label={WEEKDAYS[weekday(date)]} today={isToday} />
       <PeriodTitle text={pad2(d)} />
       <PeriodNote lines={[MONTHS_SHORT[m - 1], String(y)]} style={styles.note} />
       <PeriodArrows prevLabel="Предыдущий день" nextLabel="Следующий день" onPrev={onPrev} onNext={onNext} />
@@ -261,12 +326,39 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
     <CalendarScaffold
       view="day"
       period={period}
-      overlay={<PersonTabs people={people} hiddenPeople={hiddenPeople} onTogglePerson={onTogglePerson} insetTop={top} />}
+      overlay={<PersonTabs people={people} hiddenPeople={hiddenPeople} onTogglePerson={onTogglePerson} insetTop={top} insetBottom={insets.bottom} />}
       onLayout={onLayout}
       insets={insets}
       {...chrome}
     >
-      <View pointerEvents="none" style={[styles.rule, { top: top + D.rule, backgroundColor: c.border }]} />
+      <WeekStrip top={top + D.strip} days={week} selected={date} today={today} onOpen={onSelectDate} />
+      <ScrollView
+        ref={scrollRef}
+        style={[styles.scroll, { top: scrollTop, height: viewH }]}
+        scrollEnabled={scrolls}
+        showsVerticalScrollIndicator={scrolls}
+        alwaysBounceVertical={false}
+        overScrollMode="never"
+        nestedScrollEnabled
+        scrollEventThrottle={16}
+        onScroll={onScroll}
+      >
+      <View style={{ height: contentH }}>
+      {nightBars.map((bar, i) => (
+        <DayBar
+          key={bar.id}
+          bar={bar}
+          x={gx}
+          y={D.barsTop + i * D.nightPitch}
+          width={gw}
+          size={NIGHT_BAR}
+          originY={originY}
+          byId={byId}
+          onOpenBar={onOpenBar}
+          onLongPressBar={onLongPressBar}
+          onOpenPhone={onOpenPhone}
+        />
+      ))}
       {barRows.bars.map((pb) => {
         const bar = barById.get(pb.id);
         return bar ? (
@@ -274,8 +366,10 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
             key={pb.id}
             bar={bar}
             x={gx}
-            y={top + D.barsTop + pb.row * D.barPitch}
+            y={dayBarsTop + pb.row * D.barPitch}
             width={gw}
+            size={DAY_BAR}
+            originY={originY}
             byId={byId}
             onOpenBar={onOpenBar}
             onLongPressBar={onLongPressBar}
@@ -309,6 +403,7 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
             onLongPressEvent={onLongPressEvent}
             hourPx={hourPx}
             onMoveEvent={onMoveEvent}
+            originY={originY}
           />
         ) : null;
       })}
@@ -329,15 +424,21 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
         ) : null;
       })}
       {nowShown !== undefined ? (
-        <NowMarker y={gridY + minuteToY(nowShown, { hourPx, h0: range.h0 })} left={gx} width={gw} label={hhmm(nowShown)} />
+        <NowMarker busy={lanes.some((b) => {
+          const y = minuteToY(nowShown, { hourPx, h0: range.h0 });
+          return b.y - 7 <= y && b.y + b.h + 7 >= y;
+        })} y={gridY + minuteToY(nowShown, { hourPx, h0: range.h0 })} left={gx} width={gw} label={hhmm(nowShown)} />
       ) : null}
-
+      </View>
+      </ScrollView>
+      <View pointerEvents="none" style={[styles.rule, { top: scrollTop, backgroundColor: c.hair }]} />
     </CalendarScaffold>
   );
 });
 
 const styles = StyleSheet.create({
   note: { marginLeft: 2 },
-  rule: { position: 'absolute', left: 0, right: 0, height: 1.5 },
+  rule: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
   hair: { position: 'absolute', left: 0, right: 0, height: 1 },
+  scroll: { position: 'absolute', left: 0, right: 0 },
 });

@@ -3,12 +3,13 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { API_URL } from './config';
 import { errorText, failKind, opKey, request, type Op, type OpResult } from './net';
 import { opsResults } from './http';
-import { enqueue, sendOrQueue } from './outbox';
+import { enqueue, type DirectOutcome } from './outbox';
 import {
   migrateQuarantine,
   quarantineAccept,
   quarantineReject,
   quarantineSupersede,
+  QUARANTINE_MAX,
   quarantineTake,
   type Quarantined,
 } from './quarantine';
@@ -20,7 +21,7 @@ import * as M from './mock';
 import { NO_PHONE_SETTINGS, type PhoneCal, type PhoneCalSettings, type PhoneDraft, type PhoneEvent, type PhoneExt } from './phoneCalendar';
 import { uid as newUid } from './ids';
 import type { IncomingNote } from './noteImport';
-import { addToTrash, removedEntries, restore as restoreFromTrash, trashKey, type TrashEntry } from './trash';
+import { addToTrash, canRestore, removedEntries, restore as restoreFromTrash, trashKey, type TrashEntry } from './trash';
 import { PERSONAL as PERSONAL_VIEW, newTaskShare as shareFor } from './visibility';
 import { applyChangeList, editSeriesOcc, ownTopic, saveDraftItems, skipOcc, syncParent, toggleOcc, type Lists, type SavedIds, type SeriesScope } from './edits';
 import { captureList, isEmptyUndo, revertList, type ListUndo } from './undo';
@@ -58,7 +59,7 @@ import {
 
 import { uid } from './ids';
 import { PERSONAL } from './visibility';
-import { linkedToDeleted, noteRef, pairsToLink, taskRef, watchRef, wishRef, canLink } from './linked';
+import { linkedToDeleted, noteRef, pairsToLink, taskRef, watchRef, wishRef, canLink, canDeleteLinked, refExists, refKey, sameRef } from './linked';
 export { uid };
 const code = () => {
   const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -122,6 +123,13 @@ const emptyRevs = (): Revs => ({ groups: {}, owners: {} });
 export const syncHooks = { kick: () => {} };
 
 /**
+ * Сессии, у которых идёт прямая отправка правки (ответ нужен сразу): пока запрос в полёте, flush и pull этой сессии ждут —
+ * операция из очереди не уйдёт второй раз, а pull не затрёт правку до ответа. По окончании отправка сама запускает синхронизацию
+ */
+const directCount = new Map<object, number>();
+export const busy = (session: object | null | undefined): boolean => !!session && (directCount.get(session) ?? 0) > 0;
+
+/**
  * Правки «как с сервера»: синхронизация не превращает их в операции очереди.
  * Так применяется ответ /sync и то, что сервер делает сам (исключение участника удаляет его записи в группе)
  */
@@ -135,6 +143,9 @@ export function applyRemote(fn: () => void): void {
     remoteDepth--;
   }
 }
+
+/** Отложенное аккаунта, из которого вышли: вернётся при входе в тот же аккаунт */
+type Parked = { outbox: Op[]; quarantine: Quarantined[]; trash: TrashEntry[]; reminders: ReminderSettings };
 
 type State = {
   me: Me | null;
@@ -153,7 +164,7 @@ type State = {
    * Неотправленные правки аккаунтов, из которых вышли (сами или по 401): вернутся в очередь при входе в тот же аккаунт.
    * Иначе выход без связи (или истёкший токен) стирал бы правки
    */
-  parked: Record<ID, Op[]>;
+  parked: Record<ID, Parked>;
   /** Какие ревизии групп и людей уже скачаны */
   revs: Revs;
   /** offline — последняя попытка связи с сервером не удалась */
@@ -216,12 +227,16 @@ type State = {
   menu: Menu | null;
   /** Выбранный день календаря — общий для экрана «Дела» и ответа ассистента */
   calendarDate: string;
+  /** Число, запомненное при листании месяцев и лет (31 → 28 февраля → 31 марта); null — нет. Не сохраняется */
+  preferredCalendarDay: number | null;
   theme: ThemePref;
   micMode: MicMode;
-  /** Лента активности: что сделали другие (свежие первыми) */
+  /** Лента активности: что сделали другие и свои события (свежие первыми) */
   activity: Activity[];
-  /** id последней записи ленты, которую человек уже видел (для точки на колокольчике) */
+  /** id последней чужой записи ленты, которую человек уже видел (для точки на колокольчике); свои не в счёт */
   activitySeen: string;
+  /** Первичная загрузка ленты уже была (в том числе только со своими событиями) */
+  activitySynced: boolean;
   /** Аккаунт, из которого вышли: при входе снова данные остаются на месте */
   lastMe: User | null;
   /** Язык распознавания голоса */
@@ -329,7 +344,7 @@ type Actions = {
   /** Несколько заметок разом — одна отмена на всё */
   deleteIdeas: (ids: readonly ID[]) => void;
   /** Заметка из окна C-Note: новая (своя, в теме topicId) или новый текст своей */
-  putNote: (id: ID, topicId: ID | null, text: string) => void;
+  putNote: (id: ID, topicId: ID | null, text: string, photos?: string[]) => void;
   /** Удалить без «ВЕРНУТЬ» (заметку очистили и вышли) */
   dropIdea: (id: ID) => void;
   deleteTopic: (id: ID) => void;
@@ -391,7 +406,8 @@ type Actions = {
   notice: (label: string) => void;
   clearUndo: () => void;
   setMenu: (m: Menu | null) => void;
-  setCalendarDate: (iso: string) => void;
+  /** preferredDay — запомненное число при листании; без него запомненное сбрасывается */
+  setCalendarDate: (iso: string, preferredDay?: number) => void;
   /** Назначить / снять админа — только создатель группы */
   setAdmin: (groupId: ID, userId: ID, admin: boolean) => void;
   /** Исключить участника — создатель и админы (см. canRemoveMember) */
@@ -424,6 +440,7 @@ const emptyData = () => ({
   lastMe: null as User | null,
   activity: [] as Activity[],
   activitySeen: '',
+  activitySynced: false,
   calendarHidden: [] as ID[],
   voiceQuota: null as VoiceQuota | null,
   voiceQuotaDay: '',
@@ -455,6 +472,7 @@ const initial: State = {
   noteTopicLast: null,
   menu: null,
   calendarDate: toISODate(new Date()),
+  preferredCalendarDay: null,
   voiceTopicId: null,
   voiceParentId: null,
   theme: 'system',
@@ -472,7 +490,7 @@ export const useStore = create<State & Actions>()(
    */
   // Удаление вместе со связанным — одна отмена на всё: внутренние удаления отмену не ставят
   let muteUndo = false;
-  const withUndo = (label: string, before: Partial<UndoLists>) => {
+  const withUndo = (label: string, before: Partial<UndoLists>, made?: { id: ID; ov: TaskReminderOverride }) => {
     if (muteUndo) return;
     const after = get();
     const plan: { [K in keyof UndoLists]?: ListUndo<UndoLists[K][number]> } = {};
@@ -489,9 +507,16 @@ export const useStore = create<State & Actions>()(
       if (plan.watch && !isEmptyUndo(plan.watch)) patch.watch = revertList(cur.watch, plan.watch);
       if (plan.topics && !isEmptyUndo(plan.topics)) patch.topics = revertList(cur.topics, plan.topics);
       if (plan.ideas && !isEmptyUndo(plan.ideas)) patch.ideas = revertList(cur.ideas, plan.ideas);
+      // Отмена saveSeriesEdit: override нового дела уходит, если дело откатилось и override с тех пор не меняли
+      let overrides: Record<ID, TaskReminderOverride> | undefined;
+      const madeId = made?.id;
+      if (made && patch.tasks && !patch.tasks.some((t) => t.id === madeId) && cur.overrides[made.id] === made.ov) {
+        overrides = { ...cur.overrides };
+        delete overrides[made.id];
+      }
       // Вернули — из «Недавно удалённых» тоже
       const back = new Set(removed.map(trashKey));
-      set({ ...patch, undo: null, ...(back.size && { trash: get().trash.filter((e) => !back.has(trashKey(e))) }) });
+      set({ ...patch, ...(overrides && { overrides }), undo: null, ...(back.size && { trash: get().trash.filter((e) => !back.has(trashKey(e))) }) });
     };
     // Что исчезло из списков — в «Недавно удалённые»
     const now = new Date().toISOString();
@@ -532,12 +557,85 @@ export const useStore = create<State & Actions>()(
     });
   };
 
-  /** Неотправленное текущего аккаунта — в parked (вернётся при входе в тот же аккаунт) */
-  const parkOutbox = (): Record<ID, Op[]> => {
-    const { me, session, outbox, parked } = get();
-    if (!me || !session || !outbox.length) return parked;
-    return { ...parked, [me.id]: [...(parked[me.id] ?? []), ...outbox] };
+  /** Сервер ответил на операцию прямой отправки: убрать из очереди именно её (по ссылке) и только в той же сессии */
+  const settle = (session: State['session'], op: Op) => {
+    if (get().session !== session || !get().outbox.includes(op)) return;
+    const outbox = get().outbox.filter((o) => o !== op);
+    set({ outbox, pendingCount: outbox.length });
+    flushStorage();
   };
+
+  /**
+   * Правка уже на экране; ответ нужен сразу (показать отказ), но терять её нельзя. Операция сначала ложится в постоянную
+   * очередь (сразу на диск): убьют приложение во время запроса — уйдёт при следующем запуске. Есть неотправленные —
+   * только обычной очередью (порядок правок). Иначе шлём сами; пока запрос в полёте, flush и pull этой сессии ждут (busy),
+   * поэтому операция не уйдёт второй раз, даже если её в очереди вытеснила более свежая. Ответ сервера — убираем её
+   * из очереди; нет связи или токен истёк — остаётся в очереди и заново не добавляется (устаревшая правка не вернётся)
+   */
+  const sendDirect = async <R extends OpResult = OpResult>(op: Op): Promise<DirectOutcome<R>> => {
+    const session = get().session;
+    if (!session || get().outbox.length) {
+      pushOps([op], true);
+      return { kind: 'queued' };
+    }
+    // Занята — до постановки в очередь: kick из pushOps не успеет отправить её обычным путём
+    directCount.set(session, (directCount.get(session) ?? 0) + 1);
+    try {
+      pushOps([op], true);
+      let result: R;
+      try {
+        result = await sendOp<R>(op);
+      } catch (e) {
+        if (failKind(e) !== 'reject') return { kind: 'queued' };
+        settle(session, op);
+        return { kind: 'rejected', result: null, error: e };
+      }
+      settle(session, op);
+      return result.ok ? { kind: 'sent', result } : { kind: 'rejected', result, error: null };
+    } finally {
+      const n = (directCount.get(session) ?? 1) - 1;
+      if (n > 0) directCount.set(session, n);
+      else directCount.delete(session);
+      // Отправка и pull этой сессии ждали ответа — запускаем
+      syncHooks.kick();
+    }
+  };
+
+  /** Данные текущего аккаунта, которые должны пережить выход, — в parked (вернутся при входе в тот же аккаунт) */
+  const parkCurrent = (): Record<ID, Parked> => {
+    const { me, session, outbox, quarantine, trash, reminders, parked } = get();
+    if (!me || !session) return parked;
+    const was = unpark(parked[me.id]);
+    return {
+      ...parked,
+      [me.id]: {
+        outbox: [...(was?.outbox ?? []), ...outbox],
+        quarantine: [...(was?.quarantine ?? []), ...quarantine].slice(-QUARANTINE_MAX),
+        trash: [...(was?.trash ?? []), ...trash],
+        reminders,
+      },
+    };
+  };
+
+  /** Выход: данные аккаунта стираются, его настройки — исходные; сразу на диск */
+  const signOut = (authLost: boolean, parked: Record<ID, Parked>) => {
+    set({ ...emptyData(), parked, authLost, reminders: DEFAULT_REMINDERS, card: null, undo: null, groupSheet: false, menu: null });
+    flushStorage();
+  };
+
+  /** Ответ (и ошибку) запроса, начатого в сессии session, применяем и показываем, только если она всё ещё открыта: новый вход — другой сеанс */
+  const sameSession = (session: State['session']) => !!session && get().session === session;
+
+  /** Номера правок полей: запоздалый ответ или откат не перетирает более свежую правку того же поля */
+  const fieldSeq = new Map<string, number>();
+  const touch = (keys: readonly string[]) => {
+    for (const k of keys) fieldSeq.set(k, (fieldSeq.get(k) ?? 0) + 1);
+    const mark = new Map(fieldSeq);
+    return (k: string) => fieldSeq.get(k) === mark.get(k);
+  };
+  /** Поля профиля, которые с начала запроса больше никто не правил */
+  const freshPatch = <T extends object>(p: T, fresh: (k: string) => boolean): Partial<T> =>
+    Object.fromEntries(Object.entries(p).filter(([k]) => fresh(`me.${k}`))) as Partial<T>;
 
   /** Что видит человек сейчас — для решения, показывать ли связь */
   const world = () => {
@@ -546,21 +644,25 @@ export const useStore = create<State & Actions>()(
   };
   /** Удаление записей, с которыми что-то связано, — сначала окно со связанным; иначе сразу */
   const guard = (refs: LinkRef[], run: () => void) => {
-    // Предлагаем удалить только то, что человек может удалить сам: своё (дела, хотелки, заметки) и фильмы групп
-    const meId = get().me?.id;
-    const own = (r: LinkRef) => r.type === 'watch' || r.owner === meId;
-    const linked = refs.length ? linkedToDeleted(refs, get().links, world()).filter(own) : [];
+    // Показываем всё видимое связанное (и только для чтения); удалить UI даёт по canDeleteLinked
+    const linked = refs.length ? linkedToDeleted(refs, get().links, world()) : [];
     if (!linked.length) return run();
     set({ linkAsk: { refs, linked, run } });
   };
   /** Удалить связанную запись без своей отмены (её ставит resolveLinkAsk) */
   const dropRef = (r: LinkRef) => {
     const s = get();
-    const meId = s.me?.id;
-    if (r.type === 'task') set({ tasks: syncParent(s.tasks.filter((t) => t.id !== r.id && t.parentId !== r.id), s.tasks.find((t) => t.id === r.id)?.parentId) });
-    else if (r.type === 'watch') set({ watch: s.watch.filter((w) => w.id !== r.id) });
-    else if (r.type === 'wish' && r.owner === meId) set({ wishes: s.wishes.filter((w) => !(w.id === r.id && w.ownerId === meId)) });
-    else if (r.type === 'note' && r.owner === meId) set({ topics: s.topics.filter((t) => t.id !== r.id), ideas: s.ideas.filter((i) => i.id !== r.id && i.topicId !== r.id) });
+    // Ещё раз права и точное совпадение (id и владелец): запись чужой группы с тем же id не трогаем
+    if (!canDeleteLinked(r, s.me?.id, s.groups)) return;
+    if (r.type === 'task') {
+      const t = s.tasks.find((x) => sameRef(taskRef(x), r));
+      if (t) set({ tasks: syncParent(s.tasks.filter((x) => x !== t && x.parentId !== t.id), t.parentId) });
+    } else if (r.type === 'watch') set({ watch: s.watch.filter((w) => !sameRef(watchRef(w), r)) });
+    else if (r.type === 'wish') set({ wishes: s.wishes.filter((w) => !sameRef(wishRef(w), r)) });
+    else if (r.type === 'note') {
+      const topic = s.topics.find((t) => sameRef(noteRef(t), r));
+      set({ topics: s.topics.filter((t) => t !== topic), ideas: s.ideas.filter((i) => !sameRef(noteRef(i), r) && !(topic && i.topicId === topic.id)) });
+    }
   };
   const taskRefOf = (id: ID) => {
     const t = get().tasks.find((x) => x.id === id);
@@ -597,14 +699,26 @@ export const useStore = create<State & Actions>()(
       if (!ask || alsoDelete === null) return;
       const s0 = get();
       const before = { tasks: s0.tasks, wishes: s0.wishes, watch: s0.watch, topics: s0.topics, ideas: s0.ideas };
+      // Только выбранное из окна, всё ещё связанное с существующей исходной записью и доступное к удалению; без повторов.
+      // Исходной записи уже нет — постороннее не трогаем
+      const w0 = world();
+      const live = ask.refs.filter((r) => refExists(r, w0));
+      const offered = new Map(ask.linked.map((r) => [refKey(r), r] as const));
+      const still = new Set(linkedToDeleted(live, s0.links, w0).map(refKey));
+      const pick = new Map<string, LinkRef>();
+      for (const r of alsoDelete) {
+        const k = refKey(r);
+        const o = offered.get(k);
+        if (o && still.has(k) && canDeleteLinked(o, s0.me?.id, s0.groups)) pick.set(k, o);
+      }
       muteUndo = true;
       try {
         ask.run();
-        for (const r of alsoDelete) dropRef(r);
+        for (const r of pick.values()) dropRef(r);
       } finally {
         muteUndo = false;
       }
-      withUndo(alsoDelete.length ? `Удалено вместе со связанными: ${alsoDelete.length}` : 'Удалено', before);
+      withUndo(pick.size ? `Удалено вместе со связанными: ${pick.size}` : 'Удалено', before);
     },
     linkSaved: (refs) => {
       for (const [a, b] of pairsToLink(refs)) get().linkItems(a, b);
@@ -613,35 +727,50 @@ export const useStore = create<State & Actions>()(
     demoLogin: () => set({ ...emptyData(), authLost: false, me: M.ME, users: M.USERS, groups: M.GROUPS, currentGroupId: 'g1', tasks: M.TASKS, wishes: M.WISHES, watch: M.WATCH }),
     demoRegister: (name) => set({ ...emptyData(), authLost: false, me: { id: M.ME.id, name: name.trim() || M.ME.name }, users: [] }),
     signIn: (token, me) => {
-      // Правки, не отправленные до выхода из этого же аккаунта, снова в очередь
-      const { [me.id]: outbox = [], ...parked } = get().parked;
-      set({ ...emptyData(), authLost: false, session: { token }, me, users: [me], card: null, undo: null, outbox, pendingCount: outbox.length, parked });
-      if (outbox.length) flushStorage();
+      // Прямая смена аккаунта — сначала откладываем текущий. Отложенное этого же аккаунта забираем (один раз)
+      const { [me.id]: mine, ...parked } = parkCurrent();
+      const p = unpark(mine);
+      const outbox = p?.outbox ?? [];
+      set({
+        ...emptyData(),
+        authLost: false,
+        session: { token },
+        me,
+        users: [me],
+        card: null,
+        undo: null,
+        groupSheet: false,
+        menu: null,
+        outbox,
+        pendingCount: outbox.length,
+        quarantine: p?.quarantine ?? [],
+        trash: p?.trash ?? [],
+        reminders: p?.reminders ?? DEFAULT_REMINDERS,
+        parked,
+      });
+      flushStorage();
       syncHooks.kick();
     },
-    // Выход стирает данные с телефона: они хранятся на сервере и вернутся при входе. Неотправленное — в parked
-    logout: () => {
-      set({ ...emptyData(), parked: parkOutbox(), authLost: false, card: null, undo: null, groupSheet: false, menu: null });
-      flushStorage();
-    },
-    authExpired: () => {
-      set({ ...emptyData(), parked: parkOutbox(), authLost: true, card: null, undo: null, groupSheet: false, menu: null });
-      flushStorage();
-    },
+    // Выход стирает данные с телефона: они хранятся на сервере и вернутся при входе.
+    // Неотправленное, карантин, корзина и напоминания — в parked
+    logout: () => signOut(false, parkCurrent()),
+    authExpired: () => signOut(true, parkCurrent()),
     deleteAccount: async () => {
       const id = get().me?.id;
+      const token = get().session?.token;
       if (!DEMO) {
         try {
-          await request('/me', { method: 'DELETE', token: get().session?.token });
+          await request('/me', { method: 'DELETE', token });
         } catch (e) {
           return errorText(e);
         }
       }
-      get().logout();
-      // Аккаунта больше нет — его неотправленные правки некуда отправлять
-      if (id && get().parked[id]) {
-        const { [id]: _gone, ...parked } = get().parked;
+      // Аккаунта больше нет — его отложенное некуда возвращать. Пока шёл запрос, могли войти в другой аккаунт — его не трогаем
+      const { [id ?? '']: _gone, ...parked } = get().parked;
+      if (get().me?.id === id) signOut(false, parked);
+      else {
         set({ parked });
+        flushStorage();
       }
       return null;
     },
@@ -660,6 +789,7 @@ export const useStore = create<State & Actions>()(
     setName: (name) => {
       const me = get().me;
       if (!me) return;
+      touch(['me.name']);
       const next = { ...me, name };
       set({ me: next, users: get().users.map((u) => (u.id === me.id ? next : u)) });
     },
@@ -672,6 +802,7 @@ export const useStore = create<State & Actions>()(
       // Заглушка проверки уникальности: среди известных пользователей. На сервере — уникальный индекс по lower(nick).
       const taken = get().users.some((u) => u.id !== me.id && u.nick?.toLowerCase() === nick.toLowerCase());
       if (taken) return 'Этот никнейм занят';
+      touch(['me.nick']);
       const next = { ...me, nick };
       set({ me: next, users: get().users.map((u) => (u.id === me.id ? next : u)) });
       return null;
@@ -683,31 +814,37 @@ export const useStore = create<State & Actions>()(
       const nick = rawNick.trim().replace(/^@/, '');
       const nickChanged = nick.toLowerCase() !== (me.nick ?? '').toLowerCase();
       if (!DEMO) {
+        // Прежняя правка профиля ещё ждёт отправки: она несёт старый ник и, уйдя позже, вернула бы его
+        if (nickChanged && get().outbox.some((o) => o.op === 'profile')) return 'Новый ник можно сохранить, когда отправятся прежние изменения профиля';
         const op: Op = { op: 'profile', name: name.trim() || me.name, nick: nick || null, gender };
         type Saved = OpResult & { me?: Me };
+        // Ответ и откат — только в этот же сеанс и только в поля, которые с тех пор не правили
+        const session = get().session;
+        const fresh = touch(['me.name', 'me.nick', 'me.gender']);
         if (nickChanged) {
           // Новый ник сохраняем сразу на сервере: он должен быть уникальным. Нет связи — форма остаётся с введённым
           // и текстом ошибки, «Сохранить» можно нажать ещё раз
           try {
             const r = await sendOp<Saved>(op);
+            if (!sameSession(session)) return null;
             if (!r.ok || !r.me) return refusal(r, null);
-            patchMe(r.me);
+            patchMe(freshPatch(r.me, fresh));
             return null;
           } catch (e) {
-            return errorText(e);
+            // Запоздалая ошибка после нового входа в другой сеанс не попадает
+            return sameSession(session) ? errorText(e) : null;
           }
         }
-        // Ник прежний — проверять нечего: правка сразу на экране, без связи уходит в очередь и не теряется
+        // Ник прежний — проверять нечего: правка сразу на экране, операция сначала в постоянной очереди и не теряется
         const prev: Partial<User> = { name: me.name, nick: me.nick, gender: me.gender };
         patchMe({ name: name.trim() || me.name, nick: nick || undefined, gender: gender ?? undefined });
-        const res = await sendOrQueue<Saved>({
-          send: () => sendOp<Saved>(op),
-          classify: failKind,
-          enqueue: () => get().queue([op]),
-          rollback: () => patchMe(prev),
-        });
-        if (res.kind === 'rejected') return refusal(res.result, res.error);
-        if (res.kind === 'sent' && res.result.me) patchMe(res.result.me);
+        const res = await sendDirect<Saved>(op);
+        if (!sameSession(session)) return null;
+        if (res.kind === 'rejected') {
+          patchMe(freshPatch(prev, fresh));
+          return refusal(res.result, res.error);
+        }
+        if (res.kind === 'sent' && res.result.me) patchMe(freshPatch(res.result.me, fresh));
         return null;
       }
       if (nickChanged && nick) {
@@ -728,28 +865,47 @@ export const useStore = create<State & Actions>()(
         if (!cur) return;
         set({ me: { ...cur, ...look }, users: get().users.map((u) => (u.id === cur.id ? { ...u, ...look } : u)) });
       };
-      const prev: Look = { color: me.color, avatar: me.avatar };
       const next: Look = {};
       if (patch.color !== undefined) next.color = patch.color ?? undefined;
       if (patch.avatar !== undefined) next.avatar = patch.avatar?.trim() || undefined;
+      // Откат — только полей этой правки, которые с тех пор не меняли
+      const prev = Object.fromEntries(Object.keys(next).map((k) => [k, me[k as keyof Look]])) as Look;
+      const fresh = touch(Object.keys(next).map((k) => `me.${k}`));
       apply(next);
       if (DEMO) return null;
       // Отказ сервера — откат; нет связи — в очередь (раньше откатывалось, и выбранный цвет терялся)
       const op: Op = { op: 'profile', ...patch };
-      const res = await sendOrQueue({ send: () => sendOp(op), classify: failKind, enqueue: () => get().queue([op]), rollback: () => apply(prev) });
-      return res.kind === 'rejected' ? refusal(res.result, res.error) : null;
+      const session = get().session;
+      const res = await sendDirect(op);
+      if (res.kind !== 'rejected' || !sameSession(session)) return null;
+      apply(freshPatch(prev, fresh));
+      return refusal(res.result, res.error);
     },
     setTheme: (theme) => set({ theme }),
     setMicMode: (micMode) => set({ micMode }),
     mergeActivity: (list) => {
-      if (!list.length) return;
+      const s = get();
+      // Только доступное сейчас: события ушедших групп и бывших участников убираем и из имеющегося
+      const cur = allowedActivity(s.activity, s.groups, s.me?.id);
+      const fresh = allowedActivity(list, s.groups, s.me?.id);
+      if (!fresh.length) {
+        if (cur !== s.activity) set({ activity: cur });
+        return;
+      }
       const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString();
-      const byId = new Map([...get().activity, ...list].map((a) => [a.id, a]));
+      const byId = new Map([...cur, ...fresh].map((a) => [a.id, a]));
       const activity = [...byId.values()].filter((a) => a.at >= monthAgo).sort((a, b) => b.id.localeCompare(a.id)).slice(0, 200);
-      // Первая загрузка на этом телефоне: старое не считаем новым
-      set({ activity, ...(!get().activitySeen && { activitySeen: activity[0]?.id ?? '' }) });
+      // Отметка прочитанного — по чужим записям: свои её не двигают
+      const meId = s.me?.id;
+      const otherTop = activity.find((a) => a.actor !== meId)?.id ?? '';
+      // Первая загрузка на этом телефоне: старое не считаем новым. Была загрузка только со своими — чужое дальше новое
+      const first = !s.activitySeen && !s.activitySynced;
+      set({ activity, activitySynced: true, ...(first && { activitySeen: otherTop }) });
     },
-    markActivitySeen: () => set({ activitySeen: get().activity[0]?.id ?? get().activitySeen }),
+    markActivitySeen: () => {
+      const meId = get().me?.id;
+      set({ activitySeen: get().activity.find((a) => a.actor !== meId)?.id ?? get().activitySeen });
+    },
 
     selectGroup: (id) => set({ currentGroupId: id }),
     createGroup: (name, category = 'other') => {
@@ -771,15 +927,19 @@ export const useStore = create<State & Actions>()(
         return null;
       }
       // Вступление проверяет сервер — нужен ответ сразу. Нет связи — окно остаётся с кодом и текстом ошибки
+      if (!get().me) return 'Нет аккаунта';
+      const session = get().session;
       try {
         const r = await sendOp<OpResult & { group?: Group }>({ op: 'group.join', code: codeIn });
+        // Пока ждали ответа, вышли или вошли заново — ни группы, ни ошибки в новый сеанс
+        if (!sameSession(session)) return null;
         if (!r.ok || !r.group) return r.message ?? 'Код не подошёл';
         const g = r.group;
         set({ groups: [...get().groups.filter((x) => x.id !== g.id), g], currentGroupId: g.id });
         syncHooks.kick();
         return null;
       } catch (e) {
-        return errorText(e);
+        return sameSession(session) ? errorText(e) : null;
       }
     },
     setGroupCategory: (id, category) => {
@@ -806,6 +966,7 @@ export const useStore = create<State & Actions>()(
           currentGroupId: get().currentGroupId === id ? (groups[0]?.id ?? PERSONAL) : get().currentGroupId,
         }),
       );
+      get().mergeActivity([]);
       get().queue([{ op: 'group.leave', id }]);
     },
     setShareMode: (groupId, selectOnly) => {
@@ -842,6 +1003,7 @@ export const useStore = create<State & Actions>()(
         meId: me.id,
         currentGroupId,
         now: new Date().toISOString(),
+        linkedTaskIds: taskIdsInLinks(get().links),
       });
       set(res.lists);
       return res.ids;
@@ -852,6 +1014,7 @@ export const useStore = create<State & Actions>()(
       const res = applyChangeList({ tasks, wishes, watch, topics, ideas, overrides }, changes, {
         meId: get().me?.id,
         now: new Date().toISOString(),
+        linkedTaskIds: taskIdsInLinks(get().links),
       });
       const { overrides: nextOverrides, ...lists } = res.lists;
       set({ ...lists, ...(nextOverrides !== overrides && { overrides: nextOverrides }) });
@@ -911,7 +1074,8 @@ export const useStore = create<State & Actions>()(
       const res = editSeriesOcc({ tasks, wishes, watch, overrides, topics, ideas }, id, occ, scope, item, new Date().toISOString());
       if (!res.id) return null;
       set({ tasks: res.lists.tasks, overrides: res.lists.overrides });
-      withUndo(scope === 'one' ? 'Изменён только этот раз' : 'Изменены этот и следующие', { tasks });
+      const made = !(res.id in overrides) && res.id in res.lists.overrides ? { id: res.id, ov: res.lists.overrides[res.id] } : undefined;
+      withUndo(scope === 'one' ? 'Изменён только этот раз' : 'Изменены этот и следующие', { tasks }, made);
       return res.id;
     },
     deleteTasksMany: (keys) => {
@@ -979,12 +1143,15 @@ export const useStore = create<State & Actions>()(
         });
       const prev = { giftedBy: w0.giftedBy, giftedAt: w0.giftedAt };
       put(gifted ? { giftedBy: me.id, giftedAt: new Date().toISOString() } : {});
+      const fresh = touch([`gift:${ownerId}/${id}`]);
       if (DEMO) return null;
       // Сразу на сервер, чтобы показать отказ (уже подарили). Нет связи — отметка остаётся, операция в очереди
       const op: Op = { op: 'wish.gift', ownerId, id, gifted };
-      const res = await sendOrQueue({ send: () => sendOp(op), classify: failKind, enqueue: () => get().queue([op]), rollback: () => put(prev) });
-      if (res.kind === 'sent') syncHooks.kick();
-      if (res.kind !== 'rejected') return null;
+      const session = get().session;
+      const res = await sendDirect(op);
+      if (res.kind !== 'rejected' || !sameSession(session)) return null;
+      // Откат — только если отметку с тех пор не меняли
+      if (fresh(`gift:${ownerId}/${id}`)) put(prev);
       const r = res.result;
       return r?.error === 'already_gifted' ? 'Уже подарили' : r?.error === 'forbidden' ? 'Нельзя' : refusal(r, res.error);
     },
@@ -996,18 +1163,19 @@ export const useStore = create<State & Actions>()(
       withUndo('Удалено', before);
     },
 
-    putNote: (id, topicId, text) => {
+    putNote: (id, topicId, text, photos) => {
+      const media = photos !== undefined ? { photos } : {};
       const s = get();
       const me = s.me;
       if (!me) return;
       const now = new Date().toISOString();
       const cur = s.ideas.find((x) => x.id === id);
       if (cur) {
-        if (cur.ownerId !== me.id || cur.text === text) return;
-        set({ ideas: s.ideas.map((x) => (x.id === id ? { ...x, text, updatedAt: now } : x)) });
+        if (cur.ownerId !== me.id || (cur.text === text && photos === undefined)) return;
+        set({ ideas: s.ideas.map((x) => (x.id === id ? { ...x, ...media, text, updatedAt: now } : x)) });
         return;
       }
-      set({ ideas: [{ id, ownerId: me.id, topicId, text, createdAt: now, updatedAt: now }, ...s.ideas] });
+      set({ ideas: [{ id, ownerId: me.id, topicId, ...media, text, createdAt: now, updatedAt: now }, ...s.ideas] });
     },
     dropIdea: (id) => set({ ideas: get().ideas.filter((x) => x.id !== id) }),
     deleteIdea: (id) => {
@@ -1081,7 +1249,11 @@ export const useStore = create<State & Actions>()(
     setCard: (card) => set({ card }),
     setGroupSheet: (groupSheet) => set({ groupSheet }),
     setVoice: (voice) => set({ voice }),
-    setTasksView: (tasksView) => set(tasksView === 'list' ? { tasksView } : { tasksView, calendarView: tasksView }),
+    setTasksView: (tasksView) => {
+      // Смена вида забывает число, запомненное при листании
+      const reset = get().tasksView !== tasksView ? { preferredCalendarDay: null } : {};
+      set(tasksView === 'list' ? { tasksView, ...reset } : { tasksView, calendarView: tasksView, ...reset });
+    },
     toggleCalendarPerson: (id) => {
       const cur = get().calendarHidden;
       set({ calendarHidden: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] });
@@ -1132,8 +1304,14 @@ export const useStore = create<State & Actions>()(
     setNoteInbox: (noteInbox) => set({ noteInbox }),
     restoreTrash: (keys) => {
       const s = get();
-      const r = restoreFromTrash({ tasks: s.tasks, wishes: s.wishes, watch: s.watch, topics: s.topics, ideas: s.ideas }, s.trash, new Set(keys));
-      set({ ...r.lists, trash: r.trash });
+      // Права проверяем при действии: группу могли потерять, пока запись лежала в корзине
+      const meId = s.me?.id;
+      const now = Date.now();
+      const lists = { tasks: s.tasks, wishes: s.wishes, watch: s.watch, topics: s.topics, ideas: s.ideas };
+      const r = restoreFromTrash(lists, s.trash, new Set(keys), (e) => canRestore(e, meId, s.groups, now));
+      // Ничего не добавлено — списки не трогаем (синхронизации нечего отправлять)
+      if (r.count) set({ ...r.lists, trash: r.trash });
+      else if (r.trash.length !== s.trash.length) set({ trash: r.trash });
       return r.count;
     },
     purgeTrash: (keys) => {
@@ -1212,7 +1390,7 @@ export const useStore = create<State & Actions>()(
     },
     notice: (label) => set({ undo: { label, at: Date.now() } }),
     setMenu: (menu) => set({ menu }),
-    setCalendarDate: (calendarDate) => set({ calendarDate }),
+    setCalendarDate: (calendarDate, preferredDay) => set({ calendarDate, preferredCalendarDay: preferredDay ?? null }),
     setAdmin: (groupId, userId, admin) => {
       const me = get().me;
       set({
@@ -1244,6 +1422,7 @@ export const useStore = create<State & Actions>()(
           wishPersonId: get().wishPersonId === userId ? null : get().wishPersonId,
         }),
       );
+      get().mergeActivity([]);
       get().queue([{ op: 'group.remove', id: groupId, userId }]);
     },
     checkNick: async (raw) => {
@@ -1289,13 +1468,23 @@ export const useStore = create<State & Actions>()(
   },
   {
     name: 'kstati-state',
-    version: 5,
+    version: 6,
+    // Версия 6: parked — по аккаунту очередь, карантин, корзина и напоминания (раньше только очередь)
     // Версия 2: напоминания стали строками («d1@20:00», «m60») — переносим старые правила.
     // Версия 3: одна закладка calendarPerson заменена списком скрытых calendarHidden (новые поля берутся из начального состояния)
     // Версия 4: карантин — записи с кодом отказа (раньше просто операции)
     // Версия 5: в списке дел раздел СДЕЛАНО — свёрнут, пока не раскроют
     migrate: (old: unknown, version) => {
       if (!isRecord(old)) return old as State & Actions;
+      if (version < 6) {
+        const parked = isRecord(old.parked) ? old.parked : {};
+        old.parked = Object.fromEntries(
+          Object.entries(parked).flatMap(([k, v]) => {
+            const p = unpark(v);
+            return p ? [[k, p] as const] : [];
+          }),
+        );
+      }
       if (version < 5 && Array.isArray(old.collapsedSections) && !old.collapsedSections.includes('done')) old.collapsedSections = [...old.collapsedSections, 'done'];
       if (version < 4) old.quarantine = migrateQuarantine(old.quarantine);
       if (version < 3) delete old.calendarPerson;
@@ -1358,6 +1547,7 @@ export const useStore = create<State & Actions>()(
       trash: s.trash,
       activity: s.activity,
       activitySeen: s.activitySeen,
+      activitySynced: s.activitySynced,
       calendarHidden: s.calendarHidden,
       voiceLang: s.voiceLang,
       speechNotice: s.speechNotice,
@@ -1368,9 +1558,47 @@ export const useStore = create<State & Actions>()(
   ),
 );
 
+/** Запись parked, в том числе из старого снимка (до версии 6 — просто очередь). Не разобрать — null */
+function unpark(v: unknown): Parked | null {
+  if (Array.isArray(v)) return { outbox: v as Op[], quarantine: [], trash: [], reminders: DEFAULT_REMINDERS };
+  if (!isRecord(v)) return null;
+  return {
+    outbox: Array.isArray(v.outbox) ? (v.outbox as Op[]) : [],
+    quarantine: Array.isArray(v.quarantine) ? (v.quarantine as Quarantined[]) : [],
+    trash: Array.isArray(v.trash) ? (v.trash as TrashEntry[]) : [],
+    reminders: isRecord(v.reminders) ? (v.reminders as ReminderSettings) : DEFAULT_REMINDERS,
+  };
+}
+
 /** Значение — объект с полями (для разбора сохранённых данных) */
 function isRecord(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+/**
+ * Лента по доступу (контракт сервера): scope — id текущей группы или 'u:'+id участника текущих групп, кроме себя;
+ * свои 'self:'+meId и 'u:'+meId — только если actor — я (чужая отметка хотелки, например wish.done, владельцу не видна);
+ * указан groupId — он тоже текущая группа. Ничего не убрано — та же ссылка (без лишних записей)
+ */
+export function allowedActivity(list: Activity[], groups: readonly Group[], meId: ID | undefined): Activity[] {
+  const gids = new Set<string>(groups.map((g) => g.id));
+  const scopes = new Set<string>(gids);
+  for (const g of groups) for (const m of g.memberIds) if (m !== meId) scopes.add('u:' + m);
+  const own = new Set<string>(meId ? ['self:' + meId, 'u:' + meId] : []);
+  const out = list.filter(
+    (a) => (own.has(a.scope) ? a.actor === meId : scopes.has(a.scope)) && (!a.groupId || gids.has(a.groupId)),
+  );
+  return out.length === list.length ? list : out;
+}
+
+/** id дел, у которых есть связи (любая сторона связи с type === 'task') */
+export function taskIdsInLinks(links: readonly Link[]): ReadonlySet<ID> {
+  const ids = new Set<ID>();
+  for (const l of links) {
+    if (l.a.type === 'task') ids.add(l.a.id);
+    if (l.b.type === 'task') ids.add(l.b.id);
+  }
+  return ids;
 }
 
 /* Селекторы */

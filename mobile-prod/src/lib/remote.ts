@@ -8,6 +8,7 @@
  *    Неизменённые записи остаются прежними объектами, а неизменённые списки — прежними массивами:
  *    иначе каждые 15 секунд перерисовывались бы все экраны.
  */
+import { NetError } from './http';
 import { reuse, reuseList } from './merge';
 import type { Op } from './ops';
 import {
@@ -31,6 +32,7 @@ import {
   type Repeat,
   type Task,
   type Celebrant,
+  type SeriesOrigin,
   type TaskKind,
   type TaskReminderOverride,
   type Topic,
@@ -97,6 +99,28 @@ function extOf(v: unknown): { cal: string; id: string; h: string } | null {
   return typeof r.cal === 'string' && typeof r.id === 'string' && typeof r.h === 'string' ? { cal: r.cal, id: r.id, h: r.h } : null;
 }
 
+/** Реальная календарная дата YYYY-MM-DD */
+function isDay(v: unknown): v is string {
+  if (typeof v !== 'string') return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]) - 1;
+  const d = Number(m[3]);
+  const dt = new Date(0);
+  dt.setUTCFullYear(y, mo, d);
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo && dt.getUTCDate() === d;
+}
+
+/** Откуда выделен раз серии: id серии (непустой, до 64 символов, не само дело) и реальная дата; иначе — нет */
+function seriesOriginOf(v: unknown, selfId: ID): SeriesOrigin | null {
+  const r = obj(v);
+  const id = r.id;
+  if (typeof id !== 'string' || id.length === 0 || id.length > 64 || id === selfId) return null;
+  const date = r.date;
+  return isDay(date) ? { id, date } : null;
+}
+
 function celebrantOf(v: unknown): Celebrant | null {
   const r = obj(v);
   const name = str(r.name).trim();
@@ -130,6 +154,7 @@ export function toTask(v: unknown, groupId: ID): Task | null {
     ...(typeof r.kind === 'string' && r.kind !== 'task' && (TASK_KINDS as readonly string[]).includes(r.kind) && { kind: r.kind as TaskKind }),
     ...(celebrantOf(r.celebrant) && { celebrant: celebrantOf(r.celebrant) }),
     ...(extOf(r.ext) && { ext: extOf(r.ext) }),
+    ...(seriesOriginOf(r.seriesOrigin, id) && { seriesOrigin: seriesOriginOf(r.seriesOrigin, id) }),
     ...(r.only === true && { only: true }),
     ...(r.share !== undefined && r.share !== null && { share: record(r.share, (x) => (typeof x === 'boolean' ? x : null)) }),
     ...(Array.isArray(r.in) && { in: strs(r.in) }),
@@ -156,6 +181,8 @@ export function toWatch(v: unknown, groupId: ID): WatchItem | null {
     origin: oneOf(r.origin, ORIGINS),
     year: numOrNull(r.year),
     ...(typeof r.rating === 'number' && r.rating > 0 && { rating: r.rating }),
+    ...(typeof r.kpId === 'number' && Number.isSafeInteger(r.kpId) && r.kpId > 0 && { kpId: r.kpId }),
+    ...(typeof r.poster === 'string' && /^https:\/\/(?:image\.openmoviedb\.com|avatars\.mds\.yandex\.net)\/[^\s]{1,1000}$/.test(r.poster) && { poster: r.poster }),
     ...(typeof r.description === 'string' && r.description.trim() && { description: r.description.trim() }),
     ...(suggestionOf(r.suggestion) && { suggestion: suggestionOf(r.suggestion) }),
     addedBy: str(r.addedBy),
@@ -228,6 +255,7 @@ export function toIdea(v: unknown, ownerId: ID): Idea | null {
     ownerId: str(r.ownerId, ownerId),
     topicId: strOrNull(r.topicId),
     text: str(r.text),
+    ...(Array.isArray(r.photos) && { photos: r.photos.slice(0, 3).filter((p): p is string => typeof p === 'string' && p.length <= 60000 && p.startsWith('/9j/')) }),
     createdAt,
     updatedAt: str(r.updatedAt, createdAt),
   };
@@ -356,6 +384,62 @@ export function parseSync(v: unknown): SyncResponse {
   };
 }
 
+/**
+ * Ответ /sync, который можно применять; иначе NetError: данные на телефоне остаются, синхронизация повторится
+ * (пустой {} при HTTP 200 разобрался бы в пустые списки, и mergePull стёр бы группы и хотелки).
+ * Обязательны me.id (мой), users, groups, revs.groups/owners, items, wishes, prefs (null — сервер их не знает).
+ * Необязательны notes/ideaRevs (старый сервер), tasks/taskIds/tasksAt/tasksSig (дела не менялись); items — только изменённые группы.
+ * Запись, потерянная при разборе, или повтор id — тоже ошибка
+ */
+export function checkedSync(raw: unknown, meId: string): SyncResponse {
+  const bad = (): never => {
+    throw new NetError('bad_response /sync');
+  };
+  const isObj = (v: unknown): v is Raw => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const isStrs = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === 'string');
+  const given = (v: unknown) => v !== undefined && v !== null;
+  const r = isObj(raw) ? raw : bad();
+  if (!meId || !isObj(r.me) || r.me.id !== meId) bad();
+  if (!Array.isArray(r.users) || !Array.isArray(r.groups)) bad();
+  const revs = isObj(r.revs) ? r.revs : bad();
+  const isRevs = (v: unknown) => isObj(v) && Object.values(v).every((x) => numOrNull(x) !== null);
+  if (!isRevs(revs.groups) || !isRevs(revs.owners)) bad();
+  const isLists = (v: unknown) => isObj(v) && Object.values(v).every((x) => Array.isArray(x));
+  if (!isLists(r.items) || !isLists(r.wishes)) bad();
+  if (r.prefs === undefined) bad();
+  if (r.prefs !== null) {
+    const p = isObj(r.prefs) ? r.prefs : bad();
+    if (!isObj(p.overrides) || !Object.values(p.overrides).every((x) => isStrs(x))) bad();
+    if (given(p.reminders) && !toReminderSettings(p.reminders)) bad();
+  }
+  if (given(r.tasks) && !Array.isArray(r.tasks)) bad();
+  if (given(r.taskIds) && (!isStrs(r.taskIds) || !Array.isArray(r.tasks))) bad();
+  if ((given(r.tasksAt) && typeof r.tasksAt !== 'string') || (given(r.tasksSig) && typeof r.tasksSig !== 'string')) bad();
+  if (given(r.ideaRevs) && !(isObj(r.ideaRevs) && Object.values(r.ideaRevs).every((x) => typeof x === 'string'))) bad();
+  if (given(r.notes)) {
+    if (!isObj(r.notes)) bad();
+    for (const n of Object.values(obj(r.notes)))
+      if (!isObj(n) || !Array.isArray(n.topics) || !Array.isArray(n.ideas) || (given(n.links) && !Array.isArray(n.links))) bad();
+  }
+
+  const res = parseSync(r);
+  // Всё, что было в ответе, разобралось, и id не повторяются
+  const whole = (got: readonly { id: ID }[], src: unknown) => got.length === list(src).length && new Set(got.map((x) => x.id)).size === got.length;
+  if (res.me.id !== meId || !whole(res.users, r.users) || !whole(res.groups, r.groups)) bad();
+  const rawItems = obj(r.items);
+  for (const [gid, x] of Object.entries(res.items)) if (!whole([...x.tasks, ...x.watch], rawItems[gid])) bad();
+  const rawWishes = obj(r.wishes);
+  for (const [owner, l] of Object.entries(res.wishes)) if (!whole(l, rawWishes[owner])) bad();
+  if (res.tasks && !whole(res.tasks, r.tasks)) bad();
+  if (res.taskIds && new Set(res.taskIds).size !== res.taskIds.length) bad();
+  const rawNotes = obj(r.notes);
+  for (const [owner, n] of Object.entries(res.notes)) {
+    const x = obj(rawNotes[owner]);
+    if (!whole(n.topics, x.topics) || !whole(n.ideas, x.ideas) || !whole(n.links, x.links)) bad();
+  }
+  return res;
+}
+
 /* ---------- слияние ---------- */
 
 /**
@@ -441,11 +525,24 @@ export function mergePull(s: LocalData, res: SyncResponse): { patch: PullPatch; 
   // Правки, сделанные за время запроса, не затираем: эти группы заберём в следующий раз
   const pending = pendingScopes(s.outbox, s.me?.id);
   const ownerIds = new Set(Object.keys(res.revs.owners));
+  const meId = s.me?.id ?? res.me.id ?? '';
+  // Неотправленные правки профиля и групп: устаревший ответ их не откатывает, а вышедшую группу не возвращает
+  let pendingProfile = false;
+  const leaving = new Set<ID>();
+  const editing = new Set<ID>();
+  for (const o of s.outbox) {
+    const op: string = o.op;
+    const id = 'id' in o && typeof o.id === 'string' ? o.id : null;
+    if (op === 'profile') pendingProfile = true;
+    else if (id && op === 'group.leave') leaving.add(id);
+    else if (id && (op === 'group.update' || op === 'group.mode')) editing.add(id);
+  }
 
   // Группы, созданные на телефоне и ещё не отправленные, сохраняем
   const serverGroupIds = new Set(res.groups.map((g) => g.id));
   const localOnly = s.groups.filter((g) => !serverGroupIds.has(g.id) && s.outbox.some((o) => o.op === 'group.create' && o.group.id === g.id));
-  const groups = [...res.groups, ...localOnly];
+  const localGroups = new Map(s.groups.map((g) => [g.id, g]));
+  const groups = [...res.groups.map((g) => (editing.has(g.id) ? (localGroups.get(g.id) ?? g) : g)), ...localOnly].filter((g) => !leaving.has(g.id));
   // Записи живых групп (включая только что созданные на телефоне) остаются
   const alive = new Set(groups.map((g) => g.id));
   const currentGroupId = alive.has(s.currentGroupId ?? '') || s.currentGroupId === PERSONAL ? s.currentGroupId : (groups[0]?.id ?? PERSONAL);
@@ -459,6 +556,16 @@ export function mergePull(s: LocalData, res: SyncResponse): { patch: PullPatch; 
   const pendingTasks = s.outbox.some((o) => o.op === 'task.put' || (o.op === 'item.delete' && !s.watch.some((w) => w.id === o.id)));
   const { tasks, missing } = res.tasks && !pendingTasks ? mergeTasks(s.tasks, res.tasks, res.taskIds) : { tasks: s.tasks, missing: false };
   const tasksTaken = !!res.tasks && !pendingTasks;
+  // Пропавшая группа (вышли, исключили, удалили): чужие дела, видимые только через неё, убираем, даже если дела не пришли
+  // (счётчики не поменялись). Явный отзыв (share[группа] === false) видимости не даёт. Убрали — ревизию дел сбрасываем
+  const gone = new Set([...s.groups.map((g) => g.id), ...leaving].filter((g) => !alive.has(g)));
+  const lost = (t: Task) =>
+    t.createdBy !== meId &&
+    !t.people?.includes(meId) &&
+    [t.groupId, ...(t.in ?? [])].some((g) => gone.has(g)) &&
+    ![t.groupId, ...(t.in ?? [])].some((g) => alive.has(g) && t.share?.[g] !== false);
+  const visibleTasks = gone.size > 0 && (!tasksTaken || leaving.size > 0) ? tasks.filter((t) => !lost(t)) : tasks;
+  const dropped = visibleTasks.length !== tasks.length;
 
   const wishFromServer = Object.entries(res.wishes).filter(([owner]) => !pending.owners.has(owner));
   const replacedOwners = new Set(wishFromServer.map(([o]) => o));
@@ -478,22 +585,28 @@ export function mergePull(s: LocalData, res: SyncResponse): { patch: PullPatch; 
     owners: Object.fromEntries(Object.entries(res.revs.owners).map(([o, r]) => [o, pending.owners.has(o) ? (s.revs.owners[o] ?? -1) : r])),
   };
   // Отметка дел: взяли — новая; каких-то видимых дел у нас нет (стали видны без правки) — без отметки: в следующий раз всё целиком
-  const tasksAt = tasksTaken ? (missing ? undefined : res.tasksAt) : s.revs.tasksAt;
-  const tasksSig = tasksTaken ? (missing ? undefined : res.tasksSig) : s.revs.tasksSig;
+  const tasksAt = dropped ? undefined : tasksTaken ? (missing ? undefined : res.tasksAt) : s.revs.tasksAt;
+  const tasksSig = dropped ? undefined : tasksTaken ? (missing ? undefined : res.tasksSig) : s.revs.tasksSig;
+  if (dropped) revs.groups[PERSONAL] = -1;
   if (tasksAt) revs.tasksAt = tasksAt;
   if (tasksSig) revs.tasksSig = tasksSig;
 
   const merged: PullPatch = {
-    users: reuseList(s.users, res.users),
+    users: reuseList(s.users, pendingProfile && s.me ? res.users.map((u) => (u.id === s.me?.id ? (toUser(s.me) ?? u) : u)) : res.users),
     groups: reuseList(s.groups, groups),
     currentGroupId,
-    tasks: reuseList(s.tasks, tasks),
+    tasks: reuseList(s.tasks, visibleTasks),
     watch: reuseList(s.watch, watch),
     wishes: reuseList(s.wishes, wishes),
     revs: reuse(s.revs, revs),
     wishPersonId: s.wishPersonId && ownerIds.has(s.wishPersonId) ? s.wishPersonId : null,
   };
-  if (s.me) merged.me = reuse(s.me, { ...s.me, ...res.me });
+  if (s.me) {
+    // Профиль ещё не отправлен: эти поля берём свои (и удалённые не возвращаем)
+    const fresh: Partial<Me> = { ...res.me };
+    if (pendingProfile) for (const k of ['name', 'nick', 'gender', 'color', 'avatar'] as const) delete fresh[k];
+    merged.me = reuse(s.me, { ...s.me, ...fresh });
+  }
   else if (res.me.id) merged.me = { ...res.me, id: res.me.id, name: res.me.name ?? '' };
 
   // Идеи: люди, у которых поменялось, — заменяем целиком; людей не из моих групп — убираем.

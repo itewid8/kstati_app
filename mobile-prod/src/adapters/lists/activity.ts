@@ -1,6 +1,6 @@
 /**
- * C-Activity: что сделали другие во всех группах за 30 дней, по дням (новые сверху).
- * «Новое» — свежее того, что было просмотрено на момент открытия ленты (seenBefore).
+ * C-Activity: что сделали другие и я сам во всех группах за 30 дней, по дням (новые сверху).
+ * «Новое» — чужое, свежее того, что было просмотрено на момент открытия ленты (seenBefore). Своё — «Вы», никогда не новое.
  */
 import { dayNo } from '@/lib/calendarLayout';
 import { activityText } from '@/lib/activity';
@@ -26,7 +26,8 @@ export function feedDayLabel(iso: string, today: string): string {
 function placeOf(e: Activity, s: Pick<Snapshot, 'groups'>): string {
   const group = e.groupId ? s.groups.find((g) => g.id === e.groupId) : undefined;
   if (group) return upper(group.name);
-  return e.kind.startsWith('wish.') ? 'ХОЧУ' : '';
+  if (e.kind.startsWith('wish.')) return 'ХОЧУ';
+  return e.kind.startsWith('idea.') ? 'ЗАМЕТКИ' : '';
 }
 
 function personOf(s: Pick<Snapshot, 'me' | 'users'>, colors: ColorMap, id: ID): FeedPerson {
@@ -37,18 +38,19 @@ function personOf(s: Pick<Snapshot, 'me' | 'users'>, colors: ColorMap, id: ID): 
 export function activityProps(s: Snapshot, colors: ColorMap, clock: Pick<Clock, 'today'>, seenBefore: string): DataOf<ActivityScreenProps> {
   const days: FeedDay[] = [];
   for (const e of s.activity) {
-    // Свои действия в ленте не показываем
-    if (e.actor === s.me.id) continue;
-    // Сюрприз: подарок моей хотелки сервер мне не присылает — и если пришлёт, не показываем
-    if (e.kind === 'wish.done' && wishOwnerOf(e, s.wishes) === s.me.id) continue;
+    const mine = e.actor === s.me.id;
+    // Сюрприз: чужой подарок моей хотелки сервер мне не присылает — и если пришлёт, не показываем
+    if (!mine && e.kind === 'wish.done' && (e.scope === `u:${s.me.id}` || wishOwnerOf(e, s.wishes) === s.me.id)) continue;
     const iso = dateOfStamp(e.at);
+    const person = personOf(s, colors, e.actor);
     const event: FeedEvent = {
       id: e.id,
-      person: personOf(s, colors, e.actor),
-      text: activityText(e, userOf(s, e.actor), s.users),
+      person: mine ? { ...person, name: 'Вы' } : person,
+      text: activityText(e, userOf(s, e.actor), s.users, mine),
       time: timeOfStamp(e.at),
       group: placeOf(e, s),
-      fresh: e.id > seenBefore,
+      // Своё никогда не новое
+      fresh: !mine && e.id > seenBefore,
     };
     const last = days[days.length - 1];
     if (last && last.id === iso) last.events.push(event);

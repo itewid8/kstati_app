@@ -2,22 +2,46 @@
  * Быстрые действия по удержанию записи (C-QuickTask / -Wish / -Watch / -Idea) поверх всех экранов: один хост
  * в корневом макете, рядом с VoiceHost. Запись — из useQuick (экраны зовут hold* из onLongPress*), данные окна —
  * адаптер quickView, действия — actions.ts. Запись пропала (удалили, синхронизация) — окно закрывается.
- * Android «назад» закрывает окно. ДАТА… у раза серии — окно даты (переносится только этот раз).
+ * Android «назад» закрывает окно (из окна даты — возврат в карточку). ДАТА… — окно даты вместо карточки.
+ * После редактора дела/плана на исходном пути окно открывается снова, если запись жива.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
+import { usePathname } from 'expo-router';
 import { useShallow } from 'zustand/react/shallow';
-import { quickView, type QuickSnapshot } from '@/adapters/quick';
+import { quickView, type QuickSnapshot, type QuickTarget } from '@/adapters/quick';
 import type { IsoDate } from '@/lib/calendarLayout';
+import { occurrences } from '@/lib/recur';
 import { useStore } from '@/lib/store';
+import type { Task } from '@/lib/types';
 import { QuickActionsSheet, type QuickTileKey } from '@/screens/quick';
 import { NO_ME, useClock, useInsets, usePersonColors, useSignedIn, type StoreState } from '../common';
 import { UntilSheet } from '../editors/EditorSheets';
 import { moveOccurrence, runDelete, runSegment, runTile, type DatePick } from './actions';
-import { closeQuickActions, useQuick } from './quickStore';
+import { closeQuickActions, reopenQuickActions, useQuick } from './quickStore';
 
 /** Окно даты раза серии: раньше любой даты не ограничиваем */
 const ANY_DAY = '1970-01-01';
+
+/** Редактор дела или плана, куда ведёт ПРАВИТЬ */
+const EDIT_PATH = /^\/edit\/(task|plan)\/[^/]+$/;
+
+type TaskTarget = Extract<QuickTarget, { kind: 'task' }>;
+
+/**
+ * Куда вернуться после редактора. Раз серии исчез — не он; если его сохранили отдельным делом («только этот раз»),
+ * то это дело, когда оно одно и того же владельца. Иначе — исходная запись (quickView сам отсеет удалённую)
+ */
+const backTarget = (tasks: readonly Task[], t: TaskTarget): TaskTarget | null => {
+  const task = tasks.find((x) => x.id === t.id);
+  const occ = t.occ;
+  if (!task || !occ || !task.repeat || occurrences(task, occ, occ).length) return t;
+  const copies = tasks.filter((x) => {
+    const o = x.seriesOrigin;
+    return x.id !== task.id && o?.id === task.id && o.date === occ;
+  });
+  return copies.length === 1 && copies[0].createdBy === task.createdBy ? { kind: 'task', id: copies[0].id } : null;
+};
 
 const pickQuick = (s: StoreState): QuickSnapshot => ({
   me: s.me ?? NO_ME,
@@ -33,6 +57,8 @@ const pickQuick = (s: StoreState): QuickSnapshot => ({
 export const QuickActionsHost = () => {
   const target = useQuick((q) => q.target);
   const lift = useQuick((q) => q.lift);
+  const moveUndo = useQuick((q) => q.moveUndo);
+  const pathname = usePathname();
   const signedIn = useSignedIn();
   const s = useStore(useShallow(pickQuick));
   const { today } = useClock();
@@ -52,19 +78,50 @@ export const QuickActionsHost = () => {
     if (target && !view) closeQuickActions();
   }, [target, view]);
 
+  const picked = useRef(pick);
+  picked.current = pick;
   const open = !!view;
+  // Окно закрылось (удалили, вышли из аккаунта) — окно даты тоже
+  useEffect(() => {
+    if (!open) setPick(null);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      closeQuickActions();
+      if (picked.current) setPick(null);
+      else closeQuickActions();
       return true;
     });
     return () => sub.remove();
   }, [open]);
 
+  // ПРАВИТЬ: после /edit/task|plan/<id> возврат на исходный путь — открыть снова, если запись жива
+  const pathRef = useRef(pathname);
+  pathRef.current = pathname;
+  const meId = useRef(s.me.id);
+  meId.current = s.me.id;
+  const back = useRef<{ target: TaskTarget; from: string; me: QuickSnapshot['me']['id']; entered: boolean } | null>(null);
+  useEffect(() => {
+    const b = back.current;
+    if (!b) return;
+    // Вышли из аккаунта, открыли другое окно или ушли на другой путь — не возвращаться
+    if (!signedIn || target || s.me.id !== b.me) back.current = null;
+    else if (EDIT_PATH.test(pathname)) b.entered = true;
+    else if (pathname !== b.from) back.current = null;
+    else if (b.entered) {
+      back.current = null;
+      const next = backTarget(s.tasks, b.target);
+      if (next && quickView(s, colors, { today }, next)) reopenQuickActions(next);
+    }
+  }, [pathname, signedIn, target, s, colors, today]);
+
   const onTile = useCallback((key: QuickTileKey) => {
     const v = latest.current;
-    if (v) runTile(v, key);
+    if (!v) return;
+    const t = useQuick.getState().target;
+    back.current =
+      key === 'edit' && t?.kind === 'task' ? { target: t, from: pathRef.current, me: meId.current, entered: false } : null;
+    runTile(v, key);
   }, []);
   const onSegment = useCallback((key: string) => {
     const v = latest.current;
@@ -76,9 +133,13 @@ export const QuickActionsHost = () => {
     const v = latest.current;
     if (v) runDelete(v);
   }, []);
-  const picked = useRef(pick);
-  picked.current = pick;
   const closePick = useCallback(() => setPick(null), []);
+  const onUndo = useCallback(() => {
+    const undo = useQuick.getState().moveUndo;
+    if (!undo) return;
+    useQuick.setState({ moveUndo: null });
+    undo();
+  }, []);
   // Окно даты само закрывается после выбора (onClose)
   const onPickDate = useCallback((date: IsoDate) => {
     if (picked.current) moveOccurrence(picked.current, date);
@@ -86,7 +147,7 @@ export const QuickActionsHost = () => {
 
   return (
     <>
-      {view ? (
+      {view && !pick ? (
         <QuickActionsSheet
           {...view.sheet}
           lift={lift}
@@ -95,11 +156,12 @@ export const QuickActionsHost = () => {
           onSegment={onSegment}
           onClose={closeQuickActions}
           onDelete={onDelete}
+          onUndo={moveUndo && target?.kind === 'task' ? onUndo : undefined}
         />
       ) : null}
       <UntilSheet
-        visible={!!pick}
-        until={pick?.occ ?? null}
+        visible={open && !!pick}
+        until={pick ? pick.date ?? today : null}
         from={ANY_DAY}
         today={today}
         bottomInset={insets.bottom}

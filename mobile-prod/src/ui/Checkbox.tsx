@@ -48,7 +48,7 @@ export const Checkbox = memo(function Checkbox({
   return (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
+      accessibilityState={{ checked }} aria-checked={checked}
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       hitSlop={4}
@@ -57,13 +57,14 @@ export const Checkbox = memo(function Checkbox({
       <Animated.View
         style={[
           styles.box,
+          { borderRadius: accessibilityLabel?.startsWith('Выбрать') ? 10 : 5 },
           checked
-            ? { backgroundColor: checkedFill ?? c.text }
-            : [styles.empty, { borderColor: c.border, backgroundColor: emptyFill === 'bg' ? c.bg : 'transparent' }],
+            ? { backgroundColor: checkedFill ?? (accessibilityLabel?.startsWith('Выбрать') ? c.accent : c.success) }
+            : [styles.empty, { borderColor: c.muted, backgroundColor: emptyFill === 'bg' ? c.bg : 'transparent' }],
           pop,
         ]}
       >
-        {checked ? <Icon name="check" size={11} color={c.bg} /> : null}
+        {checked ? <Icon name="check" size={14} color={c.bg} /> : null}
       </Animated.View>
     </Pressable>
   );

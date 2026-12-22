@@ -21,6 +21,7 @@ const shift = (n: number) => () => {
 export const prevDay = shift(-1);
 export const nextDay = shift(1);
 const goToday = () => useStore.getState().setCalendarDate(toISODate(new Date()));
+const selectDate = (iso: string) => useStore.getState().setCalendarDate(iso);
 
 /** C-Day: дела дня s.calendarDate; вкладки людей — s.calendarHidden */
 export const DayContainer = () => {
@@ -44,6 +45,7 @@ export const DayContainer = () => {
       onPrev={prevDay}
       onNext={nextDay}
       onToday={goToday}
+      onSelectDate={selectDate}
       onOpenEvent={openTaskKey}
       onOpenBar={openTaskKey}
       onLongPressEvent={holdTask}

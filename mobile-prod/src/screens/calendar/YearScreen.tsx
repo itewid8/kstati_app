@@ -1,14 +1,14 @@
 /**
  * Год (C-Year). Презентационный экран: занятость по дням, счётчики месяцев и легенда людей приходят пропсами.
  *
- * Раскладка как в макете: легенда (top 152), сетка 3×4 карточек месяцев с 174 (строка 138, зазор 6).
+ * Раскладка: фильтры людей (YEAR_GRID.legendTop, горизонтальная прокрутка), сетка 3×4 карточек месяцев с YEAR_GRID.gridTop (yearLayout).
  * В карточке — название и число дел, под ним дни квадратами 12px по неделям (5 или 6 строк).
  * Декабрь не уходит под навигацию: на низком экране строки карточек и квадраты дней меньше (yearLayout),
  * а если и так не влезает — сетка прокручивается.
  * День с делами — цвет человека с насыщенностью level (несколько людей — диагональ 135°), без дел — «пустой»,
- * сегодня — красный со свечением. Текущий месяц — рамка 1.5px цветом текста.
+ * сегодня — красный со свечением. Выбранный месяц (calendarDate) — рамка 1.5px акцентом.
  */
-import { memo, useCallback, useMemo, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { YEAR_GRID, yearLayout, type IsoDate } from '@/lib/calendarLayout';
 import type { ID } from '@/lib/types';
@@ -16,7 +16,7 @@ import { fonts, size as S, space, useTheme, type Scheme } from '@/ui';
 import { CalendarScaffold, NO_INSETS, frameOf, useScreenSize } from './components/CalendarScaffold';
 import { DiagonalFill, DiagonalSwatch, usePeopleColors, usePeopleMap } from './components/PeopleColor';
 import { PeriodArrows, PeriodNote, PeriodTitle, TodayButton } from './components/PeriodBar';
-import { MONTHS, MONTHS_SHORT, addDays, daysInMonth, isoDate, parts, tasksWord, weekday } from './format';
+import { MONTHS, addDays, daysInMonth, isoDate, parts, tasksWord, weekday } from './format';
 import type { CalendarChromeProps, CalendarPerson } from './types';
 
 /** Занятость дня: кто занят и насколько (0…1 — прозрачность цвета) */
@@ -26,7 +26,7 @@ export type YearDay = {
 };
 
 export type YearScreenProps = CalendarChromeProps & {
-  /** Легенда: люди группы (и «ВМЕСТЕ», если их больше одного) */
+  /** Фильтры: все люди текущей группы, в том числе без дел */
   people: readonly CalendarPerson[];
   year: number;
   today?: IsoDate;
@@ -43,8 +43,13 @@ export type YearScreenProps = CalendarChromeProps & {
   onNext?: () => void;
   /** month — 1…12 */
   onOpenMonth?: (month: number) => void;
-  /** Прокрутка сетки (только если она не влезла над навигацией) — после жеста */
+  /** Прокрутка сетки в пределах её диапазона: во время прокрутки и инерции; 0 — сетка влезает или экран ушёл */
   onScrollY?: (y: number) => void;
+  /** Выбранный месяц 1…12 (из calendarDate) — рамка акцентом */
+  selectedMonth?: number;
+  /** Скрытые люди: фильтр без заливки (дни и итоги уже отфильтрованы адаптером) */
+  hiddenPeople?: readonly ID[];
+  onTogglePerson?: (id: ID) => void;
 };
 
 const Y = YEAR_GRID;
@@ -57,6 +62,9 @@ const EMPTY_DAY: Record<Scheme, string> = { light: '#E2E1DB', dark: '#1E1E1E' };
 const NO_IDS: readonly ID[] = [];
 /** Месяцы 1…12 строками по три */
 const QUARTERS = [[1, 2, 3], [4, 5, 6], [7, 8, 9], [10, 11, 12]] as const;
+/** Высота фильтра: место между legendTop и gridTop с зазором 12 (по макету 32) */
+const CHIP_H = Math.max(24, Math.min(32, Y.gridTop - Y.legendTop - 12));
+const HIT = { top: 6, bottom: 6, left: 2, right: 2 } as const;
 
 type DayCell = { date: IsoDate; inMonth: boolean };
 
@@ -101,7 +109,7 @@ type MonthProps = {
   year: number;
   month: number;
   count: number;
-  current: boolean;
+  selected: boolean;
   width: number;
   height: number;
   dayH: number;
@@ -111,20 +119,21 @@ type MonthProps = {
   onOpenMonth?: (month: number) => void;
 };
 
-const MonthCard = memo(function MonthCard({ year, month, count, current, width, height, dayH, today, days, byId, onOpenMonth }: MonthProps) {
+const MonthCard = memo(function MonthCard({ year, month, count, selected, width, height, dayH, today, days, byId, onOpenMonth }: MonthProps) {
   const { c } = useTheme();
   const weeks = useMemo(() => monthWeeks(year, month), [year, month]);
-  const border = current ? S.border : 1;
+  const border = selected ? S.border : 1;
   const open = useCallback(() => onOpenMonth?.(month), [onOpenMonth, month]);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${MONTHS[month - 1]}, ${count} ${tasksWord(count).toLowerCase()}`}
+      accessibilityState={{ selected }} aria-selected={selected}
       onPress={onOpenMonth ? open : undefined}
-      style={[styles.card, { width, height, borderWidth: border, borderColor: current ? c.text : c.hair, backgroundColor: c.panel }]}
+      style={[styles.card, { width, height, borderWidth: border, borderColor: selected ? c.accent : c.hair, backgroundColor: c.panel }]}
     >
       <View style={styles.cardHead}>
-        <Text style={[styles.cardName, { color: c.text }]}>{MONTHS_SHORT[month - 1]}</Text>
+        <Text numberOfLines={1} style={[styles.cardName, { color: c.text }]}>{MONTHS[month - 1]}</Text>
         {count ? <Text style={[styles.cardCount, { color: c.muted }]}>{count}</Text> : null}
       </View>
       <View style={styles.days}>
@@ -140,32 +149,95 @@ const MonthCard = memo(function MonthCard({ year, month, count, current, width, 
   );
 });
 
-const LegendItem = memo(function LegendItem({ label, ids, byId }: { label: string; ids: readonly ID[]; byId: ReadonlyMap<ID, CalendarPerson> }) {
+type ChipProps = { person: CalendarPerson; off: boolean; byId: ReadonlyMap<ID, CalendarPerson>; onToggle?: (id: ID) => void };
+
+/** Фильтр человека: цвет и имя; скрытый — без заливки, размер тот же, чтобы ряд не прыгал */
+const PersonChip = memo(function PersonChip({ person, off, byId, onToggle }: ChipProps) {
+  const { c } = useTheme();
+  const ids = useMemo(() => [person.id], [person.id]);
+  const colors = usePeopleColors(ids, byId);
+  const press = useCallback(() => onToggle?.(person.id), [onToggle, person.id]);
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={person.name}
+      accessibilityHint={off ? 'Показать дела человека' : 'Скрыть дела человека'}
+      accessibilityState={{ checked: !off, disabled: !onToggle }} aria-checked={!off}
+      disabled={!onToggle}
+      onPress={press}
+      hitSlop={HIT}
+      style={[styles.chip, { borderColor: off ? c.hair : c.border, backgroundColor: off ? 'transparent' : c.panel }]}
+    >
+      <View style={off ? styles.swatchOff : undefined}>
+        <DiagonalSwatch colors={colors} width={10} height={10} />
+      </View>
+      <Text numberOfLines={1} style={[styles.chipText, { color: off ? c.muted : c.text }]}>
+        {person.name}
+      </Text>
+    </Pressable>
+  );
+});
+
+/** Подсказка к диагоналям: в этот день заняты несколько человек */
+const TogetherHint = memo(function TogetherHint({ ids, byId }: { ids: readonly ID[]; byId: ReadonlyMap<ID, CalendarPerson> }) {
   const { c } = useTheme();
   const colors = usePeopleColors(ids, byId);
   return (
-    <View style={styles.legendItem}>
-      <DiagonalSwatch colors={colors} width={9} height={9} />
-      <Text style={[styles.legendText, { color: c.muted }]}>{label}</Text>
+    <View style={styles.hint} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <DiagonalSwatch colors={colors} width={10} height={10} />
+      <Text style={[styles.chipText, { color: c.muted }]}>вместе</Text>
     </View>
   );
 });
 
 export const YearScreen = memo(function YearScreen(props: YearScreenProps) {
-  const { people, year, today, total, days, monthCounts, onPrev, onNext, onToday, onOpenMonth, onScrollY, insets = NO_INSETS, ...chrome } = props;
+  const {
+    people,
+    year,
+    today,
+    total,
+    days,
+    monthCounts,
+    onPrev,
+    onNext,
+    onToday,
+    onOpenMonth,
+    onScrollY,
+    selectedMonth,
+    hiddenPeople = NO_IDS,
+    onTogglePerson,
+    insets = NO_INSETS,
+    ...chrome
+  } = props;
   const [screen, onLayout] = useScreenSize();
   const frame = frameOf(screen, insets);
   const layout = yearLayout(frame);
   /** Низ области сетки: над навигацией с зазором 8 */
   const floor = frame.height - frame.bottom;
   const scrolls = layout.gridTop + layout.gridH > floor;
+  /** Фактический диапазон прокрутки: сетка минус видимая область (0 — сетка влезает) */
+  const maxScroll = scrolls ? layout.gridTop + layout.gridH - floor : 0;
+  /** Последнее смещение — без состояния, чтобы прокрутка не перерисовывала экран */
+  const lastY = useRef(0);
   const reportScroll = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => onScrollY?.(e.nativeEvent.contentOffset.y),
-    [onScrollY],
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      // Отскок уводит смещение за края — берём только реальный диапазон
+      const y = Math.min(Math.max(0, e.nativeEvent.contentOffset.y), maxScroll);
+      lastY.current = y;
+      onScrollY?.(y);
+    },
+    [onScrollY, maxScroll],
   );
+  // Сетка стала влезать или сменился размер экрана — смещение в новых пределах; ушли из года — 0
+  useEffect(() => {
+    lastY.current = Math.min(lastY.current, maxScroll);
+    onScrollY?.(lastY.current);
+    return () => onScrollY?.(0);
+  }, [onScrollY, maxScroll]);
   const byId = usePeopleMap(people);
   const top = insets.top;
   const allIds = useMemo(() => people.map((p) => p.id), [people]);
+  const off = useMemo(() => new Set(hiddenPeople), [hiddenPeople]);
   const cardW = (screen.width - 2 * space.side - (Y.cols - 1) * Y.gap) / Y.cols;
   const t = today ? parts(today) : null;
 
@@ -180,14 +252,20 @@ export const YearScreen = memo(function YearScreen(props: YearScreenProps) {
 
   return (
     <CalendarScaffold view="year" period={period} onLayout={onLayout} insets={insets} {...chrome}>
-      <View style={[styles.side, styles.legend, { top: top + Y.legendTop }]}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={[styles.legend, { top: top + Y.legendTop }]}
+        contentContainerStyle={styles.legendRow}
+        accessibilityLabel="Фильтр людей"
+      >
         {people.map((p) => (
-          <LegendItem key={p.id} label={p.name.toUpperCase()} ids={[p.id]} byId={byId} />
+          <PersonChip key={p.id} person={p} off={off.has(p.id)} byId={byId} onToggle={onTogglePerson} />
         ))}
-        {people.length > 1 ? <LegendItem label="ВМЕСТЕ" ids={allIds} byId={byId} /> : null}
-      </View>
+        {people.length > 1 ? <TogetherHint ids={allIds} byId={byId} /> : null}
+      </ScrollView>
 
-      <YearGridFrame scrolls={scrolls} top={layout.gridTop} bottom={screen.height - floor} onScrollEnd={onScrollY ? reportScroll : undefined}>
+      <YearGridFrame scrolls={scrolls} top={layout.gridTop} bottom={screen.height - floor} onScroll={onScrollY ? reportScroll : undefined}>
         {QUARTERS.map((row) => (
           <View key={row[0]} style={styles.gridRow}>
             {row.map((month) => (
@@ -196,7 +274,7 @@ export const YearScreen = memo(function YearScreen(props: YearScreenProps) {
                 year={year}
                 month={month}
                 count={monthCounts[month - 1] ?? 0}
-                current={!!t && t.y === year && t.m === month}
+                selected={month === selectedMonth}
                 width={cardW}
                 height={layout.rowH}
                 dayH={layout.dayH}
@@ -218,20 +296,23 @@ type GridFrameProps = {
   top: number;
   /** Отступ низа области прокрутки от низа экрана: навигация, safe area и зазор */
   bottom: number;
-  onScrollEnd?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  /** Смещение во время прокрутки, инерции и после жеста */
+  onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
   children: ReactNode;
 };
 
 /** Сетка карточек: влезает — как в макете, иначе — прокрутка до верха навигации */
-const YearGridFrame = ({ scrolls, top, bottom, onScrollEnd, children }: GridFrameProps) => {
+const YearGridFrame = ({ scrolls, top, bottom, onScroll, children }: GridFrameProps) => {
   if (!scrolls) return <View style={[styles.side, styles.grid, { top }]}>{children}</View>;
   return (
     <ScrollView
       style={[styles.scroll, { top, bottom }]}
       contentContainerStyle={[styles.grid, styles.scrollContent]}
       showsVerticalScrollIndicator={false}
-      onScrollEndDrag={onScrollEnd}
-      onMomentumScrollEnd={onScrollEnd}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+      onScrollEndDrag={onScroll}
+      onMomentumScrollEnd={onScroll}
     >
       {children}
     </ScrollView>
@@ -241,17 +322,20 @@ const YearGridFrame = ({ scrolls, top, bottom, onScrollEnd, children }: GridFram
 const styles = StyleSheet.create({
   side: { position: 'absolute', left: space.side, right: space.side },
   note: { marginLeft: 4 },
-  legend: { flexDirection: 'row', gap: 14 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  legendText: { fontFamily: fonts.mono400, fontSize: 9.5, letterSpacing: 0.57 },
+  legend: { position: 'absolute', left: 0, right: 0, height: CHIP_H },
+  legendRow: { paddingHorizontal: space.side, gap: 6, alignItems: 'center' },
+  chip: { height: CHIP_H, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, borderWidth: 1 },
+  chipText: { fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16, maxWidth: 120 },
+  swatchOff: { opacity: 0.3 },
+  hint: { height: CHIP_H, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
   grid: { gap: Y.gap },
   scroll: { position: 'absolute', left: 0, right: 0 },
   scrollContent: { paddingHorizontal: space.side },
   gridRow: { flexDirection: 'row', gap: Y.gap },
-  card: { paddingTop: Y.pad, paddingHorizontal: Y.pad, gap: Y.headGap },
-  cardHead: { flexDirection: 'row', justifyContent: 'space-between' },
-  cardName: { fontFamily: fonts.mono600, fontSize: 10, letterSpacing: 0.8 },
-  cardCount: { fontFamily: fonts.mono400, fontSize: 10, letterSpacing: 0.8 },
+  card: { borderRadius: 8, paddingTop: Y.pad, paddingHorizontal: Y.pad, gap: Y.headGap },
+  cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 4, height: Y.head },
+  cardName: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 11, lineHeight: Y.head },
+  cardCount: { fontFamily: fonts.sans500, fontSize: 11, lineHeight: Y.head, fontVariant: ['tabular-nums'] },
   days: { gap: Y.dayGap },
   week: { flexDirection: 'row', gap: Y.dayGap },
   day: { flex: 1, minWidth: 0, height: Y.dayH },

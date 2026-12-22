@@ -11,11 +11,11 @@ export const WINTER = Platform.OS === 'web';
  * Сдвиги раскладки под снег (px), чтобы сугробы и гирлянда не наезжали на соседние строки. Без зимы — нули.
  * bar — верхняя панель (над ней сугробы), head — строка периода и заголовок «Смотреть», view — переключатель вида,
  * calendar — содержимое календаря, tabsCompact / contentCompact — вкладки и списки «Хочу» и «Заметок»,
- * tabs / content — вкладки и список «Смотреть»; nav — нижняя навигация выше (ряды через 22, над ними снег),
- * bottom — насколько выше кончается содержимое над навигацией.
+ * tabs / content — вкладки и список «Смотреть»; nav — подъём нижней навигации, bottom — насколько выше
+ * кончается содержимое над навигацией. Навигация теперь в один ряд и без сугробов, поэтому nav и bottom — нули и зимой.
  */
 export const WIN = WINTER
-  ? { bar: 16, head: 48, view: 96, calendar: 114, tabsCompact: 46, contentCompact: 62, tabs: 64, content: 78, sectionGap: 26, nav: 18, bottom: 36 }
+  ? { bar: 16, head: 8, view: 96, calendar: 22, tabsCompact: 18, contentCompact: 18, tabs: 8, content: 8, sectionGap: 26, nav: 0, bottom: 0 }
   : { bar: 0, head: 0, view: 0, calendar: 0, tabsCompact: 0, contentCompact: 0, tabs: 0, content: 0, sectionGap: 0, nav: 0, bottom: 0 };
 
 /** Цвета зимы для темы: снег, тени сугроба, провод гирлянды, ёлка и снеговик (как в макете) */

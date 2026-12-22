@@ -3,6 +3,19 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ApiError, failKind, NetError, readBody } from './http';
 import { enqueue, flushOutbox, sendOrQueue, type FailKind, type OutboxDeps } from './outbox';
+import { ideaOp, opKey, type Op as SyncOp } from './ops';
+import type { LinkRef } from './types';
+
+test('правки текста без сети сохраняют ожидающее добавление и удаление фото', () => {
+  const note = { id: 'i', ownerId: 's', topicId: null, text: 'Фото', createdAt: '', updatedAt: '' };
+  const withPhoto = { ...note, photos: ['photo'] };
+  const text = { ...withPhoto, text: 'Другое название' };
+  const pending = ideaOp(withPhoto, note, []);
+  assert.deepEqual(ideaOp(text, withPhoto, [pending]).idea.photos, ['photo']);
+  assert.equal(ideaOp(text, withPhoto, []).idea.photos, undefined);
+  const removed = ideaOp(note, withPhoto, []);
+  assert.deepEqual(ideaOp({ ...note, text: 'Без фото' }, note, [removed]).idea.photos, []);
+});
 
 class HttpErr extends Error {
   constructor(public status: number) {
@@ -154,6 +167,118 @@ describe('enqueue: правка сразу на диске', () => {
     let calls = 0;
     enqueue<K>([], { read: () => [], write: () => calls++, persistNow: () => calls++, kick: () => calls++, keyOf: (o) => o.key });
     assert.equal(calls, 0);
+  });
+});
+
+describe('enqueue: повторная правка записи не ломает порядок зависимостей', () => {
+  const task = (id: string, title = id, parentId: string | null = null): SyncOp => ({
+    op: 'task.put',
+    task: {
+      id,
+      groupId: 'g',
+      title,
+      date: null,
+      time: null,
+      doneAt: null,
+      repeat: null,
+      doneDates: [],
+      skipDates: [],
+      reminders: null,
+      endDate: null,
+      endTime: null,
+      people: [],
+      parentId,
+    },
+  });
+  const topic = (id: string, title = id): SyncOp => ({ op: 'topic.put', topic: { id, title, groupIds: ['g'] } });
+  const idea = (id: string, topicId: string | null, text = id): SyncOp => ({ op: 'idea.put', idea: { id, topicId, text } });
+  const ref = (id: string) => ({ type: 'task', id, owner: 'user' } as LinkRef);
+  const link = (id: string, a: string, b: string): SyncOp => ({ op: 'link.put', link: { id, a: ref(a), b: ref(b) } });
+  const del = (id: string): SyncOp => ({ op: 'item.delete', groupId: 'g', id });
+  const label = (o: SyncOp): string => {
+    switch (o.op) {
+      case 'task.put':
+        return `task ${o.task.id}:${o.task.title}${o.task.parentId ? `<${o.task.parentId}` : ''}`;
+      case 'topic.put':
+        return `topic ${o.topic.id}:${o.topic.title}`;
+      case 'idea.put':
+        return `idea ${o.idea.id}:${o.idea.text}@${o.idea.topicId}`;
+      case 'link.put':
+        return `link ${o.link.id}:${JSON.stringify([o.link.a, o.link.b])}`;
+      default:
+        return `${o.op} ${opKey(o)}`;
+    }
+  };
+  /** Очередь после нескольких вызовов enqueue (каждый аргумент — один вход) */
+  const after = (start: SyncOp[], ...calls: SyncOp[][]): string[] => {
+    let outbox = [...start];
+    for (const batch of calls) {
+      enqueue(batch, {
+        read: () => outbox,
+        write: (next) => {
+          outbox = next;
+        },
+        persistNow: () => {},
+        kick: () => {},
+        keyOf: opKey,
+      });
+    }
+    return outbox.map(label);
+  };
+
+  test('план A, подзадача B, правка A до отправки: A остаётся перед B', () => {
+    assert.deepEqual(after([], [task('A')], [task('B', 'B', 'A')], [task('A', 'A2')]), ['task A:A2', 'task B:B<A']);
+  });
+
+  test('тема перед идеей, связь — новая правка на месте прежней', () => {
+    assert.deepEqual(after([], [topic('T', 't1')], [idea('I', 'T')], [topic('T', 't2')]), ['topic T:t2', 'idea I:I@T']);
+    assert.deepEqual(after([link('L', 'A', 'B')], [task('Z')], [link('L', 'A', 'B')]), [label(link('L', 'A', 'B')), 'task Z:Z']);
+  });
+
+  test('несколько правок в одном входе: последняя на месте прежней, новые записи в конце', () => {
+    assert.deepEqual(after([task('A'), task('B', 'B', 'A')], [task('A', 'A2'), task('A', 'A3'), task('C')]), [
+      'task A:A3',
+      'task B:B<A',
+      'task C:C',
+    ]);
+  });
+
+  test('родитель, созданный позже: он встаёт перед записью, у записи одна версия на прежнем месте', () => {
+    const start = [task('A'), task('B', 'B', 'A')];
+    const expected = ['task P:P', 'task A:A2<P', 'task B:B<A'];
+    assert.deepEqual(after(start, [task('P'), task('A', 'A2', 'P')]), expected);
+    assert.deepEqual(after(start, [task('P')], [task('A', 'A2', 'P')]), expected);
+    assert.deepEqual(after([], [topic('T')], [idea('I', 'T')], [topic('U')], [idea('I', 'U', 'I2')]), [
+      'topic T:T',
+      'topic U:U',
+      'idea I:I2@U',
+    ]);
+  });
+
+  test('один вызов: ребёнок, создание родителя, перенос под него; связь после концов; удаление не переставляем', () => {
+    assert.deepEqual(after([], [task('A'), task('P'), task('A', 'A2', 'P')]), ['task P:P', 'task A:A2<P']);
+    assert.deepEqual(after([], [task('A'), task('B'), link('L', 'A', 'B'), task('C'), link('L', 'A', 'C')]), [
+      'task A:A',
+      'task B:B',
+      'task C:C',
+      label(link('L', 'A', 'C')),
+    ]);
+    assert.deepEqual(after([task('A')], [del('P'), task('P'), task('A', 'A2', 'P')]), [
+      'item.delete item:P',
+      'task P:P',
+      'task A:A2<P',
+    ]);
+  });
+
+  test('удаление и новое создание — не перестановка: создание после удаления, в конце', () => {
+    const start = [task('A'), task('B', 'B', 'A')];
+    assert.deepEqual(after(start, [del('A'), task('A', 'A2')]), ['task B:B<A', 'item.delete item:A', 'task A:A2']);
+    assert.deepEqual(after(start, [del('A')], [task('A', 'A2')]), ['task B:B<A', 'task A:A2']);
+  });
+
+  test('прочие операции — как раньше: новая в конце', () => {
+    const gift = (gifted: boolean): SyncOp => ({ op: 'wish.gift', ownerId: 'u', id: 'w', gifted });
+    assert.deepEqual(after([gift(true), task('Z')], [gift(false)]), ['task Z:Z', 'wish.gift gift:u/w']);
   });
 });
 

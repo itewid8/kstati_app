@@ -71,7 +71,7 @@ export type GroupScreenProps = {
 
 const NO_INSETS = { top: 0, bottom: 0 };
 
-const ROLE_LABEL: Record<GroupRole, string> = { owner: 'СОЗДАТЕЛЬ', admin: 'АДМИН', member: 'УЧАСТНИК' };
+const ROLE_LABEL: Record<GroupRole, string> = { owner: 'Создатель', admin: 'Админ', member: 'Участник' };
 
 const LIST_LABEL: Record<SharedListKey, string> = { tasks: 'Дела', wishes: 'Хочу', watch: 'Смотреть', ideas: 'Заметки' };
 
@@ -113,7 +113,7 @@ const CategoryPicker = memo(function CategoryPicker({ value, onChange }: Categor
               style={[
                 styles.category,
                 i > 0 && styles.categoryOverlap,
-                { borderColor: c.border, backgroundColor: on ? c.text : c.panel },
+                { borderColor: c.hair, backgroundColor: on ? c.text : c.panel },
               ]}
             >
               <Text
@@ -139,7 +139,7 @@ const InviteCode = memo(function InviteCode({ code, onCopy, onShare }: InvitePro
   const chars = code.split('');
   const width = gridColumn(chars.length);
   return (
-    <SectionBox title="КОД ПРИГЛАШЕНИЯ" count={pad2(chars.length)}>
+    <SectionBox title="Код приглашения" count={pad2(chars.length)}>
       <View accessible accessibilityLabel={`Код приглашения ${chars.join(' ')}`} style={[styles.code, { backgroundColor: c.panel }]}>
         {chars.map((ch, i) => (
           <View key={i} style={[styles.codeCell, { width }, i > 0 && { borderLeftWidth: S.hairline, borderLeftColor: c.hair }]}>
@@ -155,7 +155,7 @@ const InviteCode = memo(function InviteCode({ code, onCopy, onShare }: InvitePro
           style={[styles.codeAction, { backgroundColor: c.panel }]}
         >
           <CopyIcon size={13} color={c.text} />
-          <Text style={[styles.codeActionText, { color: c.text }]}>КОПИРОВАТЬ</Text>
+          <Text style={[styles.codeActionText, { color: c.text }]}>Копировать</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -164,7 +164,7 @@ const InviteCode = memo(function InviteCode({ code, onCopy, onShare }: InvitePro
           style={[styles.codeAction, styles.codeShare, { backgroundColor: c.text, borderLeftColor: c.border }]}
         >
           <ShareIcon size={13} color={c.bg} />
-          <Text style={[styles.codeActionText, { color: c.bg }]}>ПОДЕЛИТЬСЯ</Text>
+          <Text style={[styles.codeActionText, { color: c.bg }]}>Поделиться</Text>
         </Pressable>
       </View>
     </SectionBox>
@@ -207,14 +207,14 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
         contentContainerStyle={[styles.content, { paddingTop: insets.top + S.topBarTop, paddingBottom: dirty ? 24 : insets.bottom + 24 }]}
         showsVerticalScrollIndicator={false}
       >
-        <AccountHeader caption={`ГРУППА · ВЫ ${ROLE_LABEL[myRole]}`} title={name} onPressTitle={onRename} onBack={onBack} />
+        <AccountHeader caption={`Группа · ${ROLE_LABEL[myRole]}`} title={name} onPressTitle={onRename} onBack={onBack} />
 
         <CategoryPicker value={category} onChange={onChangeCategory} />
 
         <View style={styles.sections}>
           <InviteCode code={inviteCode} onCopy={onCopyCode} onShare={onShareCode} />
 
-          <SectionBox title="УЧАСТНИКИ" count={pad2(members.length)}>
+          <SectionBox title="Участники" count={pad2(members.length)}>
             {members.map((m) => (
               <MemberRow
                 key={m.id}
@@ -229,7 +229,7 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
           </SectionBox>
 
           {share ? (
-            <SectionBox title="МОИ ДЕЛА В ГРУППЕ" count={pad2(share.visible)}>
+            <SectionBox title="Мои дела в группе" count={pad2(share.visible)}>
               <AccountRow
                 label={share.selectOnly ? 'Только выбранные' : 'Все, кроме скрытых'}
                 value={`${pad2(share.hidden)} СКРЫТО`}
@@ -238,7 +238,7 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
             </SectionBox>
           ) : null}
 
-          <SectionBox title="ОБЩИЕ СПИСКИ" count={pad2(lists.length)}>
+          <SectionBox title="Общие списки" count={pad2(lists.length)}>
             {lists.map((l) => (
               <AccountRow
                 key={l.key}
@@ -255,7 +255,7 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
             onPress={onLeave}
             style={[styles.leave, { borderColor: pal.danger }]}
           >
-            <Text style={[accountText.wideAction, { color: pal.danger }]}>ПОКИНУТЬ ГРУППУ</Text>
+            <Text style={[accountText.wideAction, { color: pal.danger }]}>Покинуть группу</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -270,11 +270,11 @@ const styles = StyleSheet.create({
 
   categories: { marginTop: 12, flexDirection: 'row' },
   categoryCell: { width: gridColumn(CATEGORIES.length) },
-  category: { height: S.tab, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  category: { height: 42, borderRadius: 8, borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
   /** Рамка ложится на рамку соседа слева, как margin-left: −1.5px в макете */
-  categoryOverlap: { marginLeft: -S.border },
-  categoryText: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.36 },
-  categoryTextActive: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.36 },
+  categoryOverlap: { marginLeft: 2 },
+  categoryText: { fontFamily: fonts.sans500, fontSize: 11 },
+  categoryTextActive: { fontFamily: fonts.sans500, fontSize: 11 },
 
   sections: { marginTop: 10, gap: 10 },
 
@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   codeActions: { flexDirection: 'row', borderTopWidth: S.border },
   codeAction: { width: '50%', height: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   codeShare: { borderLeftWidth: S.border },
-  codeActionText: { fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: 0.84 },
+  codeActionText: { fontFamily: fonts.sans500, fontSize: 13 },
 
-  leave: { height: 40, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  leave: { height: 44, borderRadius: 9, borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
 });

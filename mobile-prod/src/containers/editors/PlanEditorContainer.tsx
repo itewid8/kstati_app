@@ -22,7 +22,7 @@ import { useClock } from '../common/useClock';
 import { useInsets } from '../common/useInsets';
 import { pickSnapshot, useSnapshot } from '../common/useSnapshot';
 import { CustomRemindSheet } from './EditorSheets';
-import { leaveEditor, notSaved, removeTask, saveDraft, useEditorState, usePanelHandlers, type EditorContext } from './useEditorState';
+import { leaveEditor, notSaved, removeTask, saveBase, saveDraft, saveMerged, useEditorState, usePanelHandlers, type EditorContext } from './useEditorState';
 
 export type PlanEditorContainerProps = { id: ID; field?: PlanEditorField };
 
@@ -50,6 +50,8 @@ function PlanEditor({ start, openNote }: { start: EditorState; openNote: boolean
   const clock = useClock();
   const insets = useInsets();
   const { state, dispatch, latest } = useEditorState(() => start);
+  // План при открытии — для слияния с правками, пришедшими, пока окно открыто
+  const [base] = useState(() => saveBase(start.draft));
   const [custom, setCustom] = useState<CustomReminder | null>(null);
   const closeCustom = useCallback(() => setCustom(null), []);
   const titleRef = useRef<TextInput>(null);
@@ -109,9 +111,12 @@ function PlanEditor({ start, openNote }: { start: EditorState; openNote: boolean
     const d = latest.current.draft;
     // Кнопка без названия недоступна; на всякий случай — курсор в заголовок
     if (!canSaveDraft(d)) return titleRef.current?.focus();
-    if (!saveDraft(d)) return notSaved(d);
-    leaveEditor();
-  }, [latest]);
+    Keyboard.dismiss();
+    saveMerged(base, d, (r) => {
+      if (!saveDraft(r)) return notSaved(r);
+      leaveEditor();
+    });
+  }, [latest, base]);
   const onMore = useCallback(() => {
     const d = latest.current.draft;
     useStore.getState().setMenu({

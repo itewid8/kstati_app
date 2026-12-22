@@ -1,13 +1,13 @@
 /**
  * Быстрые действия по удержанию (C-QuickTask, C-QuickWish, C-QuickWatch, C-QuickIdea). Презентационный экран поверх
- * всего: затемнение, нижнее окно (ручка, карточка записи, плитки, необязательный ряд «ПЕРЕНЕСТИ» / «В ТЕМУ»,
- * ЗАКРЫТЬ / УДАЛИТЬ) и нажатый элемент, поднятый над затемнением (lift). Окно, как BottomSheet: рамка сверху 1.5,
+ * всего: затемнение, нижнее окно (ручка, карточка записи, плитки, необязательный ряд «Перенести» / «В тему»,
+ * «Закрыть» / «Удалить») и нажатый элемент, поднятый над затемнением (lift). Окно: тонкая линия и скругление сверху,
  * поля 8 / 16 / 18 + safe area, между блоками 10.
  */
 import { memo, useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
-import { LIFT_GAP, MENU_WIDTH, liftFrame, liftShift, size as S, space, type as T, useDesktop, useEscape, useTheme } from '@/ui';
+import { LIFT_GAP, MENU_WIDTH, fonts, liftFrame, liftShift, size as S, space, useDesktop, useEscape, useTheme } from '@/ui';
 import { QuickCard } from './components/QuickCard';
 import { QuickLift } from './components/QuickLift';
 import { QuickSegments, QuickTiles } from './components/QuickTiles';
@@ -42,13 +42,13 @@ export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickAct
           entering={FadeIn.duration(SCRIM_MS)}
           accessibilityViewIsModal
           onLayout={(e) => setMenuH(e.nativeEvent.layout.height)}
-          style={[styles.menu, { top, left, borderColor: c.border, backgroundColor: c.bg, opacity: menuH ? 1 : 0 }]}
+          style={[styles.menu, { top, left, borderColor: c.hair, backgroundColor: c.bg, opacity: menuH ? 1 : 0 }]}
         >
           <QuickTiles tiles={tiles} onTile={onTile} />
-          {section ? <QuickSegments section={section} onSegment={onSegment} /> : null}
+          {section ? <QuickSegments section={section} onSegment={onSegment} onUndo={props.onUndo} /> : null}
           {deletable ? (
-            <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.button, styles.menuDelete, { borderColor: c.red }]}>
-              <Text style={[T.action, { color: c.red }]}>УДАЛИТЬ</Text>
+            <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.button, styles.menuDelete, { borderColor: c.hair, backgroundColor: c.panel }]}>
+              <Text style={[styles.buttonLabel, { color: c.red }]}>Удалить</Text>
             </Pressable>
           ) : null}
         </Animated.View>
@@ -65,23 +65,23 @@ export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickAct
         entering={SlideInDown.duration(SHEET_MS)}
         accessibilityViewIsModal
         onLayout={onSheetLayout}
-        style={[styles.sheet, { borderTopColor: c.border, backgroundColor: c.bg, paddingBottom: 18 + bottomInset }]}
+        style={[styles.sheet, { borderTopColor: c.hair, backgroundColor: c.bg, paddingBottom: 18 + bottomInset }]}
       >
         <View style={[styles.grabber, { backgroundColor: c.hair }]} />
         <QuickCard card={card} />
         <QuickTiles tiles={tiles} onTile={onTile} />
-        {section ? <QuickSegments section={section} onSegment={onSegment} /> : null}
+        {section ? <QuickSegments section={section} onSegment={onSegment} onUndo={props.onUndo} /> : null}
         <View style={styles.actions}>
           <Pressable
             accessibilityRole="button"
             onPress={onClose}
-            style={[styles.button, { borderColor: c.border, backgroundColor: c.panel }]}
+            style={[styles.button, { borderColor: c.hair, backgroundColor: c.panel }]}
           >
-            <Text style={[T.action, { color: c.text }]}>ЗАКРЫТЬ</Text>
+            <Text style={[styles.buttonLabel, { color: c.text }]}>Закрыть</Text>
           </Pressable>
           {deletable ? (
-            <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.button, { borderColor: c.red }]}>
-              <Text style={[T.action, { color: c.red }]}>УДАЛИТЬ</Text>
+            <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.button, { borderColor: c.hair, backgroundColor: c.panel }]}>
+              <Text style={[styles.buttonLabel, { color: c.red }]}>Удалить</Text>
             </Pressable>
           ) : null}
         </View>
@@ -97,14 +97,17 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderTopWidth: S.border,
+    borderTopWidth: S.hairline,
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
     paddingTop: 8,
     paddingHorizontal: space.side,
     gap: 10,
   },
-  menu: { position: 'absolute', width: MENU_WIDTH, borderWidth: S.border, padding: 10, gap: 10 },
-  menuDelete: { flexGrow: 0, flexBasis: 'auto', height: 36 },
-  grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight },
+  menu: { position: 'absolute', width: MENU_WIDTH, borderWidth: S.hairline, borderRadius: 10, padding: 10, gap: 10 },
+  menuDelete: { flexGrow: 0, flexBasis: 'auto', height: 44 },
+  grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, borderRadius: S.grabberHeight / 2 },
   actions: { flexDirection: 'row', gap: 8, height: 44 },
-  button: { flex: 1, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  button: { flex: 1, borderWidth: S.hairline, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  buttonLabel: { fontFamily: fonts.sans500, fontSize: 14 },
 });

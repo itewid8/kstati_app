@@ -1,7 +1,7 @@
 /**
  * Недавно удалённые (из Настроек): все удалённые записи любого типа за 30 дней, по дням удаления.
- * Фишки типов сверху; «ВЫБРАТЬ ВСЕ / СНЯТЬ ВСЕ» в шапке списка; нажатие на строку — выбрать.
- * Снизу: ничего не выбрано — ВЕРНУТЬ ВСЁ / ОЧИСТИТЬ ВСЁ, выбрано — ВЕРНУТЬ N / УДАЛИТЬ N (навсегда — с вопросом).
+ * Фишки типов сверху; «Выбрать все / Снять все» в шапке списка; нажатие на строку — выбрать.
+ * Снизу: ничего не выбрано — Вернуть всё / Очистить всё, выбрано — Вернуть N / Удалить N (навсегда — с вопросом).
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
 import { memo } from 'react';
@@ -19,6 +19,8 @@ export type TrashScreenProps = {
   days: readonly TrashDay[];
   total: number;
   selected: number;
+  /** сколько из выбранного (или из всех видимых) можно вернуть по правам; по умолчанию selected || total */
+  restorable?: number;
   allSelected: boolean;
   insets?: { top: number; bottom: number };
   onBack?: () => void;
@@ -52,7 +54,7 @@ const Row = memo(function Row({ row, onToggle, first }: { row: TrashRow; onToggl
 });
 
 export const TrashScreen = memo(function TrashScreen(props: TrashScreenProps) {
-  const { filters, days, total, selected, allSelected, insets = NO_INSETS } = props;
+  const { filters, days, total, selected, restorable = selected || total, allSelected, insets = NO_INSETS } = props;
   const { c } = useTheme();
   return (
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
@@ -61,7 +63,7 @@ export const TrashScreen = memo(function TrashScreen(props: TrashScreenProps) {
         contentContainerStyle={[styles.content, { paddingTop: insets.top + S.topBarTop, paddingBottom: insets.bottom + 100 }]}
         showsVerticalScrollIndicator={false}
       >
-        <AccountHeader caption="НАСТРОЙКИ" title="Недавно удалённые" onBack={props.onBack} />
+        <AccountHeader caption="Настройки" title="Недавно удалённые" onBack={props.onBack} />
         <View style={styles.body}>
           {filters.length > 2 ? (
             <View style={styles.chips}>
@@ -81,10 +83,10 @@ export const TrashScreen = memo(function TrashScreen(props: TrashScreenProps) {
           {!total ? (
             <View style={[styles.empty, { borderColor: c.border, backgroundColor: c.panel }]}>
               <Text style={[styles.title, { color: c.text }]}>Здесь пусто</Text>
-              <Text style={[styles.meta, { color: c.muted }]}>УДАЛЁННОЕ ХРАНИТСЯ 30 ДНЕЙ</Text>
+              <Text style={[styles.meta, { color: c.muted }]}>Удалённое хранится 30 дней</Text>
             </View>
           ) : (
-            <SectionBox title="УДАЛЕНО" count={String(total)} action={props.onSelectAll && { label: allSelected ? 'СНЯТЬ ВСЕ' : 'ВЫБРАТЬ ВСЕ', onPress: props.onSelectAll }}>
+            <SectionBox title="Удалено" count={String(total)} action={props.onSelectAll && { label: allSelected ? 'Снять все' : 'Выбрать все', onPress: props.onSelectAll }}>
               {days.map((d) => (
                 <View key={d.key}>
                   <Pressable
@@ -107,11 +109,17 @@ export const TrashScreen = memo(function TrashScreen(props: TrashScreenProps) {
       </ScrollView>
       {total ? (
         <View style={[styles.bottom, { paddingBottom: insets.bottom + 16, borderTopColor: c.hair, backgroundColor: c.bg }]}>
-          <Pressable accessibilityRole="button" onPress={props.onRestore} style={[styles.button, { borderColor: c.text, backgroundColor: c.text }]}>
-            <Text style={[styles.buttonText, { color: c.bg }]}>{selected ? `ВЕРНУТЬ ${selected}` : 'ВЕРНУТЬ ВСЁ'}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !restorable }}
+            disabled={!restorable}
+            onPress={props.onRestore}
+            style={[styles.button, { borderColor: c.text, backgroundColor: c.text }, !restorable && styles.disabled]}
+          >
+            <Text style={[styles.buttonText, { color: c.bg }]}>{selected || restorable !== total ? `Вернуть ${restorable}` : 'Вернуть всё'}</Text>
           </Pressable>
           <Pressable accessibilityRole="button" onPress={props.onPurge} style={[styles.button, { borderColor: c.red, backgroundColor: c.panel }]}>
-            <Text style={[styles.buttonText, { color: c.red }]}>{selected ? `УДАЛИТЬ ${selected}` : 'ОЧИСТИТЬ ВСЁ'}</Text>
+            <Text style={[styles.buttonText, { color: c.red }]}>{selected ? `Удалить ${selected}` : 'Очистить всё'}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -124,16 +132,17 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: space.side },
   body: { marginTop: 12, gap: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { height: 32, paddingHorizontal: 10, borderWidth: S.border, justifyContent: 'center' },
-  chipText: { fontFamily: fonts.mono500, fontSize: 9.5, letterSpacing: 0.7 },
-  empty: { borderWidth: S.border, padding: 12, gap: 4 },
+  chip: { height: 38, paddingHorizontal: 10, borderWidth: S.hairline, borderRadius: 8, justifyContent: 'center' },
+  chipText: { fontFamily: fonts.sans500, fontSize: 11 },
+  empty: { borderWidth: S.hairline, borderRadius: 8, padding: 12, gap: 4 },
   day: { height: 26, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline },
-  dayText: { fontFamily: fonts.mono500, fontSize: 9, letterSpacing: 0.72 },
+  dayText: { fontFamily: fonts.sans500, fontSize: 11 },
   row: { minHeight: 52, paddingHorizontal: 10, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 10 },
   text: { flex: 1, minWidth: 0, gap: 3 },
   title: { fontFamily: fonts.sans500, fontSize: 14 },
-  meta: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.4 },
+  meta: { fontFamily: fonts.sans400, fontSize: 11 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 16, paddingHorizontal: space.side, flexDirection: 'row', gap: 8, borderTopWidth: S.hairline },
-  button: { flex: 1, height: 44, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: 1 },
+  button: { flex: 1, height: 44, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontFamily: fonts.sans600, fontSize: 13 },
+  disabled: { opacity: 0.4 },
 });

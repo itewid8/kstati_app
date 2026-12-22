@@ -17,7 +17,7 @@
  *  - День (C-Day, layoutDayLanes): те же ColumnEvent, что в сетке недели, но пересекающиеся дела стоят рядом
  *    в равных дорожках; порядок входа — по началу (при равном начале решает вызывающий).
  */
-export { COLUMN, layoutDayColumn, minuteToY, type Band, type ColumnBlock, type ColumnOptions } from './dayColumn';
+export { COLUMN, layoutDayColumn, layoutWeekColumn, minuteToY, type Band, type ColumnBlock, type ColumnOptions } from './dayColumn';
 export { layoutDayLanes, type LaneBlock, type LaneOptions } from './dayLanes';
 export { EMPTY_RANGE, hourRange, type HourRange } from './hourRange';
 export { packAllDayBars, type BarRows, type PlacedBar } from './allDayBars';

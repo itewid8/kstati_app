@@ -37,7 +37,9 @@ import {
   leaveEditor,
   notSaved,
   removeTask,
+  saveBase,
   saveDraft,
+  saveMerged,
   useEditorState,
   usePanelHandlers,
   type EditorContext,
@@ -153,6 +155,8 @@ function TaskEditor({ start }: { start: EditorState }) {
   const navigation = useNavigation();
   const colors = usePersonColors(s);
   const { state, dispatch, latest } = useEditorState(() => start);
+  // Дело (или план подзадачи) при открытии — для слияния с правками, пришедшими, пока окно открыто
+  const [base] = useState(() => saveBase(start.draft));
   const { draft } = state;
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const titleRef = useRef<TextInput>(null);
@@ -183,11 +187,13 @@ function TaskEditor({ start }: { start: EditorState }) {
     // Без названия — сначала назвать: курсор в заголовок
     if (!canSaveDraft(d)) return titleRef.current?.focus();
     Keyboard.dismiss();
-    const id = saveDraft(d);
-    if (!id) return notSaved(d);
-    router.replace(nav.planEditor(id));
-    router.push(nav.taskEditor({ parentId: id, date: d.date }));
-  }, [latest]);
+    saveMerged(base, d, (r) => {
+      const id = saveDraft(r);
+      if (!id) return notSaved(r);
+      router.replace(nav.planEditor(id));
+      router.push(nav.taskEditor({ parentId: id, date: r.date }));
+    });
+  }, [latest, base]);
 
   /** Окно плана: уже открытое ниже (подзадачу открыли из него) — назад к нему, иначе новое */
   const openPlan = useCallback(
@@ -224,16 +230,26 @@ function TaskEditor({ start }: { start: EditorState }) {
     const d = latest.current.draft;
     // Кнопка без названия недоступна; на всякий случай — курсор в заголовок
     if (!canSaveDraft(d)) return titleRef.current?.focus();
-    const ask = seriesQuestion(d, ctx.current.snapshot);
-    if (ask === 'none') return leaveEditor();
-    if (ask) {
-      Keyboard.dismiss();
-      return useStore.getState().setMenu(ask);
-    }
-    // Новое дело без группы не сохраняется — не закрываем окно молча
-    if (!saveDraft(d)) return notSaved(d);
-    leaveEditor();
-  }, [latest]);
+    Keyboard.dismiss();
+    // Слияние с правками, пришедшими, пока окно открыто; конфликт — выбор, без него окно не закрывается
+    saveMerged(base, d, (r, recheck) => {
+      const ask = seriesQuestion(r, ctx.current.snapshot);
+      if (ask === 'none') return leaveEditor();
+      if (ask) {
+        // Выбор серии — как был; данные снова изменились — перечитываем
+        const actions = ask.actions.map((a) => ({
+          ...a,
+          onPress: () => {
+            if (recheck()) a.onPress();
+          },
+        }));
+        return useStore.getState().setMenu({ ...ask, actions });
+      }
+      // Новое дело без группы не сохраняется — не закрываем окно молча
+      if (!saveDraft(r)) return notSaved(r);
+      leaveEditor();
+    });
+  }, [latest, base]);
 
   const onDelete = useCallback(() => {
     const d = latest.current.draft;

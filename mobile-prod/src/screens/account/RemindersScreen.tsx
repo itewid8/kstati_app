@@ -53,7 +53,7 @@ export type RemindersScreenProps = {
 
 const NO_INSETS: PageInsets = { top: 0, bottom: 0 };
 
-const TITLE: Record<ReminderKind, string> = { timed: 'ДЕЛА СО ВРЕМЕНЕМ', allDay: 'ДЕЛА НА ВЕСЬ ДЕНЬ' };
+const TITLE: Record<ReminderKind, string> = { timed: 'Дела со временем', allDay: 'Дела на весь день' };
 
 type BlockProps = {
   kind: ReminderKind;
@@ -100,7 +100,7 @@ const Block = memo(function Block({ kind, block, onRemove, onAdd, onCustom }: Bl
 export const RemindersScreen = memo(function RemindersScreen(props: RemindersScreenProps) {
   const { timed, allDay, canSave, insets = NO_INSETS, onBack, onRemove, onAdd, onCustom, onCancel, onSave } = props;
   return (
-    <AccountPage caption="НАСТРОЙКИ" title="Напоминания" insets={insets} onBack={onBack} save={{ canSave, onCancel, onSave }}>
+    <AccountPage caption="Настройки" title="Напоминания" insets={insets} onBack={onBack} save={{ canSave, onCancel, onSave }}>
       <Block kind="timed" block={timed} onRemove={onRemove} onAdd={onAdd} onCustom={onCustom} />
       <Block kind="allDay" block={allDay} onRemove={onRemove} onAdd={onAdd} onCustom={onCustom} />
     </AccountPage>

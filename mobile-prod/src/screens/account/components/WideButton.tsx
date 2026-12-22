@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
-import { size as S, type as T, useTheme } from '@/ui';
+import { fonts, size as S, useTheme } from '@/ui';
 
 type Props = {
   label: string;
@@ -11,7 +11,7 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Кнопка во всю ширину 44px: «ВОЙТИ», «ПОЛУЧИТЬ КОД» */
+/** Кнопка во всю ширину 44px: «Войти», «Получить код» */
 export const WideButton = memo(function WideButton({ label, variant = 'primary', disabled = false, onPress, style }: Props) {
   const { c } = useTheme();
   const primary = variant === 'primary';
@@ -24,15 +24,16 @@ export const WideButton = memo(function WideButton({ label, variant = 'primary',
       onPress={onPress}
       style={[
         styles.button,
-        { borderColor: c.border, backgroundColor: primary ? c.text : c.panel, opacity: disabled ? 0.4 : 1 },
+        { borderColor: primary ? c.text : c.hair, backgroundColor: primary ? c.text : c.panel, opacity: disabled ? 0.4 : 1 },
         style,
       ]}
     >
-      <Text style={[T.action, { color: primary ? c.bg : c.text }]}>{label}</Text>
+      <Text style={[styles.label, { color: primary ? c.bg : c.text }]}>{label}</Text>
     </Pressable>
   );
 });
 
 const styles = StyleSheet.create({
-  button: { height: S.row, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: S.row, paddingHorizontal: 12, borderWidth: S.hairline, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  label: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20, textAlign: 'center' },
 });

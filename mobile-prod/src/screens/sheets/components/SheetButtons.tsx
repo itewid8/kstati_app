@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { size as S, type as T, useTheme } from '@/ui';
+import { fonts, size as S, useTheme } from '@/ui';
 
 export type SheetButtonTone = 'default' | 'primary' | 'danger';
 
@@ -17,7 +17,7 @@ export type SheetButton = {
 
 type Props = { buttons: readonly SheetButton[] };
 
-/** Нижний ряд окна высотой 44: «ЗАКРЫТЬ», «ОТМЕНА» + главное действие; удаление — красная рамка */
+/** Нижний ряд окна высотой от 44: «Закрыть», «Отмена» + главное действие; удаление — красная рамка и текст */
 export const SheetButtons = memo(function SheetButtons({ buttons }: Props) {
   const { c } = useTheme();
   return (
@@ -38,13 +38,13 @@ export const SheetButtons = memo(function SheetButtons({ buttons }: Props) {
               {
                 flex,
                 opacity: disabled ? 0.4 : 1,
-                borderColor: danger ? c.red : c.border,
+                borderColor: danger ? c.red : primary ? c.text : c.hair,
                 backgroundColor: primary ? c.text : danger ? c.bg : c.panel,
               },
             ]}
           >
-            <Text numberOfLines={1} style={[T.action, { color: primary ? c.bg : danger ? c.red : c.text }]}>
-              {label}
+            <Text numberOfLines={2} style={[styles.label, { color: primary ? c.bg : danger ? c.red : c.text }]}>
+              {label === label.toUpperCase() ? label.charAt(0) + label.slice(1).toLowerCase() : label}
             </Text>
           </Pressable>
         );
@@ -54,6 +54,7 @@ export const SheetButtons = memo(function SheetButtons({ buttons }: Props) {
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 8, height: S.row },
-  button: { borderWidth: S.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  row: { flexDirection: 'row', gap: 8, minHeight: S.row },
+  label: { fontFamily: fonts.sans500, fontSize: 14, textAlign: 'center' },
+  button: { minWidth: 0, minHeight: S.row, borderWidth: S.hairline, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 4 },
 });

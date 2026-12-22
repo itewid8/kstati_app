@@ -1,14 +1,14 @@
 /**
- * Мелкие кнопки окон редактирования: кнопка-строка со стрелкой, счётчик «− 1 +», кнопка «БЕЗ ВРЕМЕНИ».
+ * Мелкие кнопки окон редактирования: кнопка-строка со стрелкой, счётчик «− 1 +», кнопка «Без времени».
  */
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Icon, Marquee, size as S, useTheme } from '@/ui';
+import { Icon, Marquee, fonts, size as S, useTheme } from '@/ui';
 import { ET } from './text';
 
 type LinkButtonProps = {
   label: string;
-  /** value — значение 32px («31 ДЕК 2026»); action — действие 40px («ПЛАН СЕТКОЙ») */
+  /** value — значение («31 дек 2026»); action — действие («План сеткой»); высота обоих 44px */
   variant?: 'value' | 'action';
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
@@ -23,9 +23,9 @@ export const LinkButton = memo(function LinkButton({ label, variant = 'value', o
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={[styles.link, action ? styles.linkAction : styles.linkValue, { borderColor: c.border, backgroundColor: c.panel }, style]}
+      style={[styles.link, action ? styles.linkAction : styles.linkValue, { borderColor: c.hair, backgroundColor: c.panel }, style]}
     >
-      <Marquee style={[action ? ET.blockAction : ET.linkValue, { color: c.text }]}>
+      <Marquee style={[action ? ET.blockAction : ET.linkValue, styles.text, { color: c.text }]}>
         {label}
       </Marquee>
       <Icon name="chevronRight" size={12} color={c.muted} />
@@ -39,19 +39,19 @@ type StepperProps = {
   onIncrement?: () => void;
 };
 
-/** «− 1 +»: кнопки 32×32 и число 34px между ними */
+/** «− 1 +»: кнопки 40×44 (зона шире за счёт hitSlop) и число между ними в общей рамке */
 export const Stepper = memo(function Stepper({ value, onDecrement, onIncrement }: StepperProps) {
   const { c } = useTheme();
-  const button = [styles.stepButton, { borderColor: c.border, backgroundColor: c.panel }];
+  const button = [styles.stepButton, { backgroundColor: c.panel }];
   return (
-    <View style={styles.stepper}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Меньше" onPress={onDecrement} style={button}>
+    <View style={[styles.stepper, { borderColor: c.hair }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Меньше" onPress={onDecrement} hitSlop={4} style={button}>
         <Text style={[ET.stepperSign, { color: c.text }]}>−</Text>
       </Pressable>
-      <View style={[styles.stepValue, { borderColor: c.border }]}>
-        <Text style={[ET.stepperValue, { color: c.text }]}>{value}</Text>
+      <View style={[styles.stepValue, { borderColor: c.hair, backgroundColor: c.panel }]}>
+        <Text style={[ET.stepperValue, styles.text, { color: c.text }]}>{value}</Text>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Больше" onPress={onIncrement} style={button}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Больше" onPress={onIncrement} hitSlop={4} style={button}>
         <Text style={[ET.stepperSign, { color: c.text }]}>+</Text>
       </Pressable>
     </View>
@@ -63,7 +63,7 @@ type NoTimeProps = {
   onPress?: () => void;
 };
 
-/** «БЕЗ ВРЕМЕНИ» 104×40 рядом с колесом времени; включённая — инвертирована */
+/** «Без времени» 104×44 рядом с колесом времени; включённая — фон alt и рамка accent */
 export const NoTimeButton = memo(function NoTimeButton({ active, onPress }: NoTimeProps) {
   const { c } = useTheme();
   return (
@@ -72,31 +72,32 @@ export const NoTimeButton = memo(function NoTimeButton({ active, onPress }: NoTi
       accessibilityState={{ selected: active }}
       accessibilityLabel="Без времени"
       onPress={onPress}
-      style={[styles.noTime, { borderColor: c.border, backgroundColor: active ? c.text : c.panel }]}
+      style={[styles.noTime, { borderColor: active ? c.accent : c.hair, backgroundColor: active ? c.alt : c.panel }]}
     >
-      <Text style={[ET.noTime, { color: active ? c.bg : c.text }]}>БЕЗ ВРЕМЕНИ</Text>
+      <Text style={[ET.noTime, styles.text, { color: c.text }]}>Без времени</Text>
     </Pressable>
   );
 });
 
 const styles = StyleSheet.create({
+  text: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, letterSpacing: 0 },
   link: {
-    borderWidth: S.border,
+    borderWidth: S.hairline,
+    borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  linkValue: { height: 32, paddingHorizontal: 8 },
-  linkAction: { height: 40, paddingHorizontal: 12 },
-  stepper: { flexDirection: 'row' },
-  stepButton: { width: 32, height: 32, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  linkValue: { height: 44, paddingHorizontal: 10 },
+  linkAction: { height: 44, paddingHorizontal: 12 },
+  stepper: { flexDirection: 'row', height: 44, borderWidth: S.hairline, borderRadius: 8, overflow: 'hidden' },
+  stepButton: { width: 40, alignItems: 'center', justifyContent: 'center' },
   stepValue: {
-    width: 34,
-    height: 32,
-    borderTopWidth: S.border,
-    borderBottomWidth: S.border,
+    width: 28,
+    borderLeftWidth: S.hairline,
+    borderRightWidth: S.hairline,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  noTime: { width: 104, height: 40, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  noTime: { width: 104, height: 44, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
 });

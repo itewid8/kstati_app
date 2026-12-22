@@ -3,12 +3,15 @@
  * стрелки назад/вперёд (прижаты вправо) и «СЕГОДНЯ».
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
-import { IconButton, SnowCap, WINTER, fonts, size as S, useTheme } from '@/ui';
+import { Pressable, useWindowDimensions, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
+import { Icon, fonts, useTheme } from '@/ui';
+import { GRID, MONTH_GRID } from '@/lib/calendarLayout';
+import { MONTHS_GEN, WEEKDAYS, parts } from '../format';
 
 /** onPress — заголовок становится кнопкой (месяц → год); без него рендер тот же */
 export const PeriodTitle = memo(function PeriodTitle({ text, onPress }: { text: string; onPress?: () => void }) {
   const { c } = useTheme();
+  const { width } = useWindowDimensions();
   return (
     <Text
       accessibilityRole={onPress ? 'button' : undefined}
@@ -16,7 +19,7 @@ export const PeriodTitle = memo(function PeriodTitle({ text, onPress }: { text: 
       numberOfLines={1}
       adjustsFontSizeToFit
       minimumFontScale={0.6}
-      style={[styles.title, { color: c.text }]}
+      style={[styles.title, { fontSize: width < 360 ? (text.length > 5 ? 21 : 26) : 30, color: c.text }]}
     >
       {text}
     </Text>
@@ -48,11 +51,18 @@ type NavProps = {
 };
 
 export const PeriodArrows = memo(function PeriodArrows({ prevLabel, nextLabel, onPrev, onNext }: NavProps) {
+  const { c } = useTheme();
+  const { width } = useWindowDimensions();
+  const arrowStyle = width < 360 ? [styles.arrow, { width: 30 }] : styles.arrow;
   return (
-    <>
-      <IconButton icon="back" iconSize={S.iconSmall} accessibilityLabel={prevLabel} onPress={onPrev} style={styles.push} snow={WINTER ? 25 : undefined} />
-      <IconButton icon="forward" iconSize={S.iconSmall} accessibilityLabel={nextLabel} onPress={onNext} snow={WINTER ? 26 : undefined} />
-    </>
+    <View style={styles.arrows}>
+      <Pressable accessibilityRole="button" accessibilityLabel={prevLabel} onPress={onPrev} style={arrowStyle}>
+        <Icon name="back" size={20} color={c.text} />
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={nextLabel} onPress={onNext} style={arrowStyle}>
+        <Icon name="forward" size={20} color={c.text} />
+      </Pressable>
+    </View>
   );
 });
 
@@ -64,21 +74,76 @@ export const TodayButton = memo(function TodayButton({ active, onPress }: { acti
       accessibilityRole="button"
       accessibilityLabel="Сегодня"
       onPress={onPress}
-      style={[styles.today, { borderColor: c.border, backgroundColor: active ? c.text : c.panel }]}
+      accessibilityState={{ selected: !!active }} aria-selected={!!active}
+      hitSlop={{ top: 4, bottom: 4 }}
+      style={[styles.today, { backgroundColor: c.alt }]}
     >
-      <Text style={[styles.todayText, { color: active ? c.bg : c.text }]}>СЕГОДНЯ</Text>
-      <SnowCap seed={33} inset={S.border} />
+      <Text style={[styles.todayText, { color: c.text }]}>Сегодня</Text>
     </Pressable>
   );
 });
 
+type StripProps = {
+  top: number;
+  days?: readonly string[];
+  selected?: string;
+  today?: string;
+  onOpen?: (date: string) => void;
+  onPrev?: () => void;
+  onNext?: () => void;
+};
+
+/** Имена и даты в одних и тех же колонках во всех масштабах. */
+export const WeekStrip = memo(function WeekStrip({ top, days, selected, today, onOpen, onPrev, onNext }: StripProps) {
+  const { c } = useTheme();
+  return (
+    <View style={[styles.strip, { top, height: days ? 48 : MONTH_GRID.gridTop - MONTH_GRID.weekdaysTop }]}>
+      {onPrev ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Предыдущая неделя" style={[styles.edge, { left: 0, width: GRID.left }]} onPress={onPrev}>
+          <Icon name="back" size={17} color={c.text} />
+        </Pressable>
+      ) : null}
+      {WEEKDAYS.map((label, i) => {
+        const iso = days?.[i];
+        const name = <Text style={[styles.label, { color: c.muted }]}>{label}</Text>;
+        if (!iso) return <View key={label} style={styles.col}>{name}</View>;
+        const { d, m } = parts(iso);
+        const on = selected === iso;
+        return (
+          <Pressable key={label} style={styles.col} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on}
+            accessibilityLabel={`${label}, ${d} ${MONTHS_GEN[m - 1]}${today === iso ? ', сегодня' : ''}`} onPress={() => onOpen?.(iso)}>
+            {name}
+            <View style={[styles.number, on && { backgroundColor: c.text }]}>
+              <Text style={[styles.dayText, { color: on ? c.bg : c.text }]}>{d}</Text>
+              {iso === today ? <View style={[styles.todayDot, { backgroundColor: c.accent }]} /> : null}
+            </View>
+          </Pressable>
+        );
+      })}
+      {onNext ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Следующая неделя" style={[styles.edge, { right: 0, width: GRID.right }]} onPress={onNext}>
+          <Icon name="forward" size={17} color={c.text} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+});
+
 const styles = StyleSheet.create({
-  title: { flexShrink: 1, fontFamily: fonts.sans700, fontSize: 34, lineHeight: 36, letterSpacing: -1.7 },
+  strip: { position: 'absolute', left: 0, right: 0, paddingLeft: GRID.left, paddingRight: GRID.right, flexDirection: 'row' },
+  edge: { position: 'absolute', top: 0, bottom: 0, alignItems: 'center', paddingTop: 2 },
+  col: { flex: 1, alignItems: 'center' },
+  label: { fontFamily: fonts.mono500, fontSize: 10.5, lineHeight: 20 },
+  number: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  todayDot: { position: 'absolute', width: 4, height: 4, right: -5, top: 1, borderRadius: 2 },
+  dayText: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
+  title: { flexShrink: 1, fontFamily: fonts.sans600, lineHeight: 36, letterSpacing: -1.3 },
   note: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13, letterSpacing: 0.8 },
   weekday: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   weekdayText: { fontFamily: fonts.mono600, fontSize: 11, letterSpacing: 0.88 },
-  push: { marginLeft: 'auto' },
-  today: { height: S.iconButton, paddingHorizontal: 10, borderWidth: S.border, justifyContent: 'center' },
-  todayText: { fontFamily: fonts.mono600, fontSize: 10, letterSpacing: 0.8 },
+  arrows: { marginLeft: 'auto', flexDirection: 'row' },
+  arrow: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
+  today: { height: 36, paddingHorizontal: 10, borderRadius: 8, justifyContent: 'center' },
+  todayText: { fontFamily: fonts.sans500, fontSize: 13 },
 });

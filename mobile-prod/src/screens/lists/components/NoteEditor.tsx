@@ -1,14 +1,14 @@
 /**
  * Редактор заметки — как «Заметки» на iPhone: одно нативное поле (react-native-enriched-html) на весь текст,
  * поэтому курсор, лупа, выделение через строки, перетаскивание курсора по пробелу и вставка — системные.
- *  NoteEditor  — поле: стили текста по стандартным размерам iOS (название 28, заголовок 22, подзаголовок 17 полужирный,
- *                текст 17 с интервалом 22, моноширинный 15), чек-лист, списки, цитата, ссылки; в HTML ⇄ текст заметки (lib/noteHtml).
+ *  NoteEditor  — поле: стили текста (название 22, заголовок 18, подзаголовок 16 полужирный,
+ *                текст 15 с интервалом 21, моноширинный 14), чек-лист, списки, цитата, ссылки; в HTML ⇄ текст заметки (lib/noteHtml).
  *  NoteToolbar — панель над клавиатурой: Aa (стили), чек-лист, список, нумерованный список, ГОТОВО;
  *                по Aa над ней — стили абзаца и начертания (Ж, К, Ч, З), цитата.
- * Шрифт — системный (SF на iPhone), как в «Заметках».
+ * Основной шрифт приложения.
  */
 import { forwardRef, memo, useCallback, useImperativeHandle, useMemo, useRef } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   EnrichedTextInput,
   type EnrichedTextInputInstance,
@@ -17,14 +17,11 @@ import {
   type TextShortcut,
 } from 'react-native-enriched-html';
 import { htmlToNote, listExit, noteToHtml } from '@/lib/noteHtml';
-import { Icon, fonts, size as S, type as T, useInputColors, useTheme } from '@/ui';
+import { Icon, fonts, useInputColors, useTheme } from '@/ui';
 
-const WEB = Platform.OS === 'web';
-/** Системный шрифт: на iPhone — SF, как в «Заметках» */
-const SYSTEM_FONT = WEB ? 'system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif' : undefined;
 
-/** Размеры стандартных стилей iOS (крупность по умолчанию): Title1, Title2, Headline, Body */
-export const NOTE_TYPE = { title: 28, heading: 22, subheading: 17, body: 17, line: 22, mono: 15 } as const;
+/** Размеры стилей заметки: ритм «Заметок», крупность — наша */
+export const NOTE_TYPE = { title: 22, heading: 18, subheading: 16, body: 15, line: 21, mono: 14 } as const;
 
 /** Как в «Заметках»: «- » и «* » — список, «1. » — нумерованный, «[] » — чек-лист, «> » — цитата */
 const SHORTCUTS: TextShortcut[] = [
@@ -159,13 +156,13 @@ export const NoteEditor = memo(
         h1: { fontSize: NOTE_TYPE.title, bold: true },
         h2: { fontSize: NOTE_TYPE.heading, bold: true },
         h3: { fontSize: NOTE_TYPE.subheading, bold: true },
-        blockquote: { borderColor: c.hairStrong, borderWidth: 3, gapWidth: 12, color: c.text },
-        codeblock: { color: c.text, borderRadius: 0, backgroundColor: c.panel },
+        blockquote: { borderColor: c.hairStrong, borderWidth: 2, gapWidth: 12, color: c.text },
+        codeblock: { color: c.text, borderRadius: 8, backgroundColor: c.panel },
         code: { color: c.text, backgroundColor: c.panel },
         a: { color: person('blue'), textDecorationLine: 'underline' },
         ol: { gapWidth: 10, marginLeft: 6, markerColor: c.text },
-        ul: { bulletColor: c.text, bulletSize: 6, marginLeft: 8, gapWidth: 12 },
-        ulCheckbox: { boxSize: 22, gapWidth: 10, marginLeft: 0, boxColor: c.text },
+        ul: { bulletColor: c.text, bulletSize: 5, marginLeft: 8, gapWidth: 12 },
+        ulCheckbox: { boxSize: 20, gapWidth: 10, marginLeft: 0, boxColor: c.accent },
       }),
       [c, person],
     );
@@ -216,7 +213,7 @@ export const NoteEditor = memo(
         onChangeState={onChangeState}
         onFocus={onFocus}
         onBlur={onBlur}
-        style={{ ...INPUT, color: c.text, paddingBottom: bottomInset, ...(SYSTEM_FONT ? { fontFamily: SYSTEM_FONT } : null) }}
+        style={{ ...INPUT, color: c.text, paddingBottom: bottomInset, fontFamily: fonts.sans400 }}
       />
     );
   }),
@@ -232,8 +229,8 @@ function useMemoOnce<V>(make: () => V): [V] {
 /* ---------- Панель над клавиатурой ---------- */
 
 export const NOTE_TOOL = 44;
-/** Панель стилей: две строки по 40 и промежутки по 6 */
-export const NOTE_PANEL = 40 + 6 + 40 + 6;
+/** Панель стилей: две строки по 44 и промежутки по 4 */
+export const NOTE_PANEL = 44 + 4 + 44 + 4;
 
 type ToolbarProps = {
   format: NoteFormat;
@@ -263,13 +260,13 @@ const MARKS: ReadonlyArray<{ key: 'bold' | 'italic' | 'underline' | 'strike' | '
 /** Панель: Aa, чек-лист, список, номера и ГОТОВО; по Aa сверху — стили абзаца и начертания */
 export const NoteToolbar = memo(function NoteToolbar({ format, stylesOpen: open, onToggleStyles, onTool, onDone }: ToolbarProps) {
   const { c } = useTheme();
-  const cell = (on: boolean) => [s.tool, { borderColor: c.border, backgroundColor: on ? c.text : c.panel }];
-  const ink = (on: boolean) => (on ? c.bg : c.text);
+  const cell = (on: boolean) => [s.tool, { backgroundColor: on ? c.alt : 'transparent' }];
+  const ink = (on: boolean) => (on ? c.accent : c.text);
   return (
     <View style={s.wrap}>
       {open ? (
         <View style={s.panel}>
-          <View style={s.row}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" style={s.blocks} contentContainerStyle={s.blocksRow}>
             {BLOCKS.map((b) => {
               const on = format.block === b.key;
               return (
@@ -279,7 +276,7 @@ export const NoteToolbar = memo(function NoteToolbar({ format, stylesOpen: open,
                   accessibilityLabel={b.label}
                   accessibilityState={{ selected: on }}
                   onPress={() => onTool(b.key)}
-                  style={[cell(on), s.styleCell]}
+                  style={[cell(on), s.blockCell]}
                 >
                   <Text numberOfLines={1} style={[blockText[b.key], { color: ink(on) }]}>
                     {b.label}
@@ -287,7 +284,7 @@ export const NoteToolbar = memo(function NoteToolbar({ format, stylesOpen: open,
                 </Pressable>
               );
             })}
-          </View>
+          </ScrollView>
           <View style={s.row}>
             {MARKS.map((m) => {
               const on = format[m.key];
@@ -332,8 +329,8 @@ export const NoteToolbar = memo(function NoteToolbar({ format, stylesOpen: open,
         >
           <Text style={[s.num, { color: ink(format.number) }]}>1.</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={onDone} style={[s.tool, s.done, { borderColor: c.border, backgroundColor: c.text }]}>
-          <Text style={[T.action, { color: c.bg }]}>ГОТОВО</Text>
+        <Pressable accessibilityRole="button" onPress={onDone} style={[s.tool, s.done]}>
+          <Text numberOfLines={1} style={[s.doneText, { color: c.accent }]}>Готово</Text>
         </Pressable>
       </View>
     </View>
@@ -341,11 +338,11 @@ export const NoteToolbar = memo(function NoteToolbar({ format, stylesOpen: open,
 });
 
 const blockText = StyleSheet.create({
-  title: { fontFamily: fonts.sans700, fontSize: 15 },
-  heading: { fontFamily: fonts.sans700, fontSize: 13 },
-  subheading: { fontFamily: fonts.sans600, fontSize: 12 },
-  body: { fontFamily: fonts.sans400, fontSize: 12 },
-  mono: { fontFamily: fonts.mono500, fontSize: 11 },
+  title: { fontFamily: fonts.sans600, fontSize: 14 },
+  heading: { fontFamily: fonts.sans600, fontSize: 13 },
+  subheading: { fontFamily: fonts.sans500, fontSize: 13 },
+  body: { fontFamily: fonts.sans500, fontSize: 13 },
+  mono: { fontFamily: fonts.sans500, fontSize: 13 },
 });
 
 const markText = StyleSheet.create({
@@ -357,15 +354,19 @@ const markText = StyleSheet.create({
 });
 
 const s = StyleSheet.create({
-  wrap: { gap: 6 },
-  panel: { gap: 6 },
-  row: { flexDirection: 'row', gap: 6 },
-  tool: { height: NOTE_TOOL, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  styleCell: { flex: 1, height: 40, paddingHorizontal: 2 },
+  wrap: { gap: 4 },
+  panel: { gap: 4 },
+  row: { flexDirection: 'row', gap: 4 },
+  blocks: { height: 44, flexGrow: 0 },
+  blocksRow: { flexGrow: 1, gap: 4 },
+  tool: { height: NOTE_TOOL, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  blockCell: { flexGrow: 1, paddingHorizontal: 10 },
+  styleCell: { flex: 1, height: 44, paddingHorizontal: 2 },
   main: { flex: 1 },
   done: { flex: 1.6 },
   aa: { fontFamily: fonts.sans600, fontSize: 17, letterSpacing: -0.3 },
-  num: { fontFamily: fonts.mono600, fontSize: 15 },
+  num: { fontFamily: fonts.sans600, fontSize: 15 },
+  doneText: { fontFamily: fonts.sans600, fontSize: 14 },
 });
 
 /** Поле: стиль — простым объектом (у EnrichedTextInput свой тип стиля, без массивов) */

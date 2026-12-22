@@ -46,22 +46,22 @@ export const SectionBox = memo(function SectionBox({
 }: Props) {
   const { c } = useTheme();
   const inverted = variant === 'inverted';
-  const ink = inverted ? c.bg : c.muted;
+  const ink = inverted ? c.text : c.muted;
   const header = (
     <>
       <Marquee ellipsis={false} style={[T.section, styles.title, { color: ink }]}>{title}</Marquee>
       <View style={styles.right}>
         {action ? (
           <Pressable accessibilityRole="button" accessibilityLabel={action.label} hitSlop={{ top: 10, bottom: 10, left: 8, right: 4 }} onPress={action.onPress} style={[styles.action, { borderColor: ink }]}>
-            <Text style={[T.section, { color: ink }]}>{action.label}</Text>
+            <Text style={[T.section, { color: c.accent, fontSize: 13 }]}>{action.label}</Text>
           </Pressable>
         ) : null}
-        {count != null ? <Text style={[T.section, { color: ink }]}>{count}</Text> : null}
-        {onToggle ? <Icon name={collapsed ? 'chevronDown' : 'chevronUp'} size={10} color={ink} /> : null}
+        {count != null ? <Text style={[T.section, { color: c.muted, fontSize: 12 }]}>{count}</Text> : null}
+        {onToggle ? <Icon name={collapsed ? 'chevronDown' : 'chevronUp'} size={16} color={ink} /> : null}
       </View>
     </>
   );
-  const headerStyle = [styles.header, inverted && { backgroundColor: c.text }];
+  const headerStyle = [styles.header, { borderTopColor: c.hair, borderTopWidth: inverted ? 0 : StyleSheet.hairlineWidth }];
   return (
     <View
       style={[
@@ -74,7 +74,7 @@ export const SectionBox = memo(function SectionBox({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={title}
-          accessibilityState={{ expanded: !collapsed }}
+          accessibilityState={{ expanded: !collapsed }} aria-expanded={!collapsed}
           onPress={onToggle}
           style={headerStyle}
         >
@@ -102,10 +102,10 @@ export const SectionBox = memo(function SectionBox({
 });
 
 const styles = StyleSheet.create({
-  box: { borderWidth: S.border, flexShrink: 1, minHeight: 0 },
+  box: { flexShrink: 1, minHeight: 0 },
   header: {
     height: S.sectionHeader,
-    paddingHorizontal: 8,
+    paddingHorizontal: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -115,6 +115,6 @@ const styles = StyleSheet.create({
   /** Длинное название сжимается до счётчика и едет */
   title: { flexShrink: 1 },
   right: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  action: { paddingHorizontal: 6, height: 16, borderWidth: 1, justifyContent: 'center', marginRight: 2 },
+  action: { paddingHorizontal: 6, height: 34, justifyContent: 'center', marginRight: 2 },
   scroll: { flexGrow: 0, flexShrink: 1 },
 });

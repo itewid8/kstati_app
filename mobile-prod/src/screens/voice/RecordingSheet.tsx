@@ -1,16 +1,16 @@
 /**
  * Окно записи голосовой команды и разбора (без макета, в стиле C-Voice). Лежит над нижней навигацией, а не поверх неё:
  * кнопка REC остаётся видна и нажимается — в затемнении над ней прорезь.
- *   hold (палец на REC): шапка «REC 00:04» + волна; на месте кнопок разделов — полоса «‹ ОТМЕНА», она едет за пальцем.
+ *   hold (палец на REC): шапка «Запись 00:04» + волна и подсказка; на месте кнопок разделов — полоса «‹ Отмена», она едет за пальцем.
  *     Кнопок нет: отпустить — готово, увести палец влево или вверх — отмена.
  *   tap: шапка и кнопки ОТМЕНА / ГОТОВО (REC ещё раз — тоже ГОТОВО).
- *   Разбор (header.live = false): записанная волна, «…» и только ОТМЕНА; затемнение сплошное.
+ *   Разбор (header.live = false): записанная волна, «Разбираю запись…» и только «Отмена»; затемнение сплошное.
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { dragProgress } from '@/adapters/voice/recording';
-import { DIALOG_WIDTH, WIN, fonts, size as S, space, type as T, useDesktop, useTheme } from '@/ui';
+import { DIALOG_WIDTH, WIN, fonts, size as S, space, useDesktop, useTheme } from '@/ui';
 import type { RecDrag } from '@/ui/BottomNav';
 import { SheetActions } from './components/SheetActions';
 import { VoiceHeader } from './components/VoiceHeader';
@@ -29,13 +29,18 @@ export type RecordingSheetProps = {
   onClose?: () => void;
 };
 
-/** Зазор между сеткой разделов и REC в BottomNav, между окном и навигацией */
+/** Зазор между окном и навигацией */
 const GAP = 8;
+/** BottomNav на телефоне: поля по бокам и 7 равных ячеек высотой CELL_H по центру; последняя — REC */
+const NAV_PAD = 6;
+const CELLS = 7;
+const CELL_H = 52;
+const CELL_PAD = (S.navHeight - CELL_H) / 2;
 /** На сколько «‹ ОТМЕНА» блекнет у порога отмены */
 const FADE = 0.65;
 
 /** «‹ ОТМЕНА» в полосе на месте кнопок разделов: едет влево за пальцем и блекнет к порогу */
-const CancelTrack = memo(function CancelTrack({ drag, bottom }: { drag?: RecDrag | null; bottom: number }) {
+const CancelTrack = memo(function CancelTrack({ drag, bottom, width }: { drag?: RecDrag | null; bottom: number; width: number }) {
   const { c } = useTheme();
   const label = useAnimatedStyle(() => {
     const x = drag ? drag.x.value : 0;
@@ -45,10 +50,10 @@ const CancelTrack = memo(function CancelTrack({ drag, bottom }: { drag?: RecDrag
   return (
     <View
       pointerEvents="none"
-      style={[styles.track, { bottom, borderColor: c.border, backgroundColor: c.panel }]}
+      style={[styles.track, { bottom, width, borderColor: c.hair, backgroundColor: c.panel }]}
     >
       <Animated.View style={label}>
-        <Text style={[T.action, { color: c.text }]}>‹ ОТМЕНА</Text>
+        <Text style={[styles.cancel, { color: c.text }]}>‹ Отмена</Text>
       </Animated.View>
     </View>
   );
@@ -65,18 +70,23 @@ export const RecordingSheet = memo(function RecordingSheet({
   const { c } = useTheme();
   const live = header.live === true;
   const desktop = useDesktop();
+  const { width } = useWindowDimensions();
   /** Низ навигации и её верх (над ним — окно) */
   const navBottom = bottomInset + S.navBottom;
   const navTop = navBottom + S.navHeight + WIN.nav;
+  /** Прорезь — ровно последняя ячейка (REC) */
+  const holeBottom = navBottom + CELL_PAD;
+  const holeTop = holeBottom + CELL_H;
+  const holeLeft = NAV_PAD + ((width - 2 * NAV_PAD) * (CELLS - 1)) / CELLS;
   const scrim = { backgroundColor: c.scrim };
   // Компьютер: нижней навигации нет — окно записи по центру, затемнение целиком
   if (desktop)
     return (
       <View style={[StyleSheet.absoluteFill, styles.center]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Отмена" onPress={onClose} style={[StyleSheet.absoluteFill, scrim]} />
-        <View style={[styles.dialog, { borderColor: c.border, backgroundColor: c.bg }]}>
+        <View style={[styles.dialog, { borderColor: c.hair, backgroundColor: c.bg }]}>
           <VoiceHeader header={header} />
-          {live ? null : <Text style={[styles.wait, { color: c.text }]}>…</Text>}
+          {live ? null : <Text style={[styles.wait, { color: c.muted }]}>Разбираю запись…</Text>}
           {actions.length ? <SheetActions actions={actions} /> : null}
         </View>
       </View>
@@ -86,42 +96,40 @@ export const RecordingSheet = memo(function RecordingSheet({
       {live ? (
         <>
           {/* Затемнение с прорезью над REC: четыре куска вокруг кнопки */}
-          <Pressable accessibilityRole="button" accessibilityLabel="Отмена" onPress={onClose} style={[styles.above, scrim, { bottom: navTop }]} />
-          <Pressable onPress={onClose} style={[styles.below, scrim, { height: navBottom }]} />
-          <Pressable onPress={onClose} style={[styles.beside, scrim, { bottom: navBottom }]} />
-          <Pressable onPress={onClose} style={[styles.edge, scrim, { bottom: navBottom }]} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Отмена" onPress={onClose} style={[styles.above, scrim, { bottom: holeTop }]} />
+          <Pressable onPress={onClose} style={[styles.below, scrim, { height: holeBottom }]} />
+          <Pressable onPress={onClose} style={[styles.beside, scrim, { bottom: holeBottom, width: holeLeft }]} />
+          <Pressable onPress={onClose} style={[styles.edge, scrim, { bottom: holeBottom }]} />
         </>
       ) : (
         <Pressable accessibilityRole="button" accessibilityLabel="Отмена" onPress={onClose} style={[StyleSheet.absoluteFill, scrim]} />
       )}
-      {live && mode === 'hold' ? <CancelTrack drag={drag} bottom={navBottom} /> : null}
-      <View style={[styles.sheet, { bottom: navTop + GAP, borderColor: c.border, backgroundColor: c.bg }]}>
+      {live && mode === 'hold' ? <CancelTrack drag={drag} bottom={holeBottom} width={holeLeft - NAV_PAD} /> : null}
+      <View style={[styles.sheet, { bottom: navTop + GAP, borderColor: c.hair, backgroundColor: c.bg }]}>
         <VoiceHeader header={header} />
-        {live ? null : <Text style={[styles.wait, { color: c.text }]}>…</Text>}
+        {live && mode === 'hold' ? (
+          <Text style={[styles.hint, { color: c.muted }]}>Отпустите — готово, сдвиньте влево — отмена</Text>
+        ) : null}
+        {live ? null : <Text style={[styles.wait, { color: c.muted }]}>Разбираю запись…</Text>}
         {actions.length ? <SheetActions actions={actions} /> : null}
       </View>
     </View>
   );
 });
 
-/** Правый край REC: справа от него «＋» (BottomNav) и поле экрана */
-const REC_RIGHT = space.side + S.addWidth + S.navBarGap;
-/** Правый край сетки разделов: REC + зазор */
-const GRID_RIGHT = REC_RIGHT + S.recWidth + S.navBarGap;
-
 const styles = StyleSheet.create({
   above: { position: 'absolute', left: 0, right: 0, top: 0 },
   below: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  /** Слева от REC: сетка разделов и поле экрана */
-  beside: { position: 'absolute', left: 0, right: REC_RIGHT + S.recWidth, height: S.navHeight + WIN.nav },
-  /** Справа от REC: «＋» и поле экрана */
-  edge: { position: 'absolute', right: 0, width: REC_RIGHT, height: S.navHeight + WIN.nav },
+  /** Слева от REC: ячейки разделов и поле навигации (ширина — по экрану) */
+  beside: { position: 'absolute', left: 0, height: CELL_H },
+  /** Справа от REC: поле навигации */
+  edge: { position: 'absolute', right: 0, width: NAV_PAD, height: CELL_H },
   track: {
     position: 'absolute',
-    left: space.side,
-    right: GRID_RIGHT,
-    height: S.navHeight + WIN.nav,
-    borderWidth: S.border,
+    left: NAV_PAD,
+    height: CELL_H,
+    borderWidth: 1,
+    borderRadius: 10,
     alignItems: 'flex-end',
     justifyContent: 'center',
     paddingRight: 18,
@@ -130,11 +138,14 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: space.side,
     right: space.side,
-    borderWidth: S.border,
+    borderWidth: 1,
+    borderRadius: 10,
     padding: 12,
     gap: 10,
   },
-  wait: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 22, letterSpacing: -0.36 },
+  cancel: { fontFamily: fonts.sans500, fontSize: 14 },
+  hint: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
+  wait: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20 },
   center: { alignItems: 'center', justifyContent: 'center' },
-  dialog: { width: DIALOG_WIDTH, maxWidth: '92%', borderWidth: S.border, padding: 16, gap: 12 },
+  dialog: { width: DIALOG_WIDTH, maxWidth: '92%', borderWidth: 1, borderRadius: 10, padding: 16, gap: 12 },
 });

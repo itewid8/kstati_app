@@ -1,18 +1,18 @@
 /**
- * Сегменты встык (рамки 1.5px накладываются, margin-left −1.5 как в макете): выбранный — инвертирован.
- * Обычный — 32px, подпись по центру; с caption — 40px, две строки слева («НАЧАЛО / СР 7 ОКТ · 07:00»).
+ * Сегменты с тонкой рамкой и зазором 2px: выбранный — фон alt, рамка accent и полужирный текст.
+ * Обычный — 44px, подпись по центру; с caption — 48px, две строки слева («НАЧАЛО / СР 7 ОКТ · 07:00»).
  * flash — короткая подсветка сегмента (конец периода сдвинулся вслед за началом, C-TimeStory 06).
  */
 import { memo, useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
-import { Marquee, size as S, tint, useTheme } from '@/ui';
+import { Marquee, fonts, size as S, tint, useTheme } from '@/ui';
 import { ET } from './text';
 
 export type SegmentItem<K extends string> = {
   key: K;
   label: string;
-  /** Подпись сверху мелким — включает двухстрочный вид 40px */
+  /** Подпись сверху мелким — включает двухстрочный вид 48px */
   caption?: string;
 };
 
@@ -67,10 +67,10 @@ function SegmentedInner<K extends string>({ items, value, onChange, flash, style
   const { c } = useTheme();
   const tall = items.some((i) => i.caption);
   return (
-    <View style={[styles.row, { height: tall ? 40 : 32 }, style]}>
-      {items.map((item, i) => {
+    <View style={[styles.row, { height: tall ? 48 : 44 }, style]}>
+      {items.map((item) => {
         const on = isOn(value, item.key);
-        const ink = on ? c.bg : c.text;
+        const ink = c.text;
         return (
           <View key={item.key} style={styles.cell}>
             <Pressable
@@ -81,8 +81,7 @@ function SegmentedInner<K extends string>({ items, value, onChange, flash, style
               style={[
                 styles.button,
                 tall ? styles.tall : styles.plain,
-                { borderColor: c.border, backgroundColor: on ? c.text : c.panel },
-                i > 0 && styles.overlap,
+                { borderColor: on ? c.accent : c.hair, backgroundColor: on ? c.alt : c.panel },
               ]}
             >
               {flash && flash.key === item.key && !on ? <Flash token={flash.token} color={flash.color} /> : null}
@@ -91,12 +90,12 @@ function SegmentedInner<K extends string>({ items, value, onChange, flash, style
                   <Marquee style={[ET.segCaption, styles.caption, { color: ink }]}>
                     {item.caption}
                   </Marquee>
-                  <Marquee style={[ET.segValue, { color: ink }]}>
+                  <Marquee style={[ET.segValue, on ? styles.textStrong : styles.text, { color: ink }]}>
                     {item.label}
                   </Marquee>
                 </>
               ) : (
-                <Text numberOfLines={1} style={[on ? ET.chipStrong : ET.chip, { color: ink }]}>
+                <Text numberOfLines={1} style={[on ? ET.chipStrong : ET.chip, on ? styles.textStrong : styles.text, { color: ink }]}>
                   {item.label}
                 </Text>
               )}
@@ -111,11 +110,12 @@ function SegmentedInner<K extends string>({ items, value, onChange, flash, style
 export const Segmented = memo(SegmentedInner) as typeof SegmentedInner;
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row' },
+  row: { flexDirection: 'row', gap: 2 },
+  text: { fontFamily: fonts.sans500, letterSpacing: 0 },
+  textStrong: { fontFamily: fonts.sans600, letterSpacing: 0 },
   cell: { flex: 1, minWidth: 0 },
-  button: { flex: 1, borderWidth: S.border },
+  button: { flex: 1, borderWidth: S.hairline, borderRadius: 8, overflow: 'hidden' },
   plain: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
   tall: { alignItems: 'flex-start', justifyContent: 'center', paddingHorizontal: 8, gap: 2 },
-  caption: { opacity: 0.7 },
-  overlap: { marginLeft: -S.border },
+  caption: { opacity: 0.7, fontFamily: fonts.sans500, letterSpacing: 0 },
 });

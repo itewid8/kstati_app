@@ -1,27 +1,34 @@
 import { useMemo } from 'react';
-import { monthAnchor, shiftMonth } from '@/adapters/calendar/events';
+import { dayInMonth, shiftMonth } from '@/adapters/calendar/events';
 import { monthProps } from '@/adapters/calendar/month';
 import { phoneAgendaOn, phoneMonthItems } from '@/adapters/calendar/phone';
 import { toISODate } from '@/lib/dates';
 import { useStore } from '@/lib/store';
 import { MonthScreen } from '@/screens/calendar/MonthScreen';
 import { parts } from '@/screens/calendar/format';
-import { holdTask } from '../quick/quickStore';
+import { parseKey } from '@/adapters/common/tasks';
+import { openQuickActions } from '../quick/quickStore';
 import { useClock, usePersonColors } from '../common';
 import { openTaskKey, useCalendarChrome, useCalendarSnapshot } from './useCalendar';
 import { openPhoneKey, usePhoneEvents } from './usePhone';
 
-/** Соседний месяц: выбран сегодняшний день, если он там, иначе первое число */
+/** Соседний месяц: то же число (запомненное при листании); нет его — последнее число месяца */
 const shift = (n: number) => () => {
   const s = useStore.getState();
-  const { y, m } = parts(s.calendarDate);
+  const { y, m, d } = parts(s.calendarDate);
+  const day = s.preferredCalendarDay ?? d;
   const next = shiftMonth(y, m, n);
-  s.setCalendarDate(monthAnchor(next.y, next.m, toISODate(new Date())));
+  s.setCalendarDate(dayInMonth(next.y, next.m, day), day);
 };
 export const prevMonth = shift(-1);
 export const nextMonth = shift(1);
 const goToday = () => useStore.getState().setCalendarDate(toISODate(new Date()));
 const selectDate = (date: string) => useStore.getState().setCalendarDate(date);
+const toggle = (key: string) => {
+  const { id, occ } = parseKey(key);
+  useStore.getState().toggleTask(id, occ);
+};
+const openQuick = (key: string) => openQuickActions({ kind: 'task', ...parseKey(key) });
 const openYear = () => useStore.getState().setTasksView('year');
 
 /** C-Month: месяц s.calendarDate, панель выбранного дня */
@@ -32,7 +39,8 @@ export const MonthContainer = () => {
   // Месяцу «сейчас» не нужно: пересчёт только при смене дня
   const { today } = useClock();
   const date = useStore((s) => s.calendarDate);
-  const data = useMemo(() => monthProps(snap, { today }, colors, { date }), [snap, today, colors, date]);
+  const hidden = useStore((s) => s.calendarHidden);
+  const data = useMemo(() => monthProps(snap, { today }, colors, { date, hidden }), [snap, today, colors, date, hidden]);
   const first = `${date.slice(0, 7)}-01`;
   const last = `${date.slice(0, 7)}-${String(new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0).getDate()).padStart(2, '0')}`;
   const { events: phoneList } = usePhoneEvents(first, last, chrome.phoneOn);
@@ -53,8 +61,9 @@ export const MonthContainer = () => {
       onNext={nextMonth}
       onToday={goToday}
       onSelectDate={selectDate}
-      onOpenEvent={openTaskKey}
-      onLongPressEvent={holdTask}
+      onToggleEvent={toggle}
+      onOpenEvent={openQuick}
+      onLongPressEvent={openTaskKey}
       onOpenYear={openYear}
     />
   );

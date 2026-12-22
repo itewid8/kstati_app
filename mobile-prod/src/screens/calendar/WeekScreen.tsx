@@ -1,16 +1,10 @@
-/**
- * Неделя (C-Week). Презентационный экран: дела недели, полосы и люди приходят пропсами, действия — колбэками.
- *
- * Раскладка как в макете: колонки дней от x 44 до правого поля 26 (вкладки людей), чётные/нечётные — фон alt;
- * шапка дней (top 152), черта 1.5px (202), полосы на весь день жадными строками по 22px (208…),
- * волосяная линия под ними и сетка часов до верха навигации. Видимые часы — hourRange (±1 ч от дел и «сейчас»),
- * высота часа вписывает их в экран без прокрутки. Пересечения в колонке — layoutDayColumn (основа/гость ступеньками).
- */
-import { memo, useCallback, useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+/** Календарь недели. Шапка фиксирована, под ней прокручиваются полосы и сетка часов.
+ * Пересекающиеся дела располагаются одно под другим с фактическим временем на карточках. */
+import { memo, useCallback, useContext, useMemo } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import {
   hourRange,
-  layoutDayColumn,
+  layoutWeekColumn,
   layoutPhoneColumn,
   minuteToY,
   packAllDayBars,
@@ -19,19 +13,20 @@ import {
   type IsoDate,
 } from '@/lib/calendarLayout';
 import type { ID } from '@/lib/types';
-import { WIN, fonts, size as S, useDesktop, useTheme, type LiftTarget } from '@/ui';
+import { WIN, size as S, useDesktop, useTheme, type LiftTarget } from '@/ui';
 import { AllDayBar, WEEK_BAR } from './components/AllDayBar';
 import { CAL, CalendarScaffold, NO_INSETS, useScreenSize } from './components/CalendarScaffold';
+import { useScheduleScroll } from './components/useScheduleScroll';
 import { HourLines } from './components/HourLines';
 import { NowMarker } from './components/NowMarker';
 import { usePeopleColors, usePeopleMap } from './components/PeopleColor';
-import { PeriodArrows, PeriodNote, PeriodTitle, TodayButton } from './components/PeriodBar';
+import { PeriodNote, PeriodTitle, TodayButton, WeekStrip } from './components/PeriodBar';
 import { PersonTabs } from './components/PersonTabs';
 import { useLongPressId } from './components/longPress';
-import { useDragMove } from './components/useDragMove';
+import { CalendarTouch, useDragMove } from './components/useDragMove';
 import { PhoneBlock, WEEK_PHONE } from './components/PhoneBlock';
 import { WeekEventBlock } from './components/WeekEventBlock';
-import { MONTHS_SHORT, WEEKDAYS, addDays, namesOf, pad2, parts, peopleOf, timeRange } from './format';
+import { MONTHS_SHORT, addDays, namesOf, pad2, parts, peopleOf, timeRange } from './format';
 import type { CalendarBar, CalendarChromeProps, CalendarPerson, PersonFilterProps, PhoneLayerProps, PhoneSlot, TimedEvent } from './types';
 
 export type WeekScreenProps = CalendarChromeProps &
@@ -42,6 +37,7 @@ export type WeekScreenProps = CalendarChromeProps &
     /** Понедельник недели */
     weekStart: IsoDate;
     /** Сегодня: красное число в шапке и линия «сейчас» в его колонке */
+    selectedDate?: IsoDate;
     today?: IsoDate;
     /** Текущее время, минуты от полуночи (вместе с today) */
     now?: DayMinute;
@@ -64,23 +60,21 @@ export type WeekScreenProps = CalendarChromeProps &
 
 /** Вертикаль недели (px от верха экрана, без safe area) */
 const W = {
-  headTop: 140,
-  headLabelTop: 144,
-  rule: 190,
-  barsTop: 196,
-  barPitch: 22,
-  /** Волосяная линия под полосами и начало сетки */
-  barsHair: 4,
-  gridGap: 8,
-  dayNumber: { width: 26, height: 24 },
+  strip: 136,
+  scroll: 184,
+  barsTop: 6,
+  barPitch: 24,
+  nightPitch: 30,
+  gridGap: 6,
 } as const;
 const DAYS = 7;
-const TODAY_INK = '#FFFFFF';
+const NIGHT_BAR = { ...WEEK_BAR, height: 26 };
 const NO_EVENTS: readonly TimedEvent[] = [];
 const NO_PHONE: readonly PhoneSlot[] = [];
 const NO_PHONE_DAYS: Readonly<Record<IsoDate, readonly PhoneSlot[]>> = {};
 
 type DayEventsProps = {
+  originY: () => number;
   colX: number;
   gridY: number;
   blocks: readonly ColumnBlock[];
@@ -100,6 +94,7 @@ const WeekEvent = memo(function WeekEvent({
   block,
   colX,
   gridY,
+  originY,
   byId,
   onOpenEvent,
   onLongPressEvent,
@@ -122,6 +117,12 @@ const WeekEvent = memo(function WeekEvent({
     [col, hourPx, dayIdx, onMoveEvent, event.id],
   );
   const drag = useDragMove(desktop && !!onMoveEvent, drop);
+  const arm = useContext(CalendarTouch);
+  const tap = useCallback(
+    () =>
+      arm?.({ key: String(event.id), title: event.title, x: colX + block.x, y: originY() + gridY + block.y, w: block.w, h: block.h, hourPx, dayIdx, bar: false }),
+    [arm, event.id, event.title, colX, gridY, originY, block, hourPx, dayIdx],
+  );
   return (
     <View
       ref={drag.ref}
@@ -140,8 +141,8 @@ const WeekEvent = memo(function WeekEvent({
       kind={event.kind}
       hidden={event.hidden}
       colors={colors}
-      onPress={onOpenEvent ? open : undefined}
-      onLongPress={hold}
+      onPress={arm ? tap : onOpenEvent ? open : undefined}
+      onLongPress={arm ? (onOpenEvent ? open : undefined) : hold}
     />
     </View>
   );
@@ -156,7 +157,11 @@ const WeekBar = memo(function WeekBar({
   onOpenBar,
   onLongPressBar,
   onOpenPhone,
+  dayIdx,
+  originY,
 }: {
+  originY: () => number;
+  dayIdx: number;
   onOpenPhone?: (key: ID) => void;
   bar: CalendarBar;
   x: number;
@@ -169,12 +174,20 @@ const WeekBar = memo(function WeekBar({
   const colors = usePeopleColors(bar.people, byId);
   const open = useCallback(() => (bar.phone ? onOpenPhone : onOpenBar)?.(bar.id), [onOpenBar, onOpenPhone, bar.id, bar.phone]);
   const hold = useLongPressId(bar.id, bar.phone ? undefined : onLongPressBar);
+  const size = bar.rangeLabel ? NIGHT_BAR : WEEK_BAR;
+  const ctxArm = useContext(CalendarTouch);
+  const arm = bar.phone ? null : ctxArm;
+  const tap = useCallback(
+    () => arm?.({ key: String(bar.id), title: bar.title, x, y: originY() + y, w: width, h: size.height, hourPx: 0, dayIdx, bar: true }),
+    [arm, bar.id, bar.title, x, y, width, dayIdx, originY, size.height],
+  );
   return (
     <AllDayBar
       x={x}
       y={y}
       width={width}
-      size={WEEK_BAR}
+      size={size}
+      rangeLabel={bar.rangeLabel}
       phone={bar.phone}
       title={bar.title}
       meta={bar.meta}
@@ -184,8 +197,8 @@ const WeekBar = memo(function WeekBar({
       done={bar.done}
       plan={bar.plan}
       repeat={bar.repeat}
-      onPress={onOpenBar || onOpenPhone ? open : undefined}
-      onLongPress={hold}
+      onPress={arm ? tap : onOpenBar || onOpenPhone ? open : undefined}
+      onLongPress={arm ? (onOpenBar ? open : undefined) : hold}
     />
   );
 });
@@ -193,6 +206,7 @@ const WeekBar = memo(function WeekBar({
 export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
   const {
     weekStart,
+    selectedDate,
     today,
     now,
     bars,
@@ -226,19 +240,22 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
   const col = (screen.width - CAL.gridLeft - CAL.gridRight) / DAYS;
   const top = insets.top;
 
-  const barRows = useMemo(() => packAllDayBars(bars, weekStart, DAYS), [bars, weekStart]);
+  const nights = useMemo(() => bars.filter((bar) => !!bar.rangeLabel), [bars]);
+  const barRows = useMemo(() => packAllDayBars(bars.filter((bar) => !bar.rangeLabel), weekStart, DAYS), [bars, weekStart]);
   const barById = useMemo(() => new Map(bars.map((b) => [b.id, b])), [bars]);
-  const barsBottom = top + W.barsTop + barRows.rowCount * W.barPitch;
+  const barsTop = W.barsTop + nights.length * W.nightPitch;
+  const barsBottom = barsTop + barRows.rowCount * W.barPitch;
   const gridY = barsBottom + W.gridGap;
-  const gridBottom = screen.height - insets.bottom - S.contentBottom - WIN.bottom;
-
+  const scrollTop = top + W.scroll;
+  const viewH = Math.max(0, screen.height - scrollTop - insets.bottom - S.contentBottom - WIN.bottom);
   const range = useMemo(
     () => hourRange([...days.flatMap((d) => events[d] ?? NO_EVENTS), ...days.flatMap((d) => phone[d] ?? NO_PHONE)], nowShown),
     [days, events, phone, nowShown],
   );
-  const hourPx = Math.max(1, gridBottom - gridY) / (range.hEnd - range.h0);
+  const hours = Math.max(1, range.hEnd - range.h0);
+  const hourPx = Math.max(52, (viewH - gridY) / hours);
   const columns = useMemo(
-    () => days.map((d) => layoutDayColumn(events[d] ?? NO_EVENTS, { colWidth: col, hourPx, h0: range.h0, hEnd: range.hEnd })),
+    () => days.map((d) => layoutWeekColumn(events[d] ?? NO_EVENTS, { colWidth: col, hourPx, h0: range.h0, hEnd: range.hEnd })),
     [days, events, col, hourPx, range],
   );
   const phoneColumns = useMemo(
@@ -246,16 +263,19 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
     [days, phone, events, col, hourPx, range],
   );
 
+  const contentH = columns.reduce((h, list) => Math.max(h, gridY + (list.length ? list[list.length - 1].y + list[list.length - 1].h + 2 : 0)), gridY + hours * hourPx);
+  const { scrollRef, originY, onScroll } = useScheduleScroll(weekStart, scrollTop, viewH, contentH,
+    nowShown === undefined ? undefined : gridY + minuteToY(nowShown, { hourPx, h0: range.h0 }));
   const first = parts(days[0]);
   const last = parts(days[DAYS - 1]);
   const period = (
     <>
-      <PeriodTitle text={`${pad2(first.d)}—${pad2(last.d)}`} />
+      <PeriodTitle text={`${pad2(first.d)}–${pad2(last.d)}`} />
       <PeriodNote
         lines={[first.m === last.m ? MONTHS_SHORT[first.m - 1] : `${MONTHS_SHORT[first.m - 1]}–${MONTHS_SHORT[last.m - 1]}`, String(last.y)]}
         style={styles.note}
       />
-      <PeriodArrows prevLabel="Предыдущая неделя" nextLabel="Следующая неделя" onPrev={onPrev} onNext={onNext} />
+      <View style={{ flex: 1 }} />
       <TodayButton onPress={onToday} />
     </>
   );
@@ -264,39 +284,32 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
     <CalendarScaffold
       view="week"
       period={period}
-      overlay={<PersonTabs people={people} hiddenPeople={hiddenPeople} onTogglePerson={onTogglePerson} insetTop={top} />}
+      overlay={<PersonTabs people={people} hiddenPeople={hiddenPeople} onTogglePerson={onTogglePerson} insetTop={top} insetBottom={insets.bottom} />}
       onLayout={onLayout}
       insets={insets}
       {...chrome}
     >
-      {days.map((d, i) => {
-        const isToday = i === todayIdx;
-        return (
-          <View key={d} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-            <View
-              pointerEvents="none"
-              style={[
-                styles.shade,
-                { left: gx + i * col, width: col, top: top + W.headTop, height: gridBottom - top - W.headTop },
-                i % 2 === 1 && { backgroundColor: c.alt },
-              ]}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${WEEKDAYS[i]} ${parts(d).d}`}
-              onPress={onOpenDay ? () => onOpenDay(d) : undefined}
-              style={[styles.head, { left: gx + i * col, width: col, top: top + W.headLabelTop }]}
-            >
-              <Text style={[styles.weekday, { color: c.muted }]}>{WEEKDAYS[i]}</Text>
-              <View style={[styles.dayNumber, isToday && { backgroundColor: c.red }]}>
-                <Text style={[styles.dayNumberText, { color: isToday ? TODAY_INK : c.text }]}>{pad2(parts(d).d)}</Text>
-              </View>
-            </Pressable>
-          </View>
-        );
-      })}
-      <View pointerEvents="none" style={[styles.rule, { top: top + W.rule, backgroundColor: c.border }]} />
-
+      <WeekStrip top={top + W.strip} days={days} selected={selectedDate ?? today} today={today}
+        onOpen={onOpenDay} onPrev={onPrev} onNext={onNext} />
+      <ScrollView
+        ref={scrollRef}
+        style={{ position: 'absolute', left: 0, right: 0, top: scrollTop, height: viewH }}
+        scrollEnabled={contentH > viewH + 0.5}
+        alwaysBounceVertical={false}
+        overScrollMode="never"
+        nestedScrollEnabled
+        scrollEventThrottle={16}
+        onScroll={onScroll}
+      >
+      <View style={{ height: contentH }}>
+      {days.map((d, i) => i % 2 === 1 ? (
+        <View key={d} pointerEvents="none" style={[styles.shade, { left: gx + i * col, width: col, top: gridY, bottom: 0, backgroundColor: c.alt }]} />
+      ) : null)}
+      {nights.map((bar, idx) => (
+        <WeekBar key={bar.id} bar={bar} x={gx} width={DAYS * col} dayIdx={Math.max(0, days.indexOf(bar.startDate))}
+          originY={originY} y={W.barsTop + idx * W.nightPitch} byId={byId}
+          onOpenBar={onOpenBar} onLongPressBar={onLongPressBar} onOpenPhone={onOpenPhone} />
+      ))}
       {barRows.bars.map((pb) => {
         const bar = barById.get(pb.id);
         if (!bar) return null;
@@ -305,8 +318,10 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
             key={pb.id}
             bar={bar}
             x={gx + pb.d0 * col + 1}
-            y={top + W.barsTop + pb.row * W.barPitch}
+            y={barsTop + pb.row * W.barPitch}
+            originY={originY}
             width={(pb.d1 - pb.d0 + 1) * col - 2}
+            dayIdx={pb.d0}
             byId={byId}
             onOpenBar={onOpenBar}
             onLongPressBar={onLongPressBar}
@@ -314,7 +329,6 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
           />
         );
       })}
-      <View pointerEvents="none" style={[styles.hair, { top: barsBottom + W.barsHair, backgroundColor: c.hair }]} />
 
       <HourLines
         top={gridY}
@@ -339,6 +353,7 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
               block={b}
               colX={gx + i * col}
               gridY={gridY}
+              originY={originY}
               byId={byId}
               onOpenEvent={onOpenEvent}
               onLongPressEvent={onLongPressEvent}
@@ -371,9 +386,15 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
       })}
 
       {nowShown !== undefined ? (
-        <NowMarker y={gridY + minuteToY(nowShown, { hourPx, h0: range.h0 })} left={gx + todayIdx * col} width={col} />
+        <NowMarker busy={columns[todayIdx]?.some((b) => {
+          const y = minuteToY(nowShown, { hourPx, h0: range.h0 });
+          return b.y <= y && b.y + b.h >= y;
+        })} y={gridY + minuteToY(nowShown, { hourPx, h0: range.h0 })} left={gx + todayIdx * col} width={col} />
       ) : null}
 
+      </View>
+      </ScrollView>
+      <View pointerEvents="none" style={[styles.rule, { top: scrollTop, backgroundColor: c.hair }]} />
     </CalendarScaffold>
   );
 });
@@ -381,10 +402,5 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
 const styles = StyleSheet.create({
   note: { marginLeft: 4 },
   shade: { position: 'absolute' },
-  head: { position: 'absolute', alignItems: 'center', gap: 2 },
-  weekday: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.54 },
-  dayNumber: { width: W.dayNumber.width, height: W.dayNumber.height, alignItems: 'center', justifyContent: 'center' },
-  dayNumberText: { fontFamily: fonts.mono600, fontSize: 15 },
-  rule: { position: 'absolute', left: 0, right: 0, height: 1.5 },
-  hair: { position: 'absolute', left: 0, right: 0, height: 1 },
+  rule: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
 });

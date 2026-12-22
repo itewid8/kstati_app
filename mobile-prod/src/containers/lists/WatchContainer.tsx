@@ -1,4 +1,4 @@
-import { Redirect } from 'expo-router';
+import { GroupGate } from '../account/OnboardingContainer';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
@@ -8,7 +8,9 @@ import { setWatched, watchStates } from './bulk';
 import { openMenu } from '@/components/ActionMenu';
 import { emptyDraft } from '@/components/CardSheet';
 import { FILTER_META, FilterSheet, type FilterKey } from '@/components/FilterSheet';
-import { WATCH_SECTIONS, hasExtraFilters, kindsOf, watchProps, type WatchSnapshot } from '@/adapters/lists/watch';
+import { WATCH_SECTIONS, hasExtraFilters, kindsOf, queueRow, watchProps, type WatchSnapshot } from '@/adapters/lists/watch';
+import { pinSections } from '@/adapters/lists/wishes';
+import { usePin } from './WishesContainer';
 import type { Snapshot } from '@/adapters/snapshot';
 import { enrichWatch } from '@/lib/api';
 import { useStore } from '@/lib/store';
@@ -37,7 +39,8 @@ const toggleWatched = (id: ID, watched: boolean) => {
 export const openItem = (id: ID) => {
   const st = useStore.getState();
   const w = st.watch.find((x) => x.id === id);
-  if (!w) return;
+  // Без групп фильмы недоступны — не открываем карточку из быстрых действий
+  if (!w || !st.groups.length) return;
   st.setCard({
     source: 'edit',
     editing: true,
@@ -80,7 +83,7 @@ export const WatchContainer = signedInOnly(function Watch() {
   const s = useStore(useShallow(pickWatch));
   const { today } = useClock();
   const insets = useInsets();
-  const { onPickGroup, onOpenFeed, onOpenSettings, onNavigate, onRec } = useChrome('watch');
+  const { groupLabel, onPickGroup, onOpenFeed, onOpenSettings, onNavigate, onRec } = useChrome('watch');
   const filters = useStore((st) => st.watchFilters);
   const collapsed = useStore((st) => st.collapsedSections);
   const colors = usePersonColors(s);
@@ -102,6 +105,24 @@ export const WatchContainer = signedInOnly(function Watch() {
     });
   }, []);
   const onCloseFilter = useCallback(() => setField(null), []);
+  // Отметки не двигают строки до нового фокуса, смены пользователя, группы или фильтров
+  const pin = usePin(`${s.me.id}|${s.currentGroupId}|${JSON.stringify(filters)}`, data.queue, data.watched);
+  const layout = useMemo(() => {
+    const find = (id: ID) => s.watch.find((w) => w.id === id);
+    return pinSections(
+      data.queue,
+      data.watched,
+      pin,
+      (id) => {
+        const w = find(id);
+        return w && queueRow(w, colors);
+      },
+      (id) => {
+        const w = find(id);
+        return w && { id, title: w.title, date: '' };
+      },
+    );
+  }, [data.queue, data.watched, pin, s.watch, colors]);
   const pickable = useMemo(() => [...data.queue.map((q) => q.id), ...data.watched.map((w) => w.id)], [data.queue, data.watched]);
   const sel = useSelection(pickable);
   const deleteSelected = useCallback(() => {
@@ -118,19 +139,24 @@ export const WatchContainer = signedInOnly(function Watch() {
   ];
   const setFilters = useStore((st) => st.setWatchFilters);
 
-  if (!s.groups.length) return <Redirect href="/onboarding" />;
+  if (!s.groups.length) return <GroupGate tab="watch" />;
 
   return (
     <View style={styles.screen}>
       <WatchScreen
         {...data}
+        groupLabel={groupLabel}
         insets={insets}
+        queue={layout.top}
+        watched={layout.bottom}
+        queueCount={data.queue.length}
+        watchedCount={data.watched.length}
         onPickGroup={onPickGroup}
         onChangeFilter={changeFilter}
         onOpenFilters={onOpenFilters}
         onToggleWatched={toggleWatched}
-        onOpenItem={openItem}
-        onLongPressItem={holdWatch}
+        onOpenItem={holdWatch}
+        onLongPressItem={openItem}
         onToggleSection={toggleSection}
         onAdd={addItem}
         onOpenFeed={onOpenFeed}

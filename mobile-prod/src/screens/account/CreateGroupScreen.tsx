@@ -38,7 +38,7 @@ export const CreateGroupScreen = memo(function CreateGroupScreen(props: CreateGr
       onBack={onBack}
       save={{ canSave: ready, label: 'СОЗДАТЬ', onCancel, onSave: onCreate }}
     >
-      <SectionBox title="НАЗВАНИЕ">
+      <SectionBox title="Название">
         <Field
           framed={false}
           value={name}
@@ -50,7 +50,7 @@ export const CreateGroupScreen = memo(function CreateGroupScreen(props: CreateGr
           onSubmitEditing={ready ? onCreate : undefined}
         />
       </SectionBox>
-      <SectionBox title="КАТЕГОРИЯ">
+      <SectionBox title="Категория">
         <OptionGrid options={OPTIONS} value={category} onChange={onChangeCategory} />
       </SectionBox>
     </AccountPage>

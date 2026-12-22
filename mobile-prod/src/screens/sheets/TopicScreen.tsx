@@ -132,7 +132,7 @@ const IdeaRow = memo(function IdeaRow(props: RowProps) {
       {...lift.menu}
       delayLongPress={LONG_PRESS_MS}
       disabled={!onOpen && !lift.onLongPress}
-      style={[styles.row, selected !== undefined && styles.selRow, { backgroundColor: c.panel, borderTopColor: c.hair }]}
+      style={[styles.row, { backgroundColor: selected ? c.alt : c.bg, borderTopColor: c.hair }]}
     >
       <View style={[styles.strip, { backgroundColor: strip }]} />
       {selected !== undefined ? (
@@ -253,21 +253,21 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
           />
         ) : null}
         {ideas.length ? (
-          <View style={[styles.box, { borderColor: c.border }]}>
-            <View style={[styles.header, { backgroundColor: c.text }]}>
-              <Text style={[T.section, { color: c.bg }]}>ЗАМЕТКИ</Text>
+          <View style={[styles.box, { borderColor: c.hair }]}>
+            <View style={[styles.header, { backgroundColor: c.bg }]}>
+              <Text style={[T.section, { color: c.text }]}>Заметки</Text>
               <View style={styles.headRight}>
-                {(selecting ? props.onSelectAll : props.onStartSelect) ? (
+                {(selecting ? props.onCancelSelect : props.onStartSelect) ? (
                   <Pressable
                     accessibilityRole="button"
                     hitSlop={{ top: 10, bottom: 10, left: 8, right: 4 }}
-                    onPress={selecting ? props.onSelectAll : props.onStartSelect}
+                    onPress={selecting ? props.onCancelSelect : props.onStartSelect}
                     style={[styles.headAction, { borderColor: c.bg }]}
                   >
-                    <Text style={[T.section, { color: c.bg }]}>{selecting ? (props.allSelected ? 'СНЯТЬ ВСЕ' : 'ВЫБРАТЬ ВСЕ') : 'ВЫБРАТЬ'}</Text>
+                    <Text style={[T.section, { color: c.text }]}>{selecting ? 'Отмена' : 'Выбрать'}</Text>
                   </Pressable>
                 ) : null}
-                <Text style={[T.section, { color: c.bg }]}>{pad2(ideas.length)}</Text>
+                <Text style={[T.section, { color: c.text }]}>{pad2(selecting ? picked.size : ideas.length)}</Text>
               </View>
             </View>
             <ListMotion>
@@ -318,9 +318,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   abs: { position: 'absolute', left: space.side, right: space.side },
   title: { height: S.titleHeight, justifyContent: 'flex-end' },
-  box: { borderWidth: S.border },
+  box: { borderRadius: 9 },
   headRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  headAction: { paddingHorizontal: 6, height: 16, borderWidth: 1, justifyContent: 'center', marginRight: 2 },
+  headAction: { paddingHorizontal: 6, height: 38, justifyContent: 'center', marginRight: 2 },
   scroll: { position: 'absolute', left: 0, right: 0 },
   content: { paddingHorizontal: space.side, paddingBottom: 16, flexGrow: 1 },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.hairline },
@@ -331,13 +331,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  row: { borderTopWidth: S.hairline, paddingVertical: 9, paddingLeft: 12, paddingRight: 10 },
-  selRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 4 },
-  selCheck: { marginRight: 4 },
+  row: { borderTopWidth: S.hairline, paddingVertical: 9, paddingLeft: 12, paddingRight: 44 },
+  selCheck: { position: 'absolute', right: 0, top: 12 },
   rowText: { flex: 1, minWidth: 0, gap: 3 },
   noteTitle: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 16 },
   noteLine: { fontFamily: fonts.sans400, fontSize: 12.5, lineHeight: 16 },
-  meta: { height: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  meta: { height: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   checks: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   checkBox: { width: 10, height: 10, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   checksText: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.18, lineHeight: 11 },

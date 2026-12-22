@@ -7,7 +7,7 @@ import type { Href } from 'expo-router';
 import type { ID } from '@/lib/types';
 import type { NavTab } from '@/ui';
 
-const TAB: Record<NavTab, Href> = { tasks: '/tasks', wishes: '/wishes', watch: '/watch', ideas: '/ideas' };
+const TAB: Record<NavTab, Href> = { home: '/home', tasks: '/tasks', wishes: '/wishes', watch: '/watch', ideas: '/ideas' };
 
 /** «?a=1&b=2» без пустых значений */
 function query(params: Record<string, string | null | undefined>): string {

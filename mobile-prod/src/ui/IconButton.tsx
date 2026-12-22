@@ -45,9 +45,10 @@ export const IconButton = memo(function IconButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
-      style={[styles.button, { width: side, height: side, borderColor: c.border, backgroundColor: fill ?? c.panel }, style]}
+      hitSlop={Math.max(0, (44 - side) / 2)}
+      style={[styles.button, { width: side, height: side, borderColor: c.border, backgroundColor: fill ?? 'transparent' }, style]}
     >
-      {icon ? <Icon name={icon} size={iconSize} color={color} /> : null}
+      {icon ? <Icon name={icon} size={icon === 'back' || icon === 'bell' ? 20 : iconSize} color={color} /> : null}
       {letter ? <Text style={[T.avatar, { color }]}>{letter}</Text> : null}
       {badge ? <View style={[styles.badge, { backgroundColor: c.red, boxShadow: `0 0 6px ${c.glow}` }]} /> : null}
       {snow != null ? <SnowCap seed={snow} inset={S.border} width={side} /> : null}
@@ -56,6 +57,6 @@ export const IconButton = memo(function IconButton({
 });
 
 const styles = StyleSheet.create({
-  button: { borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  button: { borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 6, right: 6, width: 7, height: 7, borderRadius: 4 },
 });

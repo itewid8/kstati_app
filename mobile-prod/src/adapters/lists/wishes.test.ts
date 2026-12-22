@@ -4,7 +4,26 @@ import type { Group, User, Wish } from '@/lib/types';
 import { wishesFixture } from '@/screens/fixtures/wishes';
 import { DIMA, KARINA, LENA, SANYA, snapshot } from '../common/fixture';
 import { colorMap } from '../common/people';
-import { ALL_PEOPLE, isOpenWish, linkDomain, parseWishKey, safeLink, wishKey, wishesProps } from './wishes';
+import { ALL_PEOPLE, isOpenWish, linkDomain, parseWishKey, pinSections, safeLink, wishLinks, wishKey, wishesProps } from './wishes';
+
+describe('Порядок строк в «Хочу» и «Смотреть»', () => {
+  const pin = { top: ['a', 'b', 'c'], bottom: ['d', 'e'] };
+  const row = (id: string) => ({ id });
+  const layout = (top: string[], bottom: string[]) => pinSections(top.map(row), bottom.map(row), pin, row, row);
+
+  test('одновременная отметка и возврат из истории сохраняют места, обновляя обе галочки', () => {
+    assert.deepEqual(layout(['d', 'c', 'a'], ['b', 'e']), {
+      top: [row('a'), { id: 'b', checked: true }, row('c')],
+      bottom: [{ id: 'd', checked: false }, row('e')],
+    });
+    assert.deepEqual(layout(pin.top, pin.bottom), { top: pin.top.map(row), bottom: pin.bottom.map(row) });
+  });
+
+  test('удалённые и отфильтрованные записи не возвращаются, новые не дублируются', () => {
+    assert.deepEqual(layout(['a', 'new', 'c'], ['e']), { top: ['a', 'new', 'c'].map(row), bottom: [row('e')] });
+    assert.deepEqual(layout([], []), { top: [], bottom: [] });
+  });
+});
 
 /** Люди макета C-Wishes: Я, Карина, Дима, Лена (цвета — синий, розовый, зелёный, жёлтый) */
 const US: Group = { id: 'g1', name: 'Мы с Кариной', category: 'couple', inviteCode: 'KST123', memberIds: ['s', 'k'], ownerId: 's', adminIds: [] };
@@ -108,9 +127,13 @@ describe('ссылки хотелок (F13)', () => {
     assert.equal(safeLink(' https://ozon.ru/x '), 'https://ozon.ru/x');
     assert.equal(safeLink('HTTP://ozon.ru'), 'HTTP://ozon.ru');
     assert.equal(safeLink('ozon.ru/product/1'), 'https://ozon.ru/product/1');
-    for (const bad of ['javascript:alert(1)', 'tel:+79990000000', 'intent://scan#Intent;end', 'file:///etc/passwd', 'kstatiapp://record', 'sms:1', 'https://', 'просто текст', '', 'https://a.ru/\nx', 'data:text/html,1']) {
+    for (const bad of ['https://user:pass@host.ru', 'https://foo\\bar', 'javascript:alert(1)', 'tel:+79990000000', 'intent://scan#Intent;end', 'file:///etc/passwd', 'kstatiapp://record', 'sms:1', 'https://', 'просто текст', '', 'https://a.ru/\nx', 'data:text/html,1']) {
       assert.equal(safeLink(bad), null, bad);
     }
+  });
+
+  test('превью в описании сохраняют регистр, убирают повторы и пунктуацию', () => {
+    assert.deepEqual(wishLinks('shop.ru/X', 'https://shop.ru/X и https://shop.ru/Y. https://a@b.ru'), ['https://shop.ru/X', 'https://shop.ru/Y']);
   });
 
   test('чужая хотелка со ссылкой не по http(s) — без кнопки ссылки и без домена', () => {
@@ -119,7 +142,7 @@ describe('ссылки хотелок (F13)', () => {
       colors,
       { personId: 'k', collapsed: [] },
     );
-    assert.deepEqual(got.wishes.map((w) => [w.link, w.note]), [[null, 'СРОЧНО']]);
+    assert.deepEqual(got.wishes.map((w) => [w.link, w.note]), [[null, 'срочно']]);
   });
 
   test('домен для подписи', () => {

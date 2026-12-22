@@ -53,9 +53,9 @@ const NO_INSETS: PageInsets = { top: 0, bottom: 0 };
 const TITLE: Record<AuthMode, string> = { login: 'Вход', register: 'Регистрация', reset: 'Новый пароль' };
 
 function submitLabel(mode: AuthMode, step: AuthStep): string {
-  if (mode === 'login') return 'ВОЙТИ';
+  if (mode === 'login') return 'Войти';
   if (step === 'email') return 'ПОЛУЧИТЬ КОД';
-  return mode === 'register' ? 'ЗАРЕГИСТРИРОВАТЬСЯ' : 'СОХРАНИТЬ И ВОЙТИ';
+  return mode === 'register' ? 'Зарегистрироваться' : 'Сохранить и войти';
 }
 
 export const AuthScreen = memo(function AuthScreen(props: AuthScreenProps) {
@@ -99,11 +99,11 @@ export const AuthScreen = memo(function AuthScreen(props: AuthScreenProps) {
       onBack={onBack}
       headerRight={<BrandTile />}
       footer={
-        <TextLink label={login ? 'НЕТ АККАУНТА → СОЗДАТЬ' : 'УЖЕ ЕСТЬ АККАУНТ → ВОЙТИ'} disabled={busy} onPress={onSwitch} />
+        <TextLink label={login ? 'Создать аккаунт' : 'Уже есть аккаунт? Войти'} disabled={busy} onPress={onSwitch} />
       }
     >
       {login ? (
-        <SectionBox title="АККАУНТ">
+        <SectionBox title="Аккаунт">
           <Field
             framed={false}
             value={email}
@@ -135,7 +135,7 @@ export const AuthScreen = memo(function AuthScreen(props: AuthScreenProps) {
       ) : null}
 
       {!login && step === 'email' ? (
-        <SectionBox title="ПОЧТА">
+        <SectionBox title="Почта">
           <Field
             framed={false}
             value={email}
@@ -157,7 +157,7 @@ export const AuthScreen = memo(function AuthScreen(props: AuthScreenProps) {
       {!login && step === 'password' ? (
         <>
           {mode === 'register' ? (
-            <SectionBox title="ИМЯ">
+            <SectionBox title="Имя">
               <Field
                 framed={false}
                 value={name}
@@ -173,7 +173,7 @@ export const AuthScreen = memo(function AuthScreen(props: AuthScreenProps) {
               />
             </SectionBox>
           ) : null}
-          <SectionBox title="ПАРОЛЬ" count={password ? STRENGTH_LABEL[strength] : undefined}>
+          <SectionBox title="Пароль" count={password ? STRENGTH_LABEL[strength] : undefined}>
             <Field
               ref={passwordRef}
               framed={false}
@@ -210,8 +210,8 @@ export const AuthScreen = memo(function AuthScreen(props: AuthScreenProps) {
       <ErrorLine text={mismatch ? 'Пароли не совпадают' : error} />
 
       <WideButton label={busy ? '…' : submitLabel(mode, step)} disabled={!canSubmit || busy} onPress={onSubmit} />
-      {login && canReset ? <WideButton label="ЗАБЫЛИ ПАРОЛЬ" variant="outline" disabled={busy} onPress={onForgot} /> : null}
-      {login && vk ? <WideButton label="ВОЙТИ ЧЕРЕЗ VK ID" variant="outline" disabled={busy} onPress={onVk} /> : null}
+      {login && canReset ? <WideButton label="Забыли пароль?" variant="outline" disabled={busy} onPress={onForgot} /> : null}
+      {login && vk ? <WideButton label="Войти через VK ID" variant="outline" disabled={busy} onPress={onVk} /> : null}
     </AccountPage>
   );
 });

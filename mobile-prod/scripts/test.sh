@@ -5,6 +5,8 @@
 #   bash mobile-prod/scripts/test.sh src/adapters/common — только эта папка (или один файл)
 # Раскладка календаря проверяется своим src/lib/calendarLayout/run-tests.sh.
 set -euo pipefail
+# Проверяем совместимость query-string (CommonJS) с исправленным ESM-декодером.
+(cd "$(dirname "$0")/.." && node -e "require('node:assert/strict').equal(require('query-string').parse('q=%D0%AF+%26+%23').q, 'Я & #')")
 . "$(dirname "$0")/lite.sh"
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT

@@ -1,37 +1,15 @@
-/**
- * «Дела» списком (C-List): секции СЕГОДНЯ / ЗАВТРА / НЕДЕЛЯ в рамках, внутри — дела и планы
- * с шагами. Презентационный экран: секции и строки приходят пропсами, действия — колбэками.
- * Контент от top 122 до bottom 98 (над навигацией), прокручивается целиком.
- */
-import { memo, useCallback, useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+/** Список и календарь используют одни и те же шапку и переключатель. */
+import { memo, useMemo } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ID, PersonColor, TaskKind } from '@/lib/types';
-import {
-  BottomNav,
-  ListMotion,
-  RowMotion,
-  SectionBox,
-  SelectBar,
-  TopBar,
-  size as S,
-  space,
-  tint,
-  useTheme,
-  type LiftTarget,
-  type NavTab,
-  type Scheme,
-  type TopBarAction,
-  useDesktop,
-  WIN,
-} from '@/ui';
-import { selectAction, type SelectionProps } from './selection';
-import { CAL } from '@/screens/calendar/components/CalendarScaffold';
-import { PeriodNote, PeriodTitle, PeriodWeekday } from '@/screens/calendar/components/PeriodBar';
-import { ViewSwitch, type TasksSwitchValue } from '@/screens/calendar/components/ViewSwitch';
-import { MONTHS_SHORT, WEEKDAYS, pad2 as pad, parts, weekday } from '@/screens/calendar/format';
+import { BottomNav, Icon, ListMotion, RowMotion, Snowfall, WIN, WINTER, fonts, size as S, space, tint, useTheme, type LiftTarget, type NavTab } from '@/ui';
+import type { SelectionProps } from './selection';
+import { CAL, CalendarTop, NO_INSETS } from '@/screens/calendar/components/CalendarScaffold';
+import { PeriodTitle } from '@/screens/calendar/components/PeriodBar';
+import { ViewSwitch, VIEW_HEIGHT, type TasksSwitchValue } from '@/screens/calendar/components/ViewSwitch';
+import { addDays } from '@/screens/calendar/format';
 import { TaskRow } from './components/TaskRow';
 
-/** Одно или два цвета (общее дело: верх — первый, низ — второй) */
 export type Owners = readonly [PersonColor] | readonly [PersonColor, PersonColor];
 
 export type TaskItem = {
@@ -41,6 +19,7 @@ export type TaskItem = {
   /** «09:30», «—» */
   time: string;
   owners: Owners;
+  names?: string;
   done: boolean;
   /** Моё дело, скрытое от этой группы, — заштриховано */
   hidden?: boolean;
@@ -98,6 +77,9 @@ export type TasksListScreenProps = SelectionProps & {
   hasNews?: boolean;
   insets?: { top: number; bottom: number };
 
+  filter?: string;
+  onResetFilter?: () => void;
+  onDay?: (day: string) => void;
   onPickGroup?: () => void;
   onChangeView?: (view: TasksView) => void;
   /** Раскрытые планы (подзадачи видны); остальные свёрнуты */
@@ -119,223 +101,130 @@ export type TasksListScreenProps = SelectionProps & {
   onRec?: () => void;
 };
 
-const NO_INSETS = { top: 0, bottom: 0 };
-/** Заливка плана и шагов цветом плана (в C-List плотнее не нужна: 0.14 / 0.16) */
-const PLAN_ALPHA: Record<Scheme, number> = { light: 0.14, dark: 0.16 };
-/** Секции начинаются сразу под заголовком (без вкладок) */
-/** Строка даты и переключатель — там же, где в календаре (CAL), секции — под переключателем */
-const SECTIONS_TOP = CAL.viewTop + S.viewSwitch + 12;
-
-type RowCallbacks = Pick<TasksListScreenProps, 'onToggleTask' | 'onOpenTask' | 'onOpenPlan' | 'onLongPressTask'> & {
-  /** Режим выбора: выбранные ключи и отметка строки */
-  picked?: ReadonlySet<ID> | null;
-  onToggleSelect?: (id: ID) => void;
+const sectionTitle: Record<string, string> = {
+  past: 'Ранее', today: 'Сегодня', tomorrow: 'Завтра', week: 'На неделе',
+  later: 'Позже', none: 'Без даты', done: 'Выполненные',
 };
 
-const TaskEntry = memo(function TaskEntry({ task, onToggleTask, onOpenTask, onLongPressTask, picked, onToggleSelect }: { task: TaskItem } & RowCallbacks) {
-  const { person } = useTheme();
-  const [a, b] = task.owners;
-  if (picked) {
-    const toggle = onToggleSelect ? () => onToggleSelect(task.id) : undefined;
-    return (
-      <TaskRow
-        kind="task"
-        title={task.title}
-        time={task.time}
-        strip={b ? [person(a), person(b)] : person(a)}
-        done={task.done}
-        hidden={task.hidden}
-        taskType={task.taskType}
-        repeat={task.repeat}
-        selected={picked.has(task.id)}
-        onToggle={toggle}
-        onPress={toggle}
-      />
-    );
-  }
-  return (
-    <TaskRow
-      kind="task"
-      title={task.title}
-      time={task.time}
-      strip={b ? [person(a), person(b)] : person(a)}
-      done={task.done}
-      hidden={task.hidden}
-      taskType={task.taskType}
-      repeat={task.repeat}
-      onToggle={onToggleTask ? () => onToggleTask(task.id, !task.done) : undefined}
-      onPress={onOpenTask ? () => onOpenTask(task.id) : undefined}
-      onLongPress={onLongPressTask ? (lift) => onLongPressTask(task.id, lift) : undefined}
-    />
-  );
-});
-
-type PlanProps = { plan: PlanItem; expanded: boolean; onExpand?: (id: ID) => void } & RowCallbacks;
-
-/** План и его подзадачи: подзадачи видны, только когда план раскрыт (по умолчанию свёрнут) */
-const PlanEntry = memo(function PlanEntry({ plan, expanded, onExpand, onToggleTask, onOpenTask, onOpenPlan, onLongPressTask, picked, onToggleSelect }: PlanProps) {
-  const { scheme, person } = useTheme();
-  const color = person(plan.color);
-  const fill = tint(color, PLAN_ALPHA[scheme]);
-  const done = !!plan.done;
-  const sel = (id: ID) => (onToggleSelect ? () => onToggleSelect(id) : undefined);
-  return (
-    <>
-      <TaskRow
-        kind="plan"
-        title={plan.progress ? `${plan.title} · ${plan.progress}` : plan.title}
-        time={plan.range}
-        strip={color}
-        fill={fill}
-        done={done}
-        selected={picked ? picked.has(plan.id) : undefined}
-        onToggle={picked ? sel(plan.id) : onToggleTask ? () => onToggleTask(plan.id, !done) : undefined}
-        expanded={plan.steps.length ? expanded : undefined}
-        onExpand={onExpand ? () => onExpand(plan.id) : undefined}
-        onPress={picked ? sel(plan.id) : onOpenPlan ? () => onOpenPlan(plan.id) : undefined}
-        onLongPress={!picked && onLongPressTask ? (lift) => onLongPressTask(plan.id, lift) : undefined}
-      />
-      {(expanded ? plan.steps : []).map((s) => (
-        <TaskRow
-          key={s.id}
-          kind="step"
-          title={s.title}
-          time={s.when}
-          strip={color}
-          fill={fill}
-          done={s.done}
-          selected={picked ? picked.has(s.id) : undefined}
-          onToggle={picked ? sel(s.id) : onToggleTask ? () => onToggleTask(s.id, !s.done) : undefined}
-          onPress={picked ? sel(s.id) : onOpenTask ? () => onOpenTask(s.id) : undefined}
-          onLongPress={!picked && onLongPressTask ? (lift) => onLongPressTask(s.id, lift) : undefined}
-        />
-      ))}
-    </>
-  );
-});
-
-/** Ключи всех строк раздела (планы — вместе с подзадачами) */
-const sectionIds = (sec: { items: readonly TaskListEntry[] }): ID[] =>
-  sec.items.flatMap((e) => (e.kind === 'plan' ? [e.id, ...e.steps.map((st) => st.id)] : [e.id]));
-
 export const TasksListScreen = memo(function TasksListScreen(props: TasksListScreenProps) {
-  const {
-    groupLabel,
-    me,
-    sections,
-    hasNews,
-    insets = NO_INSETS,
-    onPickGroup,
-    onChangeView,
-    onToggleSection,
-    onToggleTask,
-    onOpenTask,
-    onOpenPlan,
-    onLongPressTask,
-    onAdd,
-    onOpenFeed,
-    onOpenSettings,
-    onNavigate,
-    onRec,
-  } = props;
-  const { c, person, personInk } = useTheme();
-  const lead = useMemo(() => ({ kind: 'group' as const, label: groupLabel, onPress: onPickGroup }), [groupLabel, onPickGroup]);
-  // Та же панель, что в календаре (CalendarScaffold): группа, «список / календарь», «+», лента, профиль
-  // «＋» на телефоне — в нижней навигации справа от REC; на компьютере нижней навигации нет, он остаётся в шапке
-  const desktop = useDesktop();
-  const actions = useMemo<TopBarAction[]>(
-    () => [
-      ...(desktop ? ([{ key: 'add', icon: 'plus', accessibilityLabel: 'Добавить', onPress: onAdd }] satisfies TopBarAction[]) : []),
-      { key: 'feed', icon: 'bell', accessibilityLabel: 'Лента', onPress: onOpenFeed, badge: hasNews },
-      { key: 'me', letter: me.letter, fill: person(me.color), ink: personInk(me.color), accessibilityLabel: 'Настройки', onPress: onOpenSettings },
-    ],
-    [desktop, onAdd, onOpenFeed, onOpenSettings, hasNews, me.letter, me.color, person, personInk],
-  );
-  const expandedSet = useMemo(() => new Set(props.expandedPlans ?? []), [props.expandedPlans]);
-  const selecting = !!props.selected;
-  const picked = useMemo(() => (props.selected ? new Set(props.selected) : null), [props.selected]);
-  const onToggleSelect = props.onToggleSelect;
-  const renderEntry = useCallback(
-    (e: TaskListEntry) =>
-      e.kind === 'plan' ? (
-        <RowMotion key={e.id}>
-          <PlanEntry
-            plan={e}
-            expanded={expandedSet.has(e.id)}
-            onExpand={props.onTogglePlan}
-            onToggleTask={onToggleTask}
-            onOpenTask={onOpenTask}
-            onOpenPlan={onOpenPlan}
-            onLongPressTask={onLongPressTask}
-            picked={picked}
-            onToggleSelect={onToggleSelect}
-          />
+  const { groupLabel, me, sections, insets = NO_INSETS, selected, today, filter } = props;
+  const { c, person, scheme } = useTheme();
+  const top = insets.top + WIN.calendar;
+  const expanded = useMemo(() => new Set(props.expandedPlans ?? []), [props.expandedPlans]);
+  const allowed = useMemo(() => props.pickable ? new Set(props.pickable) : null, [props.pickable]);
+  const order = useMemo(() => selected && new Map(selected.map((id, i) => [id, i + 1])), [selected]);
+  const actions = (id: ID, done: boolean, plan = false) => {
+    if (order) {
+      const toggle = () => props.onToggleSelect?.(id);
+      return { selected: order.get(id) ?? 0, locked: !!allowed && !allowed.has(id), onToggle: toggle, onPress: toggle };
+    }
+    return {
+      onToggle: () => props.onToggleTask?.(id, !done),
+      onPress: () => (plan ? props.onOpenPlan : props.onOpenTask)?.(id),
+      onLongPress: props.onLongPressTask ? (lift: LiftTarget) => props.onLongPressTask?.(id, lift) : undefined,
+    };
+  };
+  const renderEntry = (item: TaskListEntry) => {
+    if (item.kind === 'task') {
+      const [a, b] = item.owners;
+      return (
+        <RowMotion key={item.id}>
+          <TaskRow {...item} strip={b ? [person(a), person(b)] : person(a)} {...actions(item.id, item.done)} />
         </RowMotion>
-      ) : (
-        <RowMotion key={e.id}>
-          <TaskEntry task={e} onToggleTask={onToggleTask} onOpenTask={onOpenTask} onLongPressTask={onLongPressTask} picked={picked} onToggleSelect={onToggleSelect} />
-        </RowMotion>
-      ),
-    [onToggleTask, onOpenTask, onOpenPlan, onLongPressTask, expandedSet, props.onTogglePlan, picked, onToggleSelect],
-  );
-
+      );
+    }
+    const strip = person(item.color);
+    const fill = tint(strip, scheme === 'dark' ? 0.16 : 0.12);
+    const open = expanded.has(item.id);
+    return (
+      <RowMotion key={item.id}>
+        <TaskRow kind="plan" title={item.progress ? `${item.title} · ${item.progress}` : item.title}
+          time={item.range} strip={strip} fill={fill} done={!!item.done}
+          expanded={item.steps.length ? open : undefined} onExpand={() => props.onTogglePlan?.(item.id)}
+          {...actions(item.id, !!item.done, true)} />
+        {open ? item.steps.map((step) => (
+          <TaskRow key={step.id} kind="step" title={step.title} time={step.when}
+            strip={strip} fill={fill} done={step.done} {...actions(step.id, step.done)} />
+        )) : null}
+      </RowMotion>
+    );
+  };
   return (
-    <View style={[styles.screen, { backgroundColor: c.bg }]}>
-      <TopBar lead={lead} actions={actions} style={[styles.abs, { top: insets.top + S.topBarTop }]} />
-      {props.today ? (
-        <View style={[styles.abs, styles.period, { top: insets.top + CAL.periodTop }]}>
-          <PeriodWeekday label={WEEKDAYS[weekday(props.today)]} today />
-          <PeriodTitle text={pad(parts(props.today).d)} />
-          <PeriodNote lines={[MONTHS_SHORT[parts(props.today).m - 1], String(parts(props.today).y)]} style={styles.periodNote} />
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {WINTER ? <Snowfall /> : null}
+      <CalendarTop top={top} me={me} groupLabel={groupLabel} hasNews={props.hasNews} onOpenGroup={props.onPickGroup}
+        onOpenFeed={props.onOpenFeed} onOpenSettings={props.onOpenSettings} onAdd={props.onAdd} />
+      <View style={[styles.abs, styles.row, { top: top + CAL.periodTop, height: CAL.periodHeight }]}>
+        <PeriodTitle text={selected ? `Выбрано · ${selected.length}` : 'Список дел'} />
+        {selected || (allowed?.size ?? sections.length) ? (
+          <Pressable style={styles.action} accessibilityRole="button" onPress={selected ? props.onCancelSelect : props.onStartSelect}>
+            <Text style={[styles.actionText, { color: c.accent }]}>{selected ? 'Отмена' : 'Выбрать'}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <ViewSwitch value="list" onChange={props.onChangeView} style={[styles.abs, { top: top + CAL.viewTop }]} />
+      {filter ? (
+        <View style={[styles.abs, styles.row, { top: top + CAL.viewTop + VIEW_HEIGHT, height: 44 }]}>
+          <Text numberOfLines={1} style={[styles.filter, { color: c.muted }]}>{filter}</Text>
+          <Pressable style={styles.action} accessibilityRole="button" onPress={props.onResetFilter} disabled={!!selected}>
+            <Text style={[styles.actionText, { color: selected ? c.muted : c.accent }]}>Показать всех</Text>
+          </Pressable>
         </View>
       ) : null}
-      <ViewSwitch value="list" onChange={onChangeView} style={[styles.abs, { top: insets.top + CAL.viewTop }]} />
-
-      <ScrollView
-        // Непрозрачный фон: на web прозрачный слой прокрутки выключает субпиксельное сглаживание текста
-        style={[styles.abs, { top: insets.top + SECTIONS_TOP, bottom: insets.bottom + S.contentBottom + WIN.bottom, backgroundColor: c.bg }]}
-        contentContainerStyle={styles.sections}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Смена группы — новый список целиком, без анимации строк */}
+      <ScrollView style={[styles.abs, { top: top + CAL.viewTop + VIEW_HEIGHT + (filter ? 44 : 4), bottom: insets.bottom + S.contentBottom + WIN.bottom }]}
+        contentContainerStyle={{ paddingBottom: 12 }} showsVerticalScrollIndicator={false}>
         <ListMotion key={groupLabel}>
-          {selecting ? (
-            <SectionBox title="ВСЕ ДЕЛА" count={String(sections.reduce((n, x) => n + sectionIds(x).length, 0))} action={selectAction(props, true)} style={styles.section} />
+          {sections.length === 0 ? (
+            <Text style={[styles.empty, { color: c.muted }]}>{filter ? 'По этому фильтру дел нет' : 'Пока нет дел'}</Text>
           ) : null}
-          {sections.map((sec, i) => (
-            <SectionBox
-              key={sec.id}
-              title={sec.label}
-              count={sec.date}
-              collapsed={!!sec.collapsed && !selecting}
-              onToggle={selecting ? (props.onSelectMany ? () => props.onSelectMany!(sectionIds(sec)) : undefined) : onToggleSection ? () => onToggleSection(sec.id) : undefined}
-              action={!selecting && i === 0 ? selectAction(props, true) : undefined}
-              style={styles.section}
-            >
-              {sec.items.map(renderEntry)}
-            </SectionBox>
-          ))}
+          {sections.map((sec) => {
+            const title = sectionTitle[sec.id] ?? sec.label;
+            const day = today && (sec.id === 'today' || sec.id === 'tomorrow') ? addDays(today, sec.id === 'today' ? 0 : 1) : undefined;
+            return (
+              <View key={sec.id}>
+                <View style={styles.row}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ expanded: !sec.collapsed }} aria-expanded={!sec.collapsed}
+                    onPress={() => props.onToggleSection?.(sec.id)} style={styles.section}>
+                    <Text style={[styles.heading, { color: c.text }]}>{title}</Text>
+                    <Icon name={sec.collapsed ? 'forward' : 'chevronDown'} size={15} color={c.muted} />
+                  </Pressable>
+                  <Pressable disabled={!day || !!selected} style={styles.action} accessibilityRole={day ? 'button' : 'text'}
+                    accessibilityLabel={day ? `Открыть день ${sec.date}` : sec.date} onPress={() => day && props.onDay?.(day)}>
+                    <Text style={[styles.date, { color: day && !selected ? c.accent : c.muted }]}>{sec.date}</Text>
+                  </Pressable>
+                </View>
+                {!sec.collapsed && sec.items.map(renderEntry)}
+              </View>
+            );
+          })}
         </ListMotion>
       </ScrollView>
-
-      {selecting && picked ? (
-        <SelectBar
-          onCancel={props.onCancelSelect}
-          actions={props.selectActions ?? []}
-          style={[styles.abs, { bottom: insets.bottom + S.navBottom }]}
-        />
+      {selected ? (
+        <View style={[styles.abs, styles.bulk, { bottom: insets.bottom + S.navBottom + 6, backgroundColor: c.alt }]}>
+          {props.selectActions?.map((a) => (
+            <Pressable key={a.label} accessibilityRole="button" disabled={!a.n} onPress={a.onPress} style={styles.bulkItem}>
+              <Text numberOfLines={1} style={[styles.actionText, { color: !a.n ? c.muted : a.danger ? c.red : c.text }]}>{a.label}</Text>
+            </Pressable>
+          ))}
+        </View>
       ) : (
-        <BottomNav active="tasks" onSelect={onNavigate} onRec={onRec} onAdd={onAdd} addLabel="Добавить" style={[styles.abs, { bottom: insets.bottom + S.navBottom }]} />
+        <BottomNav active="tasks" onSelect={props.onNavigate} onRec={props.onRec} onAdd={props.onAdd} addLabel="Добавить"
+          style={[styles.abs, { bottom: insets.bottom + S.navBottom }]} />
       )}
     </View>
   );
 });
 
 const styles = StyleSheet.create({
-  period: { height: CAL.periodHeight, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  periodNote: { marginLeft: 2 },
-  screen: { flex: 1 },
   abs: { position: 'absolute', left: space.side, right: space.side },
-  sections: { gap: 10 },
-  section: { flexShrink: 0 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  action: { minHeight: 44, justifyContent: 'center', paddingLeft: 4 },
+  actionText: { fontFamily: fonts.sans500, fontSize: 13 },
+  heading: { fontFamily: fonts.sans600, fontSize: 16 },
+  filter: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 13 },
+  date: { fontFamily: fonts.sans500, fontSize: 12 },
+  section: { flex: 1, height: 44, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  empty: { fontFamily: fonts.sans400, fontSize: 14, paddingVertical: 40, textAlign: 'center' },
+  bulk: { flexDirection: 'row', height: 50, borderRadius: 10 },
+  bulkItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

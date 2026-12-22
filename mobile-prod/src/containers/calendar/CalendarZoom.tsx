@@ -11,8 +11,9 @@
  * Уменьшение движения в системе — переключение без анимации.
  */
 import * as Haptics from 'expo-haptics';
-import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -26,6 +27,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import type { ViewStyle } from 'react-native';
 import { mondayOf } from '@/adapters/calendar/events';
+import { instancesIn, parseKey } from '@/adapters/common/tasks';
+import { moveBy } from '@/adapters/quick/task';
 import { zoomTarget } from '@/adapters/calendar/zoom';
 import {
   ZOOM_VIEWS,
@@ -36,13 +39,23 @@ import {
   zoomProgress,
   zoomShift,
   type ZoomDir,
+  dayNo,
+  GRID,
+  isoOf,
   type ZoomView,
 } from '@/lib/calendarLayout';
 import { toISODate } from '@/lib/dates';
+import { instance, weekdayOf } from '@/lib/recur';
+import { lastDay, overlaps, spanLabel } from '@/lib/span';
+import type { Task } from '@/lib/types';
+import { canEditTask } from '@/lib/visibility';
 import { useStore } from '@/lib/store';
 import { CalendarContentWrap } from '@/screens/calendar/components/CalendarScaffold';
-import { WIN, size as S, useDesktop } from '@/ui';
+import { CalendarTouch, DragScroll, useCalendarTouch, type DragScrollState, type ArmCard } from '@/screens/calendar/components/useDragMove';
+import { WIN, fonts, size as S, useDesktop, useTheme } from '@/ui';
 import { useInsets } from '../common';
+import { moveCalendarTask } from '../lists/bulk';
+import { openQuickActions } from '../quick/quickStore';
 import { nextDay, prevDay } from './DayContainer';
 import { nextMonth, prevMonth } from './MonthContainer';
 import { nextWeek, prevWeek } from './WeekContainer';
@@ -84,9 +97,14 @@ function ZoomLayer({ children }: { children?: ReactNode }) {
   );
 }
 
-type Props = { view: ZoomView; children: ReactNode };
+type Props = {
+  view: ZoomView;
+  children: ReactNode;
+  /** Текущая прокрутка сетки года (пишет экран года); читается только при щипке из года */
+  yearScroll?: { readonly current: number };
+};
 
-export function CalendarZoom({ view, children }: Props) {
+export function CalendarZoom({ view, children, yearScroll }: Props) {
   const { width, height } = useWindowDimensions();
   const insets = useInsets();
   const reduced = useReducedMotion();
@@ -103,14 +121,27 @@ export function CalendarZoom({ view, children }: Props) {
   /** Откуда пришла смена вида/даты: щипок, свайп — анимацию входа уже знаем; иначе (кнопки) — выводим сами */
   const pending = useRef<{ kind: 'zoom'; dir: ZoomDir; velocity: number } | { kind: 'page'; side: -1 | 1 } | null>(null);
   const prev = useRef({ view, date });
+  /** Автоперелистывание при переносе дела: период меняется под пальцем без въезда */
+  const still = useRef(false);
+  const { c } = useTheme();
+  /** Где контейнер на экране: карточки переноса приходят в координатах экрана */
+  const box = useRef<View>(null);
+  const [org, setOrg] = useState({ x: 0, y: 0 });
+  const measure = useCallback(() => {
+    box.current?.measureInWindow((x, y) => setOrg((o) => (o.x === x && o.y === y ? o : { x, y })));
+  }, []);
 
   useEffect(() => {
     const was = prev.current;
+    // Только размеры (поворот) — флаг тихой смены не трогаем, иначе возврат даты при отмене въедет со сдвигом
+    if (was.view === view && was.date === date) return;
+    const quiet = still.current;
+    still.current = false;
     prev.current = { view, date };
     if (was.view === view && periodOf(view, was.date) === periodOf(view, date)) return;
     const how = pending.current;
     pending.current = null;
-    if (reduced) {
+    if (reduced || quiet) {
       scale.value = 1;
       opacity.value = 1;
       tx.value = 0;
@@ -159,6 +190,7 @@ export function CalendarZoom({ view, children }: Props) {
         y,
         frame: { width, height, top: insets.top + WIN.calendar, bottom: insets.bottom + S.contentBottom + WIN.bottom },
         today: toISODate(new Date()),
+        yearScroll: view === 'year' ? (yearScroll?.current ?? 0) : 0,
       });
       if (!target) return;
       Haptics.selectionAsync().catch(() => {});
@@ -166,7 +198,7 @@ export function CalendarZoom({ view, children }: Props) {
       s.setCalendarDate(target.date);
       s.setTasksView(target.view);
     },
-    [view, width, height, insets],
+    [view, width, height, insets, yearScroll],
   );
 
   const commitPage = useCallback(
@@ -179,8 +211,44 @@ export function CalendarZoom({ view, children }: Props) {
     [view],
   );
 
+  const armTop = insets.top + WIN.calendar;
+  const armBottom = insets.bottom + S.contentBottom + WIN.bottom;
+  const dragScroll = useRef<DragScrollState>({ port: null, hold: null, drag: false });
+  const touch = useCalendarTouch({
+    scroll: dragScroll,
+    view,
+    date,
+    width,
+    height,
+    top: armTop,
+    bottom: armBottom,
+    onPage: (d) => {
+      scale.value = 1;
+      opacity.value = 1;
+      tx.value = 0;
+      ty.value = 0;
+      const st = useStore.getState();
+      if (st.calendarDate === d) return;
+      still.current = true;
+      st.setCalendarDate(d);
+    },
+    onQuick: (key) => openQuickActions({ kind: 'task', ...parseKey(key) }),
+    onDrop: (key, days, minutes, origin, landing) => moveCalendarTask(key, days, minutes, origin, landing),
+    canMove: (key) => {
+      const s = useStore.getState();
+      const t = s.tasks.find((x) => x.id === parseKey(key).id);
+      if (!t || !canEditTask(t, s.groups, s.me?.id)) return false;
+      // Чужую серию не двигаем даже с правами
+      return !(t.repeat && t.createdBy && t.createdBy !== s.me?.id);
+    },
+  });
+  const cancelArm = touch.cancel;
+  // Экран потерял фокус — отмена переноса
+  useFocusEffect(useCallback(() => () => cancelArm(), [cancelArm]));
+
   const pinch = Gesture.Pinch()
     .onStart((e) => {
+      runOnJS(cancelArm)();
       fx.value = e.focalX;
       fy.value = e.focalY;
       dir.value = 0;
@@ -216,6 +284,9 @@ export function CalendarZoom({ view, children }: Props) {
     .maxPointers(1)
     .activeOffsetX([-16, 16])
     .failOffsetY([-12, 12])
+    .onStart(() => {
+      runOnJS(cancelArm)();
+    })
     .onUpdate((e) => {
       tx.value = e.translationX;
       opacity.value = 1 - Math.min(0.5, Math.abs(e.translationX) / width);
@@ -241,15 +312,119 @@ export function CalendarZoom({ view, children }: Props) {
     transform: [{ translateX: tx.value }, { translateY: ty.value }, { scale: scale.value }],
   }));
 
+  const armOn = !desktop && (view === 'day' || view === 'week');
+  const card = touch.card;
   return (
-    <GestureDetector gesture={Gesture.Simultaneous(pinch, page)}>
-      <Animated.View style={styles.fill}>
-        <LayerStyle.Provider value={style}>
-          <CalendarContentWrap.Provider value={ZoomLayer}>{children}</CalendarContentWrap.Provider>
-        </LayerStyle.Provider>
-      </Animated.View>
-    </GestureDetector>
+    <DragScroll.Provider value={dragScroll}>
+      <CalendarTouch.Provider value={armOn ? touch.arm : null}>
+        <View ref={box} onLayout={measure} style={styles.fill}>
+          <GestureDetector gesture={Gesture.Simultaneous(pinch, page)}>
+            <Animated.View style={styles.fill}>
+              <LayerStyle.Provider value={style}>
+                <CalendarContentWrap.Provider value={ZoomLayer}>{children}</CalendarContentWrap.Provider>
+              </LayerStyle.Provider>
+            </Animated.View>
+          </GestureDetector>
+          <View
+            {...touch.handlers}
+            pointerEvents={card ? 'auto' : 'none'}
+            style={[
+              styles.abs,
+              card
+                ? { left: card.x - org.x, top: card.y - org.y, width: card.w, height: card.h, borderRadius: 6, borderColor: c.text, borderWidth: touch.preview ? 0 : 2 }
+                : styles.none,
+              WEB_GRAB,
+            ]}
+          />
+          {card && touch.preview ? (
+            <DragLayer card={card} pv={touch.preview} view={view} date={date} top={armTop} bottom={armBottom} width={width} height={height} org={org} />
+          ) : null}
+        </View>
+      </CalendarTouch.Provider>
+    </DragScroll.Provider>
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+const WEB_GRAB = Platform.OS === 'web' ? ({ touchAction: 'none' } as unknown as ViewStyle) : null;
+const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+const MON = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+type Pv = NonNullable<ReturnType<typeof useCalendarTouch>['preview']>;
+
+/** Куда ляжет дело: новая подпись по moveBy и пересечение с другими делами (не блокирует) */
+function dragLabel(key: string, days: number, minutes: number) {
+  const s = useStore.getState();
+  const { id, occ } = parseKey(key);
+  const task = s.tasks.find((t) => t.id === id);
+  if (!task?.date) return null;
+  const shown = occ && task.repeat ? instance(task, occ) : task;
+  const next = { ...shown, ...moveBy(shown, days, minutes) } as Task;
+  const clash = instancesIn(s.tasks, (t) => t.id !== id, next.date!, lastDay(next) ?? next.date!).some((t) => overlaps(t, next));
+  return { date: next.date!, text: spanLabel(next), clash };
+}
+
+/** Слой переноса поверх календаря (координаты экрана): призрак, плашка, край, отмена, дни назначения */
+function DragLayer(p: { card: ArmCard; pv: Pv; view: ZoomView; date: string; top: number; bottom: number; width: number; height: number; org: { x: number; y: number } }) {
+  const { card, pv, top, bottom, width, height } = p;
+  const { c } = useTheme();
+  const info = useMemo(() => dragLabel(card.key, pv.days, pv.minutes), [card.key, pv.days, pv.minutes]);
+  const tz = { color: c.text, fontFamily: fonts.mono400, fontSize: 11 };
+  const mid = Math.max(0, height - top - bottom);
+  const plateW = Math.min(220, width - 16);
+  const target = pv.cancel ? null : info?.date;
+  const wk = p.view === 'week';
+  // Столбец недели по дате назначения, а не по положению призрака
+  const colW = (width - GRID.left - GRID.right) / 7;
+  const col = target ? dayNo(target) - dayNo(mondayOf(p.date)) : -1;
+  // Соседний период для подписи у стрелки края
+  const nb = pv.edge ? isoOf(dayNo(wk ? mondayOf(p.date) : p.date) + pv.edge * (wk ? 7 : 1)) : null;
+  return (
+    <View pointerEvents="none" style={[styles.abs, { left: -p.org.x, top: -p.org.y, width, height }]}>
+      {col >= 0 && col < 7 ? (
+        <View style={[styles.abs, { left: GRID.left + col * colW, top: top + 136, width: colW, height: wk ? mid - 136 : 48, backgroundColor: c.accent, opacity: 0.18, borderRadius: 6 }]} />
+      ) : null}
+      {pv.edge ? (
+        <View style={[styles.abs, styles.edge, { top, height: mid, left: pv.edge < 0 ? 0 : width - 28, backgroundColor: c.panel, borderColor: c.hair }]}>
+          <Text style={[tz, { fontSize: 20 }]}>{pv.edge < 0 ? '‹' : '›'}</Text>
+          {nb ? (
+            <Text numberOfLines={2} style={[tz, { fontSize: 9, color: c.muted, textAlign: 'center' }]}>
+              {wk ? `${Number(nb.slice(8))}\n${MON[Number(nb.slice(5, 7)) - 1]}` : `${WD[weekdayOf(nb) % 7]}\n${Number(nb.slice(8))}`}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+      <View style={[styles.abs, styles.cancel, { top: height - bottom, height: bottom, width, backgroundColor: pv.cancel ? c.red : c.panel, borderColor: c.hair }]}>
+        <Text style={[tz, { color: pv.cancel ? c.bg : c.muted }]}>{pv.cancel ? 'ОТПУСТИТЕ — ОТМЕНА' : 'СЮДА — ОТМЕНИТЬ'}</Text>
+      </View>
+      <View
+        style={[
+          styles.abs,
+          { left: pv.x, top: pv.y, width: card.w, height: Math.max(card.h, 20), borderRadius: 6, borderWidth: 2 },
+          { borderColor: pv.cancel ? c.muted : c.text, backgroundColor: c.panel, opacity: pv.cancel ? 0.4 : 0.9 },
+        ]}
+      />
+      <View
+        style={[
+          styles.abs,
+          styles.plate,
+          { width: plateW, top: Math.max(top, pv.y - 50), left: Math.min(Math.max(8, pv.x + card.w / 2 - plateW / 2), width - plateW - 8) },
+          { backgroundColor: c.panel, borderColor: pv.cancel ? c.red : c.text },
+        ]}
+      >
+        <Text numberOfLines={1} style={[tz, { fontSize: 13 }]}>{card.title}</Text>
+        <Text numberOfLines={1} style={[tz, pv.cancel && { color: c.red }]}>
+          {pv.cancel ? 'ОТМЕНА' : (info?.text ?? '')}
+          {!pv.cancel && info?.clash ? <Text style={{ color: c.red }}> · ПЕРЕСЕЧЕНИЕ</Text> : null}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  abs: { position: 'absolute' },
+  none: { left: 0, top: 0, width: 0, height: 0 },
+  edge: { width: 28, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  cancel: { left: 0, alignItems: 'center', justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth },
+  plate: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, borderWidth: 1 },
+});

@@ -24,7 +24,6 @@ import {
   type TopBarAction,
   useDesktop,
   Snowfall,
-  SunkSprite,
   WIN,
   WINTER,
 } from '@/ui';
@@ -199,7 +198,7 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
   );
 
   const tabs = useMemo<TabItem<ID>[]>(
-    () => [{ key: ALL_IDEAS, label: 'ВСЕ' }, ...people.map((p) => ({ key: p.id, label: p.label, dot: person(p.color) }))],
+    () => [{ key: ALL_IDEAS, label: 'Все' }, ...people.map((p) => ({ key: p.id, label: p.label, dot: person(p.color) }))],
     [people, person],
   );
 
@@ -210,33 +209,28 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
       {WINTER ? <Snowfall /> : null}
       <TopBar
-        lead={selecting ? { kind: 'back', label: `ВЫБРАНО ${pad2(picked.size)}`, onBack: props.onCancelSelect } : { kind: 'title', text: 'Заметки' }}
+        lead={{ kind: 'title', text: 'Заметки' }}
         actions={actions} snow="buttons" style={[styles.abs, { top: insets.top + S.topBarTop + WIN.bar }]} />
       <Tabs
         items={tabs}
         value={selectedPersonId}
         onChange={onSelectPerson}
-        snow={WINTER ? 31 : undefined}
-        decor={WINTER ? <SunkSprite kind="man" cell={1.5} frac={0.25} lip={3} seed={70} side="right" x={100} /> : null}
         style={[styles.abs, { top: insets.top + S.tabsTopCompact + WIN.tabsCompact }]}
       />
 
       <View style={[styles.abs, { top: insets.top + S.contentTopCompact + WIN.contentCompact, bottom: insets.bottom + S.contentBottom + WIN.bottom }]}>
         <SectionBox
-          title="ТЕМЫ"
+          title="Темы"
           count={pad2(topics.length)}
-          collapsed={!topicsOpen && !selecting}
+          collapsed={!topicsOpen}
           onToggle={selecting ? undefined : toggleTopics}
-          action={
-            selecting
-              ? props.onSelectAll && { label: props.allSelected ? 'СНЯТЬ ВСЕ' : 'ВЫБРАТЬ ВСЕ', onPress: props.onSelectAll }
-              : props.onStartSelect && topics.length && topicsOpen
-                ? { label: 'ВЫБРАТЬ', onPress: props.onStartSelect }
-                : undefined
-          }
+          action={selecting
+            ? { label: `Отмена · ${picked.size}`, onPress: props.onCancelSelect ?? (() => {}) }
+            : props.onStartSelect && topics.length && topicsOpen ? { label: 'Выбрать', onPress: props.onStartSelect } : undefined}
           scrollable
-          snow={WINTER ? 19 : undefined}
+
         >
+          {!topics.length ? <Text style={{ color: c.muted, paddingVertical: 20, textAlign: 'center' }}>Пока нет тем</Text> : null}
           {topics.map((t) => (
             <TopicRow
               key={t.id}
@@ -251,13 +245,13 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
         </SectionBox>
         <View style={styles.spacer} />
         <SectionBox
-          title="АРХИВ"
+          title="Архив"
           variant="muted"
           count={pad2(archiveCount)}
           collapsed={!archiveOpen}
           onToggle={toggleArchive}
           scrollable
-          snow={WINTER ? 7 : undefined}
+
           style={styles.archive}
         >
           {archive.map((a) =>
@@ -301,7 +295,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   abs: { position: 'absolute', left: space.side, right: space.side },
   /** Зимой между секциями лежит снег */
-  spacer: { flexGrow: 1, minHeight: WINTER ? 28 : 10 },
+  spacer: { minHeight: 12 },
   /** «Архив» не выше ~5 строк, дальше прокрутка */
   archive: { flexShrink: 0, maxHeight: S.border * 2 + S.sectionHeader + S.doneRow * 5 },
 });

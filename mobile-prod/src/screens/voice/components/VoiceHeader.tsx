@@ -1,11 +1,12 @@
 /**
- * Шапка голосового окна (C-Voice, C-Ask*, окно записи): точка и длительность («REC 00:04» во время записи),
+ * Шапка голосового окна (C-Voice, C-Ask*, окно записи): точка и длительность («Запись 00:04» во время записи),
  * волна громкости, ярлык распознанного действия.
  */
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { fonts, Icon, type as T, useTheme } from '@/ui';
+import { fonts, Icon, useTheme } from '@/ui';
 import type { VoiceRate, VoiceSheetHeader } from '../types';
+import { sentenceCase } from './SheetActions';
 import { Waveform } from './Waveform';
 
 /** Столбиков в волне */
@@ -20,21 +21,23 @@ export const VoiceHeader = memo(function VoiceHeader({ header }: { header: Voice
         <View
           style={[
             styles.dot,
-            live ? { backgroundColor: c.red, boxShadow: `0 0 8px ${c.glow}` } : { backgroundColor: c.muted },
+            { backgroundColor: live ? c.red : c.muted },
           ]}
         />
         <Text style={[styles.time, { color: live ? c.text : c.muted }]}>
-          {live ? `REC ${header.duration}` : header.duration}
+          {live ? `Запись ${header.duration}` : header.duration}
         </Text>
       </View>
       <Waveform levels={header.levels} live={live} bars={BARS} />
       {header.note ? (
         <Text style={[styles.note, { color: c.muted }]} numberOfLines={1}>
-          {header.note}
+          {sentenceCase(header.note)}
         </Text>
       ) : header.badge ? (
-        <View style={[styles.badge, { backgroundColor: c.text }]}>
-          <Text style={[T.section, { color: c.bg }]}>{header.badge}</Text>
+        <View style={[styles.badge, { backgroundColor: c.alt }]}>
+          <Text numberOfLines={1} style={[styles.badgeText, { color: c.text }]}>
+            {sentenceCase(header.badge)}
+          </Text>
         </View>
       ) : null}
       {header.rate ? <RateButtons rate={header.rate} /> : null}
@@ -42,7 +45,7 @@ export const VoiceHeader = memo(function VoiceHeader({ header }: { header: Voice
   );
 });
 
-/** 👍 / 👎 разбора команды: выбранная — инвертированная плашка (как ярлык действия), остальные — контуром */
+/** 👍 / 👎 разбора команды: выбранная — на мягкой подложке, остальные — приглушённой иконкой */
 const RateButtons = memo(function RateButtons({ rate }: { rate: VoiceRate }) {
   const { c } = useTheme();
   const btn = (good: boolean) => {
@@ -53,11 +56,10 @@ const RateButtons = memo(function RateButtons({ rate }: { rate: VoiceRate }) {
         accessibilityRole="button"
         accessibilityLabel={good ? 'Разобрано верно' : 'Разобрано неверно'}
         accessibilityState={{ selected: on }}
-        hitSlop={6}
         onPress={good ? rate.onUp : rate.onDown}
-        style={({ pressed }) => [styles.rateBtn, { borderColor: c.border, backgroundColor: on ? c.text : 'transparent', transform: [{ scale: pressed ? 0.92 : 1 }] }]}
+        style={({ pressed }) => [styles.rateBtn, { backgroundColor: on ? c.alt : 'transparent', transform: [{ scale: pressed ? 0.92 : 1 }] }]}
       >
-        <Icon name={good ? 'thumbUp' : 'thumbDown'} size={15} color={on ? c.bg : c.text} />
+        <Icon name={good ? 'thumbUp' : 'thumbDown'} size={18} color={on ? c.text : c.muted} />
       </Pressable>
     );
   };
@@ -73,9 +75,10 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   timer: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  time: { fontFamily: fonts.mono600, fontSize: 10, letterSpacing: 1 },
-  badge: { height: 22, paddingHorizontal: 7, justifyContent: 'center' },
-  note: { fontFamily: fonts.mono600, fontSize: 9.5, letterSpacing: 0.6 },
-  rate: { flexDirection: 'row', gap: 6, marginLeft: 2 },
-  rateBtn: { width: 30, height: 26, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  time: { fontFamily: fonts.sans500, fontSize: 13, fontVariant: ['tabular-nums'] },
+  badge: { minHeight: 28, flexShrink: 1, paddingHorizontal: 8, borderRadius: 8, justifyContent: 'center' },
+  badgeText: { fontFamily: fonts.sans500, fontSize: 13 },
+  note: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 13 },
+  rate: { flexDirection: 'row', marginRight: -8 },
+  rateBtn: { width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });

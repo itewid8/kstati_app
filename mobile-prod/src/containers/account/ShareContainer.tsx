@@ -71,7 +71,7 @@ export const ShareContainer = signedInOnly(function Share({ id, join }: ShareCon
     );
   }, [id]);
   const onDone = useCallback(() => {
-    if (join === 'onboarding') resetTo('/tasks');
+    if (join === 'onboarding') resetTo('/home');
     else backToProfile();
   }, [join]);
 

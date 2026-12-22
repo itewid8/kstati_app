@@ -34,23 +34,20 @@ export const BRAND = { tile: '#1E1E1E', bar: '#E6E6E6', accent: '#D13438' } as c
  */
 export const gridColumn = (n: number): `${number}%` => `${100 / n}%`;
 
-/** em → px */
-const em = (value: number, fontSize: number) => Math.round(value * fontSize * 1000) / 1000;
-
 export const accountText = StyleSheet.create({
-  /** Название строки 13 / 500 */
-  rowLabel: { fontFamily: fonts.sans500, fontSize: 13 },
-  /** Название строки с подписью 13/16 */
-  rowLabelTight: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },
+  /** Название строки 14/20 */
+  rowLabel: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20 },
+  /** Название строки с подписью 14/18 */
+  rowLabelTight: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
   /** Значение справа «САНЯ», «ПАРА · 2» */
-  rowValue: { fontFamily: fonts.mono400, fontSize: 9.5, letterSpacing: em(0.04, 9.5) },
-  /** Значение справа помельче («1.0.3 (42)») */
-  rowValueSmall: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: em(0.04, 9) },
-  /** Подпись под названием 9/11 */
-  rowMeta: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: em(0.04, 9), lineHeight: 11 },
-  /** Варианты в сетке выбора («СИСТЕМА») */
-  option: { fontFamily: fonts.mono400, fontSize: 9.5, letterSpacing: em(0.08, 9.5) },
-  optionActive: { fontFamily: fonts.mono600, fontSize: 9.5, letterSpacing: em(0.08, 9.5) },
-  /** Кнопка во всю ширину «ПОКИНУТЬ ГРУППУ» */
-  wideAction: { fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: em(0.1, 10.5) },
+  rowValue: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
+  /** Второстепенное значение справа («1.0.3 (42)») */
+  rowValueSmall: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
+  /** Подпись под названием 13/16 */
+  rowMeta: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },
+  /** Варианты в сетке выбора («Система») */
+  option: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
+  optionActive: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 18 },
+  /** Кнопка во всю ширину «Покинуть группу» */
+  wideAction: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20 },
 });

@@ -1,19 +1,20 @@
-import { router } from 'expo-router';
-import { useCallback, useMemo } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { canEditTask } from '@/lib/visibility';
 import { useSelection } from '../common/useSelection';
-import { openMenu } from '@/components/ActionMenu';
+import { openConfirm, openMenu } from '@/components/ActionMenu';
 import type { SelectAction } from '@/ui';
 import { MOVE_LABELS, moveTasks, setTasksDone, taskStates, type MoveTarget } from './bulk';
-import { tasksListProps, type TasksListSnapshot } from '@/adapters/lists/tasksList';
+import { tasksListAnchor, tasksListProps, type ListAnchor, type TasksListSnapshot } from '@/adapters/lists/tasksList';
 import type { Snapshot } from '@/adapters/snapshot';
 import { parseKey } from '@/adapters/common/tasks';
 import { useStore } from '@/lib/store';
 import type { ID } from '@/lib/types';
 import { TasksListScreen, type TasksView } from '@/screens/lists/TasksListScreen';
 import { NO_ME, nav, openTaskEditor, signedInOnly, toPlanGrid, useChrome, useClock, useInsets, usePersonColors, type StoreState } from '../common';
-import { holdTask } from '../quick/quickStore';
+import { groupPeople } from '@/adapters/common/people';
+import { openQuickActions } from '../quick/quickStore';
 
 /** Из списка — в выбранный вид календаря */
 const changeView = (v: TasksView) => {
@@ -29,6 +30,12 @@ const toggleTask = (key: ID) => {
   useStore.getState().toggleTask(id, occ);
 };
 
+const openQuick = (key: ID) => openQuickActions({ kind: 'task', ...parseKey(key) });
+const openDay = (day: string) => {
+  const state = useStore.getState();
+  state.setCalendarDate(day);
+  state.setTasksView('day');
+};
 const openTask = (key: ID) => {
   const { id, occ } = parseKey(key);
   openTaskEditor(id, occ);
@@ -54,9 +61,31 @@ export const TasksListContainer = signedInOnly(function TasksList() {
   const { today } = useClock();
   const insets = useInsets();
   const expandedPlans = useStore((st) => st.expandedPlans);
-  const { onPickGroup, onOpenFeed, onOpenSettings, onNavigate, onRec } = useChrome('tasks');
+  const { groupLabel, hasNews, onPickGroup, onOpenFeed, onOpenSettings, onNavigate, onRec } = useChrome('tasks');
   const colors = usePersonColors(s);
-  const data = useMemo(() => tasksListProps(s, colors, { today }), [s, colors, today]);
+  const hidden = useStore((st) => st.calendarHidden);
+  const people = useMemo(() => groupPeople(s, colors, s.currentGroupId), [s, colors]);
+  const names = useMemo(() => new Map(people.map((p) => [p.id, p.name])), [people]);
+  const filter = hidden.some((id) => names.has(id))
+    ? people.filter((p) => !hidden.includes(p.id)).map((p) => p.name).join(', ') || 'Все скрыты'
+    : undefined;
+  const resetFilter = () => {
+    for (const id of hidden) if (names.has(id)) useStore.getState().toggleCalendarPerson(id);
+  };
+  // Вход в список (фокус экрана): раскладка закрепляется до следующего входа, смены группы, дня или пользователя
+  const [entry, setEntry] = useState(0);
+  useFocusEffect(useCallback(() => setEntry((n) => n + 1), []));
+  const anchorRef = useRef<{ entry: number; anchor: ListAnchor } | null>(null);
+  // Якорь дополняется при изменениях списка: новые и изменённые строки закрепляются сразу, старые — на местах
+  const anchor = useMemo(() => {
+    const prev = anchorRef.current;
+    return tasksListAnchor(s, { today }, prev && prev.entry === entry ? prev.anchor : null);
+  }, [s, today, entry]);
+  // ref — только после commit
+  useEffect(() => {
+    anchorRef.current = { entry, anchor };
+  }, [entry, anchor]);
+  const data = useMemo(() => tasksListProps(s, colors, { today }, anchor, hidden, names), [s, colors, today, anchor, hidden, names]);
   // Выбор: дела, которые я могу менять (свои; чужие — если я создатель или админ группы)
   const pickable = useMemo(() => {
     const st = useStore.getState();
@@ -69,19 +98,36 @@ export const TasksListContainer = signedInOnly(function TasksList() {
       });
   }, [data.sections]);
   const sel = useSelection(pickable);
-  const deleteSelected = useCallback(() => {
-    if (sel.selected?.length) useStore.getState().deleteTasksMany(sel.selected);
-    sel.cancel();
-  }, [sel]);
-  // Действия выбранного: закрыть (или открыть, если все уже сделаны), перенести, удалить
   const picked = sel.selected ?? [];
   const states = taskStates(picked);
+  const complete = () => { setTasksDone(states.open, true); sel.cancel(); };
+  const restore = () => { setTasksDone(states.done, false); sel.cancel(); };
+  const deleteSelected = () => {
+    if (!picked.length) return;
+    const ids = new Set(picked.map((key) => parseKey(key).id));
+    const children = s.tasks.filter((t) => t.parentId && ids.has(t.parentId) && !ids.has(t.id));
+    openConfirm({
+      title: children.length
+        ? `Переместить в корзину выбранные дела (${picked.length}) и их подзадачи (${children.length})?`
+        : `Переместить в корзину выбранные дела (${picked.length})?`,
+      action: 'Удалить',
+      onConfirm: () => { useStore.getState().deleteTasksMany(picked); sel.cancel(); },
+    });
+  };
   const selectActions: SelectAction[] = [
-    states.open.length || !states.done.length
-      ? { label: 'ЗАКРЫТЬ', n: states.open.length, onPress: () => (setTasksDone(states.open, true), sel.cancel()) }
-      : { label: 'ОТКРЫТЬ', n: states.done.length, onPress: () => (setTasksDone(states.done, false), sel.cancel()) },
+    states.open.length && states.done.length
+      ? { label: 'Выполнение', n: picked.length, onPress: () => openMenu({
+          title: 'Выполнение',
+          actions: [
+            { label: `Выполнить (${states.open.length})`, onPress: complete },
+            { label: `Вернуть в работу (${states.done.length})`, onPress: restore },
+          ],
+        }) }
+      : states.done.length
+        ? { label: 'Вернуть', n: states.done.length, onPress: restore }
+        : { label: 'Выполнить', n: states.open.length, onPress: complete },
     {
-      label: 'ПЕРЕНЕСТИ',
+      label: 'Перенести',
       n: picked.length,
       onPress: () =>
         openMenu({
@@ -89,12 +135,17 @@ export const TasksListContainer = signedInOnly(function TasksList() {
           actions: (Object.keys(MOVE_LABELS) as MoveTarget[]).map((to) => ({ label: MOVE_LABELS[to], onPress: () => (moveTasks(picked, to), sel.cancel()) })),
         }),
     },
-    { label: 'УДАЛИТЬ', n: picked.length, danger: true, onPress: deleteSelected },
+    { label: 'Удалить', n: picked.length, danger: true, onPress: deleteSelected },
   ];
 
   return (
     <TasksListScreen
       {...data}
+      groupLabel={groupLabel}
+      hasNews={hasNews}
+      filter={filter}
+      onResetFilter={resetFilter}
+      onDay={openDay}
       today={today}
       insets={insets}
       onPickGroup={onPickGroup}
@@ -103,9 +154,9 @@ export const TasksListContainer = signedInOnly(function TasksList() {
       expandedPlans={expandedPlans}
       onTogglePlan={togglePlan}
       onToggleTask={toggleTask}
-      onOpenTask={openTask}
+      onOpenTask={openQuick}
       onOpenPlan={toPlanGrid}
-      onLongPressTask={holdTask}
+      onLongPressTask={openTask}
       onAdd={addTask}
       onOpenFeed={onOpenFeed}
       onOpenSettings={onOpenSettings}
@@ -113,13 +164,9 @@ export const TasksListContainer = signedInOnly(function TasksList() {
       onRec={onRec}
       selected={sel.selected}
       pickable={pickable}
-      allSelected={sel.allSelected}
       onStartSelect={sel.start}
       onToggleSelect={sel.toggle}
-      onSelectMany={sel.toggleMany}
-      onSelectAll={sel.selectAll}
       onCancelSelect={sel.cancel}
-      onDeleteSelected={deleteSelected}
       selectActions={selectActions}
     />
   );

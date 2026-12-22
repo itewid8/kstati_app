@@ -69,10 +69,148 @@ export type EnqueueDeps<O> = {
   keyOf: (o: O) => string | null;
 };
 
+/**
+ * Поля правки *.put, которые ссылаются на другие записи (группа, родитель, серия, тема, концы связи).
+ * Пока они те же, что у прежней правки, всё нужное уже стоит в очереди до неё — новая правка может занять её место
+ */
+const PUT_REFS: Record<string, readonly [string, readonly string[]]> = {
+  'task.put': ['task', ['groupId', 'parentId', 'seriesOrigin']],
+  'watch.put': ['watch', ['groupId']],
+  'wish.put': ['wish', []],
+  'topic.put': ['topic', ['groupIds']],
+  'idea.put': ['idea', ['topicId']],
+  'link.put': ['link', ['a', 'b']],
+};
+
+/** Имя операции *.put (task.put, topic.put…) или null: у прочих операций — прежнее поведение очереди */
+function putName(o: unknown): string | null {
+  if (!o || typeof o !== 'object') return null;
+  const name = (o as { op?: unknown }).op;
+  return typeof name === 'string' && name.endsWith('.put') ? name : null;
+}
+
+/** Ссылки правки *.put строкой для сравнения; null — неизвестно, считаем, что могли измениться */
+function putRefs(o: unknown, name: string): string | null {
+  const spec = PUT_REFS[name];
+  if (!spec) return null;
+  const body = (o as Record<string, unknown>)[spec[0]];
+  if (!body || typeof body !== 'object') return null;
+  const rec = body as Record<string, unknown>;
+  return JSON.stringify(spec[1].map((f) => rec[f] ?? null));
+}
+
+type Slot<O> = { o: O; key: string | null; /** Была в очереди до этого вызова */ queued: boolean };
+
+/** Ключи записей, на которые ссылается правка *.put (группа — group:id); null — правка неизвестна */
+function putDeps(o: unknown, name: string): string[] | null {
+  const spec = PUT_REFS[name];
+  const body = spec ? (o as Record<string, unknown>)[spec[0]] : null;
+  if (!body || typeof body !== 'object') return null;
+  const r = body as Record<string, unknown>;
+  const out: string[] = [];
+  const add = (prefix: string, id: unknown) => {
+    if (typeof id === 'string') out.push(prefix + id);
+  };
+  const end = (x: unknown) => {
+    const ref = (x ?? {}) as { type?: unknown; id?: unknown };
+    if (ref.type === 'wish') add('wish:', ref.id);
+    else if (ref.type === 'note') {
+      add('topic:', ref.id);
+      add('idea:', ref.id);
+    } else add('item:', ref.id);
+  };
+  add('group:', r.groupId);
+  if (Array.isArray(r.groupIds)) for (const g of r.groupIds) add('group:', g);
+  add('item:', r.parentId);
+  add('item:', (r.seriesOrigin as { id?: unknown } | null | undefined)?.id);
+  add('topic:', r.topicId);
+  if (name === 'link.put') {
+    end(r.a);
+    end(r.b);
+  }
+  return out;
+}
+
+/** Ключ для поиска ссылок: у создания группы ключа очереди нет */
+function depKey<O>(s: Slot<O>): string | null {
+  if (s.key !== null) return s.key;
+  const o = s.o as unknown as { op?: unknown; group?: { id?: unknown } } | null;
+  return o?.op === 'group.create' && typeof o.group?.id === 'string' ? `group:${o.group.id}` : null;
+}
+
+/**
+ * Поднять перед prev ожидающие *.put, на которые ссылается новая версия (и их ссылки), сохранив их порядок.
+ * null — нельзя: группа создаётся позже или перед нужным *.put стоит другая операция той же записи (удаление)
+ */
+function hoist<O>(list: Slot<O>[], prev: Slot<O>, deps: string[] | null, last: Map<string, Slot<O>>): Slot<O>[] | null {
+  if (!deps) return null;
+  const at = list.indexOf(prev);
+  const first = new Map<string, number>();
+  for (let i = list.length - 1; i > at; i--) {
+    const k = depKey(list[i] as Slot<O>);
+    if (k !== null) first.set(k, i);
+  }
+  const move = new Set<number>();
+  const need = [...deps];
+  for (let k = need.pop(); k !== undefined; k = need.pop()) {
+    const i = first.get(k);
+    if (i === undefined || move.has(i)) continue;
+    const s = list[i] as Slot<O>;
+    const name = s.key === null ? null : putName(s.o);
+    const sub = name === null || last.get(k) !== s ? null : putDeps(s.o, name);
+    if (!sub) return null;
+    move.add(i);
+    need.push(...sub);
+  }
+  if (!move.size) return list;
+  const rest = list.slice(at).filter((_, i) => !move.has(i + at));
+  return [...list.slice(0, at), ...list.filter((_, i) => move.has(i)), ...rest];
+}
+
+/**
+ * Поставить правки в очередь. У каждой записи *.put — одна версия: повторная встаёт на место прежней, чтобы
+ * ссылающиеся на запись (подзадача на план, идея на тему) не ушли раньше неё. Если новая версия ссылается на
+ * записи, которые стоят позже, их ожидающие *.put поднимаются перед ней; если нельзя (группа, удаление) — версия в конец.
+ * Прочие операции (и put после удаления) — как раньше: прежние с тем же ключом убираются, новая в конец
+ */
 export function enqueue<O>(ops: readonly O[], d: EnqueueDeps<O>): void {
   if (!ops.length) return;
-  const keys = new Set(ops.map(d.keyOf).filter((k): k is string => k !== null));
-  d.write([...d.read().filter((o) => !keys.has(d.keyOf(o) ?? '')), ...ops]);
+  let list: Slot<O>[] = d.read().map((o) => ({ o, key: d.keyOf(o), queued: true }));
+  /** Последняя операция ключа и ключи из очереди: импорт новых записей без проходов по очереди */
+  const last = new Map<string, Slot<O>>();
+  const queuedKeys = new Set<string>();
+  for (const s of list) {
+    if (s.key === null) continue;
+    last.set(s.key, s);
+    queuedKeys.add(s.key);
+  }
+  for (const o of ops) {
+    const slot: Slot<O> = { o, key: d.keyOf(o), queued: false };
+    const key = slot.key;
+    if (key !== null) {
+      const prev = last.get(key);
+      const name = putName(o);
+      if (prev && name !== null && putName(prev.o) === name) {
+        const refs = putRefs(o, name);
+        const same = prev === list[list.length - 1] || (refs !== null && refs === putRefs(prev.o, name));
+        const moved = same ? list : hoist(list, prev, putDeps(o, name), last);
+        if (moved) {
+          list = moved;
+          prev.o = o;
+          prev.queued = false;
+        } else {
+          list = list.filter((s) => s !== prev);
+          list.push(slot);
+          last.set(key, slot);
+        }
+        continue;
+      }
+      if (queuedKeys.delete(key)) list = list.filter((s) => !(s.queued && s.key === key));
+      last.set(key, slot);
+    }
+    list.push(slot);
+  }
+  d.write(list.map((s) => s.o));
   d.persistNow();
   d.kick();
 }

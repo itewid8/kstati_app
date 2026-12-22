@@ -10,7 +10,7 @@ import { useStore, type MenuAction } from '@/lib/store';
 import { canManageGroup, canRemoveMember, hisHer, type GroupCategory, type ID } from '@/lib/types';
 import { GroupScreen, type SharedListKey } from '@/screens/account/GroupScreen';
 import { InputSheet } from '@/ui';
-import { NO_ME, signedInOnly, toTab, useClock, useInsets, usePersonColors, type StoreState } from '../common';
+import { NO_ME, signedInOnly, useClock, useInsets, usePersonColors, type StoreState } from '../common';
 import { backToProfile } from './back';
 import { accountRoutes } from './routes';
 
@@ -127,7 +127,7 @@ export const GroupContainer = signedInOnly(function GroupSettings({ id }: GroupC
   const onOpenList = useCallback(
     (key: SharedListKey) => {
       useStore.getState().selectGroup(id);
-      toTab(key);
+      router.push({ pathname: '/group/shared', params: { list: key } });
     },
     [id],
   );

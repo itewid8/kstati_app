@@ -7,7 +7,7 @@
 import { memo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { MicMode, ThemePref } from '@/lib/types';
-import { SectionBox, fonts, pad2, size as S, space, useTheme } from '@/ui';
+import { SectionBox, fonts, size as S, space, useTheme } from '@/ui';
 import { AccountHeader } from './components/AccountHeader';
 import { AccountRow } from './components/AccountRow';
 import { OptionGrid, type Option } from './components/OptionGrid';
@@ -16,6 +16,9 @@ import { Toggle } from './components/Toggle';
 import { accountText, useAccountPalette } from './components/accountTheme';
 
 export type RecognitionLang = 'ru' | 'en' | 'auto';
+
+/** Очередь отправки по записям: сколько ждут и сколько сервер отклонил */
+export type SyncStatus = { pending: number; rejected: number };
 
 export type SettingsScreenProps = {
   theme: ThemePref;
@@ -67,6 +70,9 @@ export type SettingsScreenProps = {
   onOpenNoteImport?: () => void;
   /** Настройки виджета на рабочем столе; нет — раздела нет (iOS без платного аккаунта) */
   onOpenWidget?: () => void;
+  /** Строка «Синхронизация» в СОЕДИНЕНИЕ; нет — строки нет */
+  onOpenSync?: () => void;
+  syncStatus?: SyncStatus;
   onCancel?: () => void;
   onSave?: () => void;
 };
@@ -74,39 +80,63 @@ export type SettingsScreenProps = {
 const NO_INSETS = { top: 0, bottom: 0 };
 
 const THEME_OPTIONS: Option<ThemePref>[] = [
-  { key: 'system', label: 'СИСТЕМА' },
-  { key: 'light', label: 'СВЕТЛАЯ' },
-  { key: 'dark', label: 'ТЁМНАЯ' },
+  { key: 'system', label: 'Система' },
+  { key: 'light', label: 'Светлая' },
+  { key: 'dark', label: 'Тёмная' },
 ];
 
 const MIC_OPTIONS: Option<MicMode>[] = [
-  { key: 'tap', label: 'НАЖАТЬ' },
-  { key: 'hold', label: 'УДЕРЖИВАТЬ' },
+  { key: 'tap', label: 'Нажать' },
+  { key: 'hold', label: 'Удерживать' },
 ];
 
 const LANG_OPTIONS: Option<RecognitionLang>[] = [
-  { key: 'ru', label: 'РУССКИЙ' },
-  { key: 'en', label: 'АНГЛИЙСКИЙ' },
-  { key: 'auto', label: 'АВТО' },
+  { key: 'ru', label: 'Русский' },
+  { key: 'en', label: 'Английский' },
+  { key: 'auto', label: 'Авто' },
 ];
 
-/** Деления «ЛИМИТ ГОЛОСОВЫХ КОМАНД НА СЕГОДНЯ»: по одному на запрос из дневного лимита */
+/** Сводка приходит заглавными: показываем обычным регистром */
+const sentence = (s: string) => s.charAt(0).toLocaleUpperCase('ru-RU') + s.slice(1).toLocaleLowerCase('ru-RU');
+
+/** Расход голосовых команд за сегодня: сплошная шкала, одинаковая для любого лимита */
 const VoiceMeter = memo(function VoiceMeter({ used, limit }: { used: number; limit: number }) {
   const { c } = useTheme();
-  const pal = useAccountPalette();
+  const left = Math.max(0, limit - used);
+  const share = limit > 0 ? Math.min(1, Math.max(0, used / limit)) : 0;
   return (
     <View
       accessible
       accessibilityRole="progressbar"
-      accessibilityValue={{ min: 0, max: limit, now: used }}
+      accessibilityLabel="Голосовые команды сегодня"
+      accessibilityValue={{
+        min: 0,
+        max: limit,
+        now: Math.min(used, limit),
+        text: `Использовано ${used}, осталось ${left}, лимит ${limit}`,
+      }}
       style={[styles.meter, { backgroundColor: c.panel }]}
     >
-      {Array.from({ length: limit }, (_, i) => (
-        <View key={i} style={[styles.meterCell, { backgroundColor: i < used ? c.text : pal.meterEmpty }]} />
-      ))}
+      <View style={styles.meterLine}>
+        <Text style={[styles.meterText, { color: c.text }]}>{`Использовано ${used}`}</Text>
+        <Text style={[styles.meterText, { color: left > 0 ? c.text : c.red }]}>{`Осталось ${left}`}</Text>
+      </View>
+      <View style={[styles.meterTrack, { backgroundColor: c.hair }]}>
+        <View style={[styles.meterFill, { width: `${share * 100}%`, backgroundColor: left > 0 ? c.accent : c.red }]} />
+      </View>
+      <Text style={[styles.meterText, { color: c.muted }]}>{`Лимит на сегодня: ${limit}`}</Text>
     </View>
   );
 });
+
+/** «ЖДУТ 3 · ОТКЛОНЕНО 1»: только числа, без содержимого записей */
+function syncMeta(s?: SyncStatus): string | undefined {
+  if (!s) return undefined;
+  const parts: string[] = [];
+  if (s.pending) parts.push(`Ждут ${s.pending}`);
+  if (s.rejected) parts.push(`Отклонено ${s.rejected}`);
+  return parts.length ? parts.join(' · ') : 'Очередь пуста';
+}
 
 type StatusProps = { label: string; on: boolean; divider?: boolean };
 
@@ -119,7 +149,7 @@ const StatusCell = memo(function StatusCell({ label, on, divider }: StatusProps)
       <View
         style={[
           styles.statusDot,
-          on ? { backgroundColor: pal.ok, boxShadow: `0 0 6px ${pal.ok}` } : { borderWidth: S.border, borderColor: c.muted },
+          on ? { backgroundColor: pal.ok } : { borderWidth: 1, borderColor: c.muted },
         ]}
       />
       <Text numberOfLines={1} style={[styles.statusText, { color: on ? c.text : c.muted }]}>
@@ -170,67 +200,68 @@ export const SettingsScreen = memo(function SettingsScreen(props: SettingsScreen
         contentContainerStyle={[styles.content, { paddingTop: insets.top + S.topBarTop }]}
         showsVerticalScrollIndicator={false}
       >
-        <AccountHeader caption="НАСТРОЙКИ" title="Приложение" onBack={onBack} />
+        <AccountHeader caption="Настройки" title="Приложение" onBack={onBack} />
 
         <View style={styles.sections}>
-          <SectionBox title="ТЕМА">
+          <SectionBox title="Тема">
             <OptionGrid options={THEME_OPTIONS} value={theme} onChange={onChangeTheme} />
           </SectionBox>
 
-          <SectionBox title="КНОПКА REC">
+          <SectionBox title="Кнопка записи">
             <OptionGrid options={MIC_OPTIONS} value={micMode} onChange={onChangeMicMode} />
           </SectionBox>
 
-          <SectionBox title="ЯЗЫК РАСПОЗНАВАНИЯ">
+          <SectionBox title="Язык распознавания">
             <OptionGrid options={LANG_OPTIONS} value={language} onChange={onChangeLanguage} />
           </SectionBox>
 
-          <SectionBox title="НАПОМИНАНИЯ">
+          <SectionBox title="Напоминания">
             <View style={[styles.switchRow, { backgroundColor: c.panel }]}>
               <Text style={[accountText.rowLabel, { color: c.text }]}>Напоминать о делах</Text>
               <Toggle value={remindersOn} onChange={onToggleReminders} accessibilityLabel="Напоминать о делах" />
             </View>
             {remindersOn ? (
               <>
-                <AccountRow label="Дела со временем" meta={timedReminders} onPress={onEditTimedReminders} />
-                <AccountRow label="Дела на весь день" meta={allDayReminders} onPress={onEditAllDayReminders} />
+                <AccountRow label="Дела со временем" meta={sentence(timedReminders)} onPress={onEditTimedReminders} />
+                <AccountRow label="Дела на весь день" meta={sentence(allDayReminders)} onPress={onEditAllDayReminders} />
               </>
             ) : null}
           </SectionBox>
 
           {props.onOpenTrash ? (
-            <SectionBox title="КОРЗИНА">
+            <SectionBox title="Корзина">
               <AccountRow label="Недавно удалённые" value={props.trashCount ? String(props.trashCount) : undefined} smallValue onPress={props.onOpenTrash} />
             </SectionBox>
           ) : null}
 
           {props.onOpenPhoneCalendars ? (
-            <SectionBox title="ПЕРЕНОС">
+            <SectionBox title="Перенос">
               <AccountRow label="Календари телефона" onPress={props.onOpenPhoneCalendars} />
               {props.onOpenNoteImport ? <AccountRow label="Заметки из других приложений" onPress={props.onOpenNoteImport} /> : null}
             </SectionBox>
           ) : null}
 
           {onOpenWidget ? (
-            <SectionBox title="ВИДЖЕТ">
+            <SectionBox title="Виджет">
               <AccountRow label="Виджет на рабочем столе" onPress={onOpenWidget} />
             </SectionBox>
           ) : null}
 
-          <SectionBox title="ЛИМИТ ГОЛОСОВЫХ КОМАНД НА СЕГОДНЯ" count={`${pad2(voiceUsed)} / ${pad2(voiceLimit)}`}>
+          <SectionBox title="Голосовые команды сегодня">
             <VoiceMeter used={voiceUsed} limit={voiceLimit} />
             {onOpenSpend ? <AccountRow label="Расходы на ИИ" onPress={onOpenSpend} /> : null}
             {props.onOpenPractice ? <AccountRow label="Обучение" onPress={props.onOpenPractice} /> : null}
           </SectionBox>
 
-          <SectionBox title="СОЕДИНЕНИЕ">
+          <SectionBox title="Соединение">
             <View style={[styles.statusGrid, { backgroundColor: c.panel }]}>
-              <StatusCell label="СЕРВЕР" on={serverOnline} />
-              <StatusCell label={vpnOn ? 'VPN ВКЛ' : 'VPN ВЫКЛ'} on={vpnOn} divider />
+              <StatusCell label="Сервер" on={serverOnline} />
+              <StatusCell label={vpnOn ? 'VPN вкл' : 'VPN выкл'} on={vpnOn} divider />
             </View>
+            {props.onOpenSync ? <AccountRow label="Синхронизация" meta={syncMeta(props.syncStatus)} onPress={props.onOpenSync} /> : null}
           </SectionBox>
 
-          <SectionBox title="О ПРИЛОЖЕНИИ">
+          <SectionBox title="О приложении">
             <AccountRow label="Версия" value={version} smallValue chevron={false} />
             {onOpenFeedback ? <AccountRow label="Ошибка или предложение" onPress={onOpenFeedback} /> : null}
             {props.onToggleBugButton ? (
@@ -254,17 +285,20 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: space.side, paddingBottom: 24 },
   sections: { marginTop: 12, gap: 8 },
   switchRow: {
-    height: S.row,
+    minHeight: Math.max(S.row, 44),
     paddingHorizontal: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  meter: { padding: 8, flexDirection: 'row', gap: 2 },
-  meterCell: { flex: 1, flexBasis: 0, height: 14 },
+  meter: { paddingHorizontal: 8, paddingVertical: 10, gap: 8 },
+  meterLine: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, rowGap: 4 },
+  meterText: { fontFamily: fonts.sans500, fontSize: 13, fontVariant: ['tabular-nums'] },
+  meterTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  meterFill: { height: 8, borderRadius: 4 },
   statusGrid: { flexDirection: 'row' },
   /** Половина ширины, как колонка grid: у flex:1 рамка слева добавилась бы к базе и сдвинула ячейку */
-  status: { width: '50%', height: 36, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  status: { width: '50%', minHeight: 44, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
-  statusText: { fontFamily: fonts.mono400, fontSize: 9.5, letterSpacing: 0.57 },
+  statusText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 13 },
 });

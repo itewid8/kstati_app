@@ -1,7 +1,7 @@
 /**
  * Меню действий и подтверждение (окно без макета, из src/ui и карточки C-Quick*).
- * Несколько действий — карточка с названием, список пунктов, «ЗАКРЫТЬ».
- * Одно действие — подтверждение: карточка и ряд «ОТМЕНА» + действие (удаление — красная рамка).
+ * Несколько действий — карточка с названием, список пунктов, «Закрыть».
+ * Одно действие — подтверждение: карточка и ряд «Отмена» + действие (удаление — красная рамка).
  */
 import { memo, useMemo } from 'react';
 import { SheetButtons, type SheetButton } from './components/SheetButtons';
@@ -30,21 +30,21 @@ export const ActionSheet = memo(function ActionSheet({ title, meta, actions, onA
     () =>
       single
         ? [
-            { key: 'cancel', label: 'ОТМЕНА', onPress: onClose },
+            { key: 'cancel', label: 'Отмена', onPress: onClose },
             {
               key: 'do',
-              label: single.label.toLocaleUpperCase('ru-RU'),
+              label: single.label,
               tone: single.danger ? 'danger' : 'primary',
               flex: 1,
               onPress: onAction ? () => onAction(0) : undefined,
             },
           ]
-        : [{ key: 'close', label: 'ЗАКРЫТЬ', onPress: onClose }],
+        : [{ key: 'close', label: 'Закрыть', onPress: onClose }],
     [single, onAction, onClose],
   );
   return (
     <>
-      <SheetCard title={title} meta={meta} />
+      <SheetCard title={title} meta={meta} wrapTitle={!!single || title.includes('\n') || title.length > 36} />
       {single ? null : <OptionList options={options} onPress={onAction ? (key) => onAction(Number(key)) : undefined} />}
       <SheetButtons buttons={buttons} />
     </>

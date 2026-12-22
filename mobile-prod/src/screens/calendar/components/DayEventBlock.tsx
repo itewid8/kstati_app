@@ -1,5 +1,6 @@
 /**
- * Дело в дне (C-Day): прямоугольник дорожки из layoutDayLanes, заливка цветом людей, полоса 1.5px слева.
+ * Дело в дне (C-Day): прямоугольник дорожки из layoutDayLanes, скругление 5, мягкая заливка цветом людей, кромка 3px слева.
+ * Вся типографика — Geist Medium 12/15; название у верхнего края; сделано — галочка c.success, текст приглушён.
  * Строки: название + время справа, описание, кто (заглавными). Рисуются только строки, которые влезают
  * в блок целиком (fitTextLines): у короткого дела нет обрезанного по высоте текста.
  */
@@ -7,16 +8,22 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fitTextLines } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
-import { Hatch, LONG_PRESS_MS, fonts, useLift, useTheme, type LiftHandler } from '@/ui';
+import { Hatch, Icon, LONG_PRESS_MS, fonts, useLift, useTheme, type LiftHandler } from '@/ui';
 import { EventMarks } from './EventMarks';
 import { PeopleFill, PeopleTip } from './PeopleColor';
 import { useTextLines } from './useTextLines';
 
-const TIP = 1.5;
-const PAD_TOP = 4;
-const GAP = 2;
-/** Высоты строк: шапка (название и время), описание, кто */
-const LINE = { head: 14, note: 13, who: 11 } as const;
+const TIP = 3;
+const RADIUS = 5;
+const PAD_TOP = 3;
+const GAP = 1;
+/** Одна типографика карточки: Geist Medium 12/15 — шапка (название и время), описание, кто */
+const FONT = 12;
+const LINE = { head: 15, note: 15, who: 15 } as const;
+/** Галочка «сделано» */
+const CHECK = 11;
+/** Меньше места названию рядом со временем — время уходит строкой под название */
+const MIN_TITLE = 56;
 const LINE_HEIGHTS = [LINE.head, LINE.note, LINE.who] as const;
 
 type Props = {
@@ -44,6 +51,9 @@ type Props = {
 export const DayEventBlock = memo(function DayEventBlock(props: Props) {
   const { x, y, width, height, title, time, note, who, done, colors, onPress, onLongPress } = props;
   const { c } = useTheme();
+  const ink = done ? c.muted : c.text;
+  const a11y = [title, time, note, who, done ? 'сделано' : '', props.hidden ? 'скрыто от группы' : ''].filter(Boolean).join(', ');
+  const stack = width - TIP - 8 - time.length * FONT * 0.6 < MIN_TITLE;
   const lift = useLift(onLongPress, 'block', () => <DayEventBlock {...props} x={0} y={0} onPress={undefined} onLongPress={undefined} />);
   const [lines, measure] = useTextLines(LINE_HEIGHTS);
   const fit = fitTextLines(height - PAD_TOP, [
@@ -55,7 +65,7 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
     <Pressable
       ref={lift.ref}
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${time}`}
+      accessibilityLabel={a11y}
       onPress={onPress}
       onLongPress={lift.onLongPress}
       {...lift.menu}
@@ -67,13 +77,19 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
       <PeopleTip colors={colors} width={TIP} />
       {fit.height > 0 ? (
         <View style={[styles.text, { height: fit.height }]}>
-          <View onLayout={measure[0]} style={styles.head}>
-            <View style={styles.titleRow}>
-              <Text style={[styles.title, { color: c.text }, done && styles.done]}>{title}</Text>
+          <View onLayout={measure[0]} style={stack ? styles.headStack : styles.head}>
+            <View style={stack ? styles.titleStack : styles.titleRow}>
+              {done ? (
+                <View style={styles.check}>
+                  <Icon name="check" size={CHECK} color={c.success} />
+                </View>
+              ) : null}
+              <Text numberOfLines={Math.max(1, Math.floor((height - PAD_TOP) / LINE.head) - (stack ? 1 : 0))}
+                style={[styles.title, { color: ink }]}>{title}</Text>
             </View>
             <View style={styles.timeRow}>
-              <EventMarks done={done} kind={props.kind} repeat={props.repeat} size={10} lineHeight={LINE.head} />
-              <Text numberOfLines={1} style={[styles.time, { color: c.text }]}>
+              <EventMarks kind={props.kind} repeat={props.repeat} size={10} lineHeight={LINE.head} />
+              <Text numberOfLines={1} style={[styles.time, { color: ink }]}>
                 {time}
               </Text>
             </View>
@@ -95,15 +111,18 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
 });
 
 const styles = StyleSheet.create({
-  block: { position: 'absolute', overflow: 'hidden', paddingTop: PAD_TOP, paddingRight: 6, paddingLeft: 10 },
+  block: { position: 'absolute', overflow: 'hidden', borderRadius: RADIUS, paddingTop: PAD_TOP, paddingRight: 4, paddingLeft: TIP + 4 },
   /** Окно текста высотой в целые строки: что ниже — не видно */
   text: { overflow: 'hidden', gap: GAP },
-  head: { flexShrink: 0, flexDirection: 'row', justifyContent: 'space-between', gap: 6 },
-  titleRow: { flexShrink: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 3 },
+  head: { flexShrink: 0, flexDirection: 'row', justifyContent: 'space-between', gap: 4 },
+  /** Узкий блок: время строкой под названием */
+  headStack: { flexShrink: 0 },
+  titleRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 3 },
+  titleStack: { flexDirection: 'row', alignItems: 'flex-start', gap: 3 },
   timeRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 3 },
-  title: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 12, lineHeight: LINE.head },
-  done: { textDecorationLine: 'line-through' },
-  time: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: 9.5, lineHeight: LINE.head },
-  note: { flexShrink: 0, fontFamily: fonts.sans400, fontSize: 10.5, lineHeight: LINE.note },
-  who: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: 9, lineHeight: LINE.who, letterSpacing: 0.36 },
+  check: { height: LINE.head, justifyContent: 'center', flexShrink: 0 },
+  title: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: FONT, lineHeight: LINE.head },
+  time: { flexShrink: 0, fontFamily: fonts.sans500, fontSize: FONT, lineHeight: LINE.head, fontVariant: ['tabular-nums'] },
+  note: { flexShrink: 0, fontFamily: fonts.sans500, fontSize: FONT, lineHeight: LINE.note },
+  who: { flexShrink: 0, fontFamily: fonts.sans500, fontSize: FONT, lineHeight: LINE.who },
 });

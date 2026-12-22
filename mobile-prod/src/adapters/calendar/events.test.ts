@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { task } from '../common/fixture';
-import { barMeta, isDone, monthAnchor, mondayOf, shiftMonth, toBar, visibleFor } from './events';
+import { barMeta, dayInMonth, isDone, monthAnchor, mondayOf, shiftMonth, toBar, visibleFor } from './events';
 
 describe('events', () => {
   test('mondayOf', () => {
@@ -17,6 +17,28 @@ describe('events', () => {
     assert.deepEqual(shiftMonth(2026, 1, -1), { y: 2025, m: 12 });
     assert.deepEqual(shiftMonth(2026, 12, 1), { y: 2027, m: 1 });
     assert.deepEqual(shiftMonth(2026, 10, 1), { y: 2026, m: 11 });
+  });
+
+  test('dayInMonth: листание не теряет выбранное число', () => {
+    assert.equal(dayInMonth(2027, 2, 31), '2027-02-28');
+    assert.equal(dayInMonth(2028, 2, 31), '2028-02-29');
+    assert.equal(dayInMonth(2027, 4, 31), '2027-04-30');
+    assert.equal(dayInMonth(2027, 3, 31), '2027-03-31');
+    assert.equal(dayInMonth(2100, 2, 29), '2100-02-28');
+    assert.equal(dayInMonth(2000, 2, 29), '2000-02-29');
+    // 31 января 2027 → 28 февраля → 31 марта и обратно (запомнено 31)
+    const step = (y: number, m: number, n: number) => {
+      const t = shiftMonth(y, m, n);
+      return dayInMonth(t.y, t.m, 31);
+    };
+    assert.equal(step(2027, 1, 1), '2027-02-28');
+    assert.equal(step(2027, 2, 1), '2027-03-31');
+    assert.equal(step(2027, 3, -1), '2027-02-28');
+    assert.equal(step(2027, 2, -1), '2027-01-31');
+    assert.equal(step(2026, 12, 1), '2027-01-31');
+    // 29 февраля 2028 → 28 февраля 2029 → 29 февраля 2028 (запомнено 29)
+    assert.equal(dayInMonth(2028 + 1, 2, 29), '2029-02-28');
+    assert.equal(dayInMonth(2029 - 1, 2, 29), '2028-02-29');
   });
 
   test('barMeta: как в макете C-Week и через месяц', () => {

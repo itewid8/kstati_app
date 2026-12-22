@@ -1,10 +1,10 @@
 /**
- * Сетка пресетов 32px с зазором 4px (повтор, напоминания).
- * selected — инвертирован; used — уже добавлен (бледная рамка и текст).
+ * Сетка пресетов 44px с зазором 6px (повтор, напоминания).
+ * selected — фон alt, рамка accent и полужирный текст; used — уже добавлен (бледный текст).
  */
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { size as S, useTheme } from '@/ui';
+import { fonts, size as S, useTheme } from '@/ui';
 import { ET } from './text';
 
 export type ChipState = 'normal' | 'selected' | 'used';
@@ -44,17 +44,18 @@ function ChipGridInner<K extends string>({ items, columns = 3, weight = 'regular
                 onPress={onPress ? () => onPress(key) : undefined}
                 style={[
                   styles.chip,
-                  { borderColor: used ? c.hair : c.border, backgroundColor: selected ? c.text : c.panel },
+                  { borderColor: selected ? c.accent : c.hair, backgroundColor: selected ? c.alt : c.panel },
                 ]}
               >
                 <Text
                   numberOfLines={1}
                   style={[
                     selected ? ET.chipStrong : weight === 'medium' || used ? ET.chipMedium : ET.chip,
-                    { color: selected ? c.bg : used ? c.faint : c.text },
+                    selected ? styles.textStrong : styles.text,
+                    { color: used ? c.faint : c.text },
                   ]}
                 >
-                  {label}
+                  {label === label.toUpperCase() ? label.charAt(0) + label.slice(1).toLowerCase() : label}
                 </Text>
               </Pressable>
             );
@@ -71,8 +72,10 @@ function ChipGridInner<K extends string>({ items, columns = 3, weight = 'regular
 export const ChipGrid = memo(ChipGridInner) as typeof ChipGridInner;
 
 const styles = StyleSheet.create({
-  grid: { gap: 4 },
-  row: { flexDirection: 'row', gap: 4 },
-  chip: { flex: 1, minWidth: 0, height: 32, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  grid: { gap: 6 },
+  row: { flexDirection: 'row', gap: 6 },
+  text: { fontFamily: fonts.sans500, fontSize: 11, letterSpacing: 0 },
+  textStrong: { fontFamily: fonts.sans600, fontSize: 11, letterSpacing: 0 },
+  chip: { flex: 1, minWidth: 0, height: 44, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   empty: { flex: 1 },
 });

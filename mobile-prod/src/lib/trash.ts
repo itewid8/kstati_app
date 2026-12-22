@@ -6,6 +6,7 @@
  */
 import type { ID, Idea, Task, Topic, WatchItem, Wish } from './types';
 import { splitTitle, plainLine } from './note';
+import { PERSONAL } from './visibility';
 
 export type TrashKind = 'task' | 'wish' | 'watch' | 'topic' | 'idea';
 export type TrashEntry =
@@ -58,23 +59,73 @@ export function withDependents(trash: readonly TrashEntry[], keys: ReadonlySet<s
   return out;
 }
 
-/** Вернуть записи keys в списки: то, что уже есть, не трогаем; потерянные тема/план — заметка «Без темы», дело без плана */
-export function restore(lists: TrashLists, trash: readonly TrashEntry[], keys: ReadonlySet<string>): { lists: TrashLists; trash: TrashEntry[]; count: number } {
-  const all = withDependents(trash, keys);
-  const back = trash.filter((e) => all.has(trashKey(e)));
-  const next: TrashLists = { tasks: [...lists.tasks], wishes: [...lists.wishes], watch: [...lists.watch], topics: [...lists.topics], ideas: [...lists.ideas] };
-  const has = (k: keyof TrashLists, id: ID) => (next[k] as { id: ID }[]).some((x) => x.id === id);
-  for (const e of back) if (e.kind === 'topic' && !has('topics', e.item.id)) next.topics.push(e.item);
-  for (const e of back) if (e.kind === 'task' && !e.item.parentId && !has('tasks', e.item.id)) next.tasks.push(e.item);
-  for (const e of back) {
-    if (e.kind === 'task' && e.item.parentId && !has('tasks', e.item.id))
-      next.tasks.push(has('tasks', e.item.parentId) ? e.item : { ...e.item, parentId: null });
-    if (e.kind === 'idea' && !has('ideas', e.item.id))
-      next.ideas.unshift(e.item.topicId && !has('topics', e.item.topicId) ? { ...e.item, topicId: null } : e.item);
-    if (e.kind === 'wish' && !has('wishes', e.item.id)) next.wishes.push(e.item);
-    if (e.kind === 'watch' && !has('watch', e.item.id)) next.watch.push(e.item);
+/**
+ * Можно ли вернуть запись сейчас: не старше 30 дней, есть вход, запись своя (сервер не даст создать чужое);
+ * фильм и групповое дело — только из группы, где я участник; личное дело (@me) — можно
+ */
+export function canRestore(e: TrashEntry, meId: ID | undefined, groups: readonly { id: ID; memberIds: ID[] }[], now = Date.now()): boolean {
+  if (!meId) return false;
+  const me: ID = meId;
+  if (!(now - Date.parse(e.deletedAt) < TRASH_DAYS * DAY_MS)) return false;
+  const member = (gid: ID | null | undefined) => !!gid && groups.some((g) => g.id === gid && g.memberIds.includes(me));
+  switch (e.kind) {
+    case 'watch':
+      return member(e.item.groupId);
+    case 'task':
+      return e.item.createdBy === me && (e.item.groupId === PERSONAL || member(e.item.groupId));
+    default:
+      return e.item.ownerId === me;
   }
-  return { lists: next, trash: trash.filter((e) => !all.has(trashKey(e))), count: back.length };
+}
+
+/**
+ * Вернуть записи keys в списки. ok — можно ли вернуть запись (canRestore): нельзя — остаётся в корзине,
+ * и удалённое вместе с ней через неё не возвращается. Уже есть в списках — не удваиваем (из корзины уходит).
+ * Потерянные тема/план — заметка «Без темы», дело без плана. count — сколько реально добавлено
+ */
+export function restore(
+  lists: TrashLists,
+  trash: readonly TrashEntry[],
+  keys: ReadonlySet<string>,
+  ok: (e: TrashEntry) => boolean = () => true,
+): { lists: TrashLists; trash: TrashEntry[]; count: number } {
+  const okKeys = new Set(trash.filter((e) => keys.has(trashKey(e)) && ok(e)).map(trashKey));
+  const all = withDependents(trash, okKeys);
+  const back = trash.filter((e) => all.has(trashKey(e)) && ok(e));
+  const taken = new Set(back.map(trashKey));
+  const next: TrashLists = { tasks: [...lists.tasks], wishes: [...lists.wishes], watch: [...lists.watch], topics: [...lists.topics], ideas: [...lists.ideas] };
+  let count = 0;
+  const has = (k: keyof TrashLists, id: ID) => (next[k] as { id: ID }[]).some((x) => x.id === id);
+  const hasWish = (w: Wish) => next.wishes.some((x) => x.id === w.id && x.ownerId === w.ownerId);
+  for (const e of back)
+    if (e.kind === 'topic' && !has('topics', e.item.id)) {
+      next.topics.push(e.item);
+      count++;
+    }
+  for (const e of back)
+    if (e.kind === 'task' && !e.item.parentId && !has('tasks', e.item.id)) {
+      next.tasks.push(e.item);
+      count++;
+    }
+  for (const e of back) {
+    if (e.kind === 'task' && e.item.parentId && !has('tasks', e.item.id)) {
+      next.tasks.push(has('tasks', e.item.parentId) ? e.item : { ...e.item, parentId: null });
+      count++;
+    }
+    if (e.kind === 'idea' && !has('ideas', e.item.id)) {
+      next.ideas.unshift(e.item.topicId && !has('topics', e.item.topicId) ? { ...e.item, topicId: null } : e.item);
+      count++;
+    }
+    if (e.kind === 'wish' && !hasWish(e.item)) {
+      next.wishes.push(e.item);
+      count++;
+    }
+    if (e.kind === 'watch' && !has('watch', e.item.id)) {
+      next.watch.push(e.item);
+      count++;
+    }
+  }
+  return { lists: next, trash: trash.filter((e) => !taken.has(trashKey(e))), count };
 }
 
 /** Название записи для списка корзины */

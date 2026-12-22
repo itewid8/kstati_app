@@ -4,7 +4,7 @@
  * onPress — карточка открывает полный редактор («›» справа).
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { PersonColor } from '@/lib/types';
 import { Icon, Marquee, fonts, size as S, useInputColors, useTheme } from '@/ui';
 import { PersonStrip } from '../../voice/components/PersonStrip';
@@ -28,6 +28,8 @@ export type SheetCardProps = {
   colors?: readonly PersonColor[];
   /** Название зачёркнуто (запись удаляется) */
   struck?: boolean;
+  /** Обычный title (без input) переносится по строкам вместо бегущей строки */
+  wrapTitle?: boolean;
   input?: CardInput;
   onPress?: () => void;
   onRemove?: () => void;
@@ -35,7 +37,7 @@ export type SheetCardProps = {
 
 const NONE: readonly PersonColor[] = [];
 
-export const SheetCard = memo(function SheetCard({ title, tag, meta, colors = NONE, struck, input, onPress, onRemove }: SheetCardProps) {
+export const SheetCard = memo(function SheetCard({ title, tag, meta, colors = NONE, struck, wrapTitle, input, onPress, onRemove }: SheetCardProps) {
   const { c } = useTheme();
   const ic = useInputColors();
   const body = (
@@ -55,12 +57,14 @@ export const SheetCard = memo(function SheetCard({ title, tag, meta, colors = NO
             cursorColor={ic.cursorColor}
             style={[styles.title, styles.input, input.multiline && styles.multiline, { color: c.text }]}
           />
+        ) : wrapTitle ? (
+          <Text style={[styles.title, { color: c.text }, struck && styles.struck]}>{title}</Text>
         ) : (
           <Marquee style={[styles.title, { color: c.text }, struck && styles.struck]}>{title}</Marquee>
         )}
         {tag ? <Marquee style={[styles.tag, { color: c.muted }]}>{tag}</Marquee> : null}
         {onRemove ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Убрать: ${title}`} hitSlop={10} onPress={onRemove} style={styles.icon}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Убрать: ${title}`} onPress={onRemove} style={styles.remove}>
             <Icon name="close" size={12} color={c.muted} />
           </Pressable>
         ) : null}
@@ -73,7 +77,7 @@ export const SheetCard = memo(function SheetCard({ title, tag, meta, colors = NO
       {meta ? <Marquee style={[styles.meta, { color: c.muted }]}>{meta}</Marquee> : null}
     </>
   );
-  const frame = [styles.card, { borderColor: c.border, backgroundColor: c.panel }];
+  const frame = [styles.card, { borderColor: c.hair, backgroundColor: c.panel }];
   return onPress ? (
     <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={frame}>
       {body}
@@ -84,13 +88,15 @@ export const SheetCard = memo(function SheetCard({ title, tag, meta, colors = NO
 });
 
 const styles = StyleSheet.create({
-  card: { borderWidth: S.border, paddingTop: 9, paddingBottom: 9, paddingLeft: 12, paddingRight: 10, gap: 3 },
+  card: { borderWidth: S.hairline, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, gap: 4 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   title: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 15 },
   input: { padding: 0, minHeight: 20 },
   multiline: { maxHeight: 132, lineHeight: 20 },
   struck: { textDecorationLine: 'line-through' },
-  tag: { flexShrink: 1, maxWidth: '45%', fontFamily: fonts.mono400, fontSize: 8.5, letterSpacing: 0.51 },
-  meta: { fontFamily: fonts.mono400, fontSize: 9.5, letterSpacing: 0.19 },
+  tag: { flexShrink: 1, maxWidth: '45%', fontFamily: fonts.sans500, fontSize: 13 },
+  meta: { fontFamily: fonts.sans500, fontSize: 13 },
+  /** Зона нажатия 44 без увеличения высоты карточки */
+  remove: { width: 44, height: 44, marginVertical: -12, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
   icon: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
 });

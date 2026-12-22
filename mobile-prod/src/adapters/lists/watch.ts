@@ -45,6 +45,15 @@ export function watchMeta(w: Pick<Item, 'kind' | 'genres' | 'origin' | 'rating'>
   return upper([rating, w.kind ? KIND_LABEL[w.kind] : '', genres, w.origin ? ORIGIN_LABEL[w.origin] : ''].filter(Boolean).join(' · '));
 }
 
+/** Строка очереди */
+export const queueRow = (w: Item, colors: ColorMap): WatchItem => ({
+  id: w.id,
+  title: w.title,
+  meta: watchMeta(w),
+  year: w.year ? String(w.year) : '',
+  addedByColor: colorOf(colors, w.addedBy),
+});
+
 export type WatchSnapshot = Pick<Snapshot, 'me' | 'groups' | 'currentGroupId' | 'watch' | 'activity' | 'activitySeen'>;
 
 export function watchProps(s: WatchSnapshot, colors: ColorMap, clock: Pick<Clock, 'today'>, ui: WatchUi): DataOf<WatchScreenProps> {
@@ -55,7 +64,7 @@ export function watchProps(s: WatchSnapshot, colors: ColorMap, clock: Pick<Clock
   const queue: WatchItem[] = items
     .filter((w) => !w.watchedAt)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .map((w) => ({ id: w.id, title: w.title, meta: watchMeta(w), year: w.year ? String(w.year) : '', addedByColor: colorOf(colors, w.addedBy) }));
+    .map((w) => queueRow(w, colors));
 
   const watched: WatchedItem[] = items
     .flatMap((w) => (w.watchedAt ? [{ w, at: w.watchedAt }] : []))

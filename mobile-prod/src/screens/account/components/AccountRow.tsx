@@ -9,7 +9,7 @@ type Props = {
   meta?: string;
   /** Значение справа «САНЯ», «ПАРА · 2» */
   value?: string;
-  /** 9px вместо 9.5 («О ПРИЛОЖЕНИИ») */
+  /** Второстепенное значение («О приложении») */
   smallValue?: boolean;
   /** Шеврон «перейти» справа (по умолчанию есть) */
   chevron?: boolean;
@@ -63,7 +63,7 @@ export const AccountRow = memo(function AccountRow({
         </Marquee>
       )}
       {value ? (
-        <Marquee style={[smallValue ? accountText.rowValueSmall : accountText.rowValue, { color: c.muted }]}>
+        <Marquee style={[smallValue ? accountText.rowValueSmall : accountText.rowValue, styles.value, { color: c.muted }]}>
           {value}
         </Marquee>
       ) : null}
@@ -74,7 +74,9 @@ export const AccountRow = memo(function AccountRow({
 });
 
 const styles = StyleSheet.create({
-  row: { height: S.row, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  label: { flex: 1 },
-  main: { flex: 1, gap: 2 },
+  row: { minHeight: S.row, paddingVertical: 4, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  label: { flex: 1, minWidth: 0 },
+  main: { flex: 1, minWidth: 0, gap: 2 },
+  /** Длинное значение не вытесняет название */
+  value: { flexShrink: 1, maxWidth: '55%' },
 });

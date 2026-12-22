@@ -18,6 +18,7 @@ import {
   taskClipText,
   undatedTask,
   type QuickIdeaView,
+  type QuickTarget,
   type QuickTaskView,
   type QuickView,
   type QuickWatchView,
@@ -26,26 +27,43 @@ import {
 import type { IsoDate } from '@/lib/calendarLayout';
 import { taskWhen } from '@/lib/dates';
 import { uid } from '@/lib/ids';
+import { same } from '@/lib/merge';
 import { notePlain } from '@/lib/note';
-import { instance } from '@/lib/recur';
+import { instance, occurrences } from '@/lib/recur';
 import { useStore } from '@/lib/store';
-import type { ChangePatch, ID, TaskDraft } from '@/lib/types';
+import type { ChangePatch, ID, Task, TaskDraft } from '@/lib/types';
 import { captureList, isEmptyUndo, revertList, type ListUndo } from '@/lib/undo';
+import { canEditTask } from '@/lib/visibility';
 import type { QuickTileKey } from '@/screens/quick';
 import { toPlanGrid } from '../common/go';
 import { nav } from '../common/nav';
 import { openItem } from '../lists/WatchContainer';
 import { openWish } from '../lists/WishesContainer';
-import { closeQuickActions } from './quickStore';
+import { closeQuickActions, useQuick } from './quickStore';
 
-/** Раз серии, который переносят на выбранный день (окно даты в хосте) */
-export type DatePick = { id: ID; occ: IsoDate };
+/** Дело для окна даты в хосте: раз серии (occ) или само дело / план; date — показанный день (начальный в окне) */
+export type DatePick = { id: ID; occ: IsoDate | null; date: IsoDate | null };
 
 type Lists = Pick<ReturnType<typeof useStore.getState>, 'tasks' | 'wishes' | 'watch' | 'ideas'>;
 type Plan = { [K in keyof Lists]: ListUndo<Lists[K][number]> };
 
-/** Выполнить правку и предложить «ОТМЕНИТЬ»: откатываются только затронутые записи (чужие правки остаются) */
-export const withUndo = (label: string, run: () => void): void => {
+type Overrides = Record<ID, string[]>;
+
+/** id записей, которые затронуло действие */
+const touchedIds = (u: ListUndo<{ id: ID }>): ID[] => [...u.removed.map((r) => r.item.id), ...u.added, ...u.changed.map((c) => c.before.id)];
+
+/** Затронутые записи с тех пор не менялись (новый массив с теми же значениями — не помеха) */
+const sameRecs = (now: readonly { id: ID }[], was: readonly { id: ID }[], ids: ID[]): boolean => {
+  if (now === was || !ids.length) return true;
+  const a = new Map(now.map((x) => [x.id, x]));
+  const b = new Map(was.map((x) => [x.id, x]));
+  return ids.every((id) => same(a.get(id), b.get(id)));
+};
+
+type Recorded = { restore: () => void; fresh: () => boolean };
+
+/** Правка с «ОТМЕНИТЬ»; then — после отката. Ничего не поменялось — null. fresh — затронутое с тех пор не меняли */
+const recordUndo = (label: string, run: () => void, then?: () => void): Recorded | null => {
   const before = useStore.getState();
   run();
   const after = useStore.getState();
@@ -55,19 +73,63 @@ export const withUndo = (label: string, run: () => void): void => {
     watch: captureList(before.watch, after.watch),
     ideas: captureList(before.ideas, after.ideas),
   };
-  if (isEmptyUndo(plan.tasks) && isEmptyUndo(plan.wishes) && isEmptyUndo(plan.watch) && isEmptyUndo(plan.ideas)) return;
-  const restore = () => {
+  const bo: Overrides = before.overrides;
+  const ao: Overrides = after.overrides;
+  // Личные напоминания дел, которые поменяло действие (только их и откатываем)
+  const ovKeys = [...new Set([...Object.keys(bo), ...Object.keys(ao)])].filter((k) => !same(bo[k], ao[k]));
+  if (isEmptyUndo(plan.tasks) && isEmptyUndo(plan.wishes) && isEmptyUndo(plan.watch) && isEmptyUndo(plan.ideas) && !ovKeys.length) return null;
+  const remind = [...new Set([...ovKeys, ...touchedIds(plan.tasks)])];
+  /** Тот же пользователь, затронутые записи и их напоминания с тех пор не меняли (посторонние списки не в счёт) */
+  const intact = (): boolean => {
     const cur = useStore.getState();
-    useStore.setState({
-      tasks: revertList(cur.tasks, plan.tasks),
-      wishes: revertList(cur.wishes, plan.wishes),
-      watch: revertList(cur.watch, plan.watch),
-      ideas: revertList(cur.ideas, plan.ideas),
-      undo: null,
-    });
+    return (
+      cur.me?.id === before.me?.id &&
+      sameRecs(cur.tasks, after.tasks, touchedIds(plan.tasks)) &&
+      sameRecs(cur.wishes, after.wishes, touchedIds(plan.wishes)) &&
+      sameRecs(cur.watch, after.watch, touchedIds(plan.watch)) &&
+      sameRecs(cur.ideas, after.ideas, touchedIds(plan.ideas)) &&
+      remind.every((k) => same(cur.overrides[k], ao[k]))
+    );
   };
-  useStore.setState({ undo: { label, at: Date.now(), restore } });
+  const at = Date.now();
+  let done = false;
+  const restore = (): void => {
+    // Тот же откат второй раз (сообщение и «ОТМЕНИТЬ» в окне) ничего не делает
+    if (done) return;
+    done = true;
+    const cur = useStore.getState();
+    // Наше «ОТМЕНИТЬ», в том числе обёрнутое снаружи (pageOnUndo); чужое не трогаем
+    const clear = cur.undo && (cur.undo.restore === restore || (cur.undo.at === at && cur.undo.label === label)) ? { undo: null } : null;
+    // Сменился пользователь — не восстанавливаем; с then (окно на перенесённом) — только пока затронутое не меняли
+    if (cur.me?.id !== before.me?.id || (then && !intact())) {
+      if (clear) useStore.setState(clear);
+      if (cur.me?.id === before.me?.id) cur.notice('Не отменить: уже есть новые изменения');
+      return;
+    }
+    const tasks = revertList(cur.tasks, plan.tasks);
+    const wishes = revertList(cur.wishes, plan.wishes);
+    const watch = revertList(cur.watch, plan.watch);
+    const ideas = revertList(cur.ideas, plan.ideas);
+    // Напоминание откатываем, только если в нём всё ещё значение действия
+    let overrides: Overrides = cur.overrides;
+    for (const k of ovKeys) {
+      if (!same(cur.overrides[k], ao[k])) continue;
+      const next = { ...overrides };
+      const b = bo[k];
+      if (b === undefined) delete next[k];
+      else next[k] = b;
+      overrides = next;
+    }
+    useStore.setState({ tasks, wishes, watch, ideas, ...(overrides !== cur.overrides ? { overrides } : null), ...clear });
+    then?.();
+  };
+  const fresh = (): boolean => !done && intact();
+  useStore.setState({ undo: { label, at, restore } });
+  return { restore, fresh };
 };
+
+/** Выполнить правку и предложить «ОТМЕНИТЬ»: откатываются только затронутые записи (чужие правки остаются) */
+export const withUndo = (label: string, run: () => void): void => void recordUndo(label, run);
 
 /** Новое дело без даты в текущей группе; групп нет — сообщение */
 const addTask = (data: TaskDraft): void => {
@@ -86,9 +148,81 @@ const toClipboard = (text: string): void => {
     .catch(() => useStore.getState().notice('Не скопировалось'));
 };
 
-const moveTask = (v: Pick<QuickTaskView, 'task' | 'occ'>, patch: ChangePatch): void => {
+type TaskTarget = Extract<QuickTarget, { kind: 'task' }>;
+
+/** Окно открыто на этом деле (без occ в target показан ближайший раз — он и пришёл) */
+const isTarget = (t: QuickTarget | null, id: ID, occ: IsoDate | null): t is TaskTarget =>
+  t?.kind === 'task' && t.id === id && (t.occ ?? occ) === occ;
+
+/** Раз ещё есть: у серии — по расписанию (occurrences); у обычного дела раза нет */
+const hasOcc = (t: Task, occ: IsoDate | null): boolean =>
+  t.repeat && t.date ? !!occ && occurrences(t, occ, occ).length > 0 : !occ;
+
+/** Открытое дело, которое можно перенести: окно ещё на нём, вид свежий (seen), есть права, раз на месте */
+const openTask = (id: ID, occ: IsoDate | null, seen?: Task): { task: Task; from: TaskTarget } | null => {
+  const from = useQuick.getState().target;
+  // Окно закрыли или открыли другое — переносить нечего
+  if (!isTarget(from, id, occ)) return null;
+  const st = useStore.getState();
+  const me = st.me?.id;
+  const task = st.tasks.find((t) => t.id === id);
+  // Серию (и копию её раза) переносит только владелец серии: canEditTask пропускает админа
+  const series = task?.repeat ? task : task?.seriesOrigin ? (st.tasks.find((t) => t.id === task.seriesOrigin?.id) ?? task) : null;
+  if (me && series && series.createdBy !== me) {
+    st.notice('Не перенести: чужая серия');
+    return null;
+  }
+  if (!task || !me || (seen && !same(task, seen)) || !canEditTask(task, st.groups, me) || !hasOcc(task, occ)) {
+    st.notice('Не удалось перенести: дело изменилось');
+    return null;
+  }
+  return { task, from };
+};
+
+/**
+ * Перенос открытого дела без закрытия окна. Раз серии становится копией (seriesOrigin) — окно переходит на неё.
+ * «ОТМЕНИТЬ» (сообщение или moveUndo окна) откатывает один раз и возвращает окно на исходный раз
+ */
+const moveOpen = ({ task, from }: { task: Task; from: TaskTarget }, occ: IsoDate | null, patch: ChangePatch): void => {
+  const ids = new Set(useStore.getState().tasks.map((t) => t.id));
+  let to: TaskTarget = from;
+  let copyId: ID | null = null;
+  // После отката: окно всё ещё на перенесённом и копии нет — снова исходный id/occ
+  const back = (): void => {
+    if (useQuick.getState().target !== to) return;
+    const tasks = useStore.getState().tasks;
+    if (copyId && tasks.some((x) => x.id === copyId)) return;
+    const t = tasks.find((x) => x.id === from.id);
+    if (!t || !hasOcc(t, occ)) return;
+    useQuick.setState({ target: from, lift: null, moveUndo: null });
+  };
   const when = taskWhen(patch.date ?? null, patch.time ?? null);
-  withUndo(when ? `Перенесено · ${when}` : 'Перенесено', () => useStore.getState().applyChanges([moveChange(v.task, v.occ, patch)]));
+  const undo = recordUndo(
+    when ? `Перенесено · ${when}` : 'Перенесено',
+    () => useStore.getState().applyChanges([moveChange(task, occ, patch)]),
+    back,
+  );
+  if (!undo) return;
+  if (occ) {
+    const copy = useStore.getState().tasks.find((t) => !ids.has(t.id) && t.seriesOrigin?.id === task.id && t.seriesOrigin?.date === occ);
+    if (copy) {
+      copyId = copy.id;
+      to = { kind: 'task', id: copy.id };
+    }
+  } else if (task.seriesOrigin) {
+    // Копию вернули в серию: она исчезла — окно на ожившем разе серии
+    const o = task.seriesOrigin;
+    const tasks = useStore.getState().tasks;
+    const series = tasks.find((t) => t.id === o.id);
+    if (!tasks.some((t) => t.id === task.id) && series && hasOcc(series, o.date)) to = { kind: 'task', id: o.id, occ: o.date };
+  }
+  // Только последний перенос и только пока списки не менялись
+  const moveUndo = (): void => {
+    if (undo.fresh()) return undo.restore();
+    useQuick.setState({ moveUndo: null });
+    useStore.getState().notice('Не отменить: уже есть новые изменения');
+  };
+  useQuick.setState({ target: to, lift: null, moveUndo });
 };
 
 const taskTile = (v: QuickTaskView, key: QuickTileKey): void => {
@@ -118,27 +252,23 @@ const taskTile = (v: QuickTaskView, key: QuickTileKey): void => {
   }
 };
 
-/** ДАТА…: у раза серии — окно даты (переносится только этот раз), у плана — его период, иначе окно дела с раскрытой датой */
+/** ПЕРЕНЕСТИ открытого дела без закрытия окна; ДАТА… — вернёт дело для окна даты (любое, и план, и раз серии) */
 const taskSegment = (v: QuickTaskView, key: string): DatePick | null => {
   if (!isMoveKey(key)) return null;
-  if (key === 'date') {
-    if (v.occ) return { id: v.task.id, occ: v.occ };
-    if (v.planId === v.task.id) router.push(nav.planEditor(v.task.id, 'period'));
-    else router.push(nav.taskEditor({ id: v.task.id, field: 'when' }));
-    return null;
-  }
+  const open = openTask(v.task.id, v.occ, v.task);
+  if (!open) return null;
+  if (key === 'date') return { id: v.task.id, occ: v.occ, date: v.shown.date ?? null };
   const patch = v.moves[key];
-  if (patch) moveTask(v, patch);
+  if (patch) moveOpen(open, v.occ, patch);
   return null;
 };
 
-/** Выбран день в окне даты: раз серии — на этот день, время прежнее */
+/** Выбран день в окне даты: дело или раз серии — на этот день, время и длительность прежние */
 export const moveOccurrence = (pick: DatePick, date: IsoDate): void => {
-  const st = useStore.getState();
-  const task = st.tasks.find((t) => t.id === pick.id);
-  if (!task) return;
-  const patch = moveToDate(instance(task, pick.occ), date);
-  if (patch) moveTask({ task, occ: pick.occ }, patch);
+  const open = openTask(pick.id, pick.occ);
+  if (!open) return;
+  const patch = moveToDate(pick.occ ? instance(open.task, pick.occ) : open.task, date);
+  if (patch) moveOpen(open, pick.occ, patch);
 };
 
 /** Серия — спросить, как в окне дела: только этот раз / этот и все следующие / все повторы */
@@ -234,10 +364,11 @@ export const runTile = (v: QuickView, key: QuickTileKey): void => {
   else ideaTile(v, key);
 };
 
-/** Ряд под плитками. Вернёт раз серии, если нужно окно даты */
+/** Ряд под плитками. ПЕРЕНЕСТИ у дела — без закрытия окна (вернёт дело для окна даты), остальное — как раньше */
 export const runSegment = (v: QuickView, key: string): DatePick | null => {
+  if (v.kind === 'task' && isMoveKey(key)) return taskSegment(v, key);
   closeQuickActions();
-  if (v.kind === 'task') return taskSegment(v, key);
+  if (v.kind === 'task') return null;
   if (v.kind === 'idea' && v.own) moveIdea(v, key);
   return null;
 };

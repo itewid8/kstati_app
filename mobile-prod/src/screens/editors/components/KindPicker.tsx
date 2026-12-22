@@ -19,14 +19,14 @@ export const KindPicker = memo(function KindPicker({ value, onChange }: { value:
             key={k}
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
-            accessibilityLabel={KIND_LABEL[k]}
+            accessibilityLabel={KIND_LABEL[k].charAt(0) + KIND_LABEL[k].slice(1).toLowerCase()}
             disabled={!onChange}
             onPress={onChange && !on ? () => onChange(k) : undefined}
-            style={[styles.tile, { borderColor: c.border, backgroundColor: on ? c.text : c.panel }]}
+            style={[styles.tile, { borderColor: c.hair, backgroundColor: on ? c.text : c.panel }]}
           >
             <Icon name={KIND_ICON[k]} size={16} color={ink} />
-            <Text numberOfLines={1} style={[styles.label, { color: on ? c.bg : c.muted }]}>
-              {KIND_LABEL[k]}
+            <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.9} style={[styles.label, { color: on ? c.bg : c.muted }]}>
+              {k === 'trip' ? 'Поездка' : KIND_LABEL[k].charAt(0) + KIND_LABEL[k].slice(1).toLowerCase()}
             </Text>
           </Pressable>
         );
@@ -37,6 +37,6 @@ export const KindPicker = memo(function KindPicker({ value, onChange }: { value:
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 6 },
-  tile: { flex: 1, height: 46, borderWidth: S.border, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 2 },
-  label: { fontFamily: fonts.mono600, fontSize: 7, letterSpacing: 0.35 },
+  tile: { flex: 1, height: 56, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 2 },
+  label: { fontFamily: fonts.sans500, fontSize: 11, textAlign: 'center', lineHeight: 13 },
 });

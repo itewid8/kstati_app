@@ -1,27 +1,25 @@
 /**
- * Каркас экранов календаря: верхняя панель (группа, список, +, лента, профиль), переключатель вида (top 68),
- * строка периода (top 104, h 40), содержимое и нижняя навигация. Размер экрана меряется onLayout —
- * сетка часов вписывается в высоту без прокрутки (видимые часы подстраиваются под дела).
- *
+ * Общая шапка, переключатель и навигация. Размер экрана измеряется через onLayout.
  * Содержимое вида можно обернуть (CalendarContentWrap — даёт контейнер): щипок между видами масштабирует
  * только содержимое, панели стоят. Вкладки людей (overlay) — поверх содержимого и тоже не масштабируются.
  */
-import { createContext, memo, useCallback, useContext, useMemo, useState, type ComponentType, type ReactNode } from 'react';
-import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { GroupBack } from '@/ui/GroupReturn';
+import { createContext, memo, useCallback, useContext, useState, type ComponentType, type ReactNode } from 'react';
+import { Pressable, Text, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { GRID, type ViewFrame } from '@/lib/calendarLayout';
-import { BottomNav, KnitWatermark, Snowfall, TopBar, WIN, WINTER, size as S, space, useDesktop, useTheme, type TopBarAction } from '@/ui';
+import { BottomNav, Icon, fonts, KnitWatermark, SagGarland, SnowCap, Snowfall, WIN, WINTER, size as S, space, useDesktop, useTheme } from '@/ui';
 import type { CalendarChromeProps, CalendarView } from '../types';
 import { ViewSwitch, type TasksSwitchValue } from './ViewSwitch';
 
 /** Вертикальная сетка экрана календаря (макеты C-Day/Week/Month/Year) */
 export const CAL = {
-  viewTop: 104,
-  periodTop: 56,
-  periodHeight: 40,
+  viewTop: 92,
+  periodTop: 44,
+  periodHeight: 44,
   /** Левый край сетки часов (подписи часов слева) и правое поле под вкладки людей */
   gridLeft: GRID.left,
   gridRight: GRID.right,
-  hourLabelLeft: 14,
+  hourLabelLeft: 3,
 } as const;
 
 export const NO_INSETS = { top: 0, bottom: 0 };
@@ -50,6 +48,40 @@ export function useScreenSize(): [ScreenSize, (e: LayoutChangeEvent) => void] {
   }, []);
   return [size ?? { width: win.width, height: win.height }, onLayout];
 }
+
+type TopProps = Pick<CalendarChromeProps, 'me' | 'groupLabel' | 'hasNews' | 'onOpenGroup' | 'onOpenFeed' | 'onOpenSettings' | 'onAdd'> & { top: number };
+
+export const CalendarTop = memo(function CalendarTop({ top, groupLabel, me, hasNews, onOpenGroup, onOpenFeed, onOpenSettings, onAdd }: TopProps) {
+  const { c, person, personInk } = useTheme();
+  const { width } = useWindowDimensions();
+  const desktop = useDesktop();
+  return (
+    <>
+      {WINTER ? <SagGarland width={width} top={top - WIN.calendar - 2} /> : null}
+      <View style={[styles.side, styles.top, { top }]}>
+        <GroupBack />
+        <Pressable accessibilityRole="button" accessibilityLabel={`Группа: ${groupLabel}`} onPress={onOpenGroup} style={styles.group}>
+          <Text numberOfLines={1} style={[styles.groupLabel, { color: c.text }]}>{groupLabel}</Text>
+          <Icon name="chevronDown" size={14} color={c.muted} />
+        </Pressable>
+        <View style={{ flex: 1 }} />
+        {desktop && onAdd ? <Pressable accessibilityRole="button" accessibilityLabel="Добавить" onPress={onAdd} style={styles.target}>
+          <Icon name="plus" size={21} color={c.text} />
+        </Pressable> : null}
+        <Pressable accessibilityRole="button" accessibilityLabel="Лента" onPress={onOpenFeed} style={styles.target}>
+          <Icon name="bell" size={20} color={c.text} />
+          {hasNews ? <View style={[styles.news, { backgroundColor: c.red, borderColor: c.bg }]} /> : null}
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Настройки" onPress={onOpenSettings} style={styles.target}>
+          <View style={[styles.profile, { backgroundColor: person(me.color) }]}>
+            <Text style={{ color: personInk(me.color), fontFamily: fonts.sans600, fontSize: 14 }}>{me.letter}</Text>
+            {WINTER ? <SnowCap seed={21} inset={0} /> : null}
+          </View>
+        </Pressable>
+      </View>
+    </>
+  );
+});
 
 type Props = CalendarChromeProps & {
   view: CalendarView;
@@ -83,28 +115,9 @@ export const CalendarScaffold = memo(function CalendarScaffold(props: Props) {
     phoneOn,
     onTogglePhone,
   } = props;
-  const { c, person, personInk } = useTheme();
+  const { c } = useTheme();
   const Wrap = useContext(CalendarContentWrap);
-  const chromeTop = insets.top - WIN.calendar;
-
-  // «＋» на телефоне — в нижней навигации справа от REC; на компьютере нижней навигации нет, он остаётся в шапке
   const desktop = useDesktop();
-  const actions = useMemo<TopBarAction[]>(
-    () => [
-      ...(desktop ? ([{ key: 'add', icon: 'plus', accessibilityLabel: 'Добавить', onPress: onAdd }] satisfies TopBarAction[]) : []),
-      { key: 'feed', icon: 'bell', accessibilityLabel: 'Лента', onPress: onOpenFeed, badge: hasNews },
-      {
-        key: 'me',
-        letter: me.letter,
-        fill: person(me.color),
-        ink: personInk(me.color),
-        accessibilityLabel: 'Настройки',
-        onPress: onOpenSettings,
-      },
-    ],
-    [desktop, onAdd, onOpenFeed, onOpenSettings, hasNews, me.letter, me.color, person, personInk],
-  );
-  const lead = useMemo(() => ({ kind: 'group' as const, label: groupLabel, onPress: onOpenGroup }), [groupLabel, onOpenGroup]);
   const changeView = useCallback(
     (v: TasksSwitchValue) => (v === 'list' ? onOpenList?.() : onChangeView?.(v)),
     [onOpenList, onChangeView],
@@ -116,17 +129,16 @@ export const CalendarScaffold = memo(function CalendarScaffold(props: Props) {
       {WINTER && desktop ? <KnitWatermark /> : null}
       {Wrap ? <Wrap>{children}</Wrap> : children}
       {overlay}
-      {/* Зимой содержимое ниже на WIN.calendar (insets.top уже с ним), панели — на своих местах с зазорами под снег */}
-      <TopBar lead={lead} actions={actions} snow="full" style={[styles.side, { top: chromeTop + S.topBarTop + WIN.bar }]} />
+      <CalendarTop top={insets.top} groupLabel={groupLabel} me={me} hasNews={hasNews} onOpenGroup={onOpenGroup} onOpenSettings={onOpenSettings} onOpenFeed={onOpenFeed} onAdd={onAdd} />
       <ViewSwitch
         value={view}
         onChange={changeView}
         phoneOn={phoneOn}
         onTogglePhone={onTogglePhone}
         snow={WINTER}
-        style={[styles.side, { top: chromeTop + CAL.viewTop + WIN.view }]}
+        style={[styles.side, { top: insets.top + CAL.viewTop }]}
       />
-      <View style={[styles.side, styles.period, { top: chromeTop + CAL.periodTop + WIN.head }]}>{period}</View>
+      <View style={[styles.side, styles.period, { top: insets.top + CAL.periodTop }]}>{period}</View>
       <BottomNav active="tasks" onSelect={onNavigate} onRec={onRec} onAdd={onAdd} addLabel="Добавить" style={[styles.side, { bottom: insets.bottom + S.navBottom }]} />
     </View>
   );
@@ -135,5 +147,11 @@ export const CalendarScaffold = memo(function CalendarScaffold(props: Props) {
 const styles = StyleSheet.create({
   screen: { flex: 1, overflow: 'hidden' },
   side: { position: 'absolute', left: space.side, right: space.side },
+  top: { height: 44, flexDirection: 'row', alignItems: 'center', marginRight: -7 },
+  group: { minHeight: 44, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, paddingRight: 8 },
+  groupLabel: { fontFamily: fonts.sans600, fontSize: 15, flexShrink: 1 },
+  target: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  news: { position: 'absolute', top: 10, right: 10, width: 9, height: 9, borderRadius: 5, borderWidth: 1 },
+  profile: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   period: { height: CAL.periodHeight, flexDirection: 'row', alignItems: 'center', gap: 6 },
 });

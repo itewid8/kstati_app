@@ -38,12 +38,14 @@ export const ListRow = memo(function ListRow(props: Props) {
   return (
     <Pressable
       ref={lift.ref}
+      accessibilityRole="button"
+      accessibilityLabel={title}
       onPress={onPress}
       onLongPress={lift.onLongPress}
       {...lift.menu}
       delayLongPress={LONG_PRESS_MS}
       disabled={!onPress && !lift.onLongPress}
-      style={[styles.row, { paddingRight: rightInset, backgroundColor: c.panel, borderTopColor: c.hair }, style]}
+      style={[styles.row, { paddingRight: rightInset, backgroundColor: checked && checkLabel === 'Выбрать' ? c.alt : c.bg, borderTopColor: c.hair }, style]}
     >
       {typeof strip === 'string' ? <View style={[styles.strip, { backgroundColor: strip }]} /> : null}
       {Array.isArray(strip) ? (
@@ -52,9 +54,9 @@ export const ListRow = memo(function ListRow(props: Props) {
           <View style={[styles.half, { backgroundColor: strip[1] }]} />
         </View>
       ) : null}
-      <Checkbox checked={checked} onPress={onToggle} accessibilityLabel={checkLabel} style={styles.check} />
+      <Checkbox checked={checked} onPress={onToggle} accessibilityLabel={`${checkLabel}: ${title}`} style={styles.check} />
       <View style={styles.text}>
-        <Marquee style={[T.rowTitle, { color: c.text }]}>{title}</Marquee>
+        <Marquee style={[T.rowTitle, { color: checked && checkLabel !== 'Выбрать' ? c.muted : c.text }]}>{title}</Marquee>
         {meta ? <Marquee style={[T.rowMeta, { color: c.muted }]}>{meta}</Marquee> : null}
       </View>
       {right}
@@ -74,7 +76,7 @@ export const RowLinkButton = memo(function RowLinkButton({ onPress, accessibilit
       onPress={onPress}
       style={[styles.link, { borderColor: c.border }]}
     >
-      <Icon name="link" size={13} color={c.text} />
+      <Icon name="link" size={18} color={c.accent} />
     </Pressable>
   );
 });
@@ -86,16 +88,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     paddingLeft: 7,
-    borderTopWidth: S.hairline,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
+  strip: { position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderRadius: 2 },
   half: { flex: 1 },
-  check: { marginLeft: 3 },
+  check: { marginLeft: -3 },
   text: { flex: 1, minWidth: 0, gap: 1 },
   link: {
     width: S.rowAction,
     height: S.rowAction,
-    borderWidth: S.border,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,

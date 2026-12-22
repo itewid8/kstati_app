@@ -16,19 +16,19 @@ export const wishRows: WishRow[] = [
   {
     id: 'w1',
     title: 'Наушники с шумоподавлением',
-    note: 'SONY WH-1000XM5 · OZON.RU',
+    note: 'Sony WH-1000XM5 · OZON.RU',
     link: 'https://www.ozon.ru/product/sony-wh-1000xm5',
     ownerColor: 'blue',
   },
-  { id: 'w2', title: 'Шерстяной плед', note: 'СЕРЫЙ, 140×200', link: null, ownerColor: 'blue' },
+  { id: 'w2', title: 'Шерстяной плед', note: 'серый, 140×200', link: null, ownerColor: 'blue' },
   {
     id: 'w3',
     title: 'Ручная кофемолка',
-    note: 'TIMEMORE C2 · OZON.RU',
+    note: 'Timemore C2 · OZON.RU',
     link: 'https://www.ozon.ru/product/timemore-c2',
     ownerColor: 'blue',
   },
-  { id: 'w4', title: 'Билеты на «Щелкунчика»', note: 'ДЕКАБРЬ · НА ДВОИХ', link: null, ownerColor: 'blue' },
+  { id: 'w4', title: 'Билеты на «Щелкунчика»', note: 'декабрь · на двоих', link: null, ownerColor: 'blue' },
 ];
 
 export const giftedRows: GiftedRow[] = [

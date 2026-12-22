@@ -13,22 +13,24 @@ type Props = {
   width: number;
   /** «17:52»; нет — без плашки */
   label?: string;
+  /** Когда «сейчас» проходит через дело, оставляем только указатель на полях. */
+  busy?: boolean;
   /** Отступ плашки от правого края экрана */
   labelRight?: number;
 };
 
 const NOW_WHITE = '#FFFFFF';
 
-export const NowMarker = memo(function NowMarker({ y, left, width, label, labelRight = 30 }: Props) {
+export const NowMarker = memo(function NowMarker({ y, left, width, label, busy, labelRight = 30 }: Props) {
   const { c } = useTheme();
   return (
     <>
-      <View pointerEvents="none" style={[styles.line, { top: y, left, width, backgroundColor: c.red }]} />
+      {!busy ? <View pointerEvents="none" style={[styles.line, { top: y, left, width, backgroundColor: c.red }]} /> : null}
       <View
         pointerEvents="none"
-        style={[styles.dot, { top: y - 3, left: left - 4, backgroundColor: c.red, boxShadow: `0 0 6px ${c.glow}` }]}
+        style={[styles.dot, { top: y - 3, left: left - 5, backgroundColor: c.red, boxShadow: `0 0 6px ${c.glow}` }]}
       />
-      {label ? (
+      {label && !busy ? (
         <Text style={[styles.label, { top: y - 6, right: labelRight, backgroundColor: c.red }]}>{label}</Text>
       ) : null}
     </>
@@ -36,7 +38,7 @@ export const NowMarker = memo(function NowMarker({ y, left, width, label, labelR
 });
 
 const styles = StyleSheet.create({
-  line: { position: 'absolute', height: 2 },
+  line: { position: 'absolute', height: 1.5 },
   dot: { position: 'absolute', width: 8, height: 8, borderRadius: 4 },
   label: {
     position: 'absolute',

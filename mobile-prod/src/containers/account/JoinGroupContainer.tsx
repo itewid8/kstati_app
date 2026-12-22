@@ -29,7 +29,7 @@ export const JoinGroupContainer = signedInOnly(function JoinGroup({ from }: { fr
     // Сразу — как показывать группе мои дела (C-ShareJoin); ГОТОВО там ведёт туда же, куда раньше вело вступление
     const gid = useStore.getState().currentGroupId;
     if (gid) return router.replace(accountRoutes.share(gid, from));
-    if (from === 'onboarding') resetTo('/tasks');
+    if (from === 'onboarding') resetTo('/home');
     else backToProfile();
   }, [busy, code, from]);
 

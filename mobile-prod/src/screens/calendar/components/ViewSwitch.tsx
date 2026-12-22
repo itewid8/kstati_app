@@ -1,21 +1,18 @@
-/**
- * Переключатель «Дела»: ≡ (список) | ДЕНЬ | НЕДЕЛЯ | МЕСЯЦ | ГОД — одна строка в списке и в календаре.
- * Рамки встык (margin-left −1.5), высота 28; «≡» — узкая клетка с иконкой.
- * В календаре справа — «ТЕЛ»: слой событий календаря телефона (залита — показан).
- */
+/** Общая строка режимов календаря и списка. */
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Icon, SnowCap, SunkSprite, fonts, size as S, useDesktop, useTheme } from '@/ui';
+import { Pressable, useWindowDimensions, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Icon, SunkSprite, fonts, useDesktop, useTheme } from '@/ui';
 import type { CalendarView } from '../types';
 
 /** Что выбрано: список или вид календаря */
 export type TasksSwitchValue = 'list' | CalendarView;
+export const VIEW_HEIGHT = 40;
 
 const VIEWS: ReadonlyArray<{ key: CalendarView; label: string }> = [
-  { key: 'day', label: 'ДЕНЬ' },
-  { key: 'week', label: 'НЕДЕЛЯ' },
-  { key: 'month', label: 'МЕСЯЦ' },
-  { key: 'year', label: 'ГОД' },
+  { key: 'day', label: 'День' },
+  { key: 'week', label: 'Неделя' },
+  { key: 'month', label: 'Месяц' },
+  { key: 'year', label: 'Год' },
 ];
 
 type Props = {
@@ -32,63 +29,58 @@ type Props = {
 export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, onTogglePhone, snow, style }: Props) {
   const { c } = useTheme();
   const desktop = useDesktop();
+  const { width } = useWindowDimensions();
+  const fontSize = width < 360 ? (onTogglePhone ? 11 : 12) : 13;
   const press = (key: TasksSwitchValue) => (onChange && key !== value ? () => onChange(key) : undefined);
   const listOn = value === 'list';
   return (
-    <View style={[styles.row, style]}>
+    <View style={[styles.row, { backgroundColor: c.alt }, style]}>
       <Pressable
         accessibilityRole="tab"
-        accessibilityState={{ selected: listOn }}
+        accessibilityState={{ selected: listOn }} aria-selected={listOn}
         accessibilityLabel="Список"
         onPress={press('list')}
-        style={[styles.list, { borderColor: c.border, backgroundColor: listOn ? c.text : c.panel }]}
+        style={[styles.button, styles.icon, listOn && { backgroundColor: c.text }]}
       >
-        <Icon name="list" size={S.iconSmall} color={listOn ? c.bg : c.text} />
+        <Icon name="list" size={18} color={listOn ? c.bg : c.muted} />
       </Pressable>
       {VIEWS.map(({ key, label }) => {
         const on = key === value;
         return (
-          <View key={key} style={styles.cell}>
-            <Pressable
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={label}
-              onPress={press(key)}
-              style={[styles.button, styles.overlap, { borderColor: c.border, backgroundColor: on ? c.text : c.panel }]}
-            >
-              <Text numberOfLines={1} style={[on ? styles.labelOn : styles.label, { color: on ? c.bg : c.text }]}>
-                {label}
-              </Text>
-            </Pressable>
-          </View>
+          <Pressable
+            key={key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }} aria-selected={on}
+            accessibilityLabel={label}
+            onPress={press(key)}
+            style={[styles.button, { flex: key === 'week' ? 1.22 : key === 'year' ? 0.82 : 1 }, on && { backgroundColor: c.text }]}
+          >
+            <Text numberOfLines={1} style={{ fontFamily: fonts.sans500, fontSize, color: on ? c.bg : c.muted }}>{label}</Text>
+          </Pressable>
         );
       })}
       {onTogglePhone ? (
         <Pressable
           accessibilityRole="switch"
-          accessibilityState={{ checked: !!phoneOn }}
+          accessibilityState={{ checked: !!phoneOn }} aria-checked={!!phoneOn}
           accessibilityLabel="Календарь телефона"
           onPress={onTogglePhone}
-          style={[styles.phone, styles.overlap, { borderColor: c.border, backgroundColor: phoneOn ? c.text : c.panel }]}
+          style={[styles.button, styles.icon, phoneOn && { backgroundColor: c.text }]}
         >
-          <Text numberOfLines={1} style={[phoneOn ? styles.labelOn : styles.label, { color: phoneOn ? c.bg : c.text }]}>
-            ТЕЛ
-          </Text>
+          <Icon name="phone" size={18} color={phoneOn ? c.bg : c.muted} />
         </Pressable>
       ) : null}
-      {snow ? <SnowCap seed={31} /> : null}
-      {snow && !desktop ? <SunkSprite kind="man" cell={1.5} frac={0.22} lip={3} seed={71} side="right" x={104} /> : null}
+      {snow && !desktop && value === 'week' && width >= 340 ? (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <SunkSprite kind="man" cell={1.5} frac={0.22} lip={3} seed={71} side="right" x={Math.round(width / 2) - 38} />
+        </View>
+      ) : null}
     </View>
   );
 });
 
 const styles = StyleSheet.create({
-  row: { height: S.viewSwitch, flexDirection: 'row' },
-  list: { width: 40, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  cell: { flex: 1, minWidth: 0 },
-  phone: { width: 44, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  button: { flex: 1, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  overlap: { marginLeft: -S.border },
-  label: { fontFamily: fonts.mono400, fontSize: 10.5, letterSpacing: 0.84 },
-  labelOn: { fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: 0.84 },
+  row: { height: VIEW_HEIGHT, flexDirection: 'row', padding: 3, borderRadius: 9 },
+  button: { minWidth: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  icon: { width: 40 },
 });

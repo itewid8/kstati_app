@@ -1,18 +1,21 @@
 /**
- * Таблица полей дела: рамка 1.5px, строки ≥ 44px, колонка подписи 88px.
- * Раскрытая строка — подпись инвертирована и со стрелкой вверх, под ней ExpandedPanel.
+ * Таблица полей дела: тонкая рамка, радиус 10, строки ≥ 44px, колонка подписи 100px.
+ * Раскрытая строка — фон alt и стрелка вверх справа, под ней ExpandedPanel.
  * Тап по строке закрывает клавиатуру; FieldInputRow — строка, которая правится прямо в ней (описание).
  */
 import { memo, useCallback, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Icon, PersonTag, size as S, type as T, useInputColors, useTheme } from '@/ui';
+import { Icon, PersonTag, fonts, size as S, type as T, useInputColors, useTheme } from '@/ui';
 import { useKeyboardTarget } from './keyboard';
 import { ET } from './text';
 import { useWebAutoHeight } from './webAutoHeight';
 
+/** Системная подпись в обычном регистре: «КОНЕЦ» → «Конец». Не для пользовательских данных */
+const sentence = (s: string) => s.toLowerCase().replace(/[a-zа-яё]/, (ch) => ch.toUpperCase());
+
 export const FieldTable = memo(function FieldTable({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const { c } = useTheme();
-  return <View style={[styles.table, { borderColor: c.border }, style]}>{children}</View>;
+  return <View style={[styles.table, { borderColor: c.hair }, style]}>{children}</View>;
 });
 
 /** Справа в строке: «›» — открыть, «×» — очистить, пусто */
@@ -49,7 +52,7 @@ export const FieldRow = memo(function FieldRow({ label, first, expanded, trailin
     <View
       style={[
         styles.row,
-        { backgroundColor: c.panel },
+        { backgroundColor: expanded ? c.alt : c.panel },
         first ? styles.first : [styles.divided, { borderTopColor: c.hair }],
       ]}
     >
@@ -61,20 +64,20 @@ export const FieldRow = memo(function FieldRow({ label, first, expanded, trailin
         disabled={!onPress}
         style={styles.main}
       >
-        <View style={[styles.label, expanded && { backgroundColor: c.text }]}>
-          <Text style={[T.fieldLabel, { color: expanded ? c.bg : c.muted }]}>{label}</Text>
-          {expanded ? <Icon name="chevronUp" size={12} color={c.bg} strokeWidth={2.5} /> : null}
+        <View style={styles.label}>
+          <Text style={[T.fieldLabel, styles.labelText, { color: expanded ? c.text : c.muted }]}>{sentence(label)}</Text>
         </View>
         <View style={styles.value}>{children}</View>
         {clear ? null : (
           <View style={styles.trailing}>
+            {expanded ? <Icon name="chevronUp" size={12} color={c.text} /> : null}
             {!expanded && trailing === 'chevron' ? <Icon name="chevronRight" size={12} color={c.muted} /> : null}
           </View>
         )}
       </Pressable>
       {clear ? (
-        <View style={styles.trailing}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Очистить: ${label}`} onPress={clearPress} hitSlop={8}>
+        <View style={styles.clear}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Очистить: ${label}`} onPress={clearPress} style={styles.clearButton}>
             <Text style={[ET.clear, { color: c.muted }]}>×</Text>
           </Pressable>
         </View>
@@ -123,7 +126,7 @@ export const FieldInputRow = memo(function FieldInputRow({ label, value, empty, 
   return (
     <Pressable ref={row} accessible={false} onPress={focus} style={[styles.row, first ? styles.first : [styles.divided, { borderTopColor: c.hair }], { backgroundColor: c.panel }]}>
       <View style={styles.label}>
-        <Text style={[T.fieldLabel, { color: c.muted }]}>{label}</Text>
+        <Text style={[T.fieldLabel, styles.labelText, { color: c.muted }]}>{sentence(label)}</Text>
       </View>
       <View style={styles.value}>
         <TextInput
@@ -145,7 +148,7 @@ export const FieldInputRow = memo(function FieldInputRow({ label, value, empty, 
         />
         {value === null && !focused ? (
           <View pointerEvents="none" style={styles.empty}>
-            <FieldValue text={empty} muted />
+            <FieldValue text={sentence(empty)} muted />
           </View>
         ) : null}
       </View>
@@ -156,10 +159,10 @@ export const FieldInputRow = memo(function FieldInputRow({ label, value, empty, 
   );
 });
 
-/** Значение поля моноширинным; muted — пустое значение («+ КОНЕЦ», «НЕ ПОВТОРЯЕТСЯ») */
+/** Значение поля; muted — пустое значение («+ КОНЕЦ», «НЕ ПОВТОРЯЕТСЯ») */
 export const FieldValue = memo(function FieldValue({ text, muted }: { text: string; muted?: boolean }) {
   const { c } = useTheme();
-  return <Text style={[T.fieldValue, styles.shrink, { color: muted ? c.muted : c.text }]}>{text}</Text>;
+  return <Text style={[T.fieldValue, styles.valueText, styles.shrink, { color: muted ? c.muted : c.text }]}>{text}</Text>;
 });
 
 /** Описание — обычный текст 13/17 */
@@ -196,18 +199,22 @@ export const ExpandedPanel = memo(function ExpandedPanel({ children }: { childre
 /** Подпись группы внутри панели «КАЖДЫЕ», «ПО ДНЯМ» */
 export const PanelLabel = memo(function PanelLabel({ text }: { text: string }) {
   const { c } = useTheme();
-  return <Text style={[ET.panelLabel, { color: c.muted }]}>{text}</Text>;
+  return <Text style={[ET.panelLabel, styles.labelText, { color: c.muted }]}>{sentence(text)}</Text>;
 });
 
 const styles = StyleSheet.create({
-  table: { borderWidth: S.border },
+  table: { borderWidth: S.hairline, borderRadius: 10, overflow: 'hidden' },
+  labelText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, letterSpacing: 0 },
+  valueText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18, letterSpacing: 0 },
+  clear: { width: 44 },
+  clearButton: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'stretch' },
   main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'stretch' },
   first: { minHeight: S.row },
   /** В макете min-height 44 + разделитель 1px сверху (content-box) */
   divided: { minHeight: S.row + S.hairline, borderTopWidth: S.hairline },
   label: {
-    width: 88,
+    width: 100,
     flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',

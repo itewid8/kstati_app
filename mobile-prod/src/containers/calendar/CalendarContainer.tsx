@@ -1,3 +1,4 @@
+import { useCallback, useRef } from 'react';
 import { PhoneEventSheet } from '@/components/PhoneEventSheet';
 import { useStore } from '@/lib/store';
 import { signedInOnly } from '../common';
@@ -14,22 +15,29 @@ import { CalendarZoom } from './CalendarZoom';
 export const CalendarContainer = signedInOnly(function Calendar() {
   const view = useStore((s) => s.tasksView);
   const zoomView = view === 'list' ? 'week' : view;
+  /** Прокрутка сетки года: пишет экран года, читает щипок (без ререндера) */
+  const yearScroll = useRef(0);
+  const onYearScroll = useCallback((y: number) => {
+    yearScroll.current = y;
+  }, []);
   return (
     <>
-      <CalendarZoom view={zoomView}>{viewOf(zoomView)}</CalendarZoom>
+      <CalendarZoom view={zoomView} yearScroll={yearScroll}>
+        {viewOf(zoomView, onYearScroll)}
+      </CalendarZoom>
       <PhoneEventSheet />
     </>
   );
 });
 
-const viewOf = (view: 'day' | 'week' | 'month' | 'year') => {
+const viewOf = (view: 'day' | 'week' | 'month' | 'year', onYearScroll: (y: number) => void) => {
   switch (view) {
     case 'day':
       return <DayContainer />;
     case 'month':
       return <MonthContainer />;
     case 'year':
-      return <YearContainer />;
+      return <YearContainer onScrollY={onYearScroll} />;
     default:
       return <WeekContainer />;
   }

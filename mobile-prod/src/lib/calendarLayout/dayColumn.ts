@@ -161,6 +161,36 @@ function textBand(bands: readonly Band[]): Band {
   return wide.find((b) => b.y1 - b.y0 >= COLUMN.TEXT_MIN_H) ?? wide[0] ?? bands[0];
 }
 
+/** На узкой неделе оставляем каждому делу всю ширину и место под время.
+ * При наложении не меняем время события, сдвигаем только его прямоугольник. */
+export function layoutWeekColumn(events: readonly ColumnEvent[], opts: ColumnOptions): ColumnBlock[] {
+  const { INSET, TEXT_LEFT, TEXT_TOP } = COLUMN;
+  const w = opts.colWidth - 2 * INSET;
+  let next = 0;
+  const result: ColumnBlock[] = [];
+  const ordered = [...events].sort((a, b) => a.start - b.start);
+  for (const [i, ev] of ordered.entries()) {
+    const start = Math.max(opts.h0 * 60, ev.start);
+    const end = Math.min(opts.hEnd * 60, ev.end > ev.start ? ev.end : ev.start + MIN_DURATION);
+    if (end <= start) continue;
+    const y = Math.max(next, minuteToY(start, opts) + INSET);
+    // Длинное дело не должно вытеснять все вложенные встречи в конец дня.
+    const until = Math.min(end, ordered[i + 1]?.start ?? end);
+    const h = Math.max(50, minuteToY(until, opts) - y - INSET);
+    const bands = [{ left: 0, right: w, y0: 0, y1: h }];
+    const L = contour(bands, 'left');
+    const R = contour(bands, 'right');
+    result.push({
+      id: ev.id, x: INSET, y, w, h, bands,
+      path: roundedPath([...L, ...R.reverse()], true, h, 5),
+      edgePath: roundedPath(L, false, h, 5),
+      textInsetTop: TEXT_TOP, textInsetLeft: TEXT_LEFT, textWidth: Math.max(0, w - TEXT_LEFT),
+    });
+    next = y + h + 2 * INSET;
+  }
+  return result;
+}
+
 export function layoutDayColumn(events: readonly ColumnEvent[], opts: ColumnOptions): ColumnBlock[] {
   const { INSET, STRIP, GAP, RADIUS, TEXT_TOP, TEXT_LEFT } = COLUMN;
   const wr = opts.colWidth - 2 * INSET;

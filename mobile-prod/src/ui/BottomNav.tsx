@@ -1,24 +1,26 @@
-import { createContext, memo, useContext, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { createContext, memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { cancelDrag } from '@/adapters/voice/recording';
-import { Icon } from './Icon';
-import { size as S, space, type as T } from './tokens';
+import { Icon, type IconName } from './Icon';
+import { size as S } from './tokens';
 import { useTheme } from './useTheme';
 import { useDesktop } from './desktop';
-import { MarkFlake, SnowCap } from './winter/Winter';
-import { WIN, WINTER } from './winter/season';
 
-export type NavTab = 'tasks' | 'wishes' | 'watch' | 'ideas';
+export type NavTab = 'home' | 'tasks' | 'wishes' | 'watch' | 'ideas';
 
-const TABS: ReadonlyArray<{ key: NavTab; label: string }> = [
-  { key: 'tasks', label: 'ДЕЛА' },
-  { key: 'wishes', label: 'ХОЧУ' },
-  { key: 'watch', label: 'СМОТРЕТЬ' },
-  { key: 'ideas', label: 'ЗАМЕТКИ' },
+const TABS: ReadonlyArray<{ key: NavTab; label: string; icon: IconName }> = [
+  { key: 'home', label: 'Домой', icon: 'home' },
+  { key: 'tasks', label: 'Дела', icon: 'calendar' },
+  { key: 'wishes', label: 'Хочу', icon: 'gift' },
+  { key: 'watch', label: 'Смотреть', icon: 'play' },
+  { key: 'ideas', label: 'Заметки', icon: 'note' },
 ];
+
+/** Иконки панели */
+const ICON = 22;
 
 /**
  * Режим «удерживать» кнопку записи: провайдер (app/_layout.tsx по настройке micMode) даёт начало и конец удержания —
@@ -42,7 +44,7 @@ type Props = {
   active: NavTab;
   onSelect?: (tab: NavTab) => void;
   onRec?: () => void;
-  /** «＋» справа от REC — создать вручную (дело, хотелку, фильм, тему…); без обработчика кнопка неактивна */
+  /** «＋» перед микрофоном — создать вручную (дело, хотелку, фильм, тему…); без обработчика кнопка неактивна */
   onAdd?: () => void;
   /** Подпись «＋» для экранного диктора */
   addLabel?: string;
@@ -53,15 +55,36 @@ type Props = {
 
 const RESET = { duration: 120 };
 
-/** Лицо кнопки записи: красная точка и «REC»; on — нажата (удержание) */
-const RecFace = ({ on }: { on: boolean }) => {
+// withTiming по умолчанию учитывает системное уменьшение движения.
+const PRESS = { duration: 110 };
+
+/** Квадрат подложек «＋» и микрофона: 40 на 320, 47 на 390 */
+const usePlate = () => {
+  const { width } = useWindowDimensions();
+  const side = Math.min(47, Math.max(40, Math.floor((width - 12) / 7) - 5));
+  return { width: side, height: side };
+};
+
+/** Пиктограмма: при нажатии плавно уменьшается до 0.92 и обратно */
+const PressIcon = ({ pressed, children }: { pressed: boolean; children: ReactNode }) => {
+  const scale = useSharedValue(1);
+  useEffect(() => {
+    scale.value = withTiming(pressed ? 0.92 : 1, PRESS);
+  }, [pressed, scale]);
+  const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  return <Animated.View style={anim}>{children}</Animated.View>;
+};
+
+/** Микрофон на подложке; on — нажат (удержание), pressed — палец на кнопке */
+const VoiceFace = ({ on, pressed }: { on: boolean; pressed: boolean }) => {
   const { c } = useTheme();
+  const plate = usePlate();
   return (
-    <>
-      {/* Зимой — красная пиксельная снежинка вместо точки */}
-      {WINTER ? <MarkFlake cell={2.8} color={c.red} /> : <View style={[styles.dot, { backgroundColor: c.red, boxShadow: `0 0 10px ${c.glow}` }]} />}
-      <Text style={[T.rec, { color: on ? c.bg : c.text }]}>REC</Text>
-    </>
+    <View style={[styles.plate, plate, { backgroundColor: on ? c.voice : c.voiceSoft }]}>
+      <PressIcon pressed={pressed}>
+        <Icon name="mic" size={ICON} color={on ? c.panel : c.voice} />
+      </PressIcon>
+    </View>
   );
 };
 
@@ -70,13 +93,27 @@ const RecFace = ({ on }: { on: boolean }) => {
  * увёл палец влево или вверх на CANCEL_DRAG — отмена сразу, не дожидаясь отпускания. Сдвиг считается на UI-потоке
  */
 const RecHold = memo(function RecHold({ hold }: { hold: RecButtonHandlers }) {
-  const { c } = useTheme();
   const x = useSharedValue(0);
   const y = useSharedValue(0);
   /** Удержание уже закончено (отменой) — отпускание не заканчивает его второй раз */
   const ended = useSharedValue(true);
   const [held, setHeld] = useState(false);
   const { onPressIn, onPressOut } = hold;
+  /** Ячейка микрофона: на web гасит мышиную эмуляцию после touchend, чтобы click не попал в появившееся затемнение «Отмена» */
+  const face = useRef<View>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    type TouchEndLike = { cancelable: boolean; preventDefault: () => void };
+    type Listen = (type: string, fn: (e: TouchEndLike) => void, opts: { passive: boolean }) => void;
+    const el = face.current as unknown as { addEventListener?: Listen; removeEventListener?: Listen } | null;
+    if (!el?.addEventListener || !el.removeEventListener) return;
+    const opts = { passive: false };
+    const onEnd = (e: TouchEndLike) => {
+      if (e.cancelable) e.preventDefault();
+    };
+    el.addEventListener('touchend', onEnd, opts);
+    return () => el.removeEventListener?.('touchend', onEnd, opts);
+  }, []);
 
   const gesture = useMemo(() => {
     const drag: RecDrag = { x, y };
@@ -119,20 +156,16 @@ const RecHold = memo(function RecHold({ hold }: { hold: RecButtonHandlers }) {
 
   return (
     <GestureDetector gesture={gesture}>
-      <View
-        accessible
-        accessibilityRole="button"
-        accessibilityLabel="Голосовая команда"
-        style={[styles.rec, { borderColor: c.border, backgroundColor: held ? c.text : c.panel }]}
-      >
-        <RecFace on={held} />
-        <SnowCap seed={4} inset={S.border} width={S.recWidth} />
+      <View accessible accessibilityRole="button" accessibilityLabel="Голосовая команда" accessibilityHint="Удерживайте и говорите" style={styles.btn}>
+        <View ref={face} style={styles.face}>
+          <VoiceFace on={held} pressed={held} />
+        </View>
       </View>
     </GestureDetector>
   );
 });
 
-/** Нижняя навигация: сетка 2×2 разделов, кнопка записи 104px и «＋» 64px */
+/** Нижняя навигация: один ряд из семи равных кнопок — пять разделов, «＋» и микрофон */
 export const BottomNav = memo(function BottomNav(props: Props) {
   // На компьютере разделы и запись — в боковой панели (components/DesktopShell)
   return useDesktop() ? null : <BottomNavView {...props} />;
@@ -141,71 +174,65 @@ export const BottomNav = memo(function BottomNav(props: Props) {
 const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onAdd, addLabel = 'Добавить', recHeld, style }: Props) {
   const { c } = useTheme();
   const hold = useContext(RecButtonContext);
+  const plate = usePlate();
   return (
-    <View style={[styles.bar, style]}>
-      <View style={styles.grid}>
-        {[TABS.slice(0, 2), TABS.slice(2)].map((line, row) => (
-          <View key={line[0].key} style={styles.line}>
-            {line.map(({ key, label }, i) => {
-              const on = key === active;
-              return (
-                <Pressable
-                  key={key}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: on }}
-                  accessibilityLabel={label}
-                  onPress={onSelect ? () => onSelect(key) : undefined}
-                  style={[styles.tab, { borderColor: c.border, backgroundColor: on ? c.text : c.panel }]}
-                >
-                  <Text style={[on ? T.navActive : T.nav, { color: on ? c.bg : c.text }]}>{label}</Text>
-                  <SnowCap seed={27 + row * 2 + i} inset={S.border} />
-                </Pressable>
-              );
-            })}
-          </View>
-        ))}
-      </View>
-      {hold ? (
-        <RecHold hold={hold} />
-      ) : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Голосовая команда"
-          onPress={onRec}
-          style={[styles.rec, { borderColor: c.border, backgroundColor: recHeld ? c.text : c.panel }]}
-        >
-          <RecFace on={!!recHeld} />
-          <SnowCap seed={4} inset={S.border} width={S.recWidth} />
-        </Pressable>
-      )}
+    <View style={[styles.bar, { backgroundColor: c.panel, borderTopColor: c.hair }, style, styles.edge]}>
+      {TABS.map(({ key, label, icon }) => {
+        const on = key === active;
+        return (
+          <Pressable
+            key={key}
+            accessibilityRole="tab"
+            accessibilityLabel={label}
+            accessibilityState={{ selected: on, disabled: !onSelect }}
+            aria-selected={on}
+            disabled={!onSelect}
+            onPress={onSelect ? () => onSelect(key) : undefined}
+            style={({ pressed }) => [styles.btn, pressed && styles.pressed]}
+          >
+            {on ? <View style={[styles.strip, { backgroundColor: c.accent }]} /> : null}
+            <Icon name={icon} size={ICON} color={on ? c.accent : c.muted} />
+          </Pressable>
+        );
+      })}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={addLabel}
         accessibilityState={{ disabled: !onAdd }}
         disabled={!onAdd}
         onPress={onAdd}
-        style={({ pressed }) => [styles.add, { borderColor: c.border, backgroundColor: pressed ? c.hair : c.panel }]}
+        style={({ pressed }) => [styles.btn, !onAdd && styles.off, pressed && styles.pressed]}
       >
-        <Icon name="plus" size={S.icon} color={onAdd ? c.text : c.muted} />
-        <SnowCap seed={5} inset={S.border} width={S.addWidth} />
+        {({ pressed }) => (
+          <View style={[styles.plate, plate, { backgroundColor: c.text }]}>
+            <PressIcon pressed={pressed}>
+              <Icon name="plus" size={ICON} color={c.panel} />
+            </PressIcon>
+          </View>
+        )}
       </Pressable>
+      {hold ? (
+        <RecHold hold={hold} />
+      ) : (
+        <Pressable accessibilityRole="button" accessibilityLabel="Голосовая команда" onPress={onRec} style={styles.btn}>
+          {({ pressed }) => <VoiceFace on={pressed || !!recHeld} pressed={pressed} />}
+        </Pressable>
+      )}
     </View>
   );
 });
 
 const styles = StyleSheet.create({
-  /** Зимой ряды разнесены на 22 px: над нижним рядом лежит снег */
-  bar: { height: S.navHeight + WIN.nav, flexDirection: 'row', gap: S.navBarGap },
-  grid: { flex: 1, gap: space.navGap + WIN.nav },
-  line: { flex: 1, flexDirection: 'row', gap: WINTER ? 8 : space.navGap },
-  tab: { flex: 1, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  rec: {
-    width: S.recWidth,
-    borderWidth: S.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  add: { width: S.addWidth, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: S.recDot, height: S.recDot, borderRadius: S.recDot / 2 },
+  /** 61 с разделителем: кнопки 52 по центру, поля по 6 — семь равных ячеек (44 на 320, 54 на 390) */
+  bar: { height: S.navHeight, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, borderTopWidth: S.hairline },
+  /** Поверх внешнего style (left/right: 16) — панель во всю ширину экрана */
+  edge: { left: 0, right: 0 },
+  btn: { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' },
+  strip: { position: 'absolute', top: 0, width: 27, height: 3 },
+  /** Размер — usePlate */
+  plate: { borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.55 },
+  off: { opacity: 0.4 },
+  /** Вся ячейка REC (для нативного touchend на web) */
+  face: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,16 +1,9 @@
-/**
- * Строка «Дел» (C-List). Три вида:
- *  task — дело 44px, название 13/500;
- *  plan — шапка плана 44px, 13/600, заливка цветом плана;
- *  step — шаг плана 36px, отступ 26, 12/500, та же заливка.
- * Отметка — общий Checkbox: залитый квадрат с галочкой, «щёлкает» при нажатии; строка на миг подсвечивается,
- * название зачёркивается — дело остаётся на месте (полоса из двух цветов есть и в ListRow).
- */
+/** Строка списка дел. Под порядковый номер выбора зарезервировано место в колонке времени. */
 import { memo, useEffect, useRef } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { TaskKind } from '@/lib/types';
-import { Checkbox, Hatch, Icon, KIND_ICON, LONG_PRESS_MS, Marquee, fonts, size as S, useLift, useTheme, type LiftHandler } from '@/ui';
+import { Hatch, Icon, KIND_ICON, LONG_PRESS_MS, fonts, useLift, useTheme, type LiftHandler } from '@/ui';
 
 export type TaskRowKind = 'task' | 'plan' | 'step';
 
@@ -31,7 +24,9 @@ type Props = {
   repeat?: boolean;
   onToggle?: () => void;
   /** Режим выбора: отмечена ли строка (квадрат — выбор, а не «готово»); undefined — выбора нет */
-  selected?: boolean;
+  selected?: number;
+  names?: string;
+  locked?: boolean;
   /** План: раскрыт ли (подзадачи под ним) — справа стрелка; undefined — стрелки нет */
   expanded?: boolean;
   onExpand?: () => void;
@@ -41,7 +36,7 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-const STEP_HEIGHT = 36;
+
 /** Копия поднятой строки: без разделителя сверху (вокруг — рамка) */
 const LIFTED: ViewStyle = { borderTopWidth: 0 };
 /** Подсветка строки после отметки: вспышка цветом текста и затухание */
@@ -66,7 +61,8 @@ function useDoneFlash(done: boolean) {
 
 export const TaskRow = memo(function TaskRow(props: Props) {
   const { kind, title, time, strip, fill, done, hidden, onToggle, onPress, onLongPress, style } = props;
-  const { c, person } = useTheme();
+  const { c } = useTheme();
+  const picking = props.selected !== undefined;
   const step = kind === 'step';
   const ink = done ? c.muted : c.text;
   const flash = useDoneFlash(done);
@@ -74,15 +70,18 @@ export const TaskRow = memo(function TaskRow(props: Props) {
   return (
     <Pressable
       ref={lift.ref}
+      accessibilityRole={picking ? 'checkbox' : 'button'}
+      accessibilityLabel={picking ? `Выбрать «${title}»` : title}
+      aria-checked={picking ? !!props.selected : undefined}
+      accessibilityState={picking ? { checked: !!props.selected, disabled: !!props.locked } : undefined}
       onPress={onPress}
       onLongPress={lift.onLongPress}
       {...lift.menu}
       delayLongPress={LONG_PRESS_MS}
-      disabled={!onPress && !lift.onLongPress}
+      disabled={props.locked || (!onPress && !lift.onLongPress)}
       style={[
         styles.row,
-        step ? styles.stepRow : styles.taskRow,
-        { backgroundColor: fill ?? c.panel, borderTopColor: c.hair },
+        { paddingLeft: step ? 22 : 6, backgroundColor: props.selected ? c.alt : fill ?? c.bg, borderTopColor: c.hair },
         style,
       ]}
     >
@@ -96,66 +95,63 @@ export const TaskRow = memo(function TaskRow(props: Props) {
           <View style={[styles.half, { backgroundColor: strip[1] }]} />
         </View>
       )}
-      <Checkbox
-        checked={props.selected ?? done}
-        onPress={onToggle}
-        accessibilityLabel={props.selected !== undefined ? 'Выбрать' : 'Готово'}
-        emptyFill="none"
-        checkedFill={props.selected !== undefined ? undefined : person('green')}
-      />
-      <View style={styles.titleBox}>
-        <Marquee
-          style={[
-            step ? styles.stepTitle : styles.title,
-            styles.titleShrink,
-            kind === 'plan' && styles.planTitle,
-            { color: ink },
-            done && styles.done,
-          ]}
-        >
-          {title}
-        </Marquee>
-        {props.taskType && props.taskType !== 'task' ? <Icon name={KIND_ICON[props.taskType]} size={11} color={c.muted} /> : null}
-        {props.repeat ? <Icon name="repeat" size={11} color={c.muted} /> : null}
+      <View style={styles.when}>
+        {picking && !props.locked ? (
+          <View style={[styles.order, { backgroundColor: props.selected ? c.accent : 'transparent', borderColor: props.selected ? c.accent : c.muted }]}>
+            {props.selected ? <Text style={[styles.orderText, { color: c.bg }]}>{props.selected}</Text> : null}
+          </View>
+        ) : <Text numberOfLines={1} style={[styles.time, { color: c.muted }]}>{time}</Text>}
       </View>
-      <Text style={[styles.time, step && styles.stepTime, { color: ink }]}>{time}</Text>
+      <View style={styles.copy}>
+        <View style={styles.titleBox}>
+          <Text numberOfLines={2} style={[styles.title, { color: ink }]}>{title}</Text>
+          {props.taskType && props.taskType !== 'task' ? <Icon name={KIND_ICON[props.taskType]} size={12} color={c.muted} /> : null}
+          {props.repeat ? <Icon name="repeat" size={12} color={c.muted} /> : null}
+        </View>
+        {props.names ? <Text numberOfLines={1} style={[styles.names, { color: c.muted }]}>{props.names}</Text> : null}
+      </View>
       {props.expanded !== undefined ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={props.expanded ? 'Свернуть подзадачи' : 'Показать подзадачи'}
           accessibilityState={{ expanded: props.expanded }}
           onPress={props.onExpand}
-          hitSlop={10}
+          disabled={picking}
           style={styles.expand}
         >
           <Icon name={props.expanded ? 'chevronUp' : 'chevronDown'} size={12} color={ink} />
         </Pressable>
       ) : null}
+      <Pressable
+        accessible={!picking}
+        accessibilityRole="checkbox"
+        accessibilityLabel={`Выполнено «${title}»`}
+        accessibilityState={{ checked: done }} aria-checked={done}
+        onPress={onToggle}
+        disabled={props.locked}
+        style={styles.target}
+      >
+        <View style={[styles.check, { backgroundColor: done ? c.success : 'transparent', borderColor: done ? c.success : c.muted }]}>
+          {done ? <Icon name="check" size={15} color={c.bg} /> : null}
+        </View>
+      </Pressable>
     </Pressable>
   );
 });
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingRight: 10,
-    borderTopWidth: S.hairline,
-  },
-  taskRow: { height: S.row, paddingLeft: 6 },
-  stepRow: { height: STEP_HEIGHT, paddingLeft: 26 },
-  strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
+  row: { minHeight: 46, borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', paddingRight: 0 },
+  strip: { position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderRadius: 2, overflow: 'hidden' },
   half: { flex: 1 },
-  title: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },
-  planTitle: { fontFamily: fonts.sans600 },
-  stepTitle: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16 },
-  done: { textDecorationLine: 'line-through' },
-  titleBox: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  // Название по ширине текста. На телефоне — flex: 0, как было: там flexBasis 'auto' рядом с flex: 1 из title
-  // Yoga считает нулём, и строка пустеет. В браузере наоборот: flex: 0 — это flex-basis 0%, нужна явная тройка
-  titleShrink: Platform.OS === 'web' ? { flexGrow: 0, flexShrink: 1, flexBasis: 'auto' } : { flex: 0 },
-  expand: { width: 22, height: 32, alignItems: 'center', justifyContent: 'center', marginRight: -6 },
-  time: { fontFamily: fonts.mono600, fontSize: 12, letterSpacing: -0.24 },
-  stepTime: { fontSize: 11, letterSpacing: -0.22 },
+  when: { width: 48, paddingLeft: 3, justifyContent: 'center' },
+  time: { fontFamily: fonts.sans500, fontSize: 11, fontVariant: ['tabular-nums'] },
+  order: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  orderText: { fontFamily: fonts.sans600, fontSize: 11 },
+  copy: { flex: 1, minWidth: 0, paddingVertical: 8 },
+  titleBox: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  title: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
+  names: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
+  target: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center', marginRight: -8 },
+  check: { width: 19, height: 19, borderRadius: 6, borderWidth: 1.5, justifyContent: 'center', alignItems: 'center' },
+  expand: { width: 36, height: 44, justifyContent: 'center', alignItems: 'center' },
 });

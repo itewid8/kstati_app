@@ -2,8 +2,17 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FRIENDS, KARINA, SANYA, TASKS, US } from '@/adapters/common/fixture';
-import { isEmptyPatch, mergePull, parseSync, toTask, toTopic, toWatch, type LocalData } from './remote';
+import { checkedSync, isEmptyPatch, mergePull, parseSync, toIdea, toTask, toTopic, toWatch, type LocalData } from './remote';
 import type { Group, Task } from './types';
+
+test('заметка принимает вложение, фильм принимает ссылку на постер только из каталога', () => {
+  const photos = ['/9j/AAAA'];
+  assert.deepEqual(toIdea({ id: 'i', photos: [...photos, 'https://example.org/file', '/9j/' + 'a'.repeat(60000)] }, 's')?.photos, photos);
+  const film = { id: 'f', title: 'Фильм', kpId: 123, poster: 'https://image.openmoviedb.com/poster.jpg' };
+  assert.equal(toWatch(film, 'g')?.poster, film.poster);
+  assert.equal(toWatch(film, 'g')?.kpId, 123);
+  assert.equal(toWatch({ ...film, poster: 'https://image.openmoviedb.com.example.org/img' }, 'g')?.poster, undefined);
+});
 
 const local = (patch: Partial<LocalData> = {}): LocalData => ({
   me: SANYA,
@@ -40,6 +49,28 @@ const quiet = (s: LocalData): unknown =>
       notes: {},
     }),
   );
+
+describe('проверка ответа до изменения локальных данных', () => {
+  const s = local();
+  const data = quiet(s) as Record<string, unknown>;
+  test('ответ без изменений проходит, неточные и чужие ответы остаются за пределами store', () => {
+    assert.ok(isEmptyPatch(mergePull(s, checkedSync(data, SANYA.id)).patch));
+    assert.throws(() => checkedSync(data, KARINA.id));
+    for (const invalid of [{}, null, { ...data, tasks: [{}] }, { ...data, taskIds: ['a'] },
+      { ...data, users: [SANYA, SANYA] }, { ...data, wishes: { u: null } }, { ...data, notes: { u: {} } }]) {
+      assert.throws(() => checkedSync(invalid, SANYA.id));
+    }
+  });
+
+  test('при исчезновении группы локальная копия чужого дела убирается даже без дельты', () => {
+    const t: Task = { ...TASKS[0]!, id: 'gone', createdBy: KARINA.id, groupId: US.id, people: undefined, in: [US.id] };
+    const current = local({ tasks: [t] });
+    const res = checkedSync({ ...data, groups: [FRIENDS] }, SANYA.id);
+    const { patch } = mergePull(current, res);
+    assert.deepEqual(patch.tasks, []);
+    assert.equal(patch.revs?.groups['@me'], -1);
+  });
+});
 
 describe('mergePull', () => {
   test('ничего не поменялось — пустой патч (нет setState и перерисовок)', () => {
@@ -194,5 +225,101 @@ describe('mergePull — личный календарь', () => {
     const s = local({ currentGroupId: '@me' });
     const { patch } = mergePull(s, parseSync(v3(s)));
     assert.equal(patch.currentGroupId, undefined);
+  });
+});
+
+describe('seriesOrigin', () => {
+  const base = { id: 'x1', title: 'Йога' };
+  test('корректный объект принимается, лишние свойства отбрасываются', () => {
+    const t = toTask({ ...base, seriesOrigin: { id: 'ser1', date: '2026-03-04', junk: 1 } }, 'g1');
+    assert.deepEqual(t?.seriesOrigin, { id: 'ser1', date: '2026-03-04' });
+    assert.deepEqual(Object.keys(t!.seriesOrigin!).sort(), ['date', 'id']);
+    assert.deepEqual(toTask({ ...base, seriesOrigin: { id: 'a'.repeat(64), date: '2024-02-29' } }, 'g1')?.seriesOrigin, {
+      id: 'a'.repeat(64),
+      date: '2024-02-29',
+    });
+  });
+  test('отсутствие, null и некорректные данные игнорируются', () => {
+    assert.equal('seriesOrigin' in toTask(base, 'g1')!, false);
+    const bad: unknown[] = [
+      undefined,
+      null,
+      'ser1',
+      42,
+      true,
+      [],
+      ['ser1', '2026-01-01'],
+      {},
+      { id: 'ser1' },
+      { date: '2026-01-01' },
+      { id: '', date: '2026-01-01' },
+      { id: 'a'.repeat(65), date: '2026-01-01' },
+      { id: 5, date: '2026-01-01' },
+      { id: null, date: '2026-01-01' },
+      { id: 'x1', date: '2026-01-01' },
+      { id: 'ser1', date: '2026-02-30' },
+      { id: 'ser1', date: '2025-02-29' },
+      { id: 'ser1', date: '2026-13-01' },
+      { id: 'ser1', date: '2026-00-10' },
+      { id: 'ser1', date: '2026-1-01' },
+      { id: 'ser1', date: '2026-01-01T00:00:00Z' },
+      { id: 'ser1', date: ' 2026-01-01' },
+      { id: 'ser1', date: 20260101 },
+      { id: 'ser1', date: null },
+    ];
+    for (const v of bad) {
+      const t = toTask({ ...base, seriesOrigin: v }, 'g1');
+      assert.ok(t, JSON.stringify(v));
+      assert.equal('seriesOrigin' in t, false, `seriesOrigin: ${JSON.stringify(v)}`);
+    }
+  });
+
+  const raw = (id: string, seriesOrigin: unknown) => ({
+    type: 'task',
+    id,
+    groupId: '@me',
+    title: 'Йога',
+    date: '2026-03-05',
+    time: null,
+    createdBy: 's',
+    doneAt: null,
+    createdAt: 'x',
+    seriesOrigin,
+  });
+
+  test('полный sync: корректное происхождение сохраняется, некорректное отбрасывается', () => {
+    const s = local({ revs: { groups: { g1: 5, g2: 2, '@me': 6 }, owners: { s: 1, k: 1 } } });
+    const res = {
+      ...(quiet(s) as Record<string, unknown>),
+      tasks: [raw('so1', { id: 'ser1', date: '2026-03-04', extra: true }), raw('so2', { id: 'ser1', date: '2026-02-31' }), raw('so3', null)],
+    };
+    const { patch } = mergePull(s, parseSync(res));
+    assert.deepEqual(patch.tasks?.map((t) => t.id), ['so1', 'so2', 'so3']);
+    assert.deepEqual(patch.tasks?.[0]?.seriesOrigin, { id: 'ser1', date: '2026-03-04' });
+    assert.equal('seriesOrigin' in patch.tasks![1]!, false);
+    assert.equal('seriesOrigin' in patch.tasks![2]!, false);
+  });
+
+  test('частичный sync: изменённые дела разбираются, неизменённые — прежние объекты', () => {
+    const s = local({ revs: { groups: { g1: 5, g2: 2, '@me': 6 }, owners: { s: 1, k: 1 }, tasksAt: '2026-11-01T00:00:00.000Z', tasksSig: 'sig1' } });
+    const changed = { ...JSON.parse(JSON.stringify(TASKS[1])), type: 'task', seriesOrigin: { id: 'ser1', date: 'вчера' } };
+    const ids = [...TASKS.map((t) => t.id), 'so1'];
+    const res = {
+      ...(quiet(s) as Record<string, unknown>),
+      tasks: [changed, raw('so1', { id: 'ser1', date: '2026-03-04', junk: 'x' })],
+      taskIds: ids,
+      tasksAt: '2026-11-07T10:00:00.000Z',
+      tasksSig: 'sig1',
+    };
+    const { patch } = mergePull(s, parseSync(res));
+    assert.deepEqual(patch.tasks?.map((t) => t.id), ids);
+    const so1 = patch.tasks!.find((t) => t.id === 'so1');
+    assert.deepEqual(so1?.seriesOrigin, { id: 'ser1', date: '2026-03-04' });
+    const ch = patch.tasks!.find((t) => t.id === TASKS[1]!.id);
+    assert.equal('seriesOrigin' in ch!, false);
+    for (const t of patch.tasks!) {
+      if (t.id === 'so1' || t.id === TASKS[1]!.id) continue;
+      assert.equal(t, s.tasks.find((x) => x.id === t.id), 'неизменённые — те же объекты');
+    }
   });
 });

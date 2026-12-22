@@ -1,7 +1,7 @@
 /**
- * Перенести заметки (из файлов или нескольких сразу через «Поделиться»). Сначала — «ВЫБРАТЬ ФАЙЛ» и форматы;
+ * Перенести заметки (из файлов или нескольких сразу через «Поделиться»). Сначала — «Выбрать файл» и форматы;
  * потом источник (файл, сколько заметок, сколько уже есть), заметки группами «ярлык → тема» (нажатие на шапку
- * выбирает группу), уже перенесённые — бледные. Снизу: в какие темы, ВЫБРАТЬ / СНЯТЬ ВСЕ, ПЕРЕНЕСТИ N.
+ * выбирает группу), уже перенесённые — бледные. Снизу: в какие темы, ВЫБРАТЬ / Снять все, Перенести N.
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
 import { memo } from 'react';
@@ -76,7 +76,7 @@ export const NoteImportScreen = memo(function NoteImportScreen(props: NoteImport
         showsVerticalScrollIndicator={false}
       >
         <AccountHeader
-          caption="ЗАМЕТКИ"
+          caption="Заметки"
           title="Перенести заметки"
           onBack={props.onBack}
           right={SHARE && props.onHelp ? <IconButton icon="help" accessibilityLabel="Как перенести заметки" onPress={props.onHelp} /> : undefined}
@@ -105,9 +105,9 @@ export const NoteImportScreen = memo(function NoteImportScreen(props: NoteImport
               </View>
               ) : null}
               <View style={[styles.box, styles.pick, { borderColor: c.border, backgroundColor: c.panel }]}>
-                <Text style={[styles.formats, { color: c.muted }]}>ВСЁ СРАЗУ ИЗ ФАЙЛА · ZIP ИЗ GOOGLE TAKEOUT · JSON · TXT · MD</Text>
+                <Text style={[styles.formats, { color: c.muted }]}>ZIP из Google Takeout, JSON, TXT или MD</Text>
                 <Pressable accessibilityRole="button" onPress={props.onPick} style={[styles.button, { borderColor: c.border, backgroundColor: c.panel }]}>
-                  <Text style={[styles.buttonText, { color: c.text }]}>ВЫБРАТЬ ФАЙЛ</Text>
+                  <Text style={[styles.buttonText, { color: c.text }]}>Выбрать файл</Text>
                 </Pressable>
               </View>
             </>
@@ -123,16 +123,16 @@ export const NoteImportScreen = memo(function NoteImportScreen(props: NoteImport
                 </View>
                 {props.onPick ? (
                   <Pressable accessibilityRole="button" onPress={props.onPick} style={[styles.small, { borderColor: c.border }]}>
-                    <Text style={[styles.smallText, { color: c.text }]}>ДРУГОЙ ФАЙЛ</Text>
+                    <Text style={[styles.smallText, { color: c.text }]}>Другой файл</Text>
                   </Pressable>
                 ) : null}
               </View>
               {groups.length ? (
                 <>
                   <SectionBox
-                    title="ЗАМЕТКИ"
+                    title="Заметки"
                     count={String(groups.reduce((n, x) => n + x.rows.length, 0))}
-                    action={props.onToggleAll && { label: allChecked ? 'СНЯТЬ ВСЕ' : 'ВЫБРАТЬ ВСЕ', onPress: props.onToggleAll }}
+                    action={props.onToggleAll && { label: allChecked ? 'Снять все' : 'Выбрать все', onPress: props.onToggleAll }}
                   />
                   {groups.map((g) => (
                   <View key={g.key} style={[styles.box, { borderColor: c.border, backgroundColor: c.panel }]}>
@@ -173,7 +173,7 @@ export const NoteImportScreen = memo(function NoteImportScreen(props: NoteImport
               onPress={props.onTransfer}
               style={[styles.button, styles.main, { borderColor: c.text, backgroundColor: c.text }, !selected && styles.faded]}
             >
-              <Text style={[styles.buttonText, { color: c.bg }]}>{selected ? `ПЕРЕНЕСТИ ${selected}` : 'ПЕРЕНЕСТИ'}</Text>
+              <Text style={[styles.buttonText, { color: c.bg }]}>{selected ? `Перенести ${selected}` : 'Перенести'}</Text>
             </Pressable>
           </View>
         </View>
@@ -187,29 +187,29 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: space.side },
   body: { marginTop: 12, gap: 8 },
-  box: { borderWidth: S.border },
+  box: { borderWidth: S.hairline, borderRadius: 8 },
   pick: { padding: 12, gap: 12 },
-  formats: { fontFamily: fonts.mono400, fontSize: 9.5, letterSpacing: 0.6 },
+  formats: { fontFamily: fonts.sans400, fontSize: 11 },
   source: { minHeight: 52, paddingLeft: 10, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
   text: { flex: 1, minWidth: 0, gap: 3 },
   title: { fontFamily: fonts.sans500, fontSize: 14 },
-  meta: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.4 },
-  small: { height: 32, paddingHorizontal: 10, borderWidth: S.border, justifyContent: 'center' },
-  smallText: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.6 },
+  meta: { fontFamily: fonts.sans400, fontSize: 11 },
+  small: { height: 32, paddingHorizontal: 10, borderWidth: S.hairline, borderRadius: 8, justifyContent: 'center' },
+  smallText: { fontFamily: fonts.sans400, fontSize: 11 },
   step: { paddingHorizontal: 10, paddingVertical: 10, flexDirection: 'row', gap: 10 },
   num: { width: 20, fontFamily: fonts.mono600, fontSize: 11, lineHeight: 19 },
   stepText: { flex: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
   more: { height: S.row, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline },
   head: { height: S.sectionHeader, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  headText: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.72 },
+  headText: { fontFamily: fonts.sans600, fontSize: 11 },
   row: { minHeight: 56, paddingHorizontal: 10, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: S.hairline },
   faded: { opacity: 0.4 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 12, paddingHorizontal: space.side, gap: 10, borderTopWidth: S.hairline },
-  dest: { height: 40, paddingHorizontal: 10, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  destLabel: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.72 },
-  destValue: { flex: 1, fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: 0.8 },
+  dest: { height: 40, paddingHorizontal: 10, borderWidth: S.hairline, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  destLabel: { fontFamily: fonts.sans400, fontSize: 11 },
+  destValue: { flex: 1, fontFamily: fonts.sans600, fontSize: 13 },
   buttons: { flexDirection: 'row', gap: 8 },
-  button: { height: 44, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  button: { height: 44, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   main: { flex: 2 },
-  buttonText: { fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: 1 },
+  buttonText: { fontFamily: fonts.sans600, fontSize: 13 },
 });

@@ -5,7 +5,7 @@
  *    вида: тап ставит курсор, пустое — «—» бледным; длинное название в несколько строк сдвигает поля вниз;
  *  - поля с top 108, прокручиваются (ScrollView из gesture-handler — колесо времени забирает вертикаль у прокрутки);
  *    поле в фокусе не прячется под клавиатурой (useEditorKeyboard);
- *  - снизу плашка 76px над линией и кнопки «УДАЛИТЬ» / «СОХРАНИТЬ» (44px, bottom 16); saveDisabled — «СОХРАНИТЬ» бледная.
+ *  - снизу плашка 76px над линией и кнопки «Удалить» / «Сохранить» (44px, bottom 16); saveDisabled — «Сохранить» бледная.
  * Тап мимо полей, по строке или кнопке закрывает клавиатуру.
  */
 import { memo, useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -21,7 +21,7 @@ import {
   type ScrollView as RNScrollView,
 } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
-import { Marquee, TopBar, size as S, space, type as T, useInputColors, useTheme, type TopBarAction } from '@/ui';
+import { Marquee, TopBar, fonts, size as S, space, type as T, useInputColors, useTheme, type TopBarAction } from '@/ui';
 import { KeyboardTargetContext, useEditorKeyboard } from './keyboard';
 import { TITLE_MAX } from './limits';
 import { titleShift } from './revealMath';
@@ -31,7 +31,7 @@ import { useWebAutoHeight } from './webAutoHeight';
 /** Верх полей под заголовком */
 const CONTENT_TOP = 108;
 /** Заголовок в одну строку: 28 + отступ 8 + линия */
-const TITLE_ONE_LINE = 28 + 8 + S.border;
+const TITLE_ONE_LINE = 28 + 8 + S.hairline;
 /** Длинное название — до трёх строк, дальше прокрутка внутри поля */
 const TITLE_MAX_HEIGHT = 28 * 3;
 /** Нижняя плашка с кнопками (без линии) */
@@ -113,7 +113,7 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
       />
       <View
         onLayout={onTitleLayout}
-        style={[styles.side, styles.titleBox, { top: insets.top + S.titleTop, borderBottomColor: c.border }]}
+        style={[styles.side, styles.titleBox, { top: insets.top + S.titleTop, borderBottomColor: c.hair }]}
       >
         <View style={styles.strip}>
           {colors.map((color, i) => (
@@ -138,10 +138,10 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
             selectionColor={ic.selectionColor}
             cursorColor={ic.cursorColor}
             accessibilityLabel="Название"
-            style={[ET.editorTitle, styles.titleInput, titleAuto.style, { color: c.text }]}
+            style={[ET.editorTitle, styles.titleText, styles.titleInput, titleAuto.style, { color: c.text }]}
           />
         ) : (
-          <Text accessibilityRole="header" style={[ET.editorTitle, { color: c.text }]}>
+          <Text accessibilityRole="header" style={[ET.editorTitle, styles.titleText, { color: c.text }]}>
             {title}
           </Text>
         )}
@@ -166,18 +166,18 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
         <Pressable
           accessibilityRole="button"
           onPress={onDelete}
-          style={[styles.button, styles.delete, { borderColor: c.red }]}
+          style={[styles.button, styles.delete, { borderColor: c.hair, backgroundColor: c.panel }]}
         >
-          <Text style={[T.action, { color: c.red }]}>УДАЛИТЬ</Text>
+          <Text style={[T.action, styles.deleteText, { color: c.red }]}>Удалить</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled: saveDisabled }}
           disabled={saveDisabled}
           onPress={onSave}
-          style={[styles.button, styles.save, { borderColor: c.border, backgroundColor: c.text, opacity: saveDisabled ? 0.4 : 1 }]}
+          style={[styles.button, styles.save, { borderColor: c.text, backgroundColor: c.text, opacity: saveDisabled ? 0.4 : 1 }]}
         >
-          <Text style={[T.action, { color: c.bg }]}>СОХРАНИТЬ</Text>
+          <Text style={[T.action, styles.saveText, { color: c.bg }]}>Сохранить</Text>
         </Pressable>
       </View>
     </View>
@@ -201,8 +201,8 @@ export const Notice = memo(function Notice({ label, text, tone }: EditorNotice) 
   return (
     <View accessibilityRole="alert" style={[styles.notice, { borderColor: color, backgroundColor: c.panel }]}>
       <View style={[styles.noticeStrip, { backgroundColor: color }]} />
-      <Text style={[ET.warnLabel, { color }]}>{label}</Text>
-      <Marquee style={[ET.warnText, styles.shrink, { color: c.text }]}>
+      <Text style={[ET.warnLabel, styles.noticeText, { color }]}>{label}</Text>
+      <Marquee style={[ET.warnText, styles.noticeText, styles.shrink, { color: c.text }]}>
         {text}
       </Marquee>
     </View>
@@ -212,31 +212,33 @@ export const Notice = memo(function Notice({ label, text, tone }: EditorNotice) 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   side: { position: 'absolute', left: space.side, right: space.side },
-  titleBox: { paddingLeft: 12, paddingBottom: 8, borderBottomWidth: S.border },
+  titleBox: { paddingLeft: 12, paddingBottom: 8, borderBottomWidth: S.hairline },
+  titleText: { fontFamily: fonts.sans600 },
   strip: { position: 'absolute', left: 0, top: 2, bottom: 10, width: S.strip },
   stripPart: { flex: 1 },
   /** Поле названия без своих отступов — текст там же, где у заголовка-текста */
   titleInput: { padding: 0, margin: 0, maxHeight: TITLE_MAX_HEIGHT },
   scroll: { position: 'absolute', left: 0, right: 0, ...WEB_SCROLL },
-  content: { paddingHorizontal: space.side, paddingBottom: 16, gap: 8 },
+  content: { paddingHorizontal: space.side, paddingBottom: 16, gap: 12 },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.hairline },
   actions: { height: BUTTON, flexDirection: 'row', gap: 8 },
-  button: { borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  /**
-   * flex 1 : 1 от основы 15px: в макете это <button> с UA-полями 6+6 и рамкой 3 — свободное место
-   * делится уже после них (138 / 212 при ширине 358).
-   */
-  delete: { flexGrow: 1, flexShrink: 1, flexBasis: 15 },
-  save: { flexGrow: 1, flexShrink: 1, flexBasis: 15 },
-  /** min-height 34 + рамки (content-box в макете; Chromium рисует рамку 1.5 как 1px — эталон 36) */
+  button: { borderWidth: S.hairline, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  /** Основное действие вдвое шире удаления */
+  delete: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
+  save: { flexGrow: 2, flexShrink: 1, flexBasis: 0 },
+  deleteText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18, letterSpacing: 0 },
+  saveText: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18, letterSpacing: 0 },
+  noticeText: { fontFamily: fonts.sans500, letterSpacing: 0 },
   notice: {
-    minHeight: 36,
+    minHeight: 40,
+    borderRadius: 8,
+    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     paddingLeft: 11,
     paddingRight: 8,
-    borderWidth: S.border,
+    borderWidth: S.hairline,
   },
   noticeStrip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
   shrink: { flexShrink: 1 },

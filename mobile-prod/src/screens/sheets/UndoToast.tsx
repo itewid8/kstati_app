@@ -1,15 +1,15 @@
 /**
- * Нижнее сообщение «УДАЛЕНО · ВЕРНУТЬ»: квадратная плашка, инвертированная (как шапка секции),
- * моноширинный текст заглавными; кнопка отмены — плашка цвета фона.
+ * Нижнее сообщение «Удалено · Вернуть»: скруглённая панель с тонкой рамкой,
+ * кнопка отмены — акцентный текст с зоной нажатия 44.
  */
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Marquee, fonts, size as S, type as T, useTheme } from '@/ui';
+import { Marquee, fonts, size as S, useTheme } from '@/ui';
 
 export type UndoToastViewProps = {
   /** «Удалено «Йога»», «Нет группы» */
   label: string;
-  /** Есть — кнопка «ВЕРНУТЬ» */
+  /** Есть — кнопка «Вернуть» */
   onUndo?: () => void;
   style?: StyleProp<ViewStyle>;
 };
@@ -17,11 +17,11 @@ export type UndoToastViewProps = {
 export const UndoToastView = memo(function UndoToastView({ label, onUndo, style }: UndoToastViewProps) {
   const { c } = useTheme();
   return (
-    <View accessibilityRole="alert" style={[styles.toast, { borderColor: c.border, backgroundColor: c.text }, style]}>
-      <Marquee style={[styles.label, { color: c.bg }]}>{label.toLocaleUpperCase('ru-RU')}</Marquee>
+    <View accessibilityRole="alert" style={[styles.toast, { borderColor: c.hair, backgroundColor: c.panel }, style]}>
+      <Marquee style={[styles.label, { color: c.text }]}>{label}</Marquee>
       {onUndo ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Вернуть" onPress={onUndo} hitSlop={6} style={[styles.button, { backgroundColor: c.bg }]}>
-          <Text style={[T.action, { color: c.text }]}>ВЕРНУТЬ</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Вернуть" onPress={onUndo} style={styles.button}>
+          <Text style={[styles.buttonLabel, { color: c.accent }]}>Вернуть</Text>
         </Pressable>
       ) : null}
     </View>
@@ -31,13 +31,15 @@ export const UndoToastView = memo(function UndoToastView({ label, onUndo, style 
 const styles = StyleSheet.create({
   toast: {
     minHeight: S.row,
-    borderWidth: S.border,
+    borderWidth: S.hairline,
+    borderRadius: 10,
     paddingLeft: 12,
     paddingRight: 6,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  label: { flex: 1, minWidth: 0, fontFamily: fonts.mono500, fontSize: 11, letterSpacing: 0.66 },
-  button: { height: 30, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
+  label: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14 },
+  button: { height: 44, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
+  buttonLabel: { fontFamily: fonts.sans500, fontSize: 14 },
 });

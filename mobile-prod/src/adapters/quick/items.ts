@@ -8,7 +8,7 @@ import type { QuickSegment, QuickSheetData, QuickTile } from '@/screens/quick/ty
 import { colorOf, userOf, type ColorMap } from '../common/people';
 import { upper } from '../common/ru';
 import { dateOfStamp, dayMonthShort } from '../common/when';
-import { linkDomain, safeLink } from '../lists/wishes';
+import { linkDomain, safeLink, wishLinks } from '../lists/wishes';
 import { splitIdea } from './convert';
 import { off, type QuickEnv, type QuickSnapshot } from './types';
 
@@ -45,6 +45,8 @@ export const quickWishView = (s: QuickSnapshot, colors: ColorMap, env: QuickEnv,
     sheet: {
       card: {
         title: wish.title,
+        description: wish.note.trim(),
+        links: wishLinks(link, wish.note),
         tag: link ? linkDomain(link) : undefined,
         meta: `${nameOf(s, wish.ownerId)} · ДОБАВЛЕНО ${added(wish.createdAt)}`,
         colors: [colorOf(colors, wish.ownerId)],
@@ -67,7 +69,12 @@ export const quickWatchView = (s: QuickSnapshot, colors: ColorMap, target: { id:
     kind: 'watch',
     item,
     sheet: {
-      card: { title: item.title, tag: tag || undefined, meta, colors: [colorOf(colors, item.addedBy)] },
+      card: {
+        title: item.title, tag: tag || undefined, meta, colors: [colorOf(colors, item.addedBy)],
+        description: item.description,
+        poster: item.poster,
+        links: [item.kpId ? `https://www.kinopoisk.ru/film/${item.kpId}/` : `https://www.kinopoisk.ru/index.php?kp_query=${encodeURIComponent(item.title)}`],
+      },
       tiles: [
         { key: 'watched', label: item.watchedAt ? 'ВЕРНУТЬ' : 'ПОСМОТРЕЛИ', primary: true },
         { key: 'edit', label: 'ИЗМЕНИТЬ' },

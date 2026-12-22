@@ -10,11 +10,12 @@ import { daysInMonth, isoDate, parts } from '@/screens/calendar/format';
 import type { AgendaRow, MonthItem, MonthPlan, MonthScreenProps } from '@/screens/calendar/MonthScreen';
 import { colorOf, groupPeople, type ColorMap } from '../common/people';
 import type { Clock } from '../snapshot';
-import { groupInstances, planIndex, type CalendarData, type CalendarSnapshot } from './events';
+import { groupInstances, isDone, planIndex, type CalendarData, type CalendarSnapshot } from './events';
 
 export type MonthOptions = {
   /** Выбранный день (s.calendarDate): по нему же месяц */
   date: IsoDate;
+  hidden?: readonly string[];
 };
 
 /** Без времени в этот день (весь день, продолжение многодневного) — раньше всех, дальше по началу */
@@ -22,13 +23,13 @@ const orderOn = (t: Task, day: IsoDate) => minutesOn(t, day)?.[0] ?? -1;
 
 const byOrder = (day: IsoDate) => (a: Task, b: Task) => orderOn(a, day) - orderOn(b, day);
 
-const itemOf = (t: Task): MonthItem => ({ id: taskKey(t), title: t.title, people: peopleOf(t), ...(t.hidden && { hidden: true }) });
+const itemOf = (t: Task): MonthItem => ({ id: taskKey(t), title: t.title, people: peopleOf(t), ...(t.hidden && { hidden: true }), ...(isDone(t) && { done: true }) });
 
-export function monthProps(s: CalendarSnapshot, clock: Pick<Clock, 'today'>, colors: ColorMap, { date }: MonthOptions): CalendarData<MonthScreenProps> {
+export function monthProps(s: CalendarSnapshot, clock: Pick<Clock, 'today'>, colors: ColorMap, { date, hidden }: MonthOptions): CalendarData<MonthScreenProps> {
   const { y, m } = parts(date);
   const from = isoDate(y, m, 1);
   const to = isoDate(y, m, daysInMonth(y, m));
-  const instances = groupInstances(s, from, to);
+  const instances = groupInstances(s, from, to, hidden);
   const plans = planIndex(s.tasks);
 
   const byDay = new Map<IsoDate, Task[]>();
@@ -57,6 +58,7 @@ export function monthProps(s: CalendarSnapshot, clock: Pick<Clock, 'today'>, col
     time: t.date === date && t.time ? t.time : '—',
     title: t.title,
     people: peopleOf(t),
+    ...(isDone(t) && { done: true }),
   }));
 
   return {

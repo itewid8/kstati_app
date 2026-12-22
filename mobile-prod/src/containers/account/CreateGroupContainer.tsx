@@ -19,7 +19,7 @@ export const CreateGroupContainer = signedInOnly(function CreateGroup({ from }: 
     const v = name.trim();
     if (!v) return;
     useStore.getState().createGroup(v, category);
-    if (from === 'onboarding') resetTo('/tasks');
+    if (from === 'onboarding') resetTo('/home');
     else backToProfile();
   }, [name, category, from]);
 

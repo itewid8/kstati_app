@@ -2,9 +2,9 @@
  * Операции изменения данных (POST /ops) и ключ записи для очереди. Чистый модуль: без Expo и хранилища,
  * его подключают и net.ts, и тесты синхронизации.
  */
-import type { ID, LinkRef, PersonColor, ReminderSettings, Repeat } from './types';
+import type { ID, Idea, LinkRef, PersonColor, ReminderSettings, Repeat, SeriesOrigin } from './types';
 
-type TaskOp = {
+export type TaskOp = {
   id: string;
   groupId: string;
   /** Чьё дело (для чужого — владелец) и видимость (сервер берёт её только от владельца) */
@@ -28,6 +28,8 @@ type TaskOp = {
   celebrant?: { id?: string; name: string } | null;
   /** Откуда перенесено (только своё дело); нет поля — сервер оставляет как было */
   ext?: { cal: string; id: string; h: string } | null;
+  /** Выделенный раз серии: id серии и исходная дата (только своё дело); null — снять; нет поля — как было */
+  seriesOrigin?: SeriesOrigin | null;
 };
 type WatchOp = {
   id: string;
@@ -43,9 +45,11 @@ type WatchOp = {
 type WishOp = { id: string; title: string; note: string; link: string; receivedAt: string | null; giftedBy?: ID | null };
 
 export type Op =
-  | { op: 'task.put'; task: TaskOp }
+  /** base: снимок дела до правки (объект — обновление), null — создание, нет поля — только старая очередь (legacy) */
+  | { op: 'task.put'; task: TaskOp; base?: TaskOp | null }
   | { op: 'watch.put'; watch: WatchOp }
-  | { op: 'item.delete'; groupId: string; id: string; ownerId?: string }
+  /** base (только для дел): снимок дела на сервере (объект — проверить неизменность), null — создание не ушло; нет поля — legacy или «Смотреть» */
+  | { op: 'item.delete'; groupId: string; id: string; ownerId?: string; base?: TaskOp | null }
   | { op: 'wish.put'; wish: WishOp }
   | { op: 'wish.delete'; id: string }
   /** Подарок чужой хотелки: снять может только подаривший */
@@ -53,7 +57,7 @@ export type Op =
   /** archivedAt: строка — в архив, null — из архива, нет поля — не трогать */
   | { op: 'topic.put'; topic: { id: string; title: string; groupIds: string[]; body?: string; archivedAt?: string | null } }
   | { op: 'topic.delete'; id: string }
-  | { op: 'idea.put'; idea: { id: string; topicId: string | null; text: string } }
+  | { op: 'idea.put'; idea: { photos?: string[]; id: string; topicId: string | null; text: string } }
   | { op: 'idea.delete'; id: string }
   /** Связь записей; убрать может связавший или участник общей с ним группы */
   | { op: 'link.put'; link: { id: string; a: LinkRef; b: LinkRef } }
@@ -69,6 +73,14 @@ export type Op =
   | { op: 'profile'; name?: string; nick?: string | null; gender?: 'm' | 'f' | null; color?: PersonColor | null; avatar?: string | null }
   /** Личные напоминания: по умолчанию и для отдельных дел (null — убрать своё) */
   | { op: 'prefs'; reminders?: ReminderSettings; overrides?: Record<string, string[] | null> };
+
+/** Текст не должен перетирать вложения с другого устройства. В очереди новая правка
+ * может заменить ещё не отправленное добавление или удаление фото. */
+export function ideaOp(i: Idea, old: Idea | undefined, queue: readonly Op[]): Extract<Op, { op: 'idea.put' }> {
+  const pending = queue.some((o) => o.op === 'idea.put' && o.idea.id === i.id && o.idea.photos !== undefined);
+  const photos = i.photos !== old?.photos || pending ? { photos: i.photos ?? [] } : {};
+  return { op: 'idea.put', idea: { id: i.id, topicId: i.topicId, text: i.text, ...photos } };
+}
 
 export type OpResult = { ok: boolean; error?: string; message?: string; [k: string]: unknown };
 

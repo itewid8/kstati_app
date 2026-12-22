@@ -3,7 +3,7 @@
  *  NoteLines — строки по видам (lib/note.ts); своя — правится прямо в строках, курсор ставится по caret.
  *    Ниже строк — пустое место (fill): нажатие туда ставит курсор в конец последней строки, — писать можно,
  *    куда ни ткни. На web (стенд сверки) строки — текстом: поле ввода там не растёт по строкам.
- *  NoteTools — панель: чек-лист, номера, список, заголовок, жирный — значок с подписью (вид строки с курсором залит) и ГОТОВО.
+ *  NoteTools — панель: чек-лист, номера, список, заголовок, жирный — значки (вид строки с курсором подсвечен) и «Готово».
  *  useKeyboardOverlap — сколько снизу закрывает клавиатура.
  */
 import { memo, useEffect, useRef, useState, type RefObject } from 'react';
@@ -21,7 +21,7 @@ import {
 } from 'react-native';
 import { numberOf, type NoteBlock } from '@/lib/note';
 import type { NoteCaret, NoteTool } from '@/lib/noteEdit';
-import { Checkbox, Icon, fonts, size as S, type as T, useInputColors, useTheme, type IconName } from '@/ui';
+import { Checkbox, Icon, fonts, useInputColors, useTheme, type IconName } from '@/ui';
 import { keyboardOverlap } from '../../editors/components/revealMath';
 
 const WEB = Platform.OS === 'web';
@@ -213,22 +213,22 @@ export const NoteLines = memo(function NoteLines(props: LinesProps) {
   );
 });
 
-const TOOLS: ReadonlyArray<{ key: NoteTool; label: string; short: string; icon?: IconName; glyph?: string }> = [
-  { key: 'check', label: 'Чек-лист', short: 'ЧЕК-ЛИСТ', icon: 'checklist' },
-  { key: 'number', label: 'Нумерованный список', short: 'НОМЕРА', glyph: '1.' },
-  { key: 'bullet', label: 'Список', short: 'СПИСОК', icon: 'bullets' },
-  { key: 'heading', label: 'Заголовок', short: 'ЗАГОЛОВОК', glyph: 'H' },
-  { key: 'bold', label: 'Жирный', short: 'ЖИРНЫЙ', glyph: 'B' },
+const TOOLS: ReadonlyArray<{ key: NoteTool; label: string; icon?: IconName; glyph?: string }> = [
+  { key: 'check', label: 'Чек-лист', icon: 'checklist' },
+  { key: 'number', label: 'Нумерованный список', glyph: '1.' },
+  { key: 'bullet', label: 'Список', icon: 'bullets' },
+  { key: 'heading', label: 'Заголовок', glyph: 'H' },
+  { key: 'bold', label: 'Жирный', glyph: 'B' },
 ];
 
-/** Панель: вид строки с курсором — значок и подпись (выбранный залит), ГОТОВО */
+/** Панель: вид строки с курсором — значок (выбранный подсвечен), «Готово» */
 export const NoteTools = memo(function NoteTools({ current, onTool, onDone }: { current?: NoteBlock; onTool?: (tool: NoteTool) => void; onDone?: () => void }) {
   const { c } = useTheme();
   return (
     <View style={styles.tools}>
       {TOOLS.map((t) => {
         const on = !!current && (t.key === 'bold' ? !!current.bold : current.kind === t.key);
-        const ink = on ? c.bg : c.text;
+        const ink = on ? c.accent : c.text;
         return (
           <Pressable
             key={t.key}
@@ -236,21 +236,18 @@ export const NoteTools = memo(function NoteTools({ current, onTool, onDone }: { 
             accessibilityLabel={t.label}
             accessibilityState={{ selected: on, disabled: !current }}
             onPress={current ? () => onTool?.(t.key) : undefined}
-            style={[styles.tool, { borderColor: c.border, backgroundColor: on ? c.text : c.panel, opacity: current ? 1 : 0.5 }]}
+            style={[styles.tool, { backgroundColor: on ? c.alt : 'transparent', opacity: current ? 1 : 0.5 }]}
           >
             <View style={styles.toolMark}>
               {t.icon ? <Icon name={t.icon} size={16} color={ink} /> : null}
               {t.glyph === '1.' ? <Text style={[styles.toolNum, { color: ink }]}>1.</Text> : null}
               {t.glyph === 'H' || t.glyph === 'B' ? <Text style={[t.glyph === 'H' ? styles.toolH : styles.toolB, { color: ink }]}>{t.glyph}</Text> : null}
             </View>
-            <Text numberOfLines={1} style={[styles.toolLabel, { color: on ? c.bg : c.muted }]}>
-              {t.short}
-            </Text>
           </Pressable>
         );
       })}
-      <Pressable accessibilityRole="button" onPress={onDone} style={[styles.doneButton, { borderColor: c.border, backgroundColor: c.text }]}>
-        <Text style={[T.action, { color: c.bg }]}>ГОТОВО</Text>
+      <Pressable accessibilityRole="button" onPress={onDone} style={styles.doneButton}>
+        <Text numberOfLines={1} style={[styles.doneText, { color: c.accent }]}>Готово</Text>
       </Pressable>
     </View>
   );
@@ -261,20 +258,20 @@ const styles = StyleSheet.create({
   grow: { flexGrow: 1 },
   line: { paddingVertical: 3 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  heading: { fontFamily: fonts.sans700, fontSize: 24, lineHeight: 30, letterSpacing: -0.96 },
-  text: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 22 },
-  bold: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 22 },
+  heading: { fontFamily: fonts.sans600, fontSize: 22, lineHeight: 26, letterSpacing: -0.4 },
+  text: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21 },
+  bold: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 21 },
   done: { textDecorationLine: 'line-through' },
   input: { padding: 0, margin: 0, includeFontPadding: false, textAlignVertical: 'top' },
-  number: { width: 22, textAlign: 'right', fontFamily: fonts.mono600, fontSize: 13, lineHeight: 22 },
-  mark: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
-  bullet: { width: 5, height: 5 },
-  tools: { height: NOTE_TOOL, flexDirection: 'row', gap: 6 },
-  tool: { flex: 1, height: NOTE_TOOL, borderWidth: S.border, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 1 },
-  toolMark: { height: 18, alignItems: 'center', justifyContent: 'center' },
-  toolLabel: { fontFamily: fonts.mono600, fontSize: 6.5, letterSpacing: 0.2 },
-  toolNum: { fontFamily: fonts.mono600, fontSize: 13, letterSpacing: -0.26 },
-  toolH: { fontFamily: fonts.sans700, fontSize: 15, lineHeight: 18 },
+  number: { width: 22, textAlign: 'right', fontFamily: fonts.sans500, fontSize: 14, lineHeight: 21 },
+  mark: { width: 22, height: 21, alignItems: 'center', justifyContent: 'center' },
+  bullet: { width: 5, height: 5, borderRadius: 2.5 },
+  tools: { height: NOTE_TOOL, flexDirection: 'row', gap: 4 },
+  tool: { flex: 1, height: NOTE_TOOL, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  toolMark: { height: 20, alignItems: 'center', justifyContent: 'center' },
+  toolNum: { fontFamily: fonts.sans600, fontSize: 14 },
+  toolH: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 18 },
   toolB: { fontFamily: fonts.sans700, fontSize: 15, lineHeight: 18 },
-  doneButton: { flex: 1.3, height: NOTE_TOOL, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  doneButton: { flex: 1.5, height: NOTE_TOOL, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  doneText: { fontFamily: fonts.sans600, fontSize: 14 },
 });

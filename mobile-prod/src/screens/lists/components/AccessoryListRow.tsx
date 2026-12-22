@@ -41,15 +41,17 @@ export const AccessoryListRow = memo(function AccessoryListRow({
   const { c } = useTheme();
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
       onPress={onPress}
       onLongPress={onLongPress}
       {...contextMenu(onLongPress)}
       delayLongPress={LONG_PRESS_MS}
       disabled={!onPress && !onLongPress}
-      style={[styles.row, { backgroundColor: c.panel, borderTopColor: c.hair }, style]}
+      style={[styles.row, { backgroundColor: checked && checkLabel === 'Выбрать' ? c.alt : c.bg, borderTopColor: c.hair }, style]}
     >
       {strip ? <View style={[styles.strip, { backgroundColor: strip }]} /> : null}
-      <Checkbox checked={checked} onPress={onToggle} accessibilityLabel={checkLabel} style={styles.check} />
+      <Checkbox checked={checked} onPress={onToggle} accessibilityLabel={`${checkLabel}: ${title}`} style={styles.check} />
       <View style={styles.text}>
         <View style={styles.titleLine}>
           <Marquee style={[T.rowTitle, styles.title, { color: c.text }]}>
@@ -80,10 +82,10 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingLeft: 7,
     paddingRight: 8,
-    borderTopWidth: S.hairline,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
-  check: { marginLeft: 3 },
+  strip: { position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderRadius: 2 },
+  check: { marginLeft: -3 },
   text: { flex: 1, minWidth: 0, gap: 1 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { flexShrink: 1, minWidth: 0 },

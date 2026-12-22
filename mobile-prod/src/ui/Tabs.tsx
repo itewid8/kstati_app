@@ -36,7 +36,7 @@ function TabsInner<K extends string>({ items, value, onChange, variant = 'tabs',
   const { c } = useTheme();
   const view = variant === 'view';
   return (
-    <View style={[styles.row, { height: view ? S.viewSwitch : S.tab }, style]}>
+    <View style={[styles.row, { height: view ? S.viewSwitch : S.tab, backgroundColor: c.alt, borderRadius: 9, padding: 3 }, style]}>
       {items.map((item, i) => {
         const on = item.key === value;
         const text = view ? (on ? T.viewActive : T.view) : on ? T.tabActive : T.tab;
@@ -44,13 +44,13 @@ function TabsInner<K extends string>({ items, value, onChange, variant = 'tabs',
           <View key={item.key} style={view ? styles.fitCell : styles.cell}>
             <Pressable
               accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
+              accessibilityState={{ selected: on }} aria-selected={on}
               accessibilityLabel={item.label}
               onPress={onChange ? () => onChange(item.key) : undefined}
               style={[
                 styles.button,
                 view && styles.fitButton,
-                { borderColor: c.border, backgroundColor: on ? c.text : c.panel },
+                { borderColor: c.border, backgroundColor: on ? c.text : 'transparent' },
                 i > 0 && (view ? styles.noLeft : styles.overlap),
               ]}
             >
@@ -74,16 +74,16 @@ const styles = StyleSheet.create({
   fitCell: {},
   button: {
     flex: 1,
-    borderWidth: S.border,
+    borderRadius: 6,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
   },
   fitButton: { paddingHorizontal: 9 },
-  overlap: { marginLeft: -S.border },
+  overlap: { marginLeft: 1 },
   noLeft: { borderLeftWidth: 0 },
-  dot: { width: 7, height: 7 },
+  dot: { borderRadius: 4, width: 7, height: 7 },
   /** Длинное имя сжимается до ширины колонки и едет */
   label: { flexShrink: 1 },
 });

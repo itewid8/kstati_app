@@ -1,5 +1,5 @@
 /**
- * Отзыв: ошибка или предложение — тип, текст (печатать или надиктовать), снизу ОТМЕНА / ОТПРАВИТЬ.
+ * Отзыв: ошибка или предложение — тип, текст (печатать или надиктовать), снизу ОТМЕНА / Отправить.
  * Презентационный экран: черновик, отправка и ошибка — у вызывающего.
  */
 import { memo } from 'react';
@@ -32,8 +32,8 @@ export type FeedbackScreenProps = {
 export const FEEDBACK_MAX = 4000;
 
 const KINDS: Option<FeedbackKind>[] = [
-  { key: 'bug', label: 'ОШИБКА' },
-  { key: 'idea', label: 'ПРЕДЛОЖЕНИЕ' },
+  { key: 'bug', label: 'Ошибка' },
+  { key: 'idea', label: 'Предложение' },
 ];
 
 const NO_INSETS: PageInsets = { top: 0, bottom: 0 };
@@ -45,16 +45,16 @@ export const FeedbackScreen = memo(function FeedbackScreen(props: FeedbackScreen
   const recording = dictate === 'recording';
   return (
     <AccountPage
-      caption="НАСТРОЙКИ"
+      caption="Настройки"
       title="Отзыв"
       insets={insets}
       onBack={onBack}
-      save={{ canSave: !!text.trim(), busy, label: 'ОТПРАВИТЬ', onCancel, onSave: onSend }}
+      save={{ canSave: !!text.trim(), busy, label: 'Отправить', onCancel, onSave: onSend }}
     >
-      <SectionBox title="ЧТО">
+      <SectionBox title="Что">
         <OptionGrid options={KINDS} value={kind} onChange={busy ? undefined : onChangeKind} />
       </SectionBox>
-      <SectionBox title={kind === 'bug' ? 'ЧТО СЛУЧИЛОСЬ' : 'ЧТО ПРЕДЛАГАЕТЕ'}>
+      <SectionBox title={kind === 'bug' ? 'Что случилось' : 'Что предлагаете'}>
         <View>
         <TextInput
           value={text}

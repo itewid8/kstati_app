@@ -5,7 +5,7 @@
  * при переключении дня, недели и вида.
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { ID } from '@/lib/types';
 import { Marquee, fonts, size as S, useTheme } from '@/ui';
 import type { PersonFilterProps } from '../types';
@@ -22,6 +22,7 @@ export const PERSON_TAB = {
 type Props = PersonFilterProps & {
   /** safe area сверху */
   insetTop: number;
+  insetBottom?: number;
 };
 
 /** Внутренняя область кнопки (без рамки слева, сверху и снизу) — повёрнутая подпись центрируется в ней */
@@ -30,23 +31,27 @@ const INNER_H = PERSON_TAB.height - 2 * S.border;
 /** В макете подпись — writing-mode: vertical-rl + rotate(180°); её строка встаёт на 1px ниже повёрнутого текста */
 const VERTICAL_RL_SHIFT = 1;
 
-export const PersonTabs = memo(function PersonTabs({ people, hiddenPeople, onTogglePerson, insetTop }: Props) {
+export const PersonTabs = memo(function PersonTabs({ people, hiddenPeople, onTogglePerson, insetTop, insetBottom = 0 }: Props) {
   const { c, person, personInk } = useTheme();
   const hidden = new Set<ID>(hiddenPeople ?? []);
   return (
-    <>
-      {people.map((p, i) => {
+    <ScrollView
+      style={[styles.rail, { top: insetTop + PERSON_TAB.top, bottom: insetBottom + S.contentBottom }]}
+      showsVerticalScrollIndicator={false} alwaysBounceVertical={false}
+      contentContainerStyle={{ gap: PERSON_TAB.pitch - PERSON_TAB.height }}
+    >
+      {people.map((p) => {
         const on = !hidden.has(p.id);
         return (
           <Pressable
             key={p.id}
             accessibilityRole="switch"
-            accessibilityState={{ checked: on }}
+            accessibilityState={{ checked: on }} aria-checked={on}
             accessibilityLabel={p.name}
             onPress={onTogglePerson ? () => onTogglePerson(p.id) : undefined}
             style={[
               styles.tab,
-              { top: insetTop + PERSON_TAB.top + i * PERSON_TAB.pitch, borderColor: c.border, backgroundColor: on ? person(p.color) : c.panel },
+              { borderColor: c.border, backgroundColor: on ? person(p.color) : c.panel },
             ]}
           >
             <View style={styles.rotated}>
@@ -57,14 +62,15 @@ export const PersonTabs = memo(function PersonTabs({ people, hiddenPeople, onTog
           </Pressable>
         );
       })}
-    </>
+    </ScrollView>
   );
 });
 
 const styles = StyleSheet.create({
+  rail: { position: 'absolute', right: 0, width: PERSON_TAB.width },
   tab: {
-    position: 'absolute',
-    right: 0,
+    borderTopLeftRadius: 6,
+    borderBottomLeftRadius: 6,
     width: PERSON_TAB.width,
     height: PERSON_TAB.height,
     borderWidth: S.border,
@@ -80,5 +86,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     transform: [{ rotate: '-90deg' }],
   },
-  label: { fontFamily: fonts.mono600, fontSize: 10, letterSpacing: 1 },
+  label: { fontFamily: fonts.sans500, fontSize: 11 },
 });

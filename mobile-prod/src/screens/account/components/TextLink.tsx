@@ -14,5 +14,5 @@ export const TextLink = memo(function TextLink({ label, disabled, onPress }: { l
 
 const styles = StyleSheet.create({
   link: { height: 40, alignItems: 'center', justifyContent: 'center' },
-  text: { fontFamily: fonts.mono400, fontSize: 10.5, letterSpacing: 0.84 },
+  text: { fontFamily: fonts.sans500, fontSize: 14 },
 });

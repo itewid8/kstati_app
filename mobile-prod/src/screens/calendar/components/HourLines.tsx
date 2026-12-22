@@ -1,5 +1,6 @@
 /**
- * Сетка часов: линия 1px на начале каждого видимого часа и подпись «08» слева (top линии + 2).
+ * Сетка часов: тонкая линия c.hair (физический пиксель) на начале каждого видимого часа и подпись «08» слева
+ * (top линии + 2), Geist Medium 10, не жирная.
  * Линия на конце последнего часа не рисуется — как в макетах C-Week / C-Day / C-Plan.
  */
 import { memo } from 'react';
@@ -17,7 +18,7 @@ type Props = {
   lineLeft: number;
   lineRight: number;
   labelLeft: number;
-  /** Подпись: по умолчанию моно 9 */
+  /** Подпись: по умолчанию Geist Medium 10/12 */
   labelStyle?: TextStyle;
 };
 
@@ -37,6 +38,6 @@ export const HourLines = memo(function HourLines({ top, hourPx, h0, hEnd, lineLe
 });
 
 const styles = StyleSheet.create({
-  line: { position: 'absolute', height: 1 },
-  label: { position: 'absolute', fontFamily: fonts.mono400, fontSize: 9 },
+  line: { position: 'absolute', height: StyleSheet.hairlineWidth },
+  label: { position: 'absolute', fontFamily: fonts.sans500, fontSize: 10, lineHeight: 12, fontVariant: ['tabular-nums'], includeFontPadding: false },
 });

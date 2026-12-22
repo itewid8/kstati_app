@@ -1,6 +1,6 @@
 import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { IconButton, Marquee, fonts, size as S, space, type as T, useTheme } from '@/ui';
+import { IconButton, Marquee, fonts, size as S, space, useTheme } from '@/ui';
 
 type Props = {
   /** «НАСТРОЙКИ», «ГРУППА · ВЫ СОЗДАТЕЛЬ» */
@@ -18,8 +18,8 @@ type Props = {
 };
 
 /**
- * Верхняя панель вложенных экранов: «Назад» 40×40 и рядом — название 22/24 с подписью 9 над ним
- * (или только подпись 10px, если названия нет — вход, первая группа)
+ * Верхняя панель вложенных экранов: «Назад» 40×40 и рядом — название 18/22 с подписью 13/16 над ним
+ * (или только подпись 14/20, если названия нет — вход, первая группа)
  */
 export const AccountHeader = memo(function AccountHeader({ caption, title, onPressTitle, back = true, onBack, right, style }: Props) {
   const { c } = useTheme();
@@ -36,14 +36,14 @@ export const AccountHeader = memo(function AccountHeader({ caption, title, onPre
       {back ? <IconButton icon="back" accessibilityLabel="Назад" onPress={onBack} iconSize={S.iconSmall} /> : null}
       {title ? (
         onPressTitle ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Название: ${title}`} onPress={onPressTitle} style={styles.flex}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Название: ${title}`} onPress={onPressTitle} hitSlop={4} style={styles.flex}>
             {name}
           </Pressable>
         ) : (
           <View style={styles.flex}>{name}</View>
         )
       ) : caption ? (
-        <Marquee style={[T.caption, styles.flex, { color: c.muted }]}>
+        <Marquee style={[styles.caption, styles.flex, { color: c.muted }]}>
           {caption}
         </Marquee>
       ) : (
@@ -57,7 +57,8 @@ export const AccountHeader = memo(function AccountHeader({ caption, title, onPre
 const styles = StyleSheet.create({
   bar: { height: S.topBarHeight, flexDirection: 'row', alignItems: 'center', gap: space.barGap + 2 },
   flex: { flex: 1, minWidth: 0 },
-  names: { gap: 1 },
-  small: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.72, lineHeight: 11 },
-  title: { fontFamily: fonts.sans700, fontSize: 22, letterSpacing: -0.88, lineHeight: 24 },
+  names: { gap: 0 },
+  caption: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20 },
+  small: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },
+  title: { fontFamily: fonts.sans600, fontSize: 18, letterSpacing: -0.2, lineHeight: 22 },
 });

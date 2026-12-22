@@ -149,7 +149,7 @@ describe('C-QuickWish', () => {
   test('чужая хотелка — как в макете', () => {
     const v = view({ kind: 'wish', ownerId: 'k', id: 'w1' });
     assert.ok(v && v.kind === 'wish');
-    assert.deepEqual(v.sheet, quickWishFixture.sheet);
+    assert.deepEqual(v.sheet, { ...quickWishFixture.sheet, card: { ...quickWishFixture.sheet.card, description: '', links: ['https://www.ozon.ru/product/1'] } });
     assert.equal(v.link, 'https://www.ozon.ru/product/1');
   });
   test('своя — ПОЛУЧИЛ / ИЗМЕНИТЬ / ССЫЛКА и УДАЛИТЬ; подарок не виден; ссылка не http — выключена', () => {
@@ -172,7 +172,7 @@ describe('C-QuickWatch', () => {
     assert.deepEqual(v.sheet.tiles, quickWatchFixture.sheet.tiles);
     assert.equal(v.sheet.deletable, true);
     // В макете ещё сезон «S2» и двое — у записи «Смотреть» нет сезонов, добавил один человек
-    assert.deepEqual(v.sheet.card, { title: 'Разделение', tag: 'СЕРИАЛ', meta: 'САНЯ · ТРИЛЛЕР', colors: ['blue'] });
+    assert.deepEqual(v.sheet.card, { title: 'Разделение', tag: 'СЕРИАЛ', meta: 'САНЯ · ТРИЛЛЕР', colors: ['blue'], description: undefined, poster: undefined, links: ['https://www.kinopoisk.ru/index.php?kp_query=' + encodeURIComponent('Разделение')] });
   });
 });
 

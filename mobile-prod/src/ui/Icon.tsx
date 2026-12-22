@@ -18,7 +18,15 @@ const ICONS = {
   bell: { d: 'M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0', strokeWidth: 2 },
   list: { d: 'M5.5 6h13M5.5 12h13M5.5 18h13', strokeWidth: 2 },
   calendar: { d: 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4', strokeWidth: 2 },
+  /** Нижняя панель: домой, хочу, смотреть, заметки; поиск и стрелка вниз */
+  home: { d: 'M4 10.5 12 4l8 6.5V20H4zM10 20v-6h4v6', strokeWidth: 2 },
+  gift: { d: 'M4 8h16v4H4zM5 12v8h14v-8M12 8v12M12 8c-1-2.5-2.5-4-4-4a2 2 0 0 0 0 4M12 8c1-2.5 2.5-4 4-4a2 2 0 0 1 0 4', strokeWidth: 2 },
+  play: { d: 'M7 4.5v15l12-7.5z', strokeWidth: 2 },
+  note: { d: 'M5 3h10l4 4v14H5zM15 3v4h4M9 12h6M9 16h6', strokeWidth: 2 },
+  search: { d: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4', strokeWidth: 2 },
+  down: { d: 'M12 4v16M6 14l6 6 6-6', strokeWidth: 2 },
   /** Скопировать и перенести в тему (заметка) */
+  photo: { d: 'M3 4h18v16H3zM3 17l5-5 4 4 3-3 6 6M15 8a1.5 1.5 0 1 0 3 0a1.5 1.5 0 0 0-3 0', strokeWidth: 1.7 },
   copy: { d: 'M9 9h11v11H9zM5 15H4V4h11v1', strokeWidth: 2 },
   repeat: { d: 'M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4', strokeWidth: 2.2 },
   plan: { d: 'M4 5h16v14H4zM4 10h16M10 10v9', strokeWidth: 2.2 },

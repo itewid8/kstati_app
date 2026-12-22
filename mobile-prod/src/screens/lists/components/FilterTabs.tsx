@@ -29,19 +29,19 @@ function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilte
   const { c } = useTheme();
   return (
     <View style={[styles.row, style]}>
-      <View style={styles.tabs}>
+      <View style={[styles.tabs, { backgroundColor: c.alt }]}>
       {items.map((item, i) => {
         const on = item.key === value;
         return (
           <Pressable
             key={item.key}
             accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
+            accessibilityState={{ selected: on }} aria-selected={on}
             accessibilityLabel={item.label}
             onPress={onChange ? () => onChange(item.key) : undefined}
             style={[
               styles.tab,
-              { flex: item.flex ?? 1, borderColor: c.border, backgroundColor: on ? c.text : c.panel },
+              { flex: item.flex ?? 1, borderColor: c.border, backgroundColor: on ? c.text : 'transparent' },
               i > 0 && styles.overlap,
             ]}
           >
@@ -70,15 +70,15 @@ export const FilterTabs = memo(FilterTabsInner) as typeof FilterTabsInner;
 
 const styles = StyleSheet.create({
   row: { height: S.tab, flexDirection: 'row' },
-  tabs: { flex: 1, flexDirection: 'row' },
+  tabs: { padding: 3, borderRadius: 9, flex: 1, flexDirection: 'row' },
   /** Поля 6 как у кнопки в макете: при весах колонок они входят в ширину до деления остатка */
-  tab: { minWidth: 0, paddingHorizontal: 6, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  overlap: { marginLeft: -S.border },
+  tab: { minWidth: 0, paddingHorizontal: 2, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  overlap: { marginLeft: 1 },
   filter: {
     width: S.tab,
     /** Зимой шире: сугробы свисают на 3 px с каждой стороны */
     marginLeft: WINTER ? 8 : 6,
-    borderWidth: S.border,
+    borderRadius: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },

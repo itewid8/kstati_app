@@ -10,7 +10,9 @@ export default function TabsLayout() {
   if (!signedIn) return <Redirect href="/login" />;
 
   return (
-    <Tabs tabBar={() => null} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg } }}>
+    // Android «назад» из любой вкладки — на первую, «Домой»
+    <Tabs tabBar={() => null} backBehavior="firstRoute" screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg } }}>
+      <Tabs.Screen name="home" />
       <Tabs.Screen name="tasks" />
       <Tabs.Screen name="wishes" />
       <Tabs.Screen name="watch" />

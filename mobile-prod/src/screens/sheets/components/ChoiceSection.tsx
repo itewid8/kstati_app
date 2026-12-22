@@ -3,12 +3,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import { fonts, useTheme } from '@/ui';
 import { ChipGrid, type ChipItem } from '../../editors/components/ChipGrid';
 
-/** Подпись блока моноширинным 8.5 («ВИД», «ЖАНРЫ», «ТЕМА») и содержимое под ней (как «ПЕРЕНЕСТИ» в C-Quick*) */
+/** Подпись блока и содержимое под ней */
 export const SheetSection = memo(function SheetSection({ label, children }: { label: string; children: ReactNode }) {
   const { c } = useTheme();
   return (
     <View style={styles.section}>
-      <Text style={[styles.label, { color: c.muted }]}>{label}</Text>
+      <Text style={[styles.label, { color: c.muted }]}>{label === label.toUpperCase() ? label.charAt(0) + label.slice(1).toLowerCase() : label}</Text>
       {children}
     </View>
   );
@@ -33,6 +33,6 @@ function ChoiceSectionInner<K extends string>({ label, items, columns = 3, onPre
 export const ChoiceSection = memo(ChoiceSectionInner) as typeof ChoiceSectionInner;
 
 const styles = StyleSheet.create({
-  section: { gap: 5 },
-  label: { fontFamily: fonts.mono400, fontSize: 8.5, letterSpacing: 0.68 },
+  section: { gap: 6 },
+  label: { fontFamily: fonts.sans500, fontSize: 13 },
 });
