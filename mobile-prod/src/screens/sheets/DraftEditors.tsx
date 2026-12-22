@@ -2,10 +2,12 @@
  * Правка записи в окне (хотелка, «Смотреть», идея, тема — без макета, из src/ui и блоков C-Voice / C-Quick*):
  * карточка с полем названия вверху, ниже — таблица полей и плитки выбора. Дело правится в полном окне дела.
  */
-import { memo, useCallback, useMemo } from 'react';
-import { wishLinks } from '@/adapters/lists/wishes';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { addWishLink, editWishNote, isSeparateLink, removeWishLink, safeLink, wishLinks } from '@/adapters/lists/wishes';
 import { LinkCards } from '../quick/components/LinkCards';
-import { Pressable } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { fonts, Icon, useTheme } from '@/ui';
+import { Text } from '@/ui/ScaledText';
 import { GENRE_LABEL, KIND_LABEL, ORIGIN_LABEL, type Genre, type IdeaDraft, type Kind, type Origin, type PersonColor, type TopicDraft, type WatchDraft, type WishDraft } from '@/lib/types';
 import type { ChipItem } from '../editors/components/ChipGrid';
 import { ChoiceSection } from './components/ChoiceSection';
@@ -31,8 +33,69 @@ const keysOf = <K extends string>(labels: Record<K, string>): K[] => Object.keys
 
 type EditorProps<D> = { head: DraftHead; value: D; onChange: (value: D) => void };
 
+/** Счётчик описания виден с этой длины */
+const NOTE_COUNT_FROM = 1750;
+/** Лимит названия проверяем сами: поле не должно молча обрезать вставку */
+const INPUT_MAX = 100000;
+
+/** Слишком длинный прежний текст можно сокращать */
+const limitError = (next: string, prev: string, max: number) =>
+  next.length > max && next.length > prev.length ? `Текст не вставлен. Сократите его на ${next.length - max} симв.` : '';
+
+function WishAction({ label, onPress }: { label: string; onPress: () => void }) {
+  const { c } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={wishStyles.action}>
+      <Text style={[wishStyles.actionText, { color: c.accent }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function WishError({ text }: { text: string }) {
+  const { c } = useTheme();
+  return text ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[wishStyles.message, { color: c.red }]}>{text}</Text> : null;
+}
+
 export const WishDraftEditor = memo(function WishDraftEditor({ head, value, onChange }: EditorProps<WishDraft>) {
-  const set = useCallback((p: Partial<WishDraft>) => onChange({ ...value, ...p }), [value, onChange]);
+  const { c } = useTheme();
+  const [titleError, setTitleError] = useState('');
+  const [noteError, setNoteError] = useState('');
+  const [linkError, setLinkError] = useState('');
+  const [address, setAddress] = useState<string | null>(null);
+  // Отдельная старая ссылка: не теряем, даже если набираемый адрес на миг с ней совпал
+  const kept = useRef('');
+  const set = (p: Partial<WishDraft>) => onChange({ ...value, ...p });
+  const setTitle = (title: string) => {
+    const error = limitError(title, value.title, TITLE_MAX);
+    setTitleError(error);
+    if (!error) set({ title });
+  };
+  const setNote = (note: string): string => {
+    const error = limitError(note, value.note, NOTE_MAX);
+    if (error) return error;
+    if (isSeparateLink(value)) kept.current = value.link;
+    set(editWishNote(value, note, kept.current));
+    setNoteError('');
+    return '';
+  };
+  const insert = () => {
+    const added = addWishLink(value, address ?? '');
+    const error = 'error' in added ? added.error : setNote(added.note);
+    setLinkError(error);
+    if (!error) setAddress('');
+  };
+  const toggle = (open: boolean) => {
+    setAddress(open ? '' : null);
+    setLinkError('');
+  };
+  const remove = (url: string) => {
+    const next = removeWishLink(value, url);
+    if (next.link !== value.link) kept.current = '';
+    setNoteError('');
+    setLinkError('');
+    set(next);
+  };
+  const invalid = safeLink(value.link) ? '' : value.link.trim();
   return (
     <>
       <SheetCard
@@ -41,20 +104,71 @@ export const WishDraftEditor = memo(function WishDraftEditor({ head, value, onCh
         meta={head.meta}
         colors={head.colors}
         onRemove={head.onRemove}
-        input={{ value: value.title, onChangeText: (title) => set({ title }), accessibilityLabel: 'Название', autoFocus: head.autoFocus, maxLength: TITLE_MAX }}
+        input={{ value: value.title, onChangeText: setTitle, accessibilityLabel: 'Название', autoFocus: head.autoFocus, maxLength: INPUT_MAX }}
       />
+      <WishError text={titleError} />
       <FieldBox>
-        {/* Заметка и ссылка — на всю ширину и в несколько строк: длинные адреса видны целиком */}
         <FieldBlock label="Описание" first>
-          <FieldInput value={value.note} onChangeText={(note) => set({ note })} accessibilityLabel="Описание" maxLength={NOTE_MAX} multiline />
+          <FieldInput
+            value={value.note}
+            onChangeText={(note) => setNoteError(setNote(note))}
+            accessibilityLabel="Описание"
+            placeholder="Цвет, размер, пожелания. Сюда же можно вставить ссылки."
+            multiline
+          />
         </FieldBlock>
-        <FieldBlock label="Ссылка">
-          <FieldInput value={value.link} onChangeText={(link) => set({ link: link.replace(/\n/g, '') })} accessibilityLabel="Ссылка" keyboardType="url" mono multiline />
-        </FieldBlock>
+        <WishError text={noteError} />
+        {value.note.length >= NOTE_COUNT_FROM ? (
+          <Text style={[wishStyles.message, wishStyles.count, { color: c.muted }]}>{`${value.note.length} / ${NOTE_MAX}`}</Text>
+        ) : null}
+        {address === null ? (
+          <View style={wishStyles.actions}>
+            <WishAction label="Добавить ссылку" onPress={() => toggle(true)} />
+          </View>
+        ) : (
+          <>
+            <FieldBlock label="Адрес ссылки">
+              <FieldInput
+                value={address}
+                onChangeText={(text) => { setAddress(text.replace(/\n/g, ' ')); setLinkError(''); }}
+                accessibilityLabel="Адрес ссылки"
+                placeholder="https://…"
+                keyboardType="url"
+                autoFocus
+                mono
+                multiline
+              />
+            </FieldBlock>
+            <WishError text={linkError} />
+            <View style={wishStyles.actions}>
+              <WishAction label="Вставить" onPress={insert} />
+              <WishAction label="Скрыть поле" onPress={() => toggle(false)} />
+            </View>
+          </>
+        )}
       </FieldBox>
-      <LinkCards urls={wishLinks(value.link, value.note)} />
+      {invalid ? (
+        <View style={wishStyles.invalid}>
+          <Text numberOfLines={2} style={[wishStyles.invalidText, { color: c.muted }]}>{`Нельзя открыть: ${invalid}`}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Убрать недействительную ссылку" onPress={() => remove(invalid)} style={wishStyles.close}>
+            <Icon name="close" size={18} color={c.muted} />
+          </Pressable>
+        </View>
+      ) : null}
+      <LinkCards urls={wishLinks(value.link, value.note)} onRemove={remove} />
     </>
   );
+});
+
+const wishStyles = StyleSheet.create({
+  actions: { flexDirection: 'row', flexWrap: 'wrap' },
+  action: { minHeight: 44, minWidth: 44, paddingHorizontal: 12, justifyContent: 'center' },
+  actionText: { fontFamily: fonts.sans600, fontSize: 13 },
+  message: { fontFamily: fonts.sans400, fontSize: 12, paddingHorizontal: 12, paddingVertical: 4 },
+  count: { textAlign: 'right' },
+  invalid: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
+  invalidText: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 12, paddingLeft: 12 },
+  close: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });
 
 const KINDS = keysOf<Kind>(KIND_LABEL);

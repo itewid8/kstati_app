@@ -7,7 +7,7 @@ import { GENRE_LABEL, KIND_LABEL, ORIGIN_LABEL, type ID, type Idea, type Topic, 
 import type { QuickSegment, QuickSheetData, QuickTile } from '@/screens/quick/types';
 import { colorOf, userOf, type ColorMap } from '../common/people';
 import { dateOfStamp, dayMonthShort } from '../common/when';
-import { giftedFrom, giftStatus, linkDomain, safeLink, wishLinks } from '../lists/wishes';
+import { giftedFrom, giftStatus, linkDomain, safeLink, wishLinks, withoutLinks } from '../lists/wishes';
 import { splitIdea } from './convert';
 import { off, type QuickEnv, type QuickSnapshot } from './types';
 
@@ -16,15 +16,6 @@ export const NO_TOPIC = 'inbox';
 
 const nameOf = (s: QuickSnapshot, id: ID) => userOf(s, id)?.name ?? '—';
 const added = (stamp: string) => dayMonthShort(dateOfStamp(stamp));
-
-/** Заметка без адресов: ссылки в карточке показаны отдельно */
-const withoutUrls = (note: string) =>
-  note
-    .replace(/\(?https?:\/\/\S+/gi, '')
-    .replace(/[ \t]+/g, ' ')
-    .replace(/ *\n */g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
 
 /** meId — для кого построена карточка: действие сверяет, что пользователь не сменился */
 export type QuickWishView = { kind: 'wish'; sheet: QuickSheetData; wish: Wish; own: boolean; meId: ID; link: string | null };
@@ -69,7 +60,7 @@ export const quickWishView = (s: QuickSnapshot, colors: ColorMap, env: QuickEnv,
     sheet: {
       card: {
         title: wish.title,
-        description: withoutUrls(wish.note),
+        description: withoutLinks(wish.note),
         links,
         tag: link ? linkDomain(link) : undefined,
         meta,

@@ -4,7 +4,7 @@ import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { fonts, Icon, useTheme } from '@/ui';
 
-export function LinkCards({ urls, poster }: { urls?: string[]; poster?: string }) {
+export function LinkCards({ urls, poster, onRemove }: { urls?: string[]; poster?: string; onRemove?: (url: string) => void }) {
   const styles = useStyles();
   const { c } = useTheme();
   const [failed, setFailed] = useState('');
@@ -17,7 +17,8 @@ export function LinkCards({ urls, poster }: { urls?: string[]; poster?: string }
         const film = host === 'kinopoisk.ru' && parsed.pathname.startsWith('/film/');
         const search = host === 'kinopoisk.ru' && parsed.searchParams.has('kp_query');
         return (
-          <Pressable key={url} accessibilityRole="link" accessibilityLabel={`Открыть ${url}`}
+          <View key={url} style={styles.item}>
+          <Pressable accessibilityRole="link" accessibilityLabel={`Открыть ${url}`}
             onPress={() => { setFailed(''); void Linking.openURL(url).catch(() => setFailed(url)); }}
             style={({ pressed }) => [styles.row, { backgroundColor: c.alt, opacity: pressed ? 0.65 : 1 }]}>
             {poster && poster !== broken ? <Image source={{ uri: poster }} style={styles.poster} onError={() => setBroken(poster)} /> : null}
@@ -29,6 +30,12 @@ export function LinkCards({ urls, poster }: { urls?: string[]; poster?: string }
             </View>
             <Icon name="link" size={18} color={c.accent} />
           </Pressable>
+          {onRemove ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Убрать ссылку ${host}`} onPress={() => onRemove(url)} style={styles.remove}>
+              <Icon name="close" size={18} color={c.muted} />
+            </Pressable>
+          ) : null}
+          </View>
         );
       })}
     </View>
@@ -37,7 +44,9 @@ export function LinkCards({ urls, poster }: { urls?: string[]; poster?: string }
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   stack: { gap: px(5), marginTop: px(6) },
-  row: { borderRadius: 8, paddingHorizontal: px(10), paddingVertical: px(6), minHeight: hit(46), flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  item: { flexDirection: 'row', alignItems: 'center' },
+  remove: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  row: { flex: 1, minWidth: 0, borderRadius: 8, paddingHorizontal: px(10), paddingVertical: px(6), minHeight: hit(46), flexDirection: 'row', alignItems: 'center', gap: px(8) },
   poster: { width: hit(40), height: hit(56), borderRadius: 5 },
   info: { flex: 1, minWidth: 0 },
   host: { fontFamily: fonts.sans600, fontSize: 13 },

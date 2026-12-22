@@ -194,7 +194,21 @@ async function checkHome(browser, width, theme, scale, solo = false) {
         await heading.waitFor({ state: 'hidden' });
         if (solo && (i === 0 || i === 2)) await button('Войти по коду').waitFor();
         else if (i === 0) await page.getByText('Повтор', { exact: true }).last().waitFor();
-        else if (i === 1) await page.getByText('Ссылка', { exact: true }).last().waitFor();
+        else if (i === 1) {
+          const description = page.getByRole('textbox', { name: 'Описание' }).last();
+          await description.waitFor();
+          await description.fill('Книга example.org/book');
+          await button('Добавить ссылку').tap();
+          await page.getByRole('textbox', { name: 'Адрес ссылки' }).last().fill('shop.example.org/second');
+          await button('Вставить').tap();
+          await button('Убрать ссылку shop.example.org').tap();
+          await button('Убрать ссылку shop.example.org').waitFor({ state: 'hidden' });
+          assert.equal((await description.inputValue()).trim(), 'Книга example.org/book');
+          await description.fill('я'.repeat(2001));
+          await page.getByText(/Сократите его на 1 симв/).last().waitFor();
+          assert.equal((await description.inputValue()).trim(), 'Книга example.org/book');
+          await description.fill('');
+        }
         else if (i === 2) await page.getByText('Жанры', { exact: true }).last().waitFor();
         else await page.locator('[contenteditable=true]').last().waitFor();
         if (process.env.SHOTS) {

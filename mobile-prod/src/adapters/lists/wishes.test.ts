@@ -4,7 +4,7 @@ import type { Group, User, Wish } from '@/lib/types';
 import { wishesFixture } from '@/screens/fixtures/wishes';
 import { DIMA, KARINA, LENA, SANYA, snapshot } from '../common/fixture';
 import { colorMap } from '../common/people';
-import { ALL_PEOPLE, isOpenWish, linkDomain, parseWishKey, pinSections, safeLink, wishLinks, wishKey, wishesProps } from './wishes';
+import { ALL_PEOPLE, addWishLink, editWishNote, removeWishLink, isOpenWish, linkDomain, parseWishKey, pinSections, safeLink, wishLinks, wishKey, wishesProps } from './wishes';
 
 describe('Порядок строк в «Хочу» и «Смотреть»', () => {
   const pin = { top: ['a', 'b', 'c'], bottom: ['d', 'e'] };
@@ -145,6 +145,27 @@ describe('ссылки хотелок (F13)', () => {
 
   test('превью в описании сохраняют регистр, убирают повторы и пунктуацию', () => {
     assert.deepEqual(wishLinks('shop.ru/X', 'https://shop.ru/X и https://shop.ru/Y. https://a@b.ru'), ['https://shop.ru/X', 'https://shop.ru/Y']);
+  });
+
+  test('домен без схемы, варианты товара, повторы и опасные адреса из описания', () => {
+    const note = 'Ещё (shop.ru/item?v=1), https://shop.ru/item?v=1 или «shop.ru/item?v=2».';
+    assert.deepEqual(wishLinks('', note), ['https://shop.ru/item?v=1', 'https://shop.ru/item?v=2']);
+    assert.deepEqual(wishLinks('', 'name@shop.ru javascript:shop.ru/a ftp://shop.ru/p https://user@shop.ru/b'), []);
+    assert.deepEqual(wishLinks('', 'shop.ru/a shop.ru/b shop.ru/c shop.ru/d'), ['https://shop.ru/a', 'https://shop.ru/b', 'https://shop.ru/c']);
+  });
+
+  test('зеркало первой ссылки следует за описанием, удаление убирает все повторы и сохраняет отдельный адрес', () => {
+    const note = 'Вариант shop.ru/a и shop.ru/b\nshop.ru/a';
+    const first = editWishNote({ link: '', note: '' }, note);
+    assert.equal(first.link, 'https://shop.ru/a');
+    assert.ok('error' in addWishLink(first, 'https://shop.ru/a'));
+    const next = removeWishLink(first, first.link);
+    assert.deepEqual(next, { link: 'https://shop.ru/b', note: 'Вариант и shop.ru/b' });
+    assert.deepEqual(editWishNote(next, 'Текст'), { link: '', note: 'Текст' });
+    const older = { note, link: 'https://old.ru/a' };
+    assert.equal(editWishNote(older, 'shop.ru/c').link, older.link);
+    assert.deepEqual(removeWishLink(older, older.link), first);
+    assert.ok('error' in addWishLink(first, 'shop.ru/a shop.ru/c'));
   });
 
   test('чужая хотелка со ссылкой не по http(s) — без кнопки ссылки и без домена', () => {

@@ -42,10 +42,103 @@ export function safeLink(raw: string | null | undefined): string | null {
   } catch { return null; }
 }
 
+const OPENERS = '([{<«"\'“„‘`';
+const TAIL = '.,;:!?…"\'»”“’>`';
+const PAIRS = ['()', '[]', '{}', '<>', '«»', '""', "''", '“”', '„“', '‘’', '``'];
+const BARE_LINK = /^(?:[a-zа-яё0-9-]+\.)+(?:[a-z]{2,24}|рф|рус|xn--[a-z0-9-]+)(?:[/?#]|$)/i;
+const FILE_NAME = /^[^/?#]+\.(?:jpe?g|png|gif|pdf|docx?|xlsx?|txt|zip|js|mp[34])$/i;
+
+/** Внешняя пунктуация в конце; закрывающая скобка — только без пары внутри адреса */
+function hasTail(s: string): boolean {
+  const last = s.slice(-1);
+  if (TAIL.includes(last)) return true;
+  const at = ')]}'.indexOf(last);
+  return at >= 0 && s.split(last).length > s.split('([{'.charAt(at)).length;
+}
+
+/** Адреса в тексте. Слово проверяется целиком: часть небезопасного адреса ссылкой не станет */
+function linkSpans(text: string): { start: number; end: number; url: string }[] {
+  const out: { start: number; end: number; url: string }[] = [];
+  const words = /\S+/g;
+  let m: RegExpExecArray | null;
+  while ((m = words.exec(text))) {
+    const word = m[0] ?? '';
+    let a = 0;
+    let b = word.length;
+    while (a < b && OPENERS.includes(word.charAt(a))) a++;
+    while (b > a && hasTail(word.slice(a, b))) b--;
+    const core = word.slice(a, b);
+    if (/[<>"«»“”„`]/.test(core)) continue;
+    if (!/^https?:\/\//i.test(core) && (!BARE_LINK.test(core) || FILE_NAME.test(core))) continue;
+    const url = safeLink(core);
+    if (!url) continue;
+    while (a > 0 && b < word.length && PAIRS.includes(word.charAt(a - 1) + word.charAt(b))) {
+      a--;
+      b++;
+    }
+    out.push({ start: m.index + a, end: m.index + b, url });
+  }
+  return out;
+}
+
+const noteLinks = (note: string) => Array.from(new Set(linkSpans(note).map((x) => x.url)));
+
 /** Не запрашиваем сайты из личных заметок. Показываем адрес, переход только по нажатию. */
 export function wishLinks(primary: string | null | undefined, note: string): string[] {
-  const links = [primary, ...(note.match(/https?:\/\/[^\s<>"«»]+/gi) ?? []).map((v) => v.replace(/[.,;!?\])]+$/, ''))];
-  return Array.from(new Set(links.map(safeLink).filter((v): v is string => !!v))).slice(0, 3);
+  const first = safeLink(primary);
+  return Array.from(new Set([...(first ? [first] : []), ...noteLinks(note)])).slice(0, 3);
+}
+
+/** Описание для показа: без адресов, с переносами строк */
+export function withoutLinks(note: string): string {
+  const spans = linkSpans(note);
+  if (!spans.length) return note.trim();
+  let out = note;
+  for (const x of spans.reverse()) out = out.slice(0, x.start) + out.slice(x.end);
+  return out
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ +([.,;!?])/g, '$1')
+    .replace(/^[ .,;:!?]+$/gm, '')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+type LinkNote = { link: string; note: string };
+const linkKey = (link: string) => safeLink(link) ?? link.trim();
+
+/** Ссылка из прежнего поля: не пустая и не зеркало первой ссылки описания */
+export const isSeparateLink = (d: LinkNote) => !!d.link.trim() && linkKey(d.link) !== noteLinks(d.note)[0];
+
+/** Правка описания: зеркало следует за первой ссылкой, отдельная ссылка (и keep) остаётся */
+export function editWishNote(d: LinkNote, note: string, keep = ''): LinkNote {
+  const stays = isSeparateLink(d) || (!!d.link.trim() && d.link === keep);
+  return { note, link: stays ? d.link : noteLinks(note)[0] ?? '' };
+}
+
+/** Убирает все вхождения одного адреса, остальной текст не трогает */
+export function removeWishLink(d: LinkNote, url: string): LinkNote {
+  let note = d.note;
+  for (const x of linkSpans(note).reverse()) {
+    if (x.url !== url) continue;
+    let before = note.slice(0, x.start);
+    let after = note.slice(x.end);
+    const lineStart = !before || before.endsWith('\n');
+    if (lineStart && /^[\n ]/.test(after)) after = after.slice(1);
+    else if (lineStart && !after) before = before.slice(0, -1);
+    else if (before.endsWith(' ') && (!after || /^\s/.test(after))) before = before.slice(0, -1);
+    note = before + after;
+  }
+  return editWishNote(linkKey(d.link) === url ? { link: '', note: d.note } : d, note);
+}
+
+/** Новое описание с адресом на отдельной строке или текст ошибки */
+export function addWishLink(d: LinkNote, raw: string): { note: string } | { error: string } {
+  const text = raw.trim();
+  const url = /\s/.test(text) ? undefined : noteLinks(text)[0];
+  if (!url) return { error: 'Введите один полный адрес сайта' };
+  if (linkKey(d.link) === url || noteLinks(d.note).includes(url)) return { error: 'Эта ссылка уже добавлена' };
+  return { note: d.note + (d.note && !d.note.endsWith('\n') ? '\n' : '') + url };
 }
 
 /** «OZON.RU» из «https://www.ozon.ru/product/…» */
@@ -86,7 +179,7 @@ export function giftStatus(w: Wish, s: Pick<Snapshot, 'me' | 'users'>): string {
 export function wishRow(w: Wish, colors: ColorMap, meId?: ID, s?: Pick<Snapshot, 'me' | 'users'>): WishRow {
   const link = safeLink(w.link);
   const links = wishLinks(w.link, w.note);
-  const about = w.note.replace(/(?:https?:\/\/|www\.)\S+/gi, '').replace(/\s+/g, ' ').trim();
+  const about = withoutLinks(w.note).replace(/\s+/g, ' ');
   return {
     id: wishKey(w),
     title: w.title,
