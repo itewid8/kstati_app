@@ -4,7 +4,8 @@
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { CATEGORY_LABEL, type Gender, type GroupCategory, type ID, type PaletteKey, type PersonColor } from '@/lib/types';
 import { fonts, size as S, useTheme } from '@/ui';
 import { SnowCap } from '@/ui/winter';
@@ -246,7 +247,7 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
       <View style={styles.block}>
         <MenuCard>
           <QuotaCard quota={quota} onPress={onOpenSpend} />
-          <MenuRow label="Настройки приложения" icon="filter" meta="Тема, напоминания и голос" onPress={onOpenAppSettings} />
+          <MenuRow label="Настройки приложения" icon="filter" meta="Тема, масштаб, голос и напоминания" onPress={onOpenAppSettings} />
           <MenuRow
             label="Недавно удалённые"
             icon="trash"

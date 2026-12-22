@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { fonts, useTheme } from '@/ui';
 
 /** Ссылка 40px моно приглушённым: «УЖЕ ЕСТЬ АККАУНТ → ВОЙТИ», «ПОЗЖЕ →» */

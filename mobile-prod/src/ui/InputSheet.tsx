@@ -1,5 +1,6 @@
 import { memo, useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/ui/ScaledText';
 import { BottomSheet } from './BottomSheet';
 import { size as S, fonts, type as T } from './tokens';
 import { useTheme } from './useTheme';

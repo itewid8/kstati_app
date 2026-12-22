@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { LinkCards } from './LinkCards';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { Marquee, fonts, size as S, useTheme } from '@/ui';
 import { PersonStrip } from '../../voice/components/PersonStrip';
 import type { QuickCard as Card } from '../types';

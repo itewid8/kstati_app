@@ -4,7 +4,8 @@
  * Кандидат в src/ui: Tabs с весом колонки (item.flex) и слотом trailing.
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { Icon, SnowCap, WINTER, size as S, type as T, useTheme } from '@/ui';
 
 export type FilterTab<K extends string> = {

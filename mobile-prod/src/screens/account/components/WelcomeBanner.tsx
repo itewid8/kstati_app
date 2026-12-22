@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'react';
-import { View, Text } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import Svg, { Path } from 'react-native-svg';
 import { fonts, useTheme, WINTER, Snowfall, space } from '@/ui';
 

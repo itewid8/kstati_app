@@ -15,12 +15,11 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   type LayoutChangeEvent,
   type ScrollView as RNScrollView,
 } from 'react-native';
+import { Text, TextInput } from '@/ui/ScaledText';
 import { ScrollView } from 'react-native-gesture-handler';
 import { Icon, Marquee, TopBar, fonts, size as S, space, type as T, useInputColors, useTheme, type TopBarAction } from '@/ui';
 import { KeyboardTargetContext, useEditorKeyboard } from './keyboard';

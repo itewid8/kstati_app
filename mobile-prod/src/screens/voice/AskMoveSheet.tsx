@@ -3,7 +3,8 @@
  * красные предупреждения о пересечениях, «Отмена / Изменить / Перенести».
  */
 import { memo, useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { fonts, size as S, useTheme } from '@/ui';
 import { TaskCard } from './components/TaskCard';
 import { VoiceSheet } from './components/VoiceSheet';

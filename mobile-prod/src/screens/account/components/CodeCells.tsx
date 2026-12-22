@@ -1,5 +1,6 @@
 import { forwardRef, useEffect } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/ui/ScaledText';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { fonts, size as S, useTheme } from '@/ui';
 import { gridColumn } from './accountTheme';

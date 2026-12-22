@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import React, { useEffect } from 'react';
 import { Appearance, View } from 'react-native';
+import { ScaleProvider } from '@/ui/ScaledText';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ActionMenu } from '@/components/ActionMenu';
@@ -60,6 +61,7 @@ export function ErrorBoundary(props: { error: Error; retry: () => Promise<void> 
 
 export default function RootLayout() {
   const { c } = useTheme();
+  const uiScale = useStore((s) => s.uiScale);
   const theme = useStore((s) => s.theme);
   const hold = useStore((s) => s.micMode === 'hold');
   const signedIn = useSignedIn();
@@ -88,6 +90,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: c.bg }}>
+      <ScaleProvider value={uiScale}>
       <SafeAreaProvider>
         <StatusBar style="auto" />
         <RecButtonContext.Provider value={hold ? HOLD : null}>
@@ -152,6 +155,7 @@ export default function RootLayout() {
           <BugHost />
         </RecButtonContext.Provider>
       </SafeAreaProvider>
+      </ScaleProvider>
     </GestureHandlerRootView>
   );
 }

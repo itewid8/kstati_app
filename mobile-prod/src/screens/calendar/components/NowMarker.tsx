@@ -3,7 +3,8 @@
  * и (в дне) плашка времени «17:52» у правого края сетки.
  */
 import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { fonts, useTheme } from '@/ui';
 
 type Props = {

@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { fonts, size as S, useTheme } from '@/ui';
 
 type Props = {

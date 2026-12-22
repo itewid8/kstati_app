@@ -6,14 +6,13 @@
  *  NoteTools — панель: чек-лист, номера, список, заголовок, жирный — значки (вид строки с курсором подсвечен) и «Готово».
  *  useNoteKeyboard — открыта ли клавиатура и сколько она закрывает снизу.
  */
+import { useUiScale, Text, TextInput } from '@/ui/ScaledText';
 import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
   Keyboard,
   Platform,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   type NativeSyntheticEvent,
   type TextInputKeyPressEventData,
@@ -186,12 +185,13 @@ const Line = memo(function Line(props: LineProps) {
   const input = useRef<TextInput | null>(null);
   // Где курсор: пока поле не сообщило — в конце текста (Backspace не склеивает строки по ошибке)
   const sel = useRef<{ start: number; end: number } | null>(null);
+  const scale = useUiScale();
   const heading = b.kind === 'heading';
   // Web: высота поля — по тексту и виду строки, а при смене ширины (поворот, окно) — заново
   useLayoutEffect(() => {
     const f = webField(input.current);
     if (f) fitHeight(f);
-  }, [editable, b.text, b.kind, b.bold]);
+  }, [editable, b.text, b.kind, b.bold, scale]);
   useEffect(() => {
     const f = webField(input.current);
     const Observer = (globalThis as unknown as WebWindow).ResizeObserver;

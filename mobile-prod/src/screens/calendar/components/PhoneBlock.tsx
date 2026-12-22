@@ -3,7 +3,8 @@
  * Узкая полоса (рядом стоит дело) — без текста: видно только, что время занято.
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { PhoneBlock as Block } from '@/lib/calendarLayout';
 import { Icon, fonts, tint, useTheme } from '@/ui';
 

@@ -4,7 +4,8 @@
  * flash — короткая подсветка сегмента (конец периода сдвинулся вслед за началом, C-TimeStory 06).
  */
 import { memo, useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { Marquee, fonts, size as S, tint, useTheme } from '@/ui';
 import { ET } from './text';

@@ -16,11 +16,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Text, TextInput } from '@/ui/ScaledText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { appendText, useDictation } from '@/containers/account/useDictation';
 import { DEVICE } from '@/containers/account/FeedbackContainer';

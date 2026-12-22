@@ -1,7 +1,8 @@
 /** Строка списка дел. Под порядковый номер выбора зарезервировано место в колонке времени. */
+import { useRowHeight, Text } from '@/ui/ScaledText';
 import { useStore } from '@/lib/store';
 import { memo, useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { TaskKind } from '@/lib/types';
 import { Hatch, Icon, KIND_ICON, LONG_PRESS_MS, fonts, useLift, useTheme, type LiftHandler } from '@/ui';
@@ -64,6 +65,7 @@ export const TaskRow = memo(function TaskRow(props: Props) {
   const { kind, title, time, strip, fill, done, hidden, onToggle, onPress, onLongPress, style } = props;
   const { c } = useTheme();
   const compact = useStore((s) => s.compactLists);
+  const rowHeight = useRowHeight(compact ? 46 : 60);
   const picking = props.selected !== undefined;
   const step = kind === 'step';
   const ink = done ? c.muted : c.text;
@@ -82,7 +84,7 @@ export const TaskRow = memo(function TaskRow(props: Props) {
       delayLongPress={LONG_PRESS_MS}
       disabled={props.locked || (!onPress && !lift.onLongPress)}
       style={[
-        styles.row, !compact && {minHeight: 60},
+        styles.row, { minHeight: rowHeight },
         { paddingLeft: step ? 22 : 6, backgroundColor: props.selected ? c.alt : fill ?? c.bg, borderTopColor: c.hair },
         style,
       ]}

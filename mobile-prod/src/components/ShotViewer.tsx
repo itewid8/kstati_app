@@ -4,7 +4,8 @@
  * Своя модалка с GestureHandlerRootView: внутри модалки жесты без неё не работают.
  */
 import { useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';

@@ -4,7 +4,8 @@
  * СОХРАНИТЬ — заметка в «Кстати» и «ВЕРНУТЬ» внизу. Несколько заметок — экран «Перенести заметки».
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/ui/ScaledText';
 import { useShallow } from 'zustand/react/shallow';
 import { noteText } from '@/lib/noteImport';
 import { parseNote } from '@/lib/note';

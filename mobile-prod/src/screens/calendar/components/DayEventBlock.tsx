@@ -4,8 +4,10 @@
  * Строки: название + время справа, описание, кто (заглавными). Рисуются только строки, которые влезают
  * в блок целиком (fitTextLines): у короткого дела нет обрезанного по высоте текста.
  */
-import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo, useMemo } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text, useUiScale } from '@/ui/ScaledText';
+import { scaleFont } from '@/lib/uiScale';
 import { fitTextLines } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
 import { Hatch, Icon, LONG_PRESS_MS, fonts, useLift, useTheme, type LiftHandler } from '@/ui';
@@ -24,7 +26,6 @@ const LINE = { head: 15, note: 15, who: 15 } as const;
 const CHECK = 11;
 /** Меньше места названию рядом со временем — время уходит строкой под название */
 const MIN_TITLE = 56;
-const LINE_HEIGHTS = [LINE.head, LINE.note, LINE.who] as const;
 
 type Props = {
   x: number;
@@ -53,13 +54,20 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
   const { c } = useTheme();
   const ink = done ? c.muted : c.text;
   const a11y = [title, time, note, who, done ? 'сделано' : '', props.hidden ? 'скрыто от группы' : ''].filter(Boolean).join(', ');
-  const stack = width - TIP - 8 - time.length * FONT * 0.6 < MIN_TITLE;
+  const scale = useUiScale();
+  const stack = width - TIP - 8 - time.length * scaleFont(FONT, scale) * 0.6 < scaleFont(MIN_TITLE, scale);
   const lift = useLift(onLongPress, 'block', () => <DayEventBlock {...props} x={0} y={0} onPress={undefined} onLongPress={undefined} />);
-  const [lines, measure] = useTextLines(LINE_HEIGHTS);
+  const heights = useMemo(() => [
+    Math.round(scaleFont(LINE.head, scale)),
+    Math.round(scaleFont(LINE.note, scale)),
+    Math.round(scaleFont(LINE.who, scale)),
+  ] as const, [scale]);
+  const [headHeight, noteHeight, whoHeight] = heights;
+  const [lines, measure] = useTextLines(heights);
   const fit = fitTextLines(height - PAD_TOP, [
-    { lineHeight: LINE.head, lines: lines[0] },
-    { lineHeight: LINE.note, lines: note ? lines[1] : 0, gapBefore: GAP },
-    { lineHeight: LINE.who, lines: who ? lines[2] : 0, gapBefore: GAP },
+    { lineHeight: headHeight, lines: lines[0] },
+    { lineHeight: noteHeight, lines: note ? lines[1] : 0, gapBefore: GAP },
+    { lineHeight: whoHeight, lines: who ? lines[2] : 0, gapBefore: GAP },
   ]);
   return (
     <Pressable
@@ -80,15 +88,15 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
           <View onLayout={measure[0]} style={stack ? styles.headStack : styles.head}>
             <View style={stack ? styles.titleStack : styles.titleRow}>
               {done ? (
-                <View style={styles.check}>
+                <View style={[styles.check, { height: headHeight }]}>
                   <Icon name="check" size={CHECK} color={c.success} />
                 </View>
               ) : null}
-              <Text numberOfLines={Math.max(1, Math.floor((height - PAD_TOP) / LINE.head) - (stack ? 1 : 0))}
+              <Text numberOfLines={Math.max(1, Math.floor((height - PAD_TOP) / headHeight) - (stack ? 1 : 0))}
                 style={[styles.title, { color: ink }]}>{title}</Text>
             </View>
             <View style={styles.timeRow}>
-              <EventMarks kind={props.kind} repeat={props.repeat} size={10} lineHeight={LINE.head} />
+              <EventMarks kind={props.kind} repeat={props.repeat} size={10} lineHeight={headHeight} />
               <Text numberOfLines={1} style={[styles.time, { color: ink }]}>
                 {time}
               </Text>

@@ -6,7 +6,8 @@
  */
 import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { useChrome } from '@/containers/common/useChrome';
 import { nav } from '@/containers/common/nav';
 import { useSignedIn } from '@/containers/common/signedIn';

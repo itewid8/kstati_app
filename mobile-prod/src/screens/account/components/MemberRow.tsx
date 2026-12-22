@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { PersonColor } from '@/lib/types';
 import { Marquee, fonts, size as S, useTheme } from '@/ui';
 import { accountText } from './accountTheme';

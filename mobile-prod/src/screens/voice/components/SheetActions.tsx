@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { fonts, useTheme } from '@/ui';
 import type { SheetAction } from '../types';
 

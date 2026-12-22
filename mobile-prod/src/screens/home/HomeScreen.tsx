@@ -1,7 +1,8 @@
 // Домой
+import { useRowHeight, Text, TextInput } from '@/ui/ScaledText';
 import { router, useFocusEffect, usePathname } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { BottomNav, Icon, WIN, WINTER, SagGarland, SnowCap, Snowfall, size, fonts, useTheme, type IconName } from '@/ui';
 import { FeedbackShortcut } from '@/ui/FeedbackShortcut';
 import type { HomeEvent, HomeHit, HomeKind, HomeProps } from './types';
@@ -106,7 +107,7 @@ export function HomeScreen(p: HomeProps) {
   const t = useTheme(), c = t.c;
   const { width } = useWindowDimensions();
   const side = Math.round(Math.min(17, Math.max(13, 13 + ((width - 320) * 4) / 70)));
-  const rowH = width < 360 ? 48 : 52;
+  const rowH = useRowHeight(width < 360 ? 48 : 52);
   const narrow = width < 346;
   const searchPage = usePathname() === '/search';
   const [query, setQuery] = useState<string | null>(searchPage ? '' : null);

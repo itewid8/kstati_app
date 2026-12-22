@@ -2,7 +2,8 @@
  * Подсказка «Как перенести заметки» (значок «?» на экране «Перенести заметки»): основной способ — «Поделиться»,
  * по шагам; несколько заметок сразу; закрепить «Кстати» в списке; запасной способ — файл из Google Takeout.
  */
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { Platform } from 'react-native';
 import { fonts, size as S, useTheme } from '@/ui';
 import { Sheet } from './Sheet';

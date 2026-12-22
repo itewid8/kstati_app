@@ -4,7 +4,8 @@
  * снизу «+ ПОДЗАДАЧА».
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { ID } from '@/lib/types';
 import { Icon, Marquee, size as S, type as T, useTheme } from '@/ui';
 import { ET } from './text';

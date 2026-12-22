@@ -1,6 +1,7 @@
 /** Общие куски экранов календаря телефона: нет доступа / пусто, кнопка снизу */
 import { memo } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { PhoneAccess } from '@/lib/phoneCalendarNative';
 import { fonts, size as S, useTheme } from '@/ui';
 

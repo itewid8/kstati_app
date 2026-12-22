@@ -1,5 +1,6 @@
 import { memo, type ReactNode } from 'react';
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { size as S, type as T } from './tokens';
 import { useTheme } from './useTheme';
 

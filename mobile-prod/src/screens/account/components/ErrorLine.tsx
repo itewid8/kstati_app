@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { fonts, useTheme } from '@/ui';
 
 /** Ошибка под полем или кодом: моно 9.5 красным; пусто — ничего */

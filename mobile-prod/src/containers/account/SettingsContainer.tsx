@@ -14,6 +14,7 @@ import { useStore } from '@/lib/store';
 import { syncNow } from '@/lib/sync';
 import { openSyncIssues } from './syncIssues';
 import type { MicMode, ThemePref } from '@/lib/types';
+import type { UiScale } from '@/lib/uiScale';
 import { SettingsScreen, type RecognitionLang, type SyncStatus } from '@/screens/account/SettingsScreen';
 import { useVpnActive } from '../../../modules/kstati-net';
 import { nav, useClock, useInsets } from '../common';
@@ -135,7 +136,7 @@ export const openSync = () => {
 };
 
 /** Выбор на экране, ещё не сохранённый: только то, что меняли */
-type Draft = { theme?: ThemePref; micMode?: MicMode; language?: RecognitionLang; remindersOn?: boolean };
+type Draft = { theme?: ThemePref; uiScale?: UiScale; micMode?: MicMode; language?: RecognitionLang; remindersOn?: boolean };
 
 export function accountStatus(online: boolean, issues: number) {
   if (issues) return 'В очереди · ' + issues;
@@ -160,7 +161,7 @@ export function useAccountQuota(active: boolean, attempt = 0) {
   return quota;
 }
 
-type Section = 'theme' | 'voice' | 'reminders' | 'about';
+type Section = 'theme' | 'scale' | 'voice' | 'reminders' | 'about';
 const backToSettings = () => router.canGoBack() ? router.back() : router.replace('/settings/app');
 const openSection = (section: Section) => router.push({ pathname: '/settings/options', params: { section } });
 
@@ -178,6 +179,8 @@ export function SettingsContainer({ section = 'options' }: { section?: Section |
     })),
   );
   const [draft, setDraft] = useState<Draft>({});
+  const savedScale = useStore((s) => s.uiScale);
+  const uiScale = draft.uiScale ?? savedScale;
   const bugButton = useStore((s) => s.bugButton);
   const trashCount = useStore((s) => s.trash.length);
   const outbox = useStore((s) => s.outbox);
@@ -186,12 +189,14 @@ export function SettingsContainer({ section = 'options' }: { section?: Section |
   const saved = useMemo(() => settingsProps({ ...st, vpnOn, version: VERSION }), [st, vpnOn]);
   const data = useMemo(() => ({ ...saved, ...draft }), [saved, draft]);
   const canSave =
-    data.theme !== saved.theme || data.micMode !== saved.micMode || data.language !== saved.language || data.remindersOn !== saved.remindersOn;
+    data.theme !== saved.theme || data.micMode !== saved.micMode || data.language !== saved.language || data.remindersOn !== saved.remindersOn ||
+    uiScale !== savedScale;
 
   const quota = useAccountQuota(section === 'options');
   const back = section === 'options' ? backToProfile : backToSettings;
 
   const onChangeTheme = useCallback((theme: ThemePref) => setDraft((d) => ({ ...d, theme })), []);
+  const onChangeUiScale = useCallback((next: UiScale) => setDraft((d) => ({ ...d, uiScale: next })), []);
   const onChangeMicMode = useCallback((micMode: MicMode) => setDraft((d) => ({ ...d, micMode })), []);
   const onChangeLanguage = useCallback((language: RecognitionLang) => setDraft((d) => ({ ...d, language })), []);
   const onToggleReminders = useCallback((remindersOn: boolean) => setDraft((d) => ({ ...d, remindersOn })), []);
@@ -201,13 +206,15 @@ export function SettingsContainer({ section = 'options' }: { section?: Section |
     if (data.micMode !== saved.micMode) store.setMicMode(data.micMode);
     if (data.language !== saved.language) store.setVoiceLang(voiceLangOf(data.language));
     if (data.remindersOn !== saved.remindersOn) store.setReminders({ enabled: data.remindersOn });
+    if (uiScale !== savedScale) store.setUiScale(uiScale);
     setDraft({});
     back();
-  }, [data, saved, back]);
+  }, [data, saved, uiScale, savedScale, back]);
 
   return (
     <SettingsScreen
       {...data}
+      uiScale={uiScale}
       insets={insets}
       onContactSupport={contactSupport}
       onOpenPrivacy={openPrivacy}
@@ -222,6 +229,7 @@ export function SettingsContainer({ section = 'options' }: { section?: Section |
       quota={quota}
       onBack={back}
       onChangeTheme={onChangeTheme}
+      onChangeUiScale={onChangeUiScale}
       onChangeMicMode={onChangeMicMode}
       onChangeLanguage={onChangeLanguage}
       onToggleReminders={onToggleReminders}

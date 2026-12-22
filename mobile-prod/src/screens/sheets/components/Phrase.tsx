@@ -3,7 +3,8 @@
  * текст изменился — «РАЗОБРАТЬ ЗАНОВО» (повторный разбор без записи).
  */
 import { memo, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/ui/ScaledText';
 import { fonts, size as S, type as T, useInputColors, useTheme } from '@/ui';
 
 type Props = {

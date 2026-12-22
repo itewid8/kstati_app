@@ -4,7 +4,8 @@
  * длинный список прокручивается внутри рамки. Галочка в строке — быстрая отметка «посмотрели».
  */
 import { memo, useCallback, useMemo } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
 import {
   BottomNav,
@@ -252,7 +253,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
           scrollable
 
         >
-          {!queue.length ? <Text style={{ color: c.muted, paddingVertical: 20, textAlign: 'center' }}>В очереди пока ничего нет</Text> : null}
+          {!queue.length ? <Text style={{ color: c.muted, fontSize: 14, paddingVertical: 20, textAlign: 'center' }}>В очереди пока ничего нет</Text> : null}
           {queue.map((item) => (
             <RowMotion key={item.id}>
               <QueueRow

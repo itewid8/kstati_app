@@ -5,7 +5,8 @@
  * Снизу: куда (по календарям / только мне / группа), «Выбрать все», «Перенести N».
  */
 import { memo, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { PhoneAccess } from '@/lib/phoneCalendarNative';
 import { Icon, SectionBox, fonts, size as S, space, useTheme } from '@/ui';
 import { AccountHeader } from '../account/components/AccountHeader';

@@ -1,5 +1,6 @@
 /** Данные и фон рабочего стола макетов C-WidgetHome / C-WidgetLarge / C-WidgetSettings */
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { DEFAULT_WIDGET_PREFS, faceColors, type FaceColors } from '@/lib/widgetData';
 import { Wallpaper } from '@/screens/widget/Wallpaper';
 import type { FaceDay, FaceHeader, FaceItem } from '@/screens/widget/WidgetFace';

@@ -3,7 +3,8 @@
  * назад — кнопкой в верхней панели. Под заголовком — фильтры и «Прочитать все», дни прокручиваются до низа экрана.
  */
 import { memo, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
 import { SectionBox, size as S, space, type as T, useTheme } from '@/ui';
 import { AccountHeader } from '../account/components/AccountHeader';

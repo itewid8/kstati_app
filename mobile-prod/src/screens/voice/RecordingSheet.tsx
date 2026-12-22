@@ -7,7 +7,8 @@
  *   Разбор (header.live = false): записанная волна, «Разбираю запись…» и только «Отмена»; затемнение сплошное.
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { dragProgress } from '@/adapters/voice/recording';
 import { DIALOG_WIDTH, WIN, fonts, size as S, space, useDesktop, useTheme } from '@/ui';

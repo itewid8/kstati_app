@@ -52,6 +52,7 @@ export type QuickActionsSheetProps = QuickSheetData & {
   /** Нажатый элемент, поднятый над затемнением */
   lift?: LiftTarget | null;
   bottomInset?: number;
+  onPromoteNote?: () => void;
   onTile?: (key: QuickTileKey) => void;
   onSegment?: (key: string) => void;
   onClose?: () => void;

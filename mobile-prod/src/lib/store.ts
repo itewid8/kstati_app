@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { makeNoteTopic, isTopicRoot, topicTitle } from './noteTopic';
+import { readUiScale, type UiScale } from './uiScale';
 import { API_URL } from './config';
 import { errorText, failKind, opKey, request, type Op, type OpResult } from './net';
 import { opsResults } from './http';
@@ -231,6 +233,7 @@ type State = {
   /** Число, запомненное при листании месяцев и лет (31 → 28 февраля → 31 марта); null — нет. Не сохраняется */
   preferredCalendarDay: number | null;
   theme: ThemePref;
+  uiScale: UiScale;
   micMode: MicMode;
   /** Лента активности: что сделали другие и свои события (свежие первыми) */
   activity: Activity[];
@@ -294,6 +297,7 @@ type Actions = {
   /** Иконка: свой цвет (null — подбирать самому) и символ (null — первая буква имени). Сразу на экране, на сервер — следом */
   setLook: (patch: { color?: PersonColor | null; avatar?: string | null }) => Promise<string | null>;
   setTheme: (t: ThemePref) => void;
+  setUiScale: (scale: UiScale) => void;
   setMicMode: (m: MicMode) => void;
   /** Добавить свежие записи ленты (с сервера) */
   mergeActivity: (list: Activity[]) => void;
@@ -344,6 +348,8 @@ type Actions = {
   deleteIdea: (id: ID) => void;
   /** Несколько заметок разом — одна отмена на всё */
   deleteIdeas: (ids: readonly ID[]) => void;
+  /** Создать личную тему и оставить запись в ней основной. */
+  promoteNote: (id: ID) => ID | null;
   /** Заметка из окна C-Note: новая (своя, в теме topicId) или новый текст своей */
   putNote: (id: ID, topicId: ID | null, text: string, photos?: string[]) => void;
   /** Удалить без «ВЕРНУТЬ» (заметку очистили и вышли) */
@@ -479,6 +485,7 @@ const initial: State = {
   voiceTopicId: null,
   voiceParentId: null,
   theme: 'system',
+  uiScale: 100,
   micMode: 'tap',
   voiceLang: 'ru-RU',
   speechNotice: false,
@@ -885,6 +892,7 @@ export const useStore = create<State & Actions>()(
       return refusal(res.result, res.error);
     },
     setTheme: (theme) => set({ theme }),
+    setUiScale: (scale) => set({ uiScale: readUiScale(scale) }),
     setMicMode: (micMode) => set({ micMode }),
     mergeActivity: (list) => {
       const s = get();
@@ -1166,6 +1174,15 @@ export const useStore = create<State & Actions>()(
       withUndo('Удалено', before);
     },
 
+    promoteNote: (id) => {
+      const s = get();
+      if (!s.me) return null;
+      const result = makeNoteTopic(s, s.me.id, id, newUid(), new Date().toISOString());
+      if (!result) return null;
+      // Один переход состояния. sync.ts ставит topic.put раньше зависимой idea.put.
+      set({ topics: [...s.topics, result.topic], ideas: result.ideas });
+      return result.topic.id;
+    },
     putNote: (id, topicId, text, photos) => {
       const media = photos !== undefined ? { photos } : {};
       const s = get();
@@ -1175,7 +1192,13 @@ export const useStore = create<State & Actions>()(
       const cur = s.ideas.find((x) => x.id === id);
       if (cur) {
         if (cur.ownerId !== me.id || (cur.text === text && photos === undefined)) return;
-        set({ ideas: s.ideas.map((x) => (x.id === id ? { ...x, ...media, text, updatedAt: now } : x)) });
+        const topic = cur.topicId ? s.topics.find(t => t.id === cur.topicId) : undefined;
+        // Если тему уже назвали отдельно, изменение первой строки не перезаписывает это имя.
+        const rename = topic && isTopicRoot(cur, topic) && topic.title === topicTitle(cur.text) && topic.title !== topicTitle(text);
+        set({
+          ideas: s.ideas.map((x) => (x.id === id ? { ...x, ...media, text, updatedAt: now } : x)),
+          ...(rename && { topics: s.topics.map(t => t === topic ? { ...t, title: topicTitle(text) } : t) }),
+        });
         return;
       }
       set({ ideas: [{ id, ownerId: me.id, topicId, ...media, text, createdAt: now, updatedAt: now }, ...s.ideas] });
@@ -1519,7 +1542,7 @@ export const useStore = create<State & Actions>()(
     // pendingCount не сохраняем — считаем по сохранённой очереди
     merge: (saved, current) => {
       const next: State & Actions = { ...current, ...(isRecord(saved) ? (saved as Partial<State>) : {}) };
-      return { ...next, pendingCount: next.outbox.length };
+      return { ...next, uiScale: readUiScale(next.uiScale), pendingCount: next.outbox.length };
     },
     // Сохраняем данные и настройки; экранное состояние (карточки, запись, отмена) — нет
     partialize: (s) => ({
@@ -1541,6 +1564,7 @@ export const useStore = create<State & Actions>()(
       overrides: s.overrides,
       reminders: s.reminders,
       theme: s.theme,
+      uiScale: s.uiScale,
       micMode: s.micMode,
       collapsedSections: s.collapsedSections,
       expandedPlans: s.expandedPlans,

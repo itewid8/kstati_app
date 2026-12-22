@@ -3,7 +3,8 @@
  * Отдельное окно (Modal) — клавиатура поднимает его целиком, как InputSheet
  */
 import { Fragment, memo, useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text, TextInput } from '@/ui/ScaledText';
 import { LINK_LIMIT, type LinkFilter, type LinkRow } from '@/adapters/links';
 import { BottomSheet, Icon, fonts, size as S, useInputColors, useTheme } from '@/ui';
 import { LinkRowView } from './LinkRowView';

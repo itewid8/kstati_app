@@ -4,7 +4,8 @@
  * onPress — карточка открывает полный редактор («›» справа).
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/ui/ScaledText';
 import type { PersonColor } from '@/lib/types';
 import { Icon, Marquee, fonts, size as S, useInputColors, useTheme } from '@/ui';
 import { PersonStrip } from '../../voice/components/PersonStrip';

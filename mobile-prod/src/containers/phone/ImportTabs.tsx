@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { phoneRoutes } from '@/containers/calendar/usePhone';
 import { NoteImportContainer } from '@/containers/notes/NoteImportContainer';
 import { PhoneImportContainer } from '@/containers/phone/PhoneImportContainer';

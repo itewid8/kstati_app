@@ -1,12 +1,14 @@
 /**
- * Настройки приложения (C-Settings): корневой список и страницы «Тема», «Голосовой ввод»,
+ * Настройки приложения (C-Settings): корневой список и страницы «Тема», «Масштаб интерфейса», «Голосовой ввод»,
  * «Напоминания», «О приложении». Какая страница открыта, решает родитель (section / onSection).
  * На страницах с выбором он не применяется сразу: снизу ОТМЕНА / СОХРАНИТЬ (активна, когда что-то изменили).
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
 import { memo } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, useColorScheme } from 'react-native';
+import { Text, ScaleProvider } from '@/ui/ScaledText';
 import type { MicMode, ThemePref } from '@/lib/types';
+import { UI_SCALES, type UiScale } from '@/lib/uiScale';
 import { fonts, useTheme } from '@/ui';
 import { AccountPage, MenuCard, MenuRow, MenuSection, MenuSwitch, QuotaCard } from './components/AccountMenu';
 import { OptionGrid, type Option } from './components/OptionGrid';
@@ -19,6 +21,8 @@ export type SyncStatus = { pending: number; rejected: number };
 
 export type SettingsScreenProps = {
   theme: ThemePref;
+  /** Масштаб интерфейса в процентах; обычный — 100 */
+  uiScale?: UiScale;
   micMode: MicMode;
   language: RecognitionLang;
   remindersOn: boolean;
@@ -42,6 +46,7 @@ export type SettingsScreenProps = {
 
   onBack?: () => void;
   onChangeTheme?: (theme: ThemePref) => void;
+  onChangeUiScale?: (scale: UiScale) => void;
   onChangeMicMode?: (mode: MicMode) => void;
   onChangeLanguage?: (lang: RecognitionLang) => void;
   onToggleReminders?: (on: boolean) => void;
@@ -52,8 +57,8 @@ export type SettingsScreenProps = {
   /** «Обучение»: карточки для проверки распознавания и разбора (тест) */
   onOpenPractice?: () => void;
   /** Открытая страница; нет — корневой список */
-  section?: 'options' | 'theme' | 'voice' | 'about' | 'reminders';
-  onSection?: (s: 'theme' | 'voice' | 'about' | 'reminders') => void;
+  section?: 'options' | 'theme' | 'scale' | 'voice' | 'about' | 'reminders';
+  onSection?: (s: 'theme' | 'scale' | 'voice' | 'about' | 'reminders') => void;
   /** Состояние синхронизации в шапке корневого экрана */
   status?: string;
   onSync?: () => void;
@@ -89,6 +94,14 @@ const THEME_OPTIONS: Option<ThemePref>[] = [
   { key: 'system', label: 'Системная' },
   { key: 'light', label: 'Светлая' },
   { key: 'dark', label: 'Тёмная' },
+];
+
+/** Ключи OptionGrid строковые, поэтому проценты переводим в строку и обратно */
+const SCALE_OPTIONS: Option<string>[] = UI_SCALES.map((s) => ({ key: String(s), label: `${s}%` }));
+
+const SCALE_NOTES = [
+  { title: 'Список покупок', text: 'Молоко, хлеб, яблоки и кофе' },
+  { title: 'Идеи на выходные', text: 'Съездить за город и позвать друзей' },
 ];
 
 const MIC_OPTIONS: Option<MicMode>[] = [
@@ -210,9 +223,32 @@ function ThemeExample({ theme }: { theme: ThemePref }) {
   );
 }
 
+/** Две заметки в выбранном масштабе, ещё до сохранения */
+function ScaleExample({ scale }: { scale: UiScale }) {
+  const { c } = useTheme();
+  const paddingVertical = (10 * scale) / 100;
+  return (
+    <ScaleProvider value={scale}>
+      <View style={[styles.scaleExample, { backgroundColor: c.bg, borderColor: c.hair }]}>
+        {SCALE_NOTES.map(({ title, text }, i) => (
+          <View key={title} style={[{ paddingVertical }, i > 0 && [styles.scaleDivider, { borderTopColor: c.hair }]]}>
+            <Text numberOfLines={1} style={[styles.scaleTitle, { color: c.text }]}>
+              {title}
+            </Text>
+            <Text numberOfLines={2} style={[styles.scaleText, { color: c.muted }]}>
+              {text}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </ScaleProvider>
+  );
+}
+
 export const SettingsScreen = memo(function SettingsScreen(props: SettingsScreenProps) {
   const {
     theme,
+    uiScale = 100,
     micMode,
     language,
     remindersOn,
@@ -244,6 +280,24 @@ export const SettingsScreen = memo(function SettingsScreen(props: SettingsScreen
         </MenuSection>
         <MenuSection title="Как выглядят дела">
           <ThemeExample theme={theme} />
+        </MenuSection>
+      </AccountPage>
+    );
+  }
+
+  if (section === 'scale') {
+    const changeScale = (key: string) => {
+      const next = UI_SCALES.find((s) => String(s) === key);
+      if (next !== undefined) props.onChangeUiScale?.(next);
+    };
+    return (
+      <AccountPage title="Масштаб интерфейса" insets={insets} onBack={onBack} footer={saveBar}>
+        <MenuSection title="Размер">
+          <OptionGrid options={SCALE_OPTIONS} value={String(uiScale)} onChange={changeScale} />
+          <Hint>Масштаб действует на все экраны приложения на этом устройстве. Обычный размер — 100%.</Hint>
+        </MenuSection>
+        <MenuSection title="Как выглядят заметки">
+          <ScaleExample scale={uiScale} />
         </MenuSection>
       </AccountPage>
     );
@@ -328,6 +382,12 @@ export const SettingsScreen = memo(function SettingsScreen(props: SettingsScreen
           onPress={onSection ? () => onSection('theme') : undefined}
         />
         <MenuRow
+          icon="note"
+          label="Масштаб интерфейса"
+          value={`${uiScale}%`}
+          onPress={onSection ? () => onSection('scale') : undefined}
+        />
+        <MenuRow
           icon="mic"
           label="Голосовой ввод"
           value={`${labelOf(MIC_OPTIONS, micMode)} · ${LANG_SHORT[language]}`}
@@ -397,4 +457,9 @@ const styles = StyleSheet.create({
   example: { padding: 12, gap: 6, borderWidth: 1, borderRadius: 14 },
   exampleRow: { minHeight: 40, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, justifyContent: 'center' },
   exampleText: { fontFamily: fonts.sans500, fontSize: 14 },
+  scaleExample: { paddingHorizontal: 12, borderWidth: 1, borderRadius: 14 },
+  scaleDivider: { borderTopWidth: 1 },
+  /** Базовые размеры: масштаб применяет Text */
+  scaleTitle: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 20 },
+  scaleText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
 });

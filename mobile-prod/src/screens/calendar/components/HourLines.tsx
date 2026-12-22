@@ -4,7 +4,8 @@
  * Линия на конце последнего часа не рисуется — как в макетах C-Week / C-Day / C-Plan.
  */
 import { memo } from 'react';
-import { StyleSheet, Text, View, type TextStyle } from 'react-native';
+import { StyleSheet, View, type TextStyle } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { fonts, useTheme } from '@/ui';
 import { pad2 } from '../format';
 

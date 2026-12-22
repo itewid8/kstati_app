@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { fonts, size as S, space, useTheme } from '@/ui';
 
 /** Плашка 76px над линией: кнопки 44px с полями 16 (как в окнах редактирования) */

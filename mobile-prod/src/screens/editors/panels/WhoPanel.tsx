@@ -3,7 +3,8 @@
  * буква в квадрате цвета человека, имя, занятость (занят — красным) и отметка цветом человека.
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
 import { Icon, Marquee, size as S, useTheme } from '@/ui';
 import { Segmented, type SegmentItem } from '../components/Segmented';

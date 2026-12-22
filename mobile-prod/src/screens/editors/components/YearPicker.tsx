@@ -3,7 +3,8 @@
  * 12 мини-месяцев 3×4 — дни квадратиками 7px, диапазон цветом человека, сегодня красным.
  */
 import { memo, useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { IsoDate } from '@/lib/calendarLayout';
 import { size as S, tint, useTheme } from '@/ui';
 import { CalendarHeader, type DateRange } from './MonthCalendar';

@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
-import { usePathname } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useShallow } from 'zustand/react/shallow';
 import { quickView, type QuickSnapshot, type QuickTarget } from '@/adapters/quick';
 import type { IsoDate } from '@/lib/calendarLayout';
@@ -15,7 +15,7 @@ import { occurrences } from '@/lib/recur';
 import { useStore } from '@/lib/store';
 import type { Task } from '@/lib/types';
 import { QuickActionsSheet, type QuickTileKey } from '@/screens/quick';
-import { NO_ME, useClock, useInsets, usePersonColors, useSignedIn, type StoreState } from '../common';
+import { nav, NO_ME, useClock, useInsets, usePersonColors, useSignedIn, type StoreState } from '../common';
 import { UntilSheet } from '../editors/EditorSheets';
 import { moveOccurrence, runDelete, runSegment, runTile, type DatePick } from './actions';
 import { closeQuickActions, reopenQuickActions, useQuick } from './quickStore';
@@ -129,6 +129,15 @@ export const QuickActionsHost = () => {
     const next = runSegment(v, key);
     if (next) setPick(next);
   }, []);
+  const promoteNote = useCallback(() => {
+    const v = latest.current;
+    if (v?.kind !== 'idea' || !v.own || v.idea.topicId) return;
+    const st = useStore.getState();
+    if (st.me?.id !== v.idea.ownerId || !st.promoteNote(v.idea.id)) return;
+    closeQuickActions();
+    // Из открытого редактора остаёмся в нём, из списка переходим к основной заметке.
+    if (!pathRef.current.startsWith('/note/')) router.push(nav.note(v.idea.id));
+  }, []);
   const onDelete = useCallback(() => {
     const v = latest.current;
     if (v) runDelete(v);
@@ -152,6 +161,7 @@ export const QuickActionsHost = () => {
           {...view.sheet}
           lift={lift}
           bottomInset={insets.bottom}
+          onPromoteNote={view.kind === 'idea' && view.own && !view.idea.topicId ? promoteNote : undefined}
           onTile={onTile}
           onSegment={onSegment}
           onClose={closeQuickActions}

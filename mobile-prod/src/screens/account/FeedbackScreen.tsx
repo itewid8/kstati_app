@@ -3,7 +3,8 @@
  * Презентационный экран: черновик, отправка и ошибка — у вызывающего.
  */
 import { memo } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { TextInput } from '@/ui/ScaledText';
 import type { FeedbackKind } from '@/lib/api';
 import { Icon, SectionBox, fonts, useInputColors, useTheme } from '@/ui';
 import { AccountPage, type PageInsets } from './components/AccountPage';

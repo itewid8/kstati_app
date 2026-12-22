@@ -5,7 +5,8 @@
  * nav — нижняя навигация (окно записи лежит над ней): 'held' — REC нажата, как при удержании.
  */
 import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { PersonColor } from '@/lib/types';
 import { BottomNav, SectionBox, fonts, size as S, space, type as T, useTheme } from '@/ui';
 import { PersonStrip } from '../../voice/components/PersonStrip';

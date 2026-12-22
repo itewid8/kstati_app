@@ -7,7 +7,8 @@
  * Удержание — быстрые действия над поднятой строкой. Прокрутка подменяется (PullScrollView — обновление потягиванием).
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
+import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { NoteBlock } from '@/lib/note';
 import type { NoteCaret, NoteTool } from '@/lib/noteEdit';
 import type { ID, PersonColor } from '@/lib/types';

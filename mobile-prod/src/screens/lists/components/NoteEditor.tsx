@@ -7,8 +7,10 @@
  *                по Aa над ней — стили абзаца и начертания (Ж, К, Ч, З), цитата.
  * Основной шрифт приложения.
  */
+import { useUiScale, Text } from '@/ui/ScaledText';
+import { scaleFont } from '@/lib/uiScale';
 import { forwardRef, memo, useCallback, useImperativeHandle, useMemo, useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import {
   EnrichedTextInput,
   type EnrichedTextInputInstance,
@@ -151,11 +153,12 @@ export const NoteEditor = memo(
       [],
     );
 
+    const scale = useUiScale();
     const htmlStyle = useMemo<HtmlStyle>(
       () => ({
-        h1: { fontSize: NOTE_TYPE.title, bold: true },
-        h2: { fontSize: NOTE_TYPE.heading, bold: true },
-        h3: { fontSize: NOTE_TYPE.subheading, bold: true },
+        h1: { fontSize: scaleFont(NOTE_TYPE.title, scale), bold: true },
+        h2: { fontSize: scaleFont(NOTE_TYPE.heading, scale), bold: true },
+        h3: { fontSize: scaleFont(NOTE_TYPE.subheading, scale), bold: true },
         blockquote: { borderColor: c.hairStrong, borderWidth: 2, gapWidth: 12, color: c.text },
         codeblock: { color: c.text, borderRadius: 8, backgroundColor: c.panel },
         code: { color: c.text, backgroundColor: c.panel },
@@ -164,7 +167,7 @@ export const NoteEditor = memo(
         ul: { bulletColor: c.text, bulletSize: 5, marginLeft: 8, gapWidth: 12 },
         ulCheckbox: { boxSize: 20, gapWidth: 10, marginLeft: 0, boxColor: c.accent },
       }),
-      [c, person],
+      [c, person, scale],
     );
 
     // Текст до последней правки: по нему видно Enter в пустом пункте списка
@@ -213,7 +216,7 @@ export const NoteEditor = memo(
         onChangeState={onChangeState}
         onFocus={onFocus}
         onBlur={onBlur}
-        style={{ ...INPUT, color: c.text, paddingBottom: bottomInset, fontFamily: fonts.sans400 }}
+        style={{ ...INPUT, fontSize: scaleFont(NOTE_TYPE.body, scale), lineHeight: Math.round(scaleFont(NOTE_TYPE.line, scale)), color: c.text, paddingBottom: bottomInset, fontFamily: fonts.sans400 }}
       />
     );
   }),
@@ -370,4 +373,4 @@ const s = StyleSheet.create({
 });
 
 /** Поле: стиль — простым объектом (у EnrichedTextInput свой тип стиля, без массивов) */
-const INPUT = { flex: 1, fontSize: NOTE_TYPE.body, lineHeight: NOTE_TYPE.line, paddingTop: 4 } as const;
+const INPUT = { flex: 1, paddingTop: 4 } as const;

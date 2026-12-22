@@ -4,7 +4,8 @@
  * выбор записи, если подходит несколько.
  */
 import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { fonts, size as S, useTheme } from '@/ui';
 import type { MoveChange, MoveConflict } from '../voice/AskMoveSheet';
 import type { VoiceTaskCard } from '../voice/types';

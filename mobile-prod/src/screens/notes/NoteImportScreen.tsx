@@ -5,7 +5,8 @@
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
 import { memo, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { Icon, IconButton, SectionBox, fonts, size as S, space, useTheme } from '@/ui';
 import { AccountHeader } from '../account/components/AccountHeader';
 import { Loading, PhoneNotice, Tick } from '../phone/PhoneParts';

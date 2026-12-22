@@ -3,7 +3,8 @@
  * в колонке 104px, справа значение или поле ввода.
  */
 import { memo, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '@/ui/ScaledText';
 import { Icon, Marquee, PersonTag, fonts, size as S, useInputColors, useTheme } from '@/ui';
 import type { RecognizedField } from '../../voice/VoiceCreateSheet';
 

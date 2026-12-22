@@ -9,7 +9,8 @@
  * сегодня — красный со свечением. Выбранный месяц (calendarDate) — рамка 1.5px акцентом.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { YEAR_GRID, yearLayout, type IsoDate } from '@/lib/calendarLayout';
 import type { ID } from '@/lib/types';
 import { fonts, size as S, space, useTheme, type Scheme } from '@/ui';

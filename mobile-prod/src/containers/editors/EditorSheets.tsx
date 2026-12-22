@@ -4,7 +4,8 @@
  * Кладутся последними детьми экрана (BottomSheet — absolute); «назад» Android закрывает окно.
  */
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { cursorOf, type Cursor, type EditorDraft } from '@/adapters/editors/draft';
 import { remindLabel } from '@/adapters/editors/labels';
 import { endPanel, timeText } from '@/adapters/editors/panels';

@@ -4,7 +4,8 @@
  * Строка темы: когда и последняя запись, число записей; у общей темы — значок «люди».
  */
 import { memo, useCallback, useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
 import {
   BottomNav,
@@ -37,6 +38,9 @@ export type IdeasPerson = {
 };
 
 export type IdeaTopic = {
+  standalone?: boolean;
+  readOnly?: boolean;
+  rootId?: ID;
   id: ID;
   title: string;
   /** «ВЧЕРА», «3 ДНЯ НАЗАД» */
@@ -52,6 +56,7 @@ export type IdeaTopic = {
 };
 
 export type ArchivedTopic = {
+  readOnly?: boolean;
   id: ID;
   title: string;
   /** «СЕН» */
@@ -95,14 +100,16 @@ export type IdeasScreenProps = {
   /** «ВЫБРАТЬ» в шапке тем — режим выбора без удержания */
   onStartSelect?: () => void;
   /** Выбрать все свои темы / снять выбор */
+  selectingNotes?: boolean;
   onSelectAll?: () => void;
   /** Все свои темы уже выбраны */
   allSelected?: boolean;
   onArchiveSelected?: () => void;
   onToggleSection?: (section: IdeasSection) => void;
-  onAddTopic?: () => void;
-  /** Кнопка «＋ Тема» создаёт тему сразу. Общее меню «+» позволяет также импорт. */
-  onCreateTopic?: () => void;
+  onNewNote?: () => void;
+  onOpenNote?: (id: ID) => void;
+  onHoldNote?: (id: ID) => void;
+  onMore?: () => void;
   groupLabel?: string;
   onPickGroup?: () => void;
   onOpenFeed?: () => void;
@@ -128,33 +135,24 @@ const formatUpdated = (value: string) => value.charAt(0).toUpperCase() + value.s
 
 const TopicRow = memo(function TopicRow({ topic, selected, onLongPress, onToggleSelect, onToggleArchive, onOpenTopic }: TopicRowProps) {
   const { c, person } = useTheme();
-  if (selected !== undefined) {
-    const toggle = onToggleSelect ? () => onToggleSelect(topic.id) : undefined;
-    return (
-      <AccessoryListRow
-        title={topic.title}
-        meta={`${formatUpdated(topic.updated)} · ${topic.last}`}
-        strip={topic.ownerColor ? person(topic.ownerColor) : c.hairStrong}
-        checked={selected}
-        checkLabel="Выбрать"
-        onToggle={toggle}
-        onPress={toggle}
-        right={<Text style={[T.rowValue, { color: c.text }]}>{topic.count.replace(/^0(?=\d)/, '')}</Text>}
-      />
-    );
-  }
+  const picking = selected !== undefined;
+  const toggle = !topic.readOnly && onToggleSelect ? () => onToggleSelect(topic.id) : undefined;
+  const archive = !topic.readOnly && !topic.standalone && !!onToggleArchive && !!topic.ownerColor;
+  const meta = [formatUpdated(topic.updated), topic.last].filter(Boolean).join(' · ');
   return (
     <AccessoryListRow
       title={topic.title}
-      meta={`${formatUpdated(topic.updated)} · ${topic.last}`}
+      meta={meta}
       strip={topic.ownerColor ? person(topic.ownerColor) : c.hairStrong}
-      titleIcon={topic.shared ? 'people' : undefined}
-      titleIconLabel="Общая тема"
-      checkLabel="В архив"
-      onToggle={onToggleArchive ? () => onToggleArchive(topic.id, true) : undefined}
-      onPress={onOpenTopic ? () => onOpenTopic(topic.id) : undefined}
-      onLongPress={onLongPress ? () => onLongPress(topic.id) : undefined}
-      right={<Text style={[T.rowValue, { color: c.text }]}>{topic.count.replace(/^0(?=\d)/, '')}</Text>}
+      titleIcon={topic.shared ? 'people' : topic.standalone ? undefined : 'folder'}
+      titleIconLabel={topic.shared ? 'Общая тема' : 'Тема'}
+      checked={selected}
+      hideCheck={picking ? !toggle : !archive}
+      checkLabel={picking ? 'Выбрать' : 'В архив'}
+      onToggle={picking ? toggle : archive ? () => onToggleArchive?.(topic.id, true) : undefined}
+      onPress={picking ? toggle : onOpenTopic ? () => onOpenTopic(topic.rootId ?? topic.id) : undefined}
+      onLongPress={!topic.readOnly && !picking && onLongPress ? () => onLongPress(topic.id) : undefined}
+      right={topic.count ? <Text style={[T.rowValue, { color: c.text }]}>{topic.count.replace(/^0(?=\d)/, '')}</Text> : null}
     />
   );
 });
@@ -175,7 +173,7 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
     onToggleArchive,
     onOpenTopic,
     onToggleSection,
-    onAddTopic,
+    onNewNote,
     onOpenFeed,
     onOpenSettings,
     onNavigate,
@@ -189,7 +187,7 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
   const desktop = useDesktop();
   const actions = useMemo<TopBarAction[]>(
     () => [
-      ...(desktop ? ([{ key: 'add', icon: 'plus', accessibilityLabel: 'Новая тема', onPress: onAddTopic }] satisfies TopBarAction[]) : []),
+      ...(desktop ? ([{ key: 'add', icon: 'plus', accessibilityLabel: 'Новая заметка', onPress: onNewNote }] satisfies TopBarAction[]) : []),
       { key: 'feed', icon: 'bell', accessibilityLabel: 'Лента', onPress: onOpenFeed, badge: hasNews },
       {
         key: 'me',
@@ -200,7 +198,7 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
         onPress: onOpenSettings,
       },
     ],
-    [desktop, onAddTopic, onOpenFeed, onOpenSettings, hasNews, me.letter, me.color, person, personInk],
+    [desktop, onNewNote, onOpenFeed, onOpenSettings, hasNews, me.letter, me.color, person, personInk],
   );
 
   const tabs = useMemo<TabItem<ID>[]>(
@@ -227,30 +225,27 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
 
       <View style={[styles.abs, { top: insets.top + (desktop?S.contentTopCompact+WIN.contentCompact:S.contentTop+WIN.content), bottom: insets.bottom + S.contentBottom + WIN.bottom }]}>
         <SectionBox
-          title="Темы"
+          title="Записи"
           count={String(topics.length)}
           collapsed={!topicsOpen}
           onToggle={selecting ? undefined : toggleTopics}
           reserveToggle={selecting}
-          secondaryAction={onAddTopic
-            ? { label: '＋ Тема', accessibilityLabel: 'Новая тема', onPress: props.onCreateTopic ?? onAddTopic, hidden: selecting }
-            : undefined}
+          secondaryAction={props.onMore ? { label: '•••', accessibilityLabel: 'Меню заметок', onPress: props.onMore, hidden: selecting } : undefined}
           action={selecting
             ? { label: `Отмена · ${picked.size}`, onPress: props.onCancelSelect ?? (() => {}) }
-            : props.onStartSelect && topics.length && topicsOpen ? { label: 'Выбрать', onPress: props.onStartSelect } : undefined}
+            : props.onStartSelect && ((topicsOpen && topics.some(t => !t.readOnly)) || (archiveOpen && archive.some(a => !a.readOnly))) ? { label: 'Выбрать', onPress: props.onStartSelect } : undefined}
           scrollable
-
         >
-          {!topics.length ? <Text style={{ color: c.muted, paddingVertical: 20, textAlign: 'center' }}>Пока нет тем</Text> : null}
+          {!topics.length ? <Text style={{ color: c.muted, fontSize: 14, paddingVertical: 20, textAlign: 'center' }}>Пока нет заметок</Text> : null}
           {topics.map((t) => (
             <TopicRow
               key={t.id}
               topic={t}
               selected={selecting ? picked.has(t.id) : undefined}
-              onToggleSelect={props.onToggleSelect}
-              onLongPress={props.onLongPressTopic}
+              onToggleSelect={props.selectingNotes === undefined || !!t.standalone === props.selectingNotes ? props.onToggleSelect : undefined}
+              onLongPress={t.standalone ? props.onHoldNote : props.onLongPressTopic}
               onToggleArchive={onToggleArchive}
-              onOpenTopic={onOpenTopic}
+              onOpenTopic={t.standalone || t.rootId ? props.onOpenNote : onOpenTopic}
             />
           ))}
         </SectionBox>
@@ -262,30 +257,24 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
           collapsed={!archiveOpen}
           onToggle={toggleArchive}
           scrollable
-
           style={styles.archive}
         >
-          {archive.map((a) =>
-            selecting ? (
-              <AccessoryListRow
+          {archive.map((a) => {
+            const toggle = !a.readOnly && !props.selectingNotes && props.onToggleSelect
+              ? () => props.onToggleSelect?.(a.id) : undefined;
+            return (
+              <DoneRow
                 key={a.id}
                 title={a.title}
                 meta={a.month}
-                checked={picked.has(a.id)}
-                checkLabel="Выбрать"
-                onToggle={props.onToggleSelect ? () => props.onToggleSelect!(a.id) : undefined}
-                onPress={props.onToggleSelect ? () => props.onToggleSelect!(a.id) : undefined}
+                checked={!selecting || picked.has(a.id)}
+                hideCheck={a.readOnly || (selecting && !toggle)}
+                checkLabel={selecting ? 'Выбрать' : 'Вернуть из архива'}
+                onPress={selecting ? toggle : () => onOpenTopic?.(a.id)}
+                onToggle={selecting ? toggle : !a.readOnly && onToggleArchive ? () => onToggleArchive(a.id, false) : undefined}
               />
-            ) : (
-            <DoneRow
-              key={a.id}
-              title={a.title}
-              meta={a.month}
-              checkLabel="Вернуть из архива"
-              onToggle={onToggleArchive ? () => onToggleArchive(a.id, false) : undefined}
-            />
-            ),
-          )}
+            );
+          })}
         </SectionBox>
       </View>
 
@@ -296,7 +285,7 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
           style={[styles.abs, { bottom: insets.bottom + S.navBottom }]}
         />
       ) : (
-        <BottomNav active="ideas" onSelect={onNavigate} onRec={onRec} onAdd={onAddTopic} addLabel="Новая тема" style={[styles.abs, { bottom: insets.bottom + S.navBottom }]} />
+        <BottomNav active="ideas" onSelect={onNavigate} onRec={onRec} onAdd={onNewNote} addLabel="Новая заметка" style={[styles.abs, { bottom: insets.bottom + S.navBottom }]} />
       )}
     </View>
   );

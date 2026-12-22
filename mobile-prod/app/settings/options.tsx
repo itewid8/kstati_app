@@ -3,7 +3,7 @@ import { SettingsContainer } from '@/containers/account/SettingsContainer';
 
 export default function OptionsRoute() {
   const { section } = useLocalSearchParams<{ section?: string }>();
-  if (section !== 'theme' && section !== 'voice' && section !== 'about' && section !== 'reminders') {
+  if (section !== 'theme' && section !== 'scale' && section !== 'voice' && section !== 'about' && section !== 'reminders') {
     return <Redirect href="/settings/app" />;
   }
   return <SettingsContainer section={section} key={section} />;

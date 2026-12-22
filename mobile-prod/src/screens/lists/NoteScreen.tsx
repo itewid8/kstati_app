@@ -6,7 +6,7 @@
  * Чужая — только читать. Презентационный экран: текст — пропсами, правки — колбэками.
  */
 import { memo, useCallback, useEffect, useRef, useState, type Ref, type ReactNode } from 'react';
-import { Image, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Icon, TopBar, size as S, space, useTheme, type TopBarAction } from '@/ui';
 import { NO_FORMAT, NOTE_PANEL, NOTE_TOOL, NoteEditor, NoteToolbar, type NoteEditorHandle, type NoteFormat, type NoteTool } from './components/NoteEditor';
 import { useNoteKeyboard } from './components/NoteLines';
@@ -158,7 +158,7 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
       </View>
       {showLinks ? (
         <View style={[styles.side, styles.links, { bottom: insets.bottom + BAR_PAD }]} onLayout={(e) => setLinksH(e.nativeEvent.layout.height)}>
-          {links}
+          <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled>{links}</ScrollView>
         </View>
       ) : null}
       {tools ? (

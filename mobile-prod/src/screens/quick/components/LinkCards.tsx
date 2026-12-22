@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { fonts, Icon, useTheme } from '@/ui';
 
 export function LinkCards({ urls, poster }: { urls?: string[]; poster?: string }) {

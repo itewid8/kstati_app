@@ -3,7 +3,8 @@
  * Колонки равные, ряд в общей скруглённой рамке, между кнопками тонкий разделитель.
  */
 import { memo, useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import Svg, { Path } from 'react-native-svg';
 import { Icon, Marquee, fonts, size as S, useTheme } from '@/ui';
 import type { QuickSection, QuickSegment, QuickTile, QuickTileKey } from '../types';

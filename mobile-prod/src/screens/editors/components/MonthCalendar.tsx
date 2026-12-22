@@ -4,7 +4,8 @@
  * Сегодня — красным.
  */
 import { memo, useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { IsoDate } from '@/lib/calendarLayout';
 import { Icon, size as S, tint, useTheme } from '@/ui';
 import { MONTHS, WEEKDAYS, monthCells, within } from './calendarMath';

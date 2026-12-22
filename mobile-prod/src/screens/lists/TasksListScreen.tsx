@@ -1,6 +1,7 @@
 /** Список и календарь используют одни и те же шапку и переключатель. */
 import { memo, useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor, TaskKind } from '@/lib/types';
 import { BottomNav, Icon, ListMotion, RowMotion, Snowfall, WIN, WINTER, fonts, size as S, space, tint, useTheme, type LiftTarget, type NavTab } from '@/ui';
 import type { SelectionProps } from './selection';

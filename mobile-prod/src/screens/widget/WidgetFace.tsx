@@ -7,7 +7,8 @@
  * Внешние углы — системное скругление 22, всё внутри квадратное. Одна поверхность, без рамки в рамке.
  */
 import { memo, type ReactNode } from 'react';
-import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { fonts } from '@/ui';
 
 export const WIDGET = {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { fonts, Icon, useTheme } from '@/ui';
 import { AccountPage } from './components/AccountMenu';
 import { OptionGrid } from './components/OptionGrid';

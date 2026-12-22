@@ -2,7 +2,8 @@
  * Мелкие кнопки окон редактирования: кнопка-строка со стрелкой, счётчик «− 1 +», кнопка «Без времени».
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { Icon, Marquee, fonts, size as S, useTheme } from '@/ui';
 import { ET } from './text';
 

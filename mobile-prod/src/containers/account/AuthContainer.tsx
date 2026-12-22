@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { login, loginWithVk, register, resetPassword, sendCode, verifyCode } from '@/lib/auth';
 import { passwordStrength } from '@/lib/password';
 import { DEMO, useStore } from '@/lib/store';

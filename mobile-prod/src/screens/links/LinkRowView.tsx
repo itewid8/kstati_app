@@ -1,6 +1,7 @@
 /** Строка связанной записи: ярлык типа, название и пояснение; справа — «×» (убрать связь) или галочка выбора */
 import { memo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { LinkRow } from '@/adapters/links';
 import { Icon, Marquee, fonts, size as S, useTheme } from '@/ui';
 

@@ -4,7 +4,8 @@
  * если сказанное можно записать вручную — ещё ДОБАВИТЬ (меню типов записи).
  */
 import { memo, useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { ProblemSheetData } from '@/adapters/voice/problem';
 import { VoiceSheet, type SheetAction, type VoiceSheetHeader } from '@/screens/voice';
 import { fonts, size as S, useTheme } from '@/ui';

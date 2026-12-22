@@ -3,7 +3,8 @@
  * Отметка у группы — решение для этого дела: режим группы на него больше не влияет.
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { ID } from '@/lib/types';
 import { Icon, Marquee, fonts, size as S, useTheme } from '@/ui';
 import { PanelLabel } from '../components/FieldTable';

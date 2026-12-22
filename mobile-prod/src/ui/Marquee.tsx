@@ -15,7 +15,8 @@
  * один скрытый <Text> и ни одного хука Reanimated; дорожка с анимацией (Ticker) монтируется только на время езды.
  */
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, Text, View, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import Animated, {
   Easing,
   cancelAnimation,

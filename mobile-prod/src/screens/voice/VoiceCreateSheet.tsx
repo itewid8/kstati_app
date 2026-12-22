@@ -3,7 +3,8 @@
  * и поля только для просмотра. «Изменить» открывает полный редактор, «Сохранить» создаёт.
  */
 import { memo, useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { PersonTag, fonts, size as S, useTheme } from '@/ui';
 import { VoiceSheet } from './components/VoiceSheet';
 import type { SheetAction, VoicePerson, VoiceRate } from './types';

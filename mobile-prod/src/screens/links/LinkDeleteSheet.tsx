@@ -3,7 +3,8 @@
  * «Отмена» — ничего не удалять; «Удалить» — удалить запись и отмеченное.
  */
 import { memo } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { LinkRow } from '@/adapters/links';
 import { BottomSheet, Checkbox, SectionBox, fonts, size as S, useTheme } from '@/ui';
 import { LinkRowView } from './LinkRowView';

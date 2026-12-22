@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
 import { Marquee, SectionBox, fonts, size as S, useTheme } from '@/ui';
 import { PersonStrip } from './PersonStrip';

@@ -4,7 +4,8 @@
  * настоящий экран, а поднимается копия нажатой строки.
  */
 import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { PersonColor } from '@/lib/types';
 import { SectionBox, fonts, size as S, space, type as T, useTheme, type LiftTarget } from '@/ui';
 import { PersonStrip } from '../../voice/components/PersonStrip';

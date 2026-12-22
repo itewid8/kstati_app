@@ -4,7 +4,8 @@
  * Кнопки «Закрыть» и «Открыть неделю / день».
  */
 import { memo, useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { fonts, size as S, useTheme } from '@/ui';
 import { AgendaList, type AgendaDay } from './components/AgendaList';
 import { VoiceSheet } from './components/VoiceSheet';

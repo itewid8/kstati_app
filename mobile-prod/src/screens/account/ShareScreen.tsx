@@ -6,7 +6,8 @@
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
 import { memo } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { PersonColor } from '@/lib/types';
 import { BottomSheet, Icon, Marquee, ScreenTitle, SectionBox, TopBar, fonts, pad2, size as S, space, type as T, useTheme } from '@/ui';
 import { Segmented, type SegmentItem } from '../editors/components/Segmented';

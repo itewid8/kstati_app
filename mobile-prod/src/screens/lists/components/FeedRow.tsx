@@ -3,7 +3,8 @@
  * (переносится), под ним «17:40 · ГРУППА», справа красная точка непрочитанного.
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { Marquee, fonts, size as S, useTheme } from '@/ui';
 
 type Props = {

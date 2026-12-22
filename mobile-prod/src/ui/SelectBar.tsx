@@ -4,7 +4,8 @@
  * Число 0 — кнопка бледная; опасное действие — красная рамка. Одна на все экраны с выбором.
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { Icon } from './Icon';
 import { fonts, size as S } from './tokens';
 import { WIN } from './winter/season';

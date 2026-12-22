@@ -3,7 +3,8 @@
  * столбики по дням (сегодня — акцентом), разбивка по источникам, последние команды (повтор — красным: это дорого). Презентационный экран: данные — пропсами.
  */
 import { memo } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { SpendView } from '@/adapters/account/spend';
 import { Icon, SectionBox, fonts, size as S, space, useTheme } from '@/ui';
 import { AccountHeader } from './components/AccountHeader';

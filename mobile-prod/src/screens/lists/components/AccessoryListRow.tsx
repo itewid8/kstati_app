@@ -3,6 +3,7 @@
  * (C-Ideas: иконка «общая тема» 11px). Раскладка и отступы — как у ListRow с checkAtEnd.
  * Кандидат в src/ui: проп titleIcon у ListRow.
  */
+import { useRowHeight } from '@/ui/ScaledText';
 import { useStore } from '@/lib/store';
 import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -19,6 +20,7 @@ type Props = {
   checked?: boolean;
   onToggle?: () => void;
   checkLabel: string;
+  hideCheck?: boolean;
   onPress?: () => void;
   onLongPress?: () => void;
   right?: ReactNode;
@@ -33,6 +35,7 @@ export const AccessoryListRow = memo(function AccessoryListRow({
   checked = false,
   onToggle,
   checkLabel,
+  hideCheck,
   onPress,
   onLongPress,
   right,
@@ -40,6 +43,7 @@ export const AccessoryListRow = memo(function AccessoryListRow({
 }: Props) {
   const { c } = useTheme();
   const compact = useStore((s) => s.compactLists);
+  const rowHeight = useRowHeight(compact ? S.row : S.row + 12);
   return (
     <Pressable
       accessibilityRole="button"
@@ -49,7 +53,7 @@ export const AccessoryListRow = memo(function AccessoryListRow({
       {...contextMenu(onLongPress)}
       delayLongPress={LONG_PRESS_MS}
       disabled={!onPress && !onLongPress}
-      style={[styles.row, !compact && {height: S.row + 12}, { backgroundColor: checked && checkLabel === 'Выбрать' ? c.alt : c.bg, borderTopColor: c.hair }, style]}
+      style={[styles.row, { height: rowHeight }, { backgroundColor: checked && checkLabel === 'Выбрать' ? c.alt : c.bg, borderTopColor: c.hair }, style]}
     >
       <View style={styles.text}>
         <View style={styles.titleLine}>
@@ -69,7 +73,7 @@ export const AccessoryListRow = memo(function AccessoryListRow({
         ) : null}
       </View>
       {right}
-      <Checkbox checked={checked} onPress={onToggle} accessibilityLabel={`${checkLabel}: ${title}`} style={styles.check} />
+      {!hideCheck && <Checkbox checked={checked} onPress={onToggle} accessibilityLabel={`${checkLabel}: ${title}`} style={styles.check} />}
     </Pressable>
   );
 });

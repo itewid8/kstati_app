@@ -1,5 +1,6 @@
 import { memo, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { Icon } from './Icon';
 import { Marquee } from './Marquee';
 import { size as S, type as T } from './tokens';

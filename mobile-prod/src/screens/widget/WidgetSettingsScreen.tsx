@@ -6,7 +6,8 @@
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
 import { memo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { faceColors, headAlpha, WIDGET_OPACITY_MIN, type WidgetPrefs, type WidgetTone } from '@/lib/widgetData';
 import { Toggle } from '../account/components/Toggle';
 import { IconButton, fonts, size as S, useTheme } from '@/ui';

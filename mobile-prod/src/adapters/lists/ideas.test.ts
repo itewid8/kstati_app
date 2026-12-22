@@ -1,6 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { INBOX, type Idea, type Topic } from '@/lib/types';
+import { makeNoteTopic } from '@/lib/noteTopic';
+import { type Idea, type Topic } from '@/lib/types';
 import { ideasFixture } from '@/screens/fixtures/lists/ideas';
 import { CLOCK, snapshot } from '../common/fixture';
 import { colorMap } from '../common/people';
@@ -47,15 +48,18 @@ const s = snapshot({ topics: TOPICS, ideas: IDEAS });
 const colors = colorMap(s);
 
 describe('ideasProps (C-Ideas)', () => {
-  test('совпадает с макетом: темы, «Без темы» серой полосой, архив отдельно', () => {
+  test('личные заметки доступны напрямую, темы и архив сохранены', () => {
     const fx = ideasFixture('light');
     const got = ideasProps(s, colors, CLOCK, { personId: ALL_IDEAS, collapsed: [] });
     assert.equal(got.caption, fx.caption);
     assert.deepEqual(got.me, fx.me);
     assert.deepEqual(got.people.map(({ id: _, ...p }) => p), fx.people.map(({ id: _, ...p }) => p));
     assert.equal(got.selectedPersonId, fx.selectedPersonId);
-    assert.deepEqual(got.topics.map(({ id: _, ...t }) => t), fx.topics.map(({ id: _, ...t }) => t));
-    assert.equal(got.topics[3]?.id, INBOX);
+    assert.deepEqual(got.topics.filter(t => !t.standalone).map(({ id: _, readOnly: _ro, ...t }) => t),
+      fx.topics.filter(t => t.title !== 'Без темы').map(({ id: _, ...t }) => t));
+    assert.equal(got.topics[0]?.id, 'inbox-0');
+    assert.equal(got.topics.filter(t => t.standalone).length, 3);
+    assert.equal(got.topics.find(t => t.id === 'i5')?.readOnly, true);
     assert.deepEqual(got.archive.map(({ id: _, ...a }) => a), fx.archive.map(({ id: _, ...a }) => a));
     assert.deepEqual([got.topicsOpen, got.archiveOpen], [fx.topicsOpen, fx.archiveOpen]);
     assert.equal(ideasProps(s, colors, CLOCK, { personId: ALL_IDEAS, collapsed: ['ideas.archive'] }).archiveOpen, ideasFixture('dark').archiveOpen);
@@ -63,7 +67,7 @@ describe('ideasProps (C-Ideas)', () => {
 
   test('вкладки людей: я — мои темы и «Без темы», Карина — её темы; подпись блокнота не меняется', () => {
     const mine = ideasProps(s, colors, CLOCK, { personId: 's', collapsed: [] });
-    assert.deepEqual(mine.topics.map((t) => t.id), ['i1', 'i2', 'i3', INBOX]);
+    assert.deepEqual(mine.topics.filter(t => !t.standalone).map((t) => t.id), ['i1', 'i2', 'i3']);
     assert.equal(mine.archive.length, 3);
     const karina = ideasProps(s, colors, CLOCK, { personId: 'k', collapsed: [] });
     assert.deepEqual(karina.topics.map((t) => t.id), ['i5']);
@@ -81,5 +85,17 @@ describe('ideasProps (C-Ideas)', () => {
     assert.deepEqual(got.topics.map((t) => [t.id, t.updated, t.last, t.count]), [['e', 'ВЧЕРА', '—', '00']]);
     assert.equal(got.caption, 'БЛОКНОТ · 0 ЗАПИСЕЙ');
     assert.deepEqual(got.people.map((p) => p.label), ['Я']);
+  });
+
+  test('основная заметка открывается из списка напрямую и не входит в счётчик вложенных', () => {
+    const notes = ideas(null, 's', 1, 'Путешествие\nПлан', '2026-10-01');
+    const root = makeNoteTopic({ topics: [], ideas: notes }, 's', 'inbox-0', 'abc', '2026-10-02T10:00:00.000Z')!;
+    const state = snapshot({
+      topics: [root.topic, topic('foreign', 'k', 'Чужая', { archivedAt: '2026-10-01T10:00:00.000Z' })],
+      ideas: [...root.ideas, ...ideas(root.topic.id, 's', 1, 'Билеты', '2026-10-02')],
+    });
+    const got = ideasProps(state, colors, CLOCK, { personId: ALL_IDEAS, collapsed: [] });
+    assert.deepEqual(got.topics.map(t => [t.rootId, t.title, t.last, t.count]), [['inbox-0', 'Путешествие', 'План', '01']]);
+    assert.equal(got.archive[0]?.readOnly, true);
   });
 });

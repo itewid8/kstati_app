@@ -5,7 +5,8 @@
  *  check  — несколько: квадрат-галочка слева, название + подпись.
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { Checkbox, Marquee, fonts, size as S, useTheme } from '@/ui';
 
 export type OptionItem = {

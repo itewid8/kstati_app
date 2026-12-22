@@ -5,7 +5,8 @@
  * внутри своей рамки, шапка секции остаётся на месте.
  */
 import { memo, useCallback, useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
 import {
   BottomNav,

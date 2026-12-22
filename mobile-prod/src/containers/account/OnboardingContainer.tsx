@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { router } from 'expo-router';
 import { syncNow } from '@/lib/sync';
 import { DEMO, useStore } from '@/lib/store';

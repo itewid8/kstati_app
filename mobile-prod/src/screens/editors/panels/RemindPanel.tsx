@@ -4,7 +4,8 @@
  * Ключи пресетов — ReminderSpec из lib/remind (m15, d1@20:00 …), подписи готовит вызывающий.
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { ID, ReminderSpec } from '@/lib/types';
 import { Icon, Marquee, size as S, useTheme } from '@/ui';
 import { ChipGrid, type ChipItem } from '../components/ChipGrid';

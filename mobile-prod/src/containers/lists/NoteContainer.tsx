@@ -8,6 +8,8 @@ import * as Clipboard from 'expo-clipboard';
 import { router, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
+import { isTopicRoot } from '@/lib/noteTopic';
+import { NoteChildren } from './NoteChildren';
 import { uid } from '@/lib/ids';
 import { isBlankNote, notePlain, parseNote } from '@/lib/note';
 import { useStore } from '@/lib/store';
@@ -37,7 +39,9 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
   const idea = useStore((s) => s.ideas.find((x) => x.id === id));
   const meId = useStore((s) => s.me?.id);
   const topicId = idea ? idea.topicId : routeTopic;
-  const topicTitle = useStore((s) => (topicId ? s.topics.find((t) => t.id === topicId)?.title : undefined));
+  const topic = useStore((s) => topicId ? s.topics.find((t) => t.id === topicId) : undefined);
+  const root = idea && isTopicRoot(idea, topic);
+  const topicTitle = topic?.title;
   const insets = useInsets();
   // Аккаунт, под которым открыли экран: после смены аккаунта отсюда ничего не пишем
   const [accountId] = useState(meId);
@@ -93,10 +97,12 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
   );
 
   // Сохраняется на ходу — через секунду после последней правки, как на iPhone
+  const [hasContent, setHasContent] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onChange = useCallback(
     (text: string) => {
       current.current = text;
+      if (!existed.current) setHasContent(!isBlankNote(parseNote(text)));
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => commit(false), AUTOSAVE_MS);
     },
@@ -180,9 +186,14 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
     if (useStore.getState().ideas.some((x) => x.id === id)) holdIdea(id);
   }, [id, commit]);
 
-  const caption = useMemo(() => topicTitle ?? 'Без темы', [topicTitle]);
+  const caption = root || !topicTitle ? 'Заметки' : topicTitle;
   const linkSelf = useMemo(() => (idea ? noteRef(idea) : null), [idea]);
-  const links = useMemo(() => (linkSelf ? <LinksContainer self={linkSelf} /> : null), [linkSelf]);
+  const links = useMemo(() => linkSelf ? (
+    <>
+      {root && topicId ? <NoteChildren topicId={topicId} rootId={id} editable={editable} /> : null}
+      <LinksContainer self={linkSelf} />
+    </>
+  ) : null, [linkSelf, root, topicId, id, editable]);
 
   return (
     <NoteScreen
@@ -193,7 +204,7 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
       insets={insets}
       onChange={onChange}
       onBack={onBack}
-      onMore={idea ? onMore : undefined}
+      onMore={idea || hasContent ? onMore : undefined}
       onCopy={onCopy}
       onDone={onDone}
       links={links}

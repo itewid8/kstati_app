@@ -3,7 +3,8 @@
  * (стек и журнал событий приложатся сами) и ПОПРОБОВАТЬ СНОВА. Окно отчёта — здесь же: корень приложения не отрисован.
  */
 import { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useBug } from '@/lib/bugReport';
 import { logError } from '@/lib/diag';

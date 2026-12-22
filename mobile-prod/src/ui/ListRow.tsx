@@ -1,3 +1,4 @@
+import { useRowHeight } from '@/ui/ScaledText';
 import { useStore } from '@/lib/store';
 import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -38,6 +39,7 @@ export const ListRow = memo(function ListRow(props: Props) {
   const { title, meta, strip, checked = false, onToggle, checkLabel, onPress, onLongPress, right, rightInset = 8, checkAtEnd = false, style } = props;
   const { c } = useTheme();
   const compact = useStore((s) => s.compactLists);
+  const rowHeight = useRowHeight(compact ? S.row : S.row + 12);
   const lift = useLift(onLongPress, 'row', () => <ListRow {...props} onToggle={undefined} onPress={undefined} onLongPress={undefined} style={[style, LIFTED]} />);
   const check = (
     <Checkbox
@@ -57,7 +59,7 @@ export const ListRow = memo(function ListRow(props: Props) {
       {...lift.menu}
       delayLongPress={LONG_PRESS_MS}
       disabled={!onPress && !lift.onLongPress}
-      style={[styles.row, !compact && {height: S.row + 12}, checkAtEnd && styles.rowCheckEnd, { paddingRight: rightInset, backgroundColor: checked && checkLabel === 'Выбрать' ? c.alt : c.bg, borderTopColor: c.hair }, style]}
+      style={[styles.row, { height: rowHeight }, checkAtEnd && styles.rowCheckEnd, { paddingRight: rightInset, backgroundColor: checked && checkLabel === 'Выбрать' ? c.alt : c.bg, borderTopColor: c.hair }, style]}
     >
       {typeof strip === 'string' ? <View style={[styles.strip, { backgroundColor: strip }]} /> : null}
       {Array.isArray(strip) ? (

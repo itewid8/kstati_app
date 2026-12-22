@@ -4,7 +4,8 @@
  * Окно и затемнение — BottomSheet из src/ui; между блоками 10.
  */
 import { memo, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { BottomSheet, fonts, useTheme } from '@/ui';
 import type { SheetAction, VoiceSheetHeader } from '../types';
 import { SheetActions } from './SheetActions';

@@ -1,5 +1,6 @@
 import { memo, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { fonts, useTheme } from '@/ui';
 import { ChipGrid, type ChipItem } from '../../editors/components/ChipGrid';
 

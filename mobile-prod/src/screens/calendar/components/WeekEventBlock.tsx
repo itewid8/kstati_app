@@ -1,7 +1,9 @@
 /** Дело недели. Время остаётся видимым при сокращении названия.
  * Контур задаётся раскладкой, полосы и заливка показывают участников. */
 import { memo, useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Text, useUiScale } from '@/ui/ScaledText';
+import { scaleFont } from '@/lib/uiScale';
 import Svg, { ClipPath, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { COLUMN, fitTextLines, textRoom, timeOptions, titlePlan, type ColumnBlock, type TimeRow } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
@@ -28,7 +30,6 @@ const MARK_GAP = 2;
 const CHECK = 8;
 const CHECK_GAP = 2;
 const LINE = { title: 11, mono: 11 } as const;
-const LINE_HEIGHTS = [LINE.title, LINE.mono, LINE.mono] as const;
 const GAP = 0;
 
 /**
@@ -38,7 +39,8 @@ const GAP = 0;
 type TitleProps = { maxLines: number; title: string; width: number; color: string; onLayout?: (e: LayoutChangeEvent) => void };
 
 const Title = memo(function Title({ title, width, color, onLayout, maxLines }: TitleProps) {
-  const plan = useMemo(() => titlePlan(title, width, TITLE_SIZE, TITLE_TRACKING), [title, width]);
+  const size = scaleFont(TITLE_SIZE, useUiScale());
+  const plan = useMemo(() => titlePlan(title, width, size, TITLE_TRACKING), [title, width, size]);
   const style = [styles.title, { color }];
   if (plan.marquee)
     return (
@@ -94,18 +96,26 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
   /** Галочка «сделано» стоит перед названием и забирает у него ширину */
   const titleWidth = Math.max(0, textWidth - (done ? CHECK + CHECK_GAP : 0));
 
-  const [lines, measure] = useTextLines(LINE_HEIGHTS);
+  const scale = useUiScale();
+  const monoSize = scaleFont(MONO_SIZE, scale);
+  const heights = useMemo(() => [
+    Math.round(scaleFont(LINE.title, scale)),
+    Math.round(scaleFont(LINE.mono, scale)),
+    Math.round(scaleFont(LINE.mono, scale)),
+  ] as const, [scale]);
+  const [titleHeight, monoHeight] = heights;
+  const [lines, measure] = useTextLines(heights);
   // Время: целиком, двумя строками (начало / конец) или никак — значки стоят перед первой строкой
   const marks = [props.kind && props.kind !== 'task', props.repeat].filter(Boolean).length;
   const marksW = marks ? marks * MARK + (marks - 1) * MARK_GAP + MARK_GAP : 0;
-  const options = useMemo(() => timeOptions(time, textWidth, marksW, MONO_SIZE, MONO_TRACKING), [time, textWidth, marksW]);
+  const options = useMemo(() => timeOptions(time, textWidth, marksW, monoSize, MONO_TRACKING), [time, textWidth, marksW, monoSize]);
   const room = textRoom(bands, textInsetTop, COLUMN.STRIP);
   // Место под фактическое время обязательно, даже когда наложение сдвинуло карточку.
-  const titleLimit = (timeN: number) => Math.max(1, Math.floor((room - timeN * LINE.mono) / LINE.title));
+  const titleLimit = (timeN: number) => Math.max(1, Math.floor((room - timeN * monoHeight) / titleHeight));
   const segs = (timeN: number) => [
-    { lineHeight: LINE.title, lines: Math.min(lines[0] ?? 1, titleLimit(timeN)) },
-    { lineHeight: LINE.mono, lines: timeN, gapBefore: GAP },
-    { lineHeight: LINE.mono, lines: who ? (lines[2] ?? 1) : 0, gapBefore: GAP },
+    { lineHeight: titleHeight, lines: Math.min(lines[0] ?? 1, titleLimit(timeN)) },
+    { lineHeight: monoHeight, lines: timeN, gapBefore: GAP },
+    { lineHeight: monoHeight, lines: who ? (lines[2] ?? 1) : 0, gapBefore: GAP },
   ];
   // Первый вариант строк времени, что влезает по высоте целиком; ни один — время не показываем, а не обрезаем
   let rows: TimeRow[] = [];
@@ -124,7 +134,7 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
     <View style={[styles.text, { width: textWidth, height: fit.height }]}>
       <View style={styles.titleRow}>
         {done ? (
-          <View style={styles.check}>
+          <View style={[styles.check, { height: titleHeight }]}>
             <Icon name="check" size={CHECK} color={c.success} />
           </View>
         ) : null}
@@ -133,8 +143,8 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
       {rows.length && fit.lines[1] ? (
         <View>
           {rows.map((r, i) => (
-            <View key={i} style={[styles.timeRow, { height: LINE.mono }]}>
-              {r.marks ? <EventMarks kind={props.kind} repeat={props.repeat} size={MARK} lineHeight={LINE.mono} /> : null}
+            <View key={i} style={[styles.timeRow, { height: monoHeight }]}>
+              {r.marks ? <EventMarks kind={props.kind} repeat={props.repeat} size={MARK} lineHeight={monoHeight} /> : null}
               {r.text ? (
                 <Text numberOfLines={1} style={[styles.time, { color: ink }]}>
                   {r.text}

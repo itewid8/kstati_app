@@ -1,5 +1,6 @@
+import { useRowHeight, Text } from '@/ui/ScaledText';
 import type { ReactNode } from 'react';
-import { useWindowDimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useWindowDimensions, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { fonts, Icon, IconButton, useTheme } from '@/ui';
 
@@ -111,7 +112,7 @@ export function MenuRow({ label, icon, meta, value, onPress, right, arrow = !!on
       {arrow && <Icon name="chevronRight" color={c.muted} size={14} />}
     </>
   );
-  const base = [s.line, s.row, { borderTopColor: c.hair, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth }];
+  const base = [s.line, s.row, { minHeight: useRowHeight(52), borderTopColor: c.hair, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth }];
   return onPress ? (
     <Pressable
       accessibilityRole="button"

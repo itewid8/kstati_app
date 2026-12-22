@@ -4,7 +4,8 @@
  * только говорить; отметки «сказал иначе» и «ошибка в карточке» — по желанию. Презентационный экран: данные — пропсами.
  */
 import { memo } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { PracticeCard, PracticeProgress, PracticeVerdict } from '@/lib/api';
 import { Icon, SectionBox, fonts, size as S, space, useTheme } from '@/ui';
 import { AccountHeader } from './components/AccountHeader';

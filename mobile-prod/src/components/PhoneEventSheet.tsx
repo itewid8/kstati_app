@@ -4,7 +4,8 @@
  * Ещё: открыть событие в календаре телефона, скрыть весь календарь из слоя.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { useShallow } from 'zustand/react/shallow';
 import { calDest, eventHash, toDraft } from '@/lib/phoneCalendar';
 import { openInPhoneCalendar } from '@/lib/phoneCalendarNative';

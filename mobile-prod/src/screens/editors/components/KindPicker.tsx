@@ -3,7 +3,8 @@
  * ПУТЕШЕСТВИЕ). Выбранная залита цветом текста. Без onChange — только показывает (чужое дело).
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { TASK_KINDS, type TaskKind } from '@/lib/types';
 import { Icon, KIND_ICON, KIND_LABEL, fonts, size as S, useTheme } from '@/ui';
 

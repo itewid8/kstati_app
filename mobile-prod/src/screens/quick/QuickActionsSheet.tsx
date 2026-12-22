@@ -5,7 +5,8 @@
  * поля 8 / 16 / 18 + safe area, между блоками 10.
  */
 import { memo, useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 import { LIFT_GAP, MENU_WIDTH, fonts, liftFrame, liftShift, size as S, space, useDesktop, useEscape, useTheme } from '@/ui';
 import { QuickCard } from './components/QuickCard';
@@ -27,6 +28,13 @@ export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickAct
   useEscape(onClose, desktop);
   const shift = lift && !desktop ? liftShift(liftFrame(lift.rect, lift.shape), sheetTop - LIFT_GAP) : 0;
 
+  const promote = props.onPromoteNote ? (
+    <Pressable accessibilityRole="button" onPress={props.onPromoteNote}
+      style={[styles.button, styles.menuDelete, { borderColor: c.hair, backgroundColor: c.panel }]}>
+      <Text style={[styles.buttonLabel, { color: c.accent }]}>Сделать темой</Text>
+    </Pressable>
+  ) : null;
+
   if (desktop) {
     // Меню у дела: под ним, а если не влезает — над ним; не за краем окна
     const r = lift?.rect;
@@ -45,6 +53,7 @@ export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickAct
           style={[styles.menu, { top, left, borderColor: c.hair, backgroundColor: c.bg, opacity: menuH ? 1 : 0 }]}
         >
           <QuickTiles tiles={tiles} onTile={onTile} />
+        {promote}
           {section ? <QuickSegments section={section} onSegment={onSegment} onUndo={props.onUndo} /> : null}
           {deletable ? (
             <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.button, styles.menuDelete, { borderColor: c.hair, backgroundColor: c.panel }]}>
@@ -70,6 +79,7 @@ export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickAct
         <View style={[styles.grabber, { backgroundColor: c.hair }]} />
         <QuickCard card={card} />
         <QuickTiles tiles={tiles} onTile={onTile} />
+        {promote}
         {section ? <QuickSegments section={section} onSegment={onSegment} onUndo={props.onUndo} /> : null}
         <View style={styles.actions}>
           <Pressable

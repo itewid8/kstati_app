@@ -4,7 +4,8 @@
  * Тап по строке закрывает клавиатуру; FieldInputRow — строка, которая правится прямо в ней (описание).
  */
 import { createContext, memo, useCallback, useContext, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text, TextInput } from '@/ui/ScaledText';
 import { Icon, PersonTag, fonts, size as S, type as T, useInputColors, useTheme } from '@/ui';
 import { useKeyboardTarget } from './keyboard';
 import { ET } from './text';

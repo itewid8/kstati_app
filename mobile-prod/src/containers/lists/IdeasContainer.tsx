@@ -7,7 +7,8 @@ import { openMenu } from '@/components/ActionMenu';
 import { noteImportRoute } from '@/components/ShareHost';
 import { deleteTopicsAsk } from '@/lib/ideas';
 import type { SelectAction } from '@/ui';
-import { archiveTopicsMany } from './bulk';
+import { holdIdea } from '../quick/quickStore';
+import { archiveTopicsMany, moveIdeasMany, copyIdeasMany } from './bulk';
 import { preloadNote } from './noteLoader';
 import { useStore } from '@/lib/store';
 import type { ID } from '@/lib/types';
@@ -21,11 +22,12 @@ function toggleArchive(id: ID, archived: boolean) {
   if (topic && topic.ownerId === st.me?.id) st.archiveTopic(id, archived);
 }
 
+const openNote = (id: ID) => router.push(nav.note(id));
 const openTopic = (id: ID) => router.push(nav.topic(id));
 /** Новая тема — сразу экран темы: пишется название и текст, тема появляется с первым словом */
 const newTopic = () => router.push(nav.topic(NEW_NOTE));
-/** «+»: новая тема или перенос заметок из других приложений */
-const addTopic = () =>
+/** Дополнительное меню: пустая тема или импорт */
+const more = () =>
   openMenu({
     title: 'Заметки',
     actions: [
@@ -55,21 +57,27 @@ export const IdeasContainer = signedInOnly(function Ideas() {
   const collapsed = useStore((st) => st.collapsedSections);
   const [personId, setPersonId] = useState<ID>(ALL_IDEAS);
   const colors = usePersonColors(s);
-  // Выбор тем (удержание темы): только свои, «Без темы» не выбирается
+  // У заметок и тем разные групповые действия. Первый выбор задаёт тип.
   const [selected, setSelected] = useState<ID[] | null>(null);
   const canPick = useCallback((id: ID) => {
     const st = useStore.getState();
-    return st.topics.some((t) => t.id === id && t.ownerId === st.me?.id);
+    return st.topics.some((t) => t.id === id && t.ownerId === st.me?.id)
+      || st.ideas.some(i => i.id === id && i.ownerId === st.me?.id && !i.topicId);
   }, []);
   const longPress = useCallback((id: ID) => {
     if (canPick(id)) setSelected([id]);
   }, [canPick]);
+  const isNote = useCallback((id: ID) => s.ideas.some(i => i.id === id && !i.topicId), [s.ideas]);
   const toggleSelect = useCallback(
     (id: ID) => {
       if (!canPick(id)) return;
-      setSelected((cur) => (cur ? (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]) : cur));
+      setSelected((cur) => {
+        if (!cur) return cur;
+        if (cur[0] && isNote(cur[0]) !== isNote(id)) return cur;
+        return cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id];
+      });
     },
-    [canPick],
+    [canPick, isNote],
   );
   const cancelSelect = useCallback(() => setSelected(null), []);
   // Редактор заметок — заранее, пока человек смотрит список
@@ -86,19 +94,44 @@ export const IdeasContainer = signedInOnly(function Ideas() {
     return () => sub.remove();
   }, [selected]);
   const deleteSelected = useCallback(() => {
-    if (selected?.length) deleteTopicsAsk(selected, () => setSelected(null));
-  }, [selected]);
+    if (!selected?.length) return;
+    const ids = selected.filter(canPick);
+    if (isNote(selected[0]!)) {
+      useStore.getState().deleteIdeas(ids.filter(isNote));
+      setSelected(null);
+    } else deleteTopicsAsk(ids, () => setSelected(null));
+  }, [selected, canPick, isNote]);
   const data = useMemo(() => ideasProps(s, colors, { today }, { personId, collapsed }), [s, colors, today, personId, collapsed]);
-  // Свои видимые темы — их выбирает «ВЫБРАТЬ ВСЕ»
-  const pickable = useMemo(() => [...data.topics.map((t) => t.id), ...data.archive.map((a) => a.id)].filter(canPick), [data.topics, data.archive, canPick]);
-  const allSelected = !!selected && !!pickable.length && pickable.every((id) => selected.includes(id));
   const startSelect = useCallback(() => setSelected([]), []);
-  const selectAll = useCallback(() => setSelected(allSelected ? [] : pickable), [allSelected, pickable]);
+  const selectingNotes = selected?.[0] ? isNote(selected[0]) : undefined;
+  const movable = s.topics.filter(t => t.ownerId === s.me.id && !t.archivedAt);
+  const move = () => {
+    if (!selected?.length) return;
+    openMenu({
+      title: 'Переместить в тему',
+      actions: movable.map(t => ({ label: t.title, onPress: () => {
+        const st = useStore.getState();
+        if (st.me?.id === s.me.id && st.topics.some(x => x.id === t.id && x.ownerId === s.me.id)) {
+          moveIdeasMany(selected.filter(canPick), t.id);
+        }
+        setSelected(null);
+      } })),
+    });
+  };
+  const addNote = () => {
+    setPersonId(ALL_IDEAS);
+    if (!data.topicsOpen) toggleSection('topics');
+    openNote(NEW_NOTE);
+  };
   // Действия выбранного: в архив (или из архива, если выбраны только архивные), удалить
   const archivedIds = useMemo(() => new Set(data.archive.map((a) => a.id)), [data.archive]);
   const active = (selected ?? []).filter((id) => !archivedIds.has(id));
   const archived = (selected ?? []).filter((id) => archivedIds.has(id));
-  const selectActions: SelectAction[] = [
+  const selectActions: SelectAction[] = selectingNotes && selected ? [
+    ...(movable.length ? [{ label: 'В ТЕМУ', n: selected.length, onPress: move }] : []),
+    { label: 'КОПИРОВАТЬ', n: selected.length, onPress: () => { copyIdeasMany(selected); setSelected(null); } },
+    { label: 'УДАЛИТЬ', n: selected.length, danger: true, onPress: deleteSelected },
+  ] : [
     active.length || !archived.length
       ? { label: 'В АРХИВ', n: active.length, onPress: () => (archiveTopicsMany(active, true), setSelected(null)) }
       : { label: 'ИЗ АРХИВА', n: archived.length, onPress: () => (archiveTopicsMany(archived, false), setSelected(null)) },
@@ -109,7 +142,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
     <IdeasScreen
       {...data}
       insets={insets}
-      onSelectPerson={setPersonId}
+      onSelectPerson={id => { setPersonId(id); setSelected(null); }}
       onToggleArchive={toggleArchive}
       onOpenTopic={openTopic}
       onLongPressTopic={longPress}
@@ -118,12 +151,13 @@ export const IdeasContainer = signedInOnly(function Ideas() {
       onCancelSelect={cancelSelect}
       onDeleteSelected={deleteSelected}
       onStartSelect={startSelect}
-      onSelectAll={selectAll}
-      allSelected={allSelected}
+      selectingNotes={selectingNotes}
       selectActions={selectActions}
       onToggleSection={toggleSection}
-      onAddTopic={addTopic}
-      onCreateTopic={newTopic}
+      onNewNote={addNote}
+      onMore={more}
+      onOpenNote={openNote}
+      onHoldNote={holdIdea}
       groupLabel={groupLabel} onPickGroup={onPickGroup} onOpenFeed={onOpenFeed}
       onOpenSettings={onOpenSettings}
       onNavigate={onNavigate}

@@ -4,7 +4,8 @@
  * Презентационный экран: код, отсчёт и ошибка — пропсами, проверка и отправка — у вызывающего.
  */
 import { memo } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { Marquee, fonts, size as S, space, useTheme } from '@/ui';
 import { AccountHeader } from './components/AccountHeader';
 import { BrandTile } from './components/AccountIcons';

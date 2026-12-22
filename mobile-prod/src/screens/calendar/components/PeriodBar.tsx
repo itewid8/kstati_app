@@ -3,7 +3,8 @@
  * стрелки назад/вперёд (прижаты вправо) и «СЕГОДНЯ».
  */
 import { memo } from 'react';
-import { Pressable, useWindowDimensions, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
+import { Pressable, useWindowDimensions, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { Icon, fonts, useTheme } from '@/ui';
 import { GRID, MONTH_GRID } from '@/lib/calendarLayout';
 import { MONTHS_GEN, WEEKDAYS, parts } from '../format';

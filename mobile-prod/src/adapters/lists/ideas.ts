@@ -1,7 +1,8 @@
 /**
- * C-Ideas: блокнот тем. Темы — мои (свежие сверху), «Без темы», затем открытые мне чужие; в архиве — отдельно,
+ * C-Ideas: блокнот тем. Свои заметки и темы по дате, затем открытые мне чужие; в архиве — отдельно,
  * последние убранные сверху. Вкладки людей: я и владельцы открытых мне тем.
  */
+import { isTopicRoot } from '@/lib/noteTopic';
 import { notePreview } from '@/lib/note';
 import { INBOX, type ID, type Idea, type Topic } from '@/lib/types';
 import type { ALL_IDEAS as SCREEN_ALL, ArchivedTopic, IdeaTopic, IdeasPerson, IdeasScreenProps } from '@/screens/lists/IdeasScreen';
@@ -55,41 +56,43 @@ export function ideasProps(s: IdeasSnapshot, colors: ColorMap, clock: Pick<Clock
   const mine = live.filter((r) => r.topic.ownerId === meId).sort(fresh);
   const others = live.filter((r) => r.topic.ownerId !== meId).sort(fresh);
   const inbox = ideasIn(s.ideas, INBOX, meId);
-  const [newest] = inbox;
 
-  const row = ({ topic, list, last }: Row): IdeaTopic => ({
-    id: topic.id,
-    title: topic.title,
-    updated: relativeDay(dateOfStamp(last), clock.today),
-    // Тема — сама заметка: первая строка её текста, иначе — свежая заметка внутри
-    last: notePreview(topic.body ?? '').title || notePreview(list[0]?.text ?? '').title || '—',
-    count: pad2(list.length),
-    ownerColor: colorOf(colors, topic.ownerId),
-    shared: topic.groupIds.length > 0 || topic.ownerId !== meId,
-  });
-
+  const row = ({ topic, list, last }: Row): IdeaTopic => {
+    const root = list.find(i => isTopicRoot(i, topic));
+    const preview = root && notePreview(root.text);
+    return {
+      id: topic.id,
+      title: topic.title,
+      updated: relativeDay(dateOfStamp(last), clock.today),
+      last: preview ? (preview.line || preview.title) : notePreview(topic.body ?? '').title || notePreview(list[0]?.text ?? '').title || '—',
+      count: pad2(list.length - (root ? 1 : 0)),
+      ownerColor: colorOf(colors, topic.ownerId),
+      shared: topic.groupIds.length > 0 || topic.ownerId !== meId,
+      ...(topic.ownerId !== meId && { readOnly: true }),
+      ...(root && { rootId: root.id }),
+    };
+  };
+  const notes = shown(meId) ? inbox.map((i): { last: string; item: IdeaTopic } => {
+    const p = notePreview(i.text);
+    return {
+      last: i.createdAt,
+      item: {
+        id: i.id, standalone: true, title: p.title || 'Без названия',
+        updated: relativeDay(dateOfStamp(i.createdAt), clock.today),
+        last: p.line, count: p.checks ?? '', ownerColor: null, shared: false,
+      },
+    };
+  }) : [];
   const topics: IdeaTopic[] = [
-    ...(shown(meId) ? mine.map(row) : []),
-    ...(shown(meId) && newest
-      ? [
-          {
-            id: INBOX,
-            title: 'Без темы',
-            updated: relativeDay(dateOfStamp(newest.createdAt), clock.today),
-            last: notePreview(newest.text).title,
-            count: pad2(inbox.length),
-            ownerColor: null,
-            shared: false,
-          },
-        ]
-      : []),
+    ...[...notes, ...(shown(meId) ? mine.map(r => ({ last: r.last, item: row(r) })) : [])]
+      .sort((a, b) => b.last.localeCompare(a.last)).map(r => r.item),
     ...others.filter((r) => shown(r.topic.ownerId)).map(row),
   ];
 
   const archive: ArchivedTopic[] = rows
     .flatMap((r) => (r.topic.archivedAt && shown(r.topic.ownerId) ? [{ topic: r.topic, at: r.topic.archivedAt }] : []))
     .sort((a, b) => b.at.localeCompare(a.at))
-    .map(({ topic, at }) => ({ id: topic.id, title: topic.title, month: MONTHS_SHORT[parts(dateOfStamp(at)).m - 1] ?? '' }));
+    .map(({ topic, at }) => ({ id: topic.id, title: topic.title, ...(topic.ownerId !== meId && { readOnly: true }), month: MONTHS_SHORT[parts(dateOfStamp(at)).m - 1] ?? '' }));
 
   // Записей в блокноте — во всех темах не в архиве и без темы (не зависит от вкладки)
   const total = live.reduce((n, r) => n + r.list.length, 0) + inbox.length;

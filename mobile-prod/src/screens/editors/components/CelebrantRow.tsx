@@ -3,7 +3,8 @@
  * Выбранный участник залит своим цветом; повторное нажатие снимает выбор.
  */
 import { memo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
 import { fonts, size as S, space, useTheme } from '@/ui';
 import { FieldInputRow } from './FieldTable';

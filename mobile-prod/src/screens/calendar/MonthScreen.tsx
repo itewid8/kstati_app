@@ -5,7 +5,9 @@
  * Дни планов — заливка цветом плана и полоса 2px сверху; дни соседних месяцев — фон панели и бледное число.
  */
 import { memo, useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, useUiScale } from '@/ui/ScaledText';
+import { scaleFont } from '@/lib/uiScale';
 import { GRID, MONTH_GRID, dayNo, fitRows, monthCellItems, monthLayout, type IsoDate } from '@/lib/calendarLayout';
 import type { ID, PersonColor } from '@/lib/types';
 import { Hatch, Icon, LONG_PRESS_MS, Marquee, fonts, size as S, space, tint, useLift, useTheme, type LiftTarget } from '@/ui';
@@ -109,14 +111,17 @@ type CellItemProps = {
   onLongPressEvent?: (id: ID, lift: LiftTarget) => void;
 };
 
+const useItemHeight = () => Math.round(scaleFont(CELL_ITEMS.row, useUiScale()));
+
 const CellItem = memo(function CellItem({ item, byId, onPress, onLongPressEvent }: CellItemProps) {
   const { c } = useTheme();
+  const height = useItemHeight();
   const colors = usePeopleColors(item.people, byId);
   const hold = useLongPressId(item.id, onLongPressEvent);
   const lift = useLift(hold, 'block', () => <CellItem item={item} byId={byId} />);
   if (item.phone) {
     return (
-      <View style={[styles.item, styles.phoneItem, { borderColor: c.muted }]}>
+      <View style={[styles.item, styles.phoneItem, { height, borderColor: c.muted }]}>
         <Marquee ellipsis={false} style={[styles.itemText, { color: c.muted }]}>
           {item.title}
         </Marquee>
@@ -134,7 +139,7 @@ const CellItem = memo(function CellItem({ item, byId, onPress, onLongPressEvent 
     </>
   );
   // Без удержания — простой блок, как в макете
-  if (!lift.onLongPress) return <View style={styles.item}>{body}</View>;
+  if (!lift.onLongPress) return <View style={[styles.item, { height }]}>{body}</View>;
   return (
     <Pressable
       ref={lift.ref}
@@ -144,7 +149,7 @@ const CellItem = memo(function CellItem({ item, byId, onPress, onLongPressEvent 
       onLongPress={lift.onLongPress}
       {...lift.menu}
       delayLongPress={LONG_PRESS_MS}
-      style={styles.item}
+      style={[styles.item, { height }]}
     >
       {body}
     </Pressable>
@@ -165,7 +170,7 @@ type CellProps = {
 
 const MonthCell = memo(function MonthCell({ cell, height, items, plan, today, selected, byId, onSelectDate, onLongPressEvent }: CellProps) {
   const { c } = useTheme();
-  const cap = fitRows(height - CELL_ITEMS.top - CELL_ITEMS.border, CELL_ITEMS.row, CELL_ITEMS.gap, CELL_ITEMS.max);
+  const cap = fitRows(height - CELL_ITEMS.top - CELL_ITEMS.border, useItemHeight(), CELL_ITEMS.gap, CELL_ITEMS.max);
   const { shown, more } = cap > 0 ? monthCellItems(items, cap) : { shown: NO_ITEMS, more: 0 };
   const { m } = parts(cell.date);
   const select = useCallback(() => onSelectDate?.(cell.date), [onSelectDate, cell.date]);
@@ -407,7 +412,7 @@ const styles = StyleSheet.create({
   dot: { position: 'absolute', bottom: 2, right: 3, width: 4, height: 4, borderRadius: 2 },
   planBar: { position: 'absolute', left: 0, top: 0, right: 0, height: 2 },
   items: { position: 'absolute', left: 2, right: 2, top: CELL_ITEMS.top, gap: CELL_ITEMS.gap },
-  item: { height: CELL_ITEMS.row, paddingLeft: 3, overflow: 'hidden' },
+  item: { paddingLeft: 3, overflow: 'hidden' },
   phoneItem: { borderWidth: 0.5, borderStyle: 'dashed', paddingLeft: 2 },
   /** Название обрезается краем ячейки без многоточия (как в макете), не влезает — бегущая строка */
   itemText: { fontFamily: fonts.sans500, fontSize: 6.5, lineHeight: 9, letterSpacing: -0.065 },

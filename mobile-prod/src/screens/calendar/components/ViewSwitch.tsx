@@ -1,6 +1,7 @@
 /** Общая строка режимов календаря и списка. */
 import { memo } from 'react';
-import { Pressable, useWindowDimensions, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, useWindowDimensions, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import { Icon, SunkSprite, fonts, useDesktop, useTheme } from '@/ui';
 import type { CalendarView } from '../types';
 

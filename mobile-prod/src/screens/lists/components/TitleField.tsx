@@ -3,7 +3,8 @@
  * с курсором в конце. Пустое и новое — сразу поле. Enter (клавиша «Далее») — дальше, к тексту (onNext).
  */
 import { memo, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, type StyleProp, type TextStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, type StyleProp, type TextStyle } from 'react-native';
+import { Text, TextInput } from '@/ui/ScaledText';
 import { useInputColors, useTheme } from '@/ui';
 
 /** В вебе ref поля — сам <input> */
