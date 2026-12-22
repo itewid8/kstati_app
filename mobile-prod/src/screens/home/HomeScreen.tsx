@@ -3,7 +3,7 @@ import { createDensityStyles, useDensity } from '@/ui/density';
 import { useRowHeight, Text, TextInput } from '@/ui/ScaledText';
 import { router, useFocusEffect, usePathname } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BackHandler, PixelRatio, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { BottomNav, Icon, WIN, WINTER, SagGarland, SnowCap, Snowfall, fonts, type as T, useTheme } from '@/ui';
 import { PixelSprite, useSnowman } from '@/ui/winter/Winter';
 import Svg, { Path } from 'react-native-svg';
@@ -128,15 +128,17 @@ function KindMark({ kind, path, w, h, icon, plus }: {
   const t = useTheme();
   const { px } = useDensity();
   const [soft, ink] = TINT[kind][t.dark ? 1 : 0];
+  // Обводка снаружи цветного круга; браузер округляет её вниз до физических пикселей
+  const ratio = PixelRatio.get();
+  const outer = plus + (2 * Math.floor(1.5 * ratio)) / ratio;
   return (
     <View style={[s.qaIcon, { width: px(w), height: px(h), backgroundColor: soft }]}>
       <Svg width={px(icon)} height={px(icon)} viewBox="0 0 24 24" fill="none">
         <Path d={path} stroke={ink} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" fill="none" />
       </Svg>
       {plus ? (
-        <View style={[s.plus, { width: plus, height: plus, borderRadius: plus / 2, backgroundColor: ink, borderColor: t.c.bg }]}>
-          <View style={[s.plusH, { backgroundColor: t.c.bg }]} />
-          <View style={[s.plusV, { backgroundColor: t.c.bg }]} />
+        <View style={[s.plus, { width: outer, height: outer, borderRadius: outer / 2, backgroundColor: ink, borderColor: t.c.bg }]}>
+          <Text style={[s.plusT, plus < 19 && s.plusTS, { color: t.c.bg }]} maxFontSizeMultiplier={1}>+</Text>
         </View>
       ) : null}
     </View>
@@ -170,7 +172,9 @@ function AddSheet({ visible, side, narrow, onClose, onCreate }: {
         <View style={s.addHead}>
           <Text style={[s.addTitle, narrow && s.addTitleN, { color: c.text }]} accessibilityRole="header" numberOfLines={1}>Что добавить?</Text>
           <Pressable onPress={onClose} style={(st) => [s.btn, s.addClose, dim(st)]} accessibilityRole="button" accessibilityLabel="Закрыть">
-            <Icon name="close" size={21} color={c.text} />
+            <Svg width={21} height={21} viewBox="0 0 24 24" fill="none">
+              <Path d="M6 6l12 12M6 18 18 6" stroke={c.text} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            </Svg>
           </Pressable>
         </View>
         <View style={s.addRow}>
@@ -193,6 +197,7 @@ export function HomeScreen(p: HomeProps) {
   const density = useDensity();
   const side = density.px(Math.round(Math.min(17, Math.max(13, 13 + ((width - 320) * 4) / 70))));
   const rowH = useRowHeight(width < 360 ? 48 : 52);
+  const shortH = useRowHeight(width < 360 ? 44 : 46);
   const narrow = width < 346;
   const searchPage = usePathname() === '/search';
   const [query, setQuery] = useState<string | null>(searchPage ? '' : null);
@@ -353,7 +358,7 @@ export function HomeScreen(p: HomeProps) {
             {p.hasGroups ? (
               <>
                 <Head first title="Сегодня" extra={p.today.length ? `✓ ${done} из ${p.today.length}` : undefined} link="Все дела" linkLabel="Все дела на сегодня" onLink={() => p.onAllTasks()} />
-                {shown.map((h) => <Row key={h.key} hit={h} h={rowH} onOpen={p.onOpen} onToggle={p.onToggle} />)}
+                {shown.map((h) => <Row key={h.key} hit={h} h={h.sub ? rowH : shortH} onOpen={p.onOpen} onToggle={p.onToggle} />)}
                 {p.today.length ? null : (
                   <Pressable onPress={() => p.onCreate('task')} style={dim} accessibilityRole="button">
                     <Empty text="На сегодня ничего нет. Добавить дело ›" />
@@ -391,7 +396,7 @@ export function HomeScreen(p: HomeProps) {
               <>
                 <Head title="Завтра" extra={p.tomorrowLabel} link="Все дела" linkLabel={`Все дела на завтра, ${p.tomorrowLabel}`}
                   onLink={() => p.onAllTasks(true)} />
-                {p.tomorrow.slice(0, 2).map((h) => <Row key={h.key} hit={h} h={rowH} onOpen={p.onOpen} onToggle={p.onToggle} />)}
+                {p.tomorrow.slice(0, 2).map((h) => <Row key={h.key} hit={h} h={h.sub ? rowH : shortH} onOpen={p.onOpen} onToggle={p.onToggle} />)}
               </>
             ) : null}
             {!sync && p.pending ? <Empty text={`Ожидают отправки · ${p.pending}`} /> : null}
@@ -435,15 +440,15 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   addClose: { marginRight: -9 },
   addRow: { flexDirection: 'row', gap: px(6) },
   add: { flex: 1, minWidth: 0, minHeight: px(78), alignItems: 'center', justifyContent: 'center', gap: px(10) },
-  addT: { letterSpacing: -0.16 },
-  addTN: { fontSize: 12, lineHeight: 14 },
+  addT: { fontFamily: fonts.sans600, lineHeight: 15.6, letterSpacing: -0.16 },
+  addTN: { fontSize: 12, lineHeight: 14.4 },
   qaIcon: { borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  plus: { position: 'absolute', right: -6, bottom: -4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  plusH: { position: 'absolute', width: 7, height: 1.5, borderRadius: 1 },
-  plusV: { position: 'absolute', width: 1.5, height: 7, borderRadius: 1 },
+  plus: { position: 'absolute', right: -6, bottom: -4, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  plusT: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 18, textAlign: 'center' },
+  plusTS: { fontSize: 15 },
   qaT: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16, letterSpacing: -0.28 },
   qaTN: { fontSize: 12, lineHeight: 15 },
-  sync: { flexDirection: 'row', alignItems: 'center', gap: px(8), minHeight: hit(40), marginTop: px(8), borderTopWidth: HAIR, borderBottomWidth: HAIR },
+  sync: { flexDirection: 'row', alignItems: 'center', gap: px(8), minHeight: hit(40), marginTop: px(8), borderBottomWidth: HAIR },
   syncDot: { width: 6, height: 6, borderRadius: 3 },
   syncT: { flex: 1, fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16 },
   head: { flexDirection: 'row', alignItems: 'center', gap: px(8), minHeight: px(40), marginTop: px(14) },
@@ -455,12 +460,12 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'stretch', borderBottomWidth: HAIR },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: px(10), paddingVertical: px(7) },
   stripe: { width: 2, alignSelf: 'stretch', borderRadius: 1, marginVertical: px(2) },
-  time: { ...T.rowMeta, width: px(44), flexShrink: 0 },
-  timeN: { width: px(38) },
+  time: { ...T.rowMeta, minWidth: px(44), flexShrink: 0, textAlign: 'left', fontVariant: ['tabular-nums'] },
+  timeN: { minWidth: px(38) },
   title: T.rowTitle,
   sub: { ...T.rowMeta, marginTop: px(1) },
   check: { width: hit(44), minHeight: hit(44), alignItems: 'center', justifyContent: 'center', marginRight: -10 },
-  box: { width: px(20), height: px(20), borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  box: { width: px(20), height: px(20), borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   event: { flexDirection: 'row', alignItems: 'center', gap: px(10), minHeight: hit(53), paddingVertical: px(8), borderBottomWidth: HAIR },
   avatar: { width: px(29), height: px(29), borderRadius: 14.5, alignItems: 'center', justifyContent: 'center' },
   avatarT: { fontFamily: fonts.sans600, fontSize: 13 },
