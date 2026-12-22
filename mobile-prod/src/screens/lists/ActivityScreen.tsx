@@ -9,6 +9,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
 import { Icon, fonts, useTheme } from '@/ui';
+import { feedAvatar } from '@/ui/useTheme';
 import { FeedRow } from './components/FeedRow';
 
 export type FeedPerson = {
@@ -81,6 +82,8 @@ const NO_INSETS = { top: 0, bottom: 0 };
 const HEADER_TOP = 6;
 const HEADER_HEIGHT = 44;
 const NARROW_WIDTH = 350;
+/** До этой ширины шапка набрана мельче */
+const COMPACT_WIDTH = 360;
 const PERSONAL_LABEL = 'Личное';
 
 type Filter = 'all' | 'new' | 'mine' | 'others';
@@ -100,15 +103,6 @@ function inScope(e: FeedEvent, scope: Scope): boolean {
   if (scope === 'all') return true;
   if (scope === 'personal') return !e.groupId;
   return !!e.groupId && `group:${e.groupId}` === scope;
-}
-
-/** Тёмный ли фон темы (HEX) */
-function isDark(color: string): boolean {
-  const raw = /^#([0-9a-f]{3,8})$/i.exec(color)?.[1];
-  if (!raw) return false;
-  const hex = raw.length < 6 ? raw.slice(0, 3).split('').map((x) => x + x).join('') : raw.slice(0, 6);
-  const n = parseInt(hex, 16);
-  return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 < 128;
 }
 
 function matches(e: FeedEvent, filter: Filter): boolean {
@@ -155,16 +149,23 @@ type EventRowProps = {
   /** Подписывать события без группы как «Личное» */
   markPersonal: boolean;
   separator: boolean;
+  /** Запись удалена или закрыта: показать пояснение */
+  onUnavailable: (id: ID) => void;
   onOpenEvent?: (id: ID, edit: boolean) => void;
 };
 
-const EventRow = memo(function EventRow({ event, markPersonal, separator, onOpenEvent }: EventRowProps) {
-  const { person, personInk } = useTheme();
+const EventRow = memo(function EventRow({ event, markPersonal, separator, onUnavailable, onOpenEvent }: EventRowProps) {
+  const theme = useTheme();
+  const unavailable = !!event.gone || !!event.blocked;
+  const canOpen = !!onOpenEvent || unavailable;
+  const open = (edit: boolean) => {
+    onOpenEvent?.(event.id, edit);
+    if (unavailable) onUnavailable(event.id);
+  };
   return (
     <FeedRow
       letter={event.person.letter}
-      color={person(event.person.color)}
-      ink={personInk(event.person.color)}
+      {...feedAvatar(event.person.color, theme)}
       name={event.person.name}
       text={event.action ?? event.text}
       target={event.target}
@@ -175,8 +176,8 @@ const EventRow = memo(function EventRow({ event, markPersonal, separator, onOpen
       gone={event.gone}
       blocked={event.blocked}
       separator={separator}
-      onPress={onOpenEvent ? () => onOpenEvent(event.id, false) : undefined}
-      onLongPress={onOpenEvent ? () => onOpenEvent(event.id, true) : undefined}
+      onPress={canOpen ? () => open(false) : undefined}
+      onLongPress={canOpen ? () => open(true) : undefined}
     />
   );
 });
@@ -244,6 +245,66 @@ function ScopeMenu({ options, value, top, side, bottom, onSelect, onClose }: Sco
   );
 }
 
+type UnavailableModalProps = {
+  /** Нет — событие уже пропало из данных */
+  event?: FeedEvent;
+  side: number;
+  compact: boolean;
+  insets: { top: number; bottom: number };
+  onClose: () => void;
+};
+
+function UnavailableModal({ event, side, compact, insets, onClose }: UnavailableModalProps) {
+  const styles = useStyles();
+  const { c } = useTheme();
+  // Закрытый доступ важнее удаления: название не раскрываем
+  const blocked = !!event?.blocked;
+  const gone = !blocked && !!event?.gone;
+  const title = blocked ? 'Нет доступа' : gone ? 'Запись удалена' : 'Запись недоступна';
+  const hint = blocked
+    ? 'Вам больше не доступна эта запись. Попросите автора снова открыть доступ.'
+    : gone
+      ? 'Открыть запись уже нельзя. Событие останется в ленте на 30 дней.'
+      : 'Открыть запись уже нельзя.';
+  return (
+    <Modal visible statusBarTranslucent animationType="fade" onRequestClose={onClose}>
+      <View style={[styles.screen, { backgroundColor: c.bg, paddingTop: insets.top + HEADER_TOP }]}>
+        <View style={[styles.header, { marginHorizontal: side }]}>
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Назад" style={styles.back}>
+            <Icon name="back" size={22} color={c.text} />
+          </Pressable>
+          <Text
+            numberOfLines={1}
+            accessibilityRole="header"
+            style={[styles.title, compact ? styles.titleCompact : null, styles.noticeHeader, { color: c.text }]}
+          >
+            {title}
+          </Text>
+        </View>
+        <ScrollView
+          style={[styles.scroll, { backgroundColor: c.bg }]}
+          contentContainerStyle={[styles.notice, { paddingHorizontal: side }]}
+        >
+          {gone && event?.target ? (
+            <Text style={[styles.noticeTitle, { color: c.text }]}>{event.target}</Text>
+          ) : null}
+          <Text style={[styles.noticeHint, { color: c.muted }]}>{hint}</Text>
+        </ScrollView>
+        <Pressable
+          onPress={onClose}
+          accessibilityRole="button"
+          style={[
+            styles.noticeButton,
+            { marginHorizontal: side, marginBottom: insets.bottom + 17, backgroundColor: c.text },
+          ]}
+        >
+          <Text style={[styles.noticeButtonText, { color: c.bg }]}>Вернуться в ленту</Text>
+        </Pressable>
+      </View>
+    </Modal>
+  );
+}
+
 export const ActivityScreen = memo(function ActivityScreen({
   caption,
   days,
@@ -257,9 +318,10 @@ export const ActivityScreen = memo(function ActivityScreen({
   offline,
 }: ActivityScreenProps) {
   const styles = useStyles();
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   const { width } = useWindowDimensions();
   const narrow = width <= NARROW_WIDTH;
+  const compact = width <= COMPACT_WIDTH;
   const side = narrow ? 13 : 17;
 
   const [filter, setFilter] = useState<Filter>(() =>
@@ -267,6 +329,12 @@ export const ActivityScreen = memo(function ActivityScreen({
   );
   const [picked, setPicked] = useState<Scope>('all');
   const [menuOpen, setMenuOpen] = useState(false);
+  // Только id: само событие ищем по days, чтобы фильтр «Новые» не закрыл пояснение
+  const [unavailableId, setUnavailableId] = useState<ID | null>(null);
+  const unavailable =
+    unavailableId === null ? undefined : days.flatMap((d) => d.events).find((e) => e.id === unavailableId);
+  // Запись снова доступна — пояснение больше не нужно
+  if (unavailable && !unavailable.gone && !unavailable.blocked) setUnavailableId(null);
 
   const options = useMemo<ScopeOption[]>(
     () => [
@@ -306,7 +374,7 @@ export const ActivityScreen = memo(function ActivityScreen({
     offline && !isFiltered ? 'Подключитесь к интернету, чтобы загрузить события.' : emptyState?.hint;
   const canMark = fresh > 0;
   const markColor = canMark ? c.accent : c.muted;
-  const badgeColor = isDark(c.bg) ? '#51312d' : '#ffddd6';
+  const badgeColor = dark ? '#51312d' : '#ffddd6';
 
   const showAll = () => {
     setFilter('all');
@@ -322,7 +390,11 @@ export const ActivityScreen = memo(function ActivityScreen({
             <Icon name="back" size={22} color={c.text} />
           </Pressable>
         ) : null}
-        <Text numberOfLines={1} accessibilityRole="header" style={[styles.title, { color: c.text }]}>
+        <Text
+          numberOfLines={1}
+          accessibilityRole="header"
+          style={[styles.title, compact ? styles.titleCompact : null, { color: c.text }]}
+        >
           Активность
         </Text>
         <View style={styles.scopeBox}>
@@ -334,13 +406,13 @@ export const ActivityScreen = memo(function ActivityScreen({
               accessibilityState={{ expanded: menuOpen }}
               style={styles.scope}
             >
-              <Text numberOfLines={1} style={[styles.scopeText, { color: c.text }]}>
+              <Text numberOfLines={1} style={[styles.scopeText, compact ? styles.scopeTextCompact : null, { color: c.text }]}>
                 {scopeLabel}
               </Text>
               <ChevronDown color={c.text} />
             </Pressable>
           ) : (
-            <Text numberOfLines={1} style={[styles.scopeText, { color: c.muted }]}>
+            <Text numberOfLines={1} style={[styles.scopeText, compact ? styles.scopeTextCompact : null, { color: c.muted }]}>
               {caption}
             </Text>
           )}
@@ -377,8 +449,14 @@ export const ActivityScreen = memo(function ActivityScreen({
                 {f.label}
               </Text>
               {isNew ? (
-                <View style={[styles.badge, fresh > 0 ? { backgroundColor: badgeColor } : null]}>
-                  <Text numberOfLines={1} style={[styles.badgeText, { color: fresh > 0 ? c.red : c.muted }]}>
+                <View style={[styles.badge, fresh > 0 ? { backgroundColor: selected ? c.bg : badgeColor } : null]}>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.badgeText,
+                      { color: fresh > 0 ? (selected ? c.text : c.red) : selected ? c.bg : c.muted },
+                    ]}
+                  >
                     {fresh}
                   </Text>
                 </View>
@@ -389,7 +467,9 @@ export const ActivityScreen = memo(function ActivityScreen({
       </View>
 
       <View style={[styles.summary, { marginHorizontal: side, borderBottomColor: c.hair }]}>
-        <Text style={[styles.period, { color: c.muted }]}>{offline ? 'Без сети · За 30 дней' : 'За 30 дней'}</Text>
+        <Text style={[styles.period, narrow ? styles.summaryTextNarrow : null, { color: c.muted }]}>
+          {offline ? 'Без сети' : 'За 30 дней'}
+        </Text>
         {onMarkAllSeen && filter !== 'mine' && !isEmpty ? (
           <Pressable
             onPress={() => onMarkAllSeen(freshIds)}
@@ -399,7 +479,9 @@ export const ActivityScreen = memo(function ActivityScreen({
             style={styles.readAll}
           >
             <DoubleCheck color={markColor} />
-            <Text style={[styles.readAllText, { color: markColor }]}>{canMark ? 'Прочитать все' : 'Все прочитаны'}</Text>
+            <Text style={[styles.readAllText, narrow ? styles.summaryTextNarrow : null, { color: markColor }]}>
+              {canMark ? 'Прочитать все' : 'Все прочитаны'}
+            </Text>
           </Pressable>
         ) : null}
       </View>
@@ -438,7 +520,14 @@ export const ActivityScreen = memo(function ActivityScreen({
               <Text style={[styles.dayDate, { color: c.muted }]}>{d.shortDate ?? d.date}</Text>
             </View>
             {d.events.map((e, i) => (
-              <EventRow key={e.id} event={e} markPersonal={!!groups} separator={i > 0} onOpenEvent={onOpenEvent} />
+              <EventRow
+                key={e.id}
+                event={e}
+                markPersonal={!!groups}
+                separator={i > 0}
+                onUnavailable={setUnavailableId}
+                onOpenEvent={onOpenEvent}
+              />
             ))}
           </View>
         ))}
@@ -458,6 +547,16 @@ export const ActivityScreen = memo(function ActivityScreen({
           onClose={() => setMenuOpen(false)}
         />
       ) : null}
+
+      {unavailableId !== null ? (
+        <UnavailableModal
+          event={unavailable}
+          side={side}
+          compact={compact}
+          insets={insets}
+          onClose={() => setUnavailableId(null)}
+        />
+      ) : null}
     </View>
   );
 });
@@ -468,29 +567,32 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
 
   header: { height: hit(HEADER_HEIGHT), flexDirection: 'row', alignItems: 'center' },
   back: { width: hit(44), height: hit(44), marginLeft: -12, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
-  title: { flexShrink: 0, fontFamily: fonts.sans600, fontSize: 24, lineHeight: 28, letterSpacing: -0.84 },
+  title: { flexShrink: 0, marginLeft: 2, fontFamily: fonts.sans600, fontSize: 24, lineHeight: 28, letterSpacing: -0.84 },
+  titleCompact: { fontSize: 21, lineHeight: 25 },
   scopeBox: { flex: 1, minWidth: 0, marginLeft: px(12), alignItems: 'flex-end' },
   scope: { maxWidth: '100%', minHeight: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(5) },
   scopeText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
+  scopeTextCompact: { fontSize: 13, lineHeight: 17 },
 
   filters: { height: hit(44), marginTop: px(5), flexDirection: 'row', borderRadius: 9, paddingHorizontal: 2, gap: 1 },
   filter: { minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: px(5) },
   filterFill: { position: 'absolute', top: 3, bottom: 3, left: 1, right: 1, borderRadius: 7 },
   filterText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 17, letterSpacing: -0.17 },
   filterTextNarrow: { fontSize: 13, lineHeight: 16 },
-  badge: { minWidth: 19, flexShrink: 0, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
+  badge: { minWidth: 19, flexShrink: 0, borderRadius: 6, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontFamily: fonts.sans600, fontSize: 12, lineHeight: 19, fontVariant: ['tabular-nums'] },
 
-  summary: { minHeight: hit(44), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: px(12), borderBottomWidth: 1 },
+  summary: { minHeight: hit(45), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: px(5), borderBottomWidth: 1 },
   period: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17 },
   readAll: { minHeight: hit(43), flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(5) },
   readAllText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
+  summaryTextNarrow: { fontSize: 12.5 },
 
   scroll: { flex: 1 },
   firstDay: { marginTop: px(13) },
   day: { marginTop: px(18) },
-  dayHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: px(7) },
-  dayLabel: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 21 },
+  dayHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: px(8), marginBottom: 2 },
+  dayLabel: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 21, letterSpacing: -0.37 },
   dayDate: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17 },
 
   empty: { alignItems: 'center', paddingTop: px(48), paddingHorizontal: px(12) },
@@ -498,6 +600,13 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   emptyHint: { marginTop: px(6), fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19, textAlign: 'center' },
   emptyButton: { minHeight: hit(44), marginTop: px(18), paddingHorizontal: px(16), borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   emptyButtonText: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18, textAlign: 'center' },
+
+  noticeHeader: { flexShrink: 1 },
+  notice: { paddingTop: 20, paddingBottom: px(20), rowGap: px(6) },
+  noticeTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
+  noticeHint: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21 },
+  noticeButton: { minHeight: hit(50), borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  noticeButtonText: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 20, textAlign: 'center' },
 
   scrim: { backgroundColor: 'rgba(0,0,0,0.32)' },
   menu: { position: 'absolute', borderWidth: 1, borderRadius: 12, overflow: 'hidden' },

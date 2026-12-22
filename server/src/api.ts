@@ -891,18 +891,24 @@ export class Data {
         if (old && old.kind !== 'idea') throw new HttpError(409, 'conflict');
         // Тему могли удалить на другом телефоне — тогда идея уходит во «Без темы», а не теряется
         let topicId = op.idea.topicId;
+        let sharedWith: string[] = [];
         if (topicId) {
           const t = await s.getNote(user.id, topicId);
           if (t?.kind !== 'topic') topicId = null;
+          else if (t.groupIds.length && (!old || old.text !== op.idea.text || old.topicId !== topicId)) {
+            // Только группы, где автор сейчас состоит и которым открыта эта тема.
+            sharedWith = (await this.groupsOf(user.id)).filter((g) => t.groupIds.includes(g.id)).map((g) => g.id);
+          }
         }
         const photos = op.idea.photos ?? old?.photos;
         const idea: Idea = { ...(photos?.length && { photos }), kind: 'idea', id: op.idea.id, ownerId: user.id, topicId, text: op.idea.text, createdAt: old?.createdAt ?? now, updatedAt: now };
         await s.putNote(idea);
         await s.incr(irev(user.id));
-        // Приватная лента: только id, без текста; повтор без изменений — без записи
-        if (!old) await this.log(user, { scope: selfScope(user.id), itemId: idea.id, kind: 'idea.add' });
-        else if (old.kind === 'idea' && (old.text !== idea.text || old.topicId !== idea.topicId || JSON.stringify(old.photos) !== JSON.stringify(idea.photos)))
-          await this.log(user, { scope: selfScope(user.id), itemId: idea.id, kind: 'idea.edit' });
+        // Один id в личной и общей ленте. Текст и фото никогда не копируются в журнал.
+        // Само по себе изменение вложений остаётся в личной истории.
+        if (!old || old.text !== idea.text || old.topicId !== idea.topicId || JSON.stringify(old.photos) !== JSON.stringify(idea.photos)) {
+          await this.logTo(user, [selfScope(user.id), ...sharedWith], { itemId: idea.id, kind: old ? 'idea.edit' : 'idea.add' });
+        }
         return {};
       }
       case 'idea.delete': {

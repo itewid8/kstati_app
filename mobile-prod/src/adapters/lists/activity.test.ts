@@ -44,6 +44,23 @@ const colors = colorMap(s);
 const SEEN = EVENTS[3]?.id ?? '';
 
 describe('activityProps (C-Activity)', () => {
+  test('закрытие темы скрывает заголовок общей заметки даже при наличии старых данных', () => {
+    const note = { id: 'note', topicId: 'topic', ownerId: 'l', text: 'Маршрут\nОписание', createdAt: CLOCK.nowIso, updatedAt: CLOCK.nowIso };
+    const event = ev(CLOCK.nowIso, 'l', 'idea.edit', { scope: 'g2', groupId: 'g2', itemId: note.id });
+    const render = (groupIds: string[]) => {
+      const topic = { id: 'topic', ownerId: 'l', title: 'Зима', groupIds, createdAt: CLOCK.nowIso };
+      const data = snapshot({ users: USERS, ideas: [note], topics: [topic], activity: [event] });
+      return activityProps(data, colorMap(data), CLOCK, '').days[0]!.events[0]!;
+    };
+    assert.equal(render(['g2']).target, 'Маршрут');
+    for (const ids of [[], ['g1']]) {
+      const row = render(ids);
+      assert.equal(row.blocked, true);
+      assert.equal(row.target, undefined);
+      assert.equal(row.info, undefined);
+      assert.equal(row.text, 'Запись недоступна');
+    }
+  });
   const fx = activityFixture();
   const got = activityProps({ ...s, activity: EVENTS.filter((e) => e.actor !== s.me.id) }, colors, CLOCK, SEEN);
 

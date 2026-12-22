@@ -349,6 +349,15 @@ async function scenario(name: string, store: Store) {
   const feedI = (await ok('GET', '/activity', undefined, T2)).events as any[];
   assert.ok(feedI.some((e) => e.kind === 'topic.share' && e.title === 'Идеи для приложения'));
   assert.equal(feedI.filter((e) => e.kind === 'topic.share').length, 1, 'повторное сохранение темы в ленту не попадает');
+  const editShared = { op: 'idea.put', idea: { ...update, text: 'Обновлённый прогноз' } };
+  await ops(T1, editShared, editShared);
+  const sharedEdits = (await ownFeed(T2)).filter(e => e.kind === 'idea.edit' && e.actor === SA);
+  assert.equal(sharedEdits.length, 1, 'группа видит только новое изменение текста общей заметки');
+  assert.equal(sharedEdits[0].groupId, 'g1');
+  assert.equal(sharedEdits[0].itemId, 'i1');
+  assert.ok(!sharedEdits[0].title && !sharedEdits[0].text && !sharedEdits[0].photos);
+  assert.equal((await ownFeed(T1)).filter(e => e.id === sharedEdits[0].id).length, 1, 'у автора одно событие');
+  await ops(T1, { op: 'idea.put', idea: update });
   await ops(T1, { op: 'topic.put', topic: { id: 'tp1', title: 'Идеи для приложения', groupIds: ['g1'] } });
   assert.equal((await ok('GET', '/activity', undefined, T2)).events.filter((e: any) => e.kind === 'topic.share').length, 1);
   // Удаление темы удаляет её идеи

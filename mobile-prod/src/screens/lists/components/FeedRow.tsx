@@ -4,12 +4,21 @@
  */
 import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import Svg, { Path, Rect } from 'react-native-svg';
 import { Text } from '@/ui/ScaledText';
 import { fonts, size as S, useTheme } from '@/ui';
 
 const NARROW_WIDTH = 350;
 const LONG_PRESS_MS = 360;
+
 
 type Props = {
   letter: string;
@@ -32,6 +41,8 @@ type Props = {
   blocked?: boolean;
   /** Плотнее, для главной */
   compact?: boolean;
+  /** Внутри баннера: заголовок не длиннее двух строк */
+  banner?: boolean;
   /** Линия сверху — для всех строк, кроме первой */
   separator?: boolean;
   fresh?: boolean;
@@ -54,6 +65,7 @@ export const FeedRow = memo(function FeedRow({
   gone,
   blocked,
   compact,
+  banner,
   separator,
   fresh,
   onPress,
@@ -69,6 +81,7 @@ export const FeedRow = memo(function FeedRow({
   const title = blocked ? 'Запись недоступна' : target;
   const shownGroup = blocked ? undefined : group;
   const shownInfo = blocked ? undefined : info;
+  const arrowAt = !compact && shownInfo ? shownInfo.indexOf('→') : -1;
   const byline = blocked ? 'Изменились права доступа' : `${name} ${text}`;
   const label = [fresh ? 'Новое' : '', byline, title, shownGroup, shownInfo, meta].filter(Boolean).join(', ');
   const padding = compact
@@ -92,8 +105,15 @@ export const FeedRow = memo(function FeedRow({
         style,
       ]}
     >
-      <View style={[styles.avatar, narrow ? styles.avatarNarrow : null, blocked ? null : { backgroundColor: color }]}>
-        {blocked ? null : <Text style={[styles.letter, { color: ink }]}>{letter}</Text>}
+      <View style={[styles.avatar, narrow ? styles.avatarNarrow : null, { backgroundColor: blocked ? c.alt : color }]}>
+        {blocked ? (
+          <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={c.muted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <Rect x={5} y={11} width={14} height={10} rx={2} />
+            <Path d="M8 11V7a4 4 0 0 1 8 0v4" />
+          </Svg>
+        ) : (
+          <Text style={[styles.letter, { color: ink }]}>{letter}</Text>
+        )}
       </View>
       <View style={styles.body}>
         <Text style={[styles.text, narrow ? styles.textNarrow : null, { color: c.muted }]}>
@@ -107,10 +127,12 @@ export const FeedRow = memo(function FeedRow({
         </Text>
         {title ? (
           <Text
+            numberOfLines={banner ? 2 : undefined}
             style={[
               styles.target,
               narrow ? styles.targetNarrow : null,
               fresh ? styles.name : null,
+              gone || blocked ? styles.quiet : null,
               { color: gone || blocked ? c.muted : c.text },
             ]}
           >
@@ -120,7 +142,18 @@ export const FeedRow = memo(function FeedRow({
         {shownGroup || shownInfo ? (
           <View style={styles.details}>
             {shownGroup ? <Text style={[styles.meta, { color: c.muted }]}>{shownGroup}</Text> : null}
-            {shownInfo ? <Text style={[styles.meta, { color: c.muted }]}>{shownInfo}</Text> : null}
+            {shownInfo ? (
+              <Text style={[styles.meta, { color: c.muted }]}>
+                {arrowAt < 0 ? (
+                  shownInfo
+                ) : (
+                  <>
+                    {shownInfo.slice(0, arrowAt + 1)}
+                    <Text style={[styles.name, { color: c.accent }]}>{shownInfo.slice(arrowAt + 1)}</Text>
+                  </>
+                )}
+              </Text>
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -131,6 +164,7 @@ export const FeedRow = memo(function FeedRow({
     </Pressable>
   );
 });
+
 
 /** Красная точка 7px со свечением — «новое» */
 export const NewDot = memo(function NewDot({ style }: { style?: StyleProp<ViewStyle> }) {
@@ -153,13 +187,15 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   body: { flex: 1, minWidth: 0 },
   text: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
   textNarrow: { fontSize: 12.5, lineHeight: 16 },
-  target: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 19, letterSpacing: -0.26 },
+  target: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 19, letterSpacing: -0.26, marginTop: px(2) },
   targetNarrow: { fontSize: 14, lineHeight: 18 },
   name: { fontFamily: fonts.sans600 },
-  details: { flexDirection: 'row', flexWrap: 'wrap', columnGap: px(9), marginTop: px(2) },
+  quiet: { fontFamily: fonts.sans400 },
+  details: { flexDirection: 'row', flexWrap: 'wrap', columnGap: px(9), marginTop: px(3) },
   meta: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
   side: { flexShrink: 0, alignItems: 'flex-end', marginLeft: px(8) },
-  time: { flexShrink: 0, fontVariant: ['tabular-nums'] },
+  time: { flexShrink: 0, letterSpacing: -0.15, fontVariant: ['tabular-nums'] },
   dot: { width: 7, height: 7, borderRadius: 4, flexShrink: 0 },
   fresh: { marginTop: px(6) },
+
 }));

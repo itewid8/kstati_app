@@ -10,6 +10,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Sheet } from '@/components/Sheet';
 import { FeedbackShortcut } from '@/ui/FeedbackShortcut';
 import { FeedRow } from '../lists/components/FeedRow';
+import { feedAvatar } from '@/ui/useTheme';
 import type { HomeHit, HomeKind, HomeProps } from './types';
 
 const HOLD = 360;
@@ -237,7 +238,7 @@ export function HomeScreen(p: HomeProps) {
         ? { paddingTop: p.insets.top + WIN.bar, borderBottomWidth: HAIR, borderBottomColor: c.hair }
         : { paddingTop: p.insets.top, paddingBottom: density.px(13) }}>
         {WINTER ? <SagGarland width={width} top={p.insets.top + (searching ? 0 : barH) - 2} /> : null}
-        <View style={[s.bar, { height: barH, paddingLeft: side, paddingRight: searching ? Math.max(4, side - 10) : side - 5, gap: searching ? 0 : 2 }]}>
+        <View style={[s.bar, { height: barH, paddingLeft: side, paddingRight: searching ? Math.max(4, side - 10) : side - 5 }]}>
           {searching ? (
             <>
               <View style={[s.field, { backgroundColor: c.panel }]}>
@@ -271,8 +272,8 @@ export function HomeScreen(p: HomeProps) {
                 {p.hasNews ? <View style={[s.dot, { backgroundColor: c.red }]} /> : null}
               </Pressable>
               <Pressable onPress={p.onOpenSettings} style={(st) => [s.btn, dim(st)]} accessibilityRole="button" accessibilityLabel="Профиль и настройки">
-                <View style={[s.me, { backgroundColor: t.person(p.me.color) }]}>
-                  <Text style={[s.meT, { color: t.personInk(p.me.color) }]}>{p.me.letter}</Text>
+                <View style={[s.me, { backgroundColor: feedAvatar(p.me.color, t).color }]}>
+                  <Text style={[s.meT, { color: feedAvatar(p.me.color, t).ink }]}>{p.me.letter}</Text>
                   {WINTER ? <SnowCap seed={21} inset={0} /> : null}
                 </View>
               </Pressable>
@@ -388,7 +389,7 @@ export function HomeScreen(p: HomeProps) {
             )}
             <Head title="Активность" link="Вся лента" onLink={p.onOpenFeed} />
             {p.activity.length ? p.activity.slice(0, 3).map((e, index) => (
-              <FeedRow key={e.id} compact separator={index > 0} letter={e.letter} color={t.person(e.color)} ink={t.personInk(e.color)}
+              <FeedRow key={e.id} compact separator={index > 0} letter={e.letter} {...feedAvatar(e.color, t)}
                 name={e.title} text={e.detail} target={e.target} info={e.info} meta={e.time}
                 fresh={e.fresh} gone={e.gone} blocked={e.blocked}
                 onPress={() => p.onEvent(e.id, false)} onLongPress={() => p.onEvent(e.id, true)} />
@@ -423,8 +424,8 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   groupT: { ...T.group, flexShrink: 1 },
   btn: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', top: 10, right: 10, width: 7, height: 7, borderRadius: 3.5 },
-  me: { width: px(30), height: px(30), borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  meT: { fontFamily: fonts.sans600, fontSize: 14 },
+  me: { width: px(34), height: px(34), borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
+  meT: { fontFamily: fonts.sans600, fontSize: 16 },
   field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: px(8), height: 36, borderRadius: 10, paddingHorizontal: px(10) },
   input: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 16, paddingVertical: 0 },
   cancel: { minHeight: hit(44), justifyContent: 'center', paddingLeft: px(12), paddingRight: px(6) },
@@ -432,7 +433,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   h1Base: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(12) },
   snowman: { flexShrink: 0 },
   h1: T.h1,
-  date: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19, flexShrink: 1, textAlign: 'right' },
+  date: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19, flexShrink: 1, textAlign: 'right', marginRight: px(8) },
   quick: { flexDirection: 'row', marginHorizontal: -4, paddingTop: px(5), paddingBottom: px(10), marginBottom: 3, borderBottomWidth: HAIR },
   qa: { flex: 1, minWidth: 0, minHeight: px(63), alignItems: 'center', justifyContent: 'center', gap: px(7) },
   addHead: { flexDirection: 'row', alignItems: 'center', minHeight: px(46), marginBottom: px(15) },
@@ -452,8 +453,8 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   sync: { flexDirection: 'row', alignItems: 'center', gap: px(8), minHeight: hit(40), marginTop: px(8), borderBottomWidth: HAIR },
   syncDot: { width: 6, height: 6, borderRadius: 3 },
   syncT: { flex: 1, fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: px(8), minHeight: px(40), marginTop: px(14) },
-  headFirst: { marginTop: px(3) },
+  head: { flexDirection: 'row', alignItems: 'center', gap: px(8), minHeight: px(40), marginTop: px(11) },
+  headFirst: { marginTop: px(2) },
   headToday: { minHeight: px(44) },
   headT: { ...T.sectionTitle, flexShrink: 1 },
   countRow: { flexDirection: 'row', alignItems: 'center', gap: px(4), flexShrink: 1, minWidth: 0 },

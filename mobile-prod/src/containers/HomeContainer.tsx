@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { homeData } from '@/adapters/home';
-import { wishOwnerOf } from '@/adapters/common/people';
+import { eventNote, wishOwnerOf } from '@/adapters/common/people';
 import { parseWishKey } from '@/adapters/lists/wishes';
 import { emptyDraft } from '@/components/CardSheet';
 import { addDays, fromISODate, toISODate } from '@/lib/dates';
@@ -27,8 +27,8 @@ import {
   useClock,
   useInsets,
   usePersonColors,
-  useSnapshot,
 } from './common';
+import { pickSnapshot, useFeedSnapshot, withCompletion } from './common/useSnapshot';
 import { openItem } from './lists/WatchContainer';
 import { openWish } from './lists/WishesContainer';
 import { openQuickActions } from './quick/quickStore';
@@ -148,7 +148,7 @@ function openHit(st: StoreState, router: Router, hit: HomeHit, edit: boolean): v
 /** Событие ленты: текущая запись по типу, участники и название — группа, удалённое не раскрываем */
 export function openEvent(st: StoreState, router: Router, id: string, edit: boolean): void {
   if (!st.me) return;
-  const a = st.activity.find((x) => x.id === id);
+  const a = withCompletion(pickSnapshot(st), st.undo).activity.find((x) => x.id === id);
   if (!a) {
     gone(st);
     return;
@@ -194,6 +194,7 @@ export function openEvent(st: StoreState, router: Router, id: string, edit: bool
       return;
     }
     case 'idea':
+      if (!eventNote(a, st, st.me.id)) return gone(st);
       openIdea(st, router, itemId, edit);
       return;
     case 'topic':
@@ -208,7 +209,7 @@ const pickStatus = (st: StoreState) => ({ offline: st.net === 'offline', outbox:
 
 export const HomeContainer = signedInOnly(function HomeContainer() {
   const router = useRouter();
-  const s = useSnapshot();
+  const s = useFeedSnapshot();
   const colors = usePersonColors(s);
   const { today } = useClock();
   const insets = useInsets();

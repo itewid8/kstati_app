@@ -8,12 +8,13 @@ import { ActivityScreen } from '@/screens/lists/ActivityScreen';
 import { fonts, useTheme } from '@/ui';
 import { Text } from '@/ui/ScaledText';
 import { openEvent } from '../HomeContainer';
-import { backOrTab, signedInOnly, useClock, useInsets, usePersonColors, useSnapshot } from '../common';
+import { backOrTab, signedInOnly, useClock, useInsets, usePersonColors } from '../common';
+import { useFeedSnapshot } from '../common/useSnapshot';
 
 const back = () => backOrTab('home');
 
 export const ActivityContainer = signedInOnly(function Activity() {
-  const s = useSnapshot();
+  const s = useFeedSnapshot();
   const { today } = useClock();
   const insets = useInsets();
   const colors = usePersonColors(s);
@@ -34,7 +35,12 @@ export const ActivityContainer = signedInOnly(function Activity() {
   return (
     <View style={{ flex: 1 }}>
       <ActivityScreen {...data} insets={insets} groups={s.groups} initialNew={news === '1'} offline={offline}
-        onBack={back} onOpenEvent={(id, edit) => openEvent(useStore.getState(), router, id, edit)}
+        onBack={back} onOpenEvent={(id, edit) => {
+          const event = data.days.flatMap(d => d.events).find(e => e.id === id);
+          const st = useStore.getState();
+          if (event?.blocked || event?.gone) st.markActivitySeen([id]);
+          else openEvent(st, router, id, edit);
+        }}
         onMarkAllSeen={(ids) => setUndo({ ids, stamp: useStore.getState().markActivitySeen(ids), user: s.me.id })} />
       {undo && undo.user === s.me.id ? (
         <View accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 11,

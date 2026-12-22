@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eventLines, isFreshEvent, markEventsRead, mergeEventReads, undoEventsRead } from './activity';
+import { eventLines, isFreshEvent, markEventsRead, mergeEventReads, pendingCompletion, undoEventsRead } from './activity';
 import { shortDate } from './dates';
-import type { Activity, User } from './types';
+import type { Activity, Task, User } from './types';
 
 const at = '2026-12-20T09:00:00.000Z';
 const event = (id: string, scope: string, actor = 'other'): Activity => ({
@@ -85,4 +85,44 @@ test('краткие действия без имени и названия', ()
   assert.deepEqual(lines({ kind: 'idea.edit' }, anna, true), { action: 'изменили заметку' });
   assert.deepEqual(lines({ kind: 'wish.done' }, oleg), { action: 'отметил желание как подаренное' });
   assert.deepEqual(lines({ kind: 'member.leave' }), { action: 'вышла из группы' });
+});
+
+const stamp = Date.parse(at);
+const task = (patch: Partial<Task> = {}): Task => ({
+  id: 't1', title: 'Баня', groupId: '@me', createdBy: 'me', date: today, time: '18:30', doneAt: at, createdAt: at, ...patch,
+});
+
+test('ожидающее выполнение: личное дело без названия и не свежее', () => {
+  const source = task();
+  const before = { ...source };
+  const e = pendingCompletion(source, 'me', stamp);
+  assert.ok(e);
+  assert.deepEqual(e, {
+    id: `${at}#local:t1`, at, scope: 'self:me', actor: 'me', kind: 'task.done', itemId: 't1', date: today, time: '18:30',
+  });
+  assert.equal(isFreshEvent(e, 'me', ''), false);
+  assert.deepEqual(source, before);
+});
+
+test('ожидающее выполнение: повтор в группе берёт дату повторения', () => {
+  const source = task({ createdBy: 'other', doneAt: null, doneDates: ['2027-01-05'] });
+  assert.deepEqual(pendingCompletion(source, 'me', stamp, '2027-01-05', 'g1'), {
+    id: `${at}#local:t1`, at, scope: 'g1', actor: 'me', kind: 'task.done', itemId: 't1',
+    groupId: 'g1', title: 'Баня', date: '2027-01-05', time: '18:30',
+  });
+  assert.equal(pendingCompletion(source, 'me', stamp, '2027-01-06', 'g1'), undefined);
+  assert.equal(pendingCompletion(source, 'me', stamp, undefined, 'g1'), undefined);
+});
+
+test('ожидающее выполнение: неподходящие данные не дают события', () => {
+  assert.equal(pendingCompletion(undefined, 'me', stamp), undefined);
+  assert.equal(pendingCompletion(task({ doneAt: null }), 'me', stamp), undefined);
+  assert.equal(pendingCompletion(task(), 'me', stamp, today), undefined);
+  assert.equal(pendingCompletion(task({ createdBy: 'other' }), 'me', stamp), undefined);
+  assert.equal(pendingCompletion(task({ createdBy: '' }), '', stamp), undefined);
+  for (const bad of [NaN, Infinity, 8.64e15 + 1]) assert.equal(pendingCompletion(task(), 'me', bad), undefined);
+  const undated = pendingCompletion(task({ date: null, time: null }), 'me', stamp);
+  assert.ok(undated);
+  assert.equal('date' in undated, false);
+  assert.equal('time' in undated, false);
 });

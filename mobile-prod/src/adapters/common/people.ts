@@ -13,6 +13,15 @@ export type ColorMap = ReadonlyMap<ID, PersonColor>;
 /** Цвет человека не из моих групп */
 export const STRANGER_COLOR: PersonColor = '#8B8B8B';
 
+/** Текст общей заметки разрешён, пока именно эта тема открыта группе события. */
+export function eventNote(e: Activity, s: Pick<Snapshot, 'ideas' | 'topics' | 'groups'>, me: ID) {
+  const note = s.ideas.find(i => i.id === e.itemId && i.ownerId === e.actor);
+  if (!note || e.actor === me) return note;
+  const group = e.groupId;
+  if (!group || group !== e.scope || !s.groups.some(g => g.id === group && g.memberIds.includes(e.actor) && g.memberIds.includes(me))) return;
+  if (s.topics.some(t => t.id === note.topicId && t.ownerId === e.actor && t.groupIds.includes(group))) return note;
+}
+
 /** Я и все люди моих групп по порядку групп и вступления — без повторов */
 export function peopleIds(s: Pick<Snapshot, 'me' | 'groups'>): ID[] {
   return [...new Set([s.me.id, ...s.groups.flatMap((g) => g.memberIds)])];

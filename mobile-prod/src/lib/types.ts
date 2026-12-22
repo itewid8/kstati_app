@@ -319,7 +319,7 @@ export type ActivityKind =
   | 'member.remove'
   | 'group.rename'
   | 'topic.share'
-  /** Только свои приватные (scope self:<id>): itemId без title */
+  /** Личные и открытые группе заметки. В журнале только itemId без title. */
   | 'idea.add'
   | 'idea.edit'
   | 'idea.delete';

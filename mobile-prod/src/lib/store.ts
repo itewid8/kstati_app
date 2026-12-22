@@ -70,7 +70,8 @@ const code = () => {
 };
 
 /** Сообщение внизу экрана: с отменой (после удаления) или просто текст (restore нет) */
-export type Undo = { label: string; restore?: () => void; watchId?: ID; filmEdit?: boolean; at: number };
+export type Undo = { label: string; restore?: () => void; watchId?: ID; filmEdit?: boolean; at: number;
+  completion?: { id: ID; occ?: string } };
 
 /** Сколько висит «ВЕРНУТЬ». Пока висит, правка не уходит на сервер (sync.ts ждёт): вернули — серверу нечего отменять */
 export const UNDO_MS = 5000;
@@ -502,7 +503,8 @@ export const useStore = create<State & Actions>()(
    */
   // Удаление вместе со связанным — одна отмена на всё: внутренние удаления отмену не ставят
   let muteUndo = false;
-  const withUndo = (label: string, before: Partial<UndoLists>, made?: { id: ID; ov: TaskReminderOverride }, filmEdit = false) => {
+  const withUndo = (label: string, before: Partial<UndoLists>, made?: { id: ID; ov: TaskReminderOverride }, filmEdit = false,
+    completion?: Undo['completion']) => {
     if (muteUndo) return;
     const after = get();
     const plan: { [K in keyof UndoLists]?: ListUndo<UndoLists[K][number]> } = {};
@@ -533,7 +535,7 @@ export const useStore = create<State & Actions>()(
     // Что исчезло из списков — в «Недавно удалённые»
     const now = new Date().toISOString();
     const removed = removedEntries(before, after, now, newUid());
-    set({ undo: { label, at: Date.now(), restore, filmEdit }, ...(removed.length && { trash: addToTrash(get().trash, removed) }) });
+    set({ undo: { label, at: Date.now(), restore, filmEdit, completion }, ...(removed.length && { trash: addToTrash(get().trash, removed) }) });
   };
 
   /** Профиль на экране: и me, и запись в users */
@@ -1056,7 +1058,7 @@ export const useStore = create<State & Actions>()(
         // Подсказываем, когда следующий раз: строка в списке сразу переезжает на новую дату
         if (done) {
           const n = nextOpen(next, toISODate(new Date()));
-          withUndo(n ? `Готово · следующий раз ${shortDate(n)}` : 'Готово · повторов больше нет', before);
+          withUndo(n ? `Готово · следующий раз ${shortDate(n)}` : 'Готово · повторов больше нет', before, undefined, false, { id, occ });
         }
         return;
       }
@@ -1064,7 +1066,7 @@ export const useStore = create<State & Actions>()(
       const toggled = before.tasks.map((t) => (t.id === id ? { ...t, doneAt: t.doneAt ? null : new Date().toISOString() } : t));
       set({ tasks: syncParent(toggled, t0.parentId) });
       // Отмечено — «ВЕРНУТЬ» внизу: видно, что именно отметили; дело остаётся на месте зачёркнутым
-      if (!t0.doneAt) withUndo(`Готово · ${t0.title}`, before);
+      if (!t0.doneAt) withUndo(`Готово · ${t0.title}`, before, undefined, false, { id });
     },
     deleteTask: (id, occ) => {
       const before = { tasks: get().tasks };

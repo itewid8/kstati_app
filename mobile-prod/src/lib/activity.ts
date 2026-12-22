@@ -2,7 +2,7 @@
  * Лента активности: как записать событие по-человечески.
  */
 import { shortDate, taskWhen } from './dates';
-import { pastEnd, type Activity, type User } from './types';
+import { pastEnd, type Activity, type Task, type User } from './types';
 
 const FIELD: Record<string, string> = {
   title: 'название',
@@ -77,6 +77,33 @@ export function activityText(e: Activity, actor: User | undefined, users: User[]
 /** Чужое событие новее границы просмотра и без локальной отметки о прочтении */
 export function isFreshEvent(e: Activity, meId: string | undefined, seen: string): boolean {
   return e.actor !== meId && e.id > seen && e.readAt === undefined;
+}
+
+/**
+ * Временное событие о своём выполнении, пока отметка ждёт отправки и её можно отменить.
+ * Личное дело — без названия: его подставляет адаптер.
+ */
+export function pendingCompletion(task: Task | undefined, actor: string, stamp: number, occurrence?: string, groupId?: string): Activity | undefined {
+  if (!task || !actor) return undefined;
+  const done = occurrence ? task.doneDates?.includes(occurrence) : task.doneAt;
+  if (!done) return undefined;
+  if (!groupId && task.createdBy !== actor) return undefined;
+  const moment = new Date(stamp);
+  // Ловит и NaN, и числа вне диапазона Date: на них toISOString бросает исключение
+  if (Number.isNaN(moment.getTime())) return undefined;
+  const at = moment.toISOString();
+  const date = occurrence || task.date;
+  return {
+    id: `${at}#local:${task.id}`,
+    at,
+    scope: groupId || `self:${actor}`,
+    actor,
+    kind: 'task.done',
+    itemId: task.id,
+    ...(groupId ? { groupId, title: task.title } : {}),
+    ...(date ? { date } : {}),
+    ...(task.time ? { time: task.time } : {}),
+  };
 }
 
 /** map, который возвращает исходный массив, если ни один элемент не изменился */

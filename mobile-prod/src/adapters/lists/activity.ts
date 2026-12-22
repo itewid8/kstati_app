@@ -8,7 +8,7 @@ import { plainLine } from '@/lib/note';
 import type { Activity, ID } from '@/lib/types';
 import { weekday } from '@/screens/calendar/format';
 import type { ActivityScreenProps, FeedDay, FeedEvent, FeedPerson } from '@/screens/lists/ActivityScreen';
-import { STRANGER_COLOR, colorOf, letterOf, userOf, wishOwnerOf, type ColorMap } from '../common/people';
+import { STRANGER_COLOR, colorOf, eventNote, letterOf, userOf, wishOwnerOf, type ColorMap } from '../common/people';
 import { dateOfStamp, dayShort, timeOfStamp } from '../common/when';
 import type { Clock, DataOf, Snapshot } from '../snapshot';
 
@@ -54,7 +54,7 @@ function eventTarget(e: Activity, s: Snapshot) {
       return task ? { target: personal ? task.title : e.title ?? task.title, blocked: false } : blocked;
     }
     case 'idea': {
-      const note = s.ideas.find((i) => i.id === id && i.ownerId === s.me.id);
+      const note = eventNote(e, s, s.me.id);
       return note ? { target: note.text.split('\n').map(plainLine).find(Boolean), blocked: false } : blocked;
     }
     case 'topic':
@@ -81,11 +81,15 @@ export function activityProps(s: Snapshot, colors: ColorMap, clock: Pick<Clock, 
     const person = personOf(s, colors, e.actor);
     const target = eventTarget(e, s);
     const actor = userOf(s, e.actor);
+    const lines = eventLines(e, actor, s.users, mine, clock.today);
+    if (e.kind.startsWith('watch.') && s.watch.some((w) => w.id === e.itemId && w.groupId === e.groupId && w.kind === 'series')) {
+      lines.action = lines.action.replace(/фильм$/, 'сериал');
+    }
     const event: FeedEvent = {
       id: e.id,
       groupId: e.groupId,
       ...target,
-      ...(!target.blocked && eventLines(e, actor, s.users, mine, clock.today)),
+      ...(!target.blocked && lines),
       person: mine ? { ...person, name: 'Вы' } : person,
       text: target.blocked ? 'Запись недоступна' : activityText(e, actor, s.users, mine),
       time: timeOfStamp(e.at),

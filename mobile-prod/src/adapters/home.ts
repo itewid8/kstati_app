@@ -6,7 +6,7 @@ import { KIND_LABEL } from '@/lib/types';
 import type { Activity, ID, Task } from '@/lib/types';
 import { scopeFilter, taskGroups } from '@/lib/visibility';
 import type { HomeEvent, HomeHit, HomeKind, HomeProps } from '@/screens/home/types';
-import { colorOf, letterOf, peopleIds, userOf, wishOwnerOf } from './common/people';
+import { colorOf, eventNote, letterOf, peopleIds, userOf, wishOwnerOf } from './common/people';
 import type { ColorMap } from './common/people';
 import { instancesIn } from './common/tasks';
 import { dateOfStamp, timeOfStamp } from './common/when';
@@ -70,7 +70,7 @@ function events(s: Snapshot, colors: ColorMap, today: string): HomeEvent[] {
     if (e.scope.startsWith('self:') && (!mine || e.scope !== `self:${me}`)) return false;
     if (!mine && e.scope === `u:${me}`) return false;
     if (!e.scope.startsWith('self:') && !e.scope.startsWith('u:') && !groups.has(e.scope)) return false;
-    if (type === 'idea' && !mine) return false;
+    if (type === 'idea' && !mine && !eventNote(e, s, me)) return false;
     if (e.groupId && !groups.has(e.groupId)) return false;
     if (e.scope.startsWith('u:') && !people.has(e.scope.slice(2))) return false;
     // Сюрприз: кто-то подарил мою хотелку
@@ -94,11 +94,11 @@ function events(s: Snapshot, colors: ColorMap, today: string): HomeEvent[] {
     if (!detail) continue;
     // Названия личных записей остаются на клиенте. В журнал уходит только идентификатор.
     let target = e.title;
-    if (mine && e.scope === `self:${me}` && e.itemId && !e.kind.endsWith('.delete')) {
+    if (e.itemId && !e.kind.endsWith('.delete')) {
       if (e.kind.startsWith('idea.')) {
-        const note = s.ideas.find((i) => i.id === e.itemId && i.ownerId === me);
+        const note = eventNote(e, s, me);
         target = linesOf(note?.text)[0];
-      } else if (e.kind.startsWith('task.')) {
+      } else if (mine && e.scope === `self:${me}` && e.kind.startsWith('task.')) {
         target = s.tasks.find((t) => t.id === e.itemId && t.createdBy === me)?.title;
       }
     }

@@ -18,6 +18,7 @@ import { CardSheet } from '@/components/CardSheet';
 import { GroupSheet } from '@/components/GroupSheet';
 import { PullIndicator } from '@/components/PullRefresh';
 import { UndoToast } from '@/components/UndoToast';
+import { ActivityNotification } from '@/containers/lists/ActivityNotification';
 import { VoiceRecorder } from '@/components/VoiceRecorder';
 import { useSignedIn } from '@/containers/common/signedIn';
 import { QuickActionsHost } from '@/containers/quick/QuickActionsHost';
@@ -139,6 +140,7 @@ export default function RootLayout() {
             </FeedbackSlot.Provider>
             </DesktopShell>
             <UndoToast />
+            {signedIn && <ActivityNotification />}
             <PullIndicator />
           </View>
           <VoiceRecorder />

@@ -1,4 +1,7 @@
 import { useShallow } from 'zustand/react/shallow';
+import { useMemo } from 'react';
+import { pendingCompletion } from '@/lib/activity';
+import { taskGroups } from '@/lib/visibility';
 import type { Snapshot } from '@/adapters/snapshot';
 import { useStore } from '@/lib/store';
 import type { Me } from '@/lib/types';
@@ -26,3 +29,21 @@ export const pickSnapshot = (s: StoreState): Snapshot => ({
 });
 
 export const useSnapshot = (): Snapshot => useStore(useShallow(pickSnapshot));
+
+/** До отправки действие существует лишь на время отмены. В журнал и на диск не пишем. */
+export function withCompletion(s: Snapshot, undo: StoreState['undo']): Snapshot {
+  if (!undo?.completion) return s;
+  const { id, occ } = undo.completion;
+  const task = s.tasks.find(t => t.id === id);
+  if (!task) return s;
+  const visible = taskGroups(task, s.groups, s.me.id);
+  const group = visible.includes(task.groupId) ? task.groupId : visible[0];
+  const event = pendingCompletion(task, s.me.id, undo.at, occ, group);
+  return event ? { ...s, activity: [event, ...s.activity] } : s;
+}
+
+export function useFeedSnapshot() {
+  const s = useSnapshot();
+  const undo = useStore(st => st.undo?.completion ? st.undo : null);
+  return useMemo(() => withCompletion(s, undo), [s, undo]);
+}
