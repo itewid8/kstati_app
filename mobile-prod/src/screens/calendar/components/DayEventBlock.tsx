@@ -1,6 +1,6 @@
 /**
  * Дело в дне (C-Day): прямоугольник дорожки из layoutDayLanes, скругление 5, мягкая заливка цветом людей, кромка 3px слева.
- * Название у верхнего края; сделано — квадрат c.success с белой галочкой, текст приглушён.
+ * Название у верхнего края; сделано — тёмно-зелёный квадрат с белой галочкой, текст приглушён.
  * Строки: название + время справа, описание, кто (заглавными). Рисуются только строки, которые влезают
  * в блок целиком (fitTextLines): у короткого дела нет обрезанного по высоте текста.
  */
@@ -11,6 +11,7 @@ import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import { fitTextLines } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
 import { Hatch, Icon, LONG_PRESS_MS, fonts, useLift, useTheme, type LiftHandler } from '@/ui';
+import { palettes } from '@/ui/tokens';
 import { EventMarks } from './EventMarks';
 import { PeopleFill, PeopleTip } from './PeopleColor';
 import { useTextLines } from './useTextLines';
@@ -109,7 +110,7 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
             <View style={stack ? styles.titleStack : styles.titleRow}>
               {done ? (
                 <View style={[styles.check, { height: headHeight }]}>
-                  <View style={[styles.checkBox, { backgroundColor: c.success }]}>
+                  <View style={[styles.checkBox, { backgroundColor: palettes.light.success }]}>
                     <Icon name="check" size={CHECK} color={CHECK_INK} />
                   </View>
                 </View>

@@ -3,7 +3,8 @@
  * Новой записи (ещё не сохранена) блока нет
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { useShallow } from 'zustand/react/shallow';
 import { LINK_LIMIT, describeRef, linkCandidates, linkRows, type LinkData, type LinkFilter, type LinkRow } from '@/adapters/links';
 import { useStore } from '@/lib/store';
@@ -16,7 +17,8 @@ import { openRef } from './open';
 
 const styles = StyleSheet.create({
   compact: { minHeight: 44, justifyContent: 'center' },
-  compactLabel: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 19 },
+  compactRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  compactLabel: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 15, lineHeight: 19 },
   disabled: { opacity: 0.4 },
 });
 
@@ -81,7 +83,18 @@ export function LinksContainer({ self, style, compact = false, disabled = false 
           onPress={onAdd}
           style={[styles.compact, disabled && styles.disabled, style]}
         >
-          <Text style={[styles.compactLabel, { color: c.accent }]}>Связать с записью</Text>
+          <View style={styles.compactRow}>
+            <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"
+                stroke={c.accent}
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Svg>
+            <Text style={[styles.compactLabel, { color: c.accent }]}>Связать с записью</Text>
+          </View>
         </Pressable>
       ) : (
         <LinksSection rows={rows} onOpen={onOpen} onUnlink={onUnlink} onAdd={onAdd} style={style} />

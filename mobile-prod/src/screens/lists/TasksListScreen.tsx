@@ -1,6 +1,6 @@
 /** Список и календарь используют одни и те же шапку и переключатель. */
 import { createDensityStyles, useDensity } from '@/ui/density';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor, TaskKind } from '@/lib/types';
@@ -78,6 +78,8 @@ export type TasksListScreenProps = SelectionProps & {
   sections: TaskSection[];
   hasNews?: boolean;
   insets?: { top: number; bottom: number };
+  /** Последняя прокрутка (ref владельца): восстанавливается один раз после монтирования */
+  scroll?: { current: { y: number } };
 
   filter?: string;
   onResetFilter?: () => void;
@@ -132,6 +134,15 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
   const { groupLabel, me, sections, insets = NO_INSETS, selected, today, filter } = props;
   const { c, person, scheme } = useTheme();
   const density = useDensity();
+  const { scroll } = props;
+  const scrollView = useRef<ScrollView>(null);
+  const restored = useRef(false);
+  const restoreScroll = (_width: number, height: number) => {
+    if (restored.current || height <= 0) return;
+    restored.current = true;
+    const y = scroll?.current.y ?? 0;
+    if (y > 0) scrollView.current?.scrollTo({ y, animated: false });
+  };
   const top = insets.top + WIN.calendar;
   const { width } = useWindowDimensions();
   const side = width < 360 ? 8 : 12;
@@ -207,7 +218,9 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
           </Pressable>
         </View>
       ) : null}
-      <ScrollView style={[styles.edge, { left: side, right: side, top: top + CAL.viewTop + VIEW_HEIGHT + (filter ? 44 : 4), bottom: insets.bottom + density.bottom + WIN.bottom }]}
+      <ScrollView ref={scrollView} onContentSizeChange={restoreScroll} scrollEventThrottle={16}
+        onScroll={(e) => { if (scroll && restored.current) scroll.current.y = Math.max(0, e.nativeEvent.contentOffset.y); }}
+        style={[styles.edge, { left: side, right: side, top: top + CAL.viewTop + VIEW_HEIGHT + (filter ? 44 : 4), bottom: insets.bottom + density.bottom + WIN.bottom }]}
         contentContainerStyle={{ paddingBottom: 12 }} showsVerticalScrollIndicator={false}>
         <ListMotion key={groupLabel}>
           {sections.length === 0 ? (

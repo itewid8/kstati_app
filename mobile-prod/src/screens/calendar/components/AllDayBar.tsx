@@ -12,6 +12,7 @@ import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import { fitTextLines } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
 import { Hatch, Icon, LONG_PRESS_MS, Marquee, fonts, tint, useLift, useTheme, type LiftHandler } from '@/ui';
+import { palettes } from '@/ui/tokens';
 import { EventMarks } from './EventMarks';
 import { PeopleFill, PeopleTip } from './PeopleColor';
 
@@ -38,6 +39,9 @@ export const DAY_BAR: AllDayBarSize = { height: 22, fontSize: 11, paddingLeft: 8
 const TIP = 3;
 const RADIUS = 4;
 const PAD_RIGHT = 4;
+/** Белая галочка на тёмно-зелёном: контраст около 5:1 в обеих темах */
+const CHECK_BG = palettes.light.success;
+const CHECK_INK = '#FFFFFF';
 /** Высота компактной плашки с надписью диапазона (rangeLabel) */
 const RANGE_HEIGHT = 26;
 const RANGE_LINE = 14;
@@ -59,7 +63,7 @@ type Props = {
   colors: readonly string[];
   /** Моё дело, скрытое от этой группы, — заштриховано */
   hidden?: boolean;
-  /** Значки перед названием: сделано (зелёная галочка), тип, общее дело, повтор */
+  /** Значки перед названием: сделано (белая галочка на зелёном квадрате), тип, общее дело, повтор */
   kind?: TaskKind;
   done?: boolean;
   plan?: boolean;
@@ -87,6 +91,7 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
   // При крупном шрифте оставляем только строки, которые помещаются целиком
   const lines = Math.max(1, Math.min(size.lines ?? 1, Math.floor((height - paddingTop) / rowHeight)));
   const markSize = Math.round(scaleFont(fontSize, scale));
+  const checkSize = Math.min(markSize, rowHeight);
   const ink = props.done || props.phone ? c.muted : c.text;
   const a11y = [
     props.phone ? `Из телефона: ${title}` : title,
@@ -155,7 +160,13 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
       <PeopleTip colors={colors} width={TIP} />
       {fits ? (
         <View style={rowStyle}>
-          {props.done ? <Icon name="check" size={markSize} color={c.success} /> : null}
+          {props.done ? (
+            <View style={[styles.check, { width: markSize, height: rowHeight }]}>
+              <View style={[styles.checkBox, { width: checkSize, height: checkSize }]}>
+                <Icon name="check" size={checkSize} color={CHECK_INK} />
+              </View>
+            </View>
+          ) : null}
           <EventMarks kind={props.kind} plan={props.plan} repeat={props.repeat} size={markSize} lineHeight={rowHeight} />
           {label}
         </View>
@@ -167,6 +178,9 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
 const styles = StyleSheet.create({
   bar: { position: 'absolute', overflow: 'hidden', borderRadius: RADIUS, paddingRight: PAD_RIGHT },
   phone: { borderWidth: 1, borderStyle: 'dashed' },
+  /** Место значка высотой в первую строку названия */
+  check: { flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
+  checkBox: { alignItems: 'center', justifyContent: 'center', borderRadius: 2, backgroundColor: CHECK_BG },
   title: { fontFamily: fonts.sans600 },
   medium: { fontFamily: fonts.sans500 },
   rowTop: { alignItems: 'flex-start' },

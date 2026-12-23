@@ -8,6 +8,7 @@ import Svg, { ClipPath, Defs, LinearGradient, Path, Stop } from 'react-native-sv
 import { COLUMN, fitTextLines, textRoom, timeOptions, titlePlan, type ColumnBlock, type TimeRow } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
 import { useHatchId, HatchPattern, Icon, LONG_PRESS_MS, Marquee, fonts, useLift, useTheme, type LiftHandler } from '@/ui';
+import { palettes } from '@/ui/tokens';
 import { EventMarks } from './EventMarks';
 import { hardStops, useSvgId } from './PeopleColor';
 import { useTextLines } from './useTextLines';
@@ -27,6 +28,9 @@ const MARK_GAP = 2;
 /** Галочка «сделано» перед названием */
 const CHECK = 8;
 const CHECK_GAP = 2;
+/** Белая галочка на тёмно-зелёном: контраст около 5:1 в обеих темах */
+const CHECK_BG = palettes.light.success;
+const CHECK_INK = '#FFFFFF';
 const LINE = { title: 9.5, mono: 8.5 } as const;
 const GAP = 1;
 
@@ -112,6 +116,8 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
   const monoSize = scaleFont(MONO_SIZE, scale);
   const heights = useWeekLineHeights();
   const [titleHeight, monoHeight] = heights;
+  // При мелком масштабе строка ниже значка — квадрат не должен обрезаться
+  const checkSize = Math.min(CHECK, titleHeight);
   const [lines, measure] = useTextLines(heights);
   // Значки стоят перед первой строкой времени.
   const marks = [props.kind && props.kind !== 'task', props.repeat].filter(Boolean).length;
@@ -151,7 +157,9 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
       <View style={styles.titleRow}>
         {done ? (
           <View style={[styles.check, { height: titleHeight }]}>
-            <Icon name="check" size={CHECK} color={c.success} />
+            <View style={[styles.checkBox, { width: checkSize, height: checkSize }]}>
+              <Icon name="check" size={checkSize} color={CHECK_INK} />
+            </View>
           </View>
         ) : null}
         <Title maxLines={titleLimit(rows.length)} title={title} width={titleWidth} color={ink} onLayout={measured ? measure[0] : undefined} />
@@ -246,7 +254,8 @@ const styles = StyleSheet.create({
   text: { overflow: 'hidden', gap: GAP },
   title: { fontFamily: fonts.sans600, fontSize: TITLE_SIZE, lineHeight: LINE.title, letterSpacing: TITLE_TRACKING },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: CHECK_GAP },
-  check: { height: LINE.title, justifyContent: 'center', flexShrink: 0 },
+  check: { width: CHECK, height: LINE.title, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  checkBox: { alignItems: 'center', justifyContent: 'center', borderRadius: 2, backgroundColor: CHECK_BG },
   timeRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', gap: MARK_GAP },
   /** Время не шире колонки: при нехватке — многоточие, а не наезд */
   time: { flexShrink: 1, minWidth: 0, fontFamily: fonts.mono400, fontSize: MONO_SIZE, lineHeight: LINE.mono, letterSpacing: MONO_TRACKING, fontVariant: ['tabular-nums'] },

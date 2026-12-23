@@ -1,6 +1,6 @@
 import { listViewId } from '@/lib/visibility';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { canEditTask } from '@/lib/visibility';
 import { useSelection } from '../common/useSelection';
@@ -56,11 +56,17 @@ const pickList = (s: StoreState): TasksListSnapshot & Pick<Snapshot, 'users'> =>
 });
 
 /** C-List: вкладка «Дела» списком (s.tasksView === 'list'); без групп сюда не попадают (app/(tabs)/tasks/index.tsx) */
-export const TasksListContainer = signedInOnly(function TasksList() {
+export const TasksListContainer = signedInOnly(function TasksList({ scroll }: { scroll: { current: { key: string; y: number } } }) {
   const s = useStore(useShallow(pickList));
   // Список меняется раз в день, а не каждую минуту
   const { today } = useClock();
   const insets = useInsets();
+  // Сохранённая прокрутка годится только для тех же пользователя, группы и дня; сверяем при монтировании
+  const scrollKey = `${s.me.id}|${s.currentGroupId}|${today}`;
+  useLayoutEffect(() => {
+    if (scroll.current.key !== scrollKey) scroll.current.y = 0;
+    scroll.current.key = scrollKey;
+  }, [scroll, scrollKey]);
   const expandedPlans = useStore((st) => st.expandedPlans);
   const { groupLabel, hasNews, onPickGroup, onOpenFeed, onOpenSettings, onNavigate, onRec } = useChrome('tasks');
   const colors = usePersonColors(s);
@@ -141,6 +147,7 @@ export const TasksListContainer = signedInOnly(function TasksList() {
 
   return (
     <TasksListScreen
+      key={scrollKey}
       {...data}
       groupLabel={groupLabel}
       hasNews={hasNews}
@@ -149,6 +156,7 @@ export const TasksListContainer = signedInOnly(function TasksList() {
       onDay={openDay}
       today={today}
       insets={insets}
+      scroll={scroll}
       onPickGroup={onPickGroup}
       onChangeView={changeView}
       onToggleSection={toggleSection}
