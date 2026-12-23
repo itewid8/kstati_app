@@ -2,7 +2,7 @@
  * Ответ на вопрос о планах. ИИ только говорит «чьи» и «на какой период» (PlansQuery),
  * а какие группы и дела показать — решает этот код. Выдумать дело он не может.
  */
-import { PERSONAL, PERSONAL_NAME, taskGroups } from './visibility';
+import { ALL_GROUPS, PERSONAL, PERSONAL_NAME, taskGroups } from './visibility';
 import { addDays, fromISODate, shortDate, sortKey, toISODate } from './dates';
 import { normTitle } from './dupes';
 import { dayNo, instance, isoOf, occurrences, taskKey } from './recur';
@@ -38,7 +38,10 @@ function resolveGroups(q: PlansQuery, s: State): { groups: Group[] } | { error: 
   const current = s.currentGroupId === PERSONAL ? personal : mine.find((g) => g.id === s.currentGroupId);
   const sc = q.scope;
 
-  if (sc.kind === 'current') return current ? { groups: [current] } : { error: 'Нет группы' };
+  if (sc.kind === 'current') {
+    if (s.currentGroupId === PERSONAL || s.currentGroupId === ALL_GROUPS) return { groups: [...mine, personal] };
+    return current ? { groups: [current] } : { error: 'Нет группы' };
+  }
 
   // «Что я делаю» — все мои группы (свои дела отбирает who)
   if (sc.kind === 'me') return { groups: [...mine, personal] };

@@ -12,13 +12,16 @@ import type { Snapshot } from '@/adapters/snapshot';
 import type { DeleteScope } from '@/screens/voice';
 import { track } from '@/lib/analytics';
 import type { PlansAnswer } from '@/lib/plans';
+import { instance, occurrences } from '@/lib/recur';
+import { same } from '@/lib/merge';
 import { useStore } from '@/lib/store';
-import { voiceGroup } from '@/lib/visibility';
+import { canEditTask, voiceGroup } from '@/lib/visibility';
 import type { VoiceTaskItem } from '@/adapters/voice/view';
 import { INBOX, type ChangeDraft, type DraftItem, type ID, type ItemType } from '@/lib/types';
 import { TAB_FOR, beginRecording, cancelVoice } from '@/lib/voice';
 import { toPlanGrid, toTabRoute, toTopic } from '../common/go';
 import { nav } from '../common/nav';
+import { withUndo } from '../quick/actions';
 
 const success = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 
@@ -86,27 +89,113 @@ export function editVoiceItem(item: DraftItem, transcript: string) {
   router.push(nav.taskEditor({}));
 }
 
-/** C-AskDelete «Удалить»: этот раз или вся серия */
+/**
+ * Можно ли применить действие: голосовой ответ всё ещё открыт (второе нажатие — молча мимо),
+ * дело существует, его можно менять, и выбранный раз не удалён. Иначе — объяснение в том же окне
+ */
+function canApply(change: ChangeDraft, occ: string | null): boolean {
+  const s = useStore.getState();
+  const card = s.card;
+  if (card?.source !== 'voice' || !('changes' in card)) return false;
+  const current = card.changes.some((c) =>
+    c.key === change.key && c.type === change.type && c.chosen === change.chosen && c.action === change.action);
+  if (!current) return false;
+  if (change.type !== 'task') return true;
+
+  const transcript = card.transcript ?? '';
+  const task = s.tasks.find((t) => t.id === change.chosen);
+  if (!task) {
+    s.setCard({ source: 'voice', transcript, problem: 'notFound' });
+    return false;
+  }
+  if (card.originalTask && !same(card.originalTask, task)) {
+    s.setCard({ source: 'voice', transcript, problem: 'info', query: 'Дело изменилось. Проверьте его и повторите команду.' });
+    return false;
+  }
+  if (!s.me || !canEditTask(task, s.groups, s.me.id)) {
+    s.setCard({ source: 'voice', transcript, problem: 'info', query: 'Нет прав на изменение этого дела' });
+    return false;
+  }
+  if (occ && (!task.repeat || !occurrences(task, occ, occ).length)) {
+    s.setCard({ source: 'voice', transcript, problem: 'info', query: 'Этого повтора уже нет' });
+    return false;
+  }
+  return true;
+}
+
+/** C-AskDelete «Удалить»: этот раз или вся серия. Дело — остаёмся на том же экране */
 export function applyDelete(change: ChangeDraft, scope: DeleteScope, occ: string | null) {
+  if (!canApply(change, scope === 'one' ? occ : null)) return;
   const s = useStore.getState();
   s.setCard(null);
   s.applyChanges([deleteChange(change, scope, occ)]);
   success();
-  toTabRoute(TAB_FOR[change.type]);
+  if (change.type !== 'task') toTabRoute(TAB_FOR[change.type]);
 }
 
-/** C-AskMove: перенести / сохранить / отметить */
-export function applyMove(change: ChangeDraft) {
+/** Черновик дела для редактора в шторке: правка применена, но ничего не сохранено. Один раз серии — уже без повтора */
+export function moveEditorItem(change: ChangeDraft, s: Snapshot): VoiceTaskItem | null {
+  if (change.type !== 'task' || change.action !== 'update') return null;
+  const task = s.tasks.find((t) => t.id === change.chosen);
+  if (!task) return null;
+  const occ = occOfChange(change, s);
+  // Подставляем сам раз вместо серии, чтобы дата и время конца считались от него
+  const source: Snapshot = occ
+    ? { ...s, tasks: s.tasks.map((t) => (t.id === task.id ? { ...instance(task, occ), id: task.id } : t)) }
+    : s;
+  const seed = editSeed(change, source);
+  if (!seed) return null;
+  const { id: _id, ...fields } = seed;
+  const data = occ ? { ...fields, repeat: null } : fields;
+  return { type: 'task', key: change.key, id: change.chosen, data };
+}
+
+/** C-AskMove: перенести / сохранить / отметить. edited — дело из редактора в шторке. Правка дела оставляет на том же экране */
+export function applyMove(change: ChangeDraft, edited?: VoiceTaskItem) {
   const s = useStore.getState();
+  const occ = change.type === 'task' ? occOfChange(change, s) : null;
+  if (!canApply(change, occ)) return;
+
+  if (change.type !== 'task' || change.action !== 'update') {
+    s.setCard(null);
+    s.applyChanges([change]);
+    success();
+    toTabRoute(TAB_FOR[change.type]);
+    return;
+  }
+
+  const transcript = s.card?.source === 'voice' && 'changes' in s.card ? (s.card.transcript ?? '') : '';
+  const original = s.tasks.find((t) => t.id === change.chosen);
+  const before = occ ?? original?.date ?? null;
+  const date = edited ? edited.data.date : change.patch?.date === undefined ? before : change.patch.date;
+  const beforeTime = original?.time;
+  const time = edited ? edited.data.time : change.patch?.time;
+  const moved = !!date && (date !== before || (time !== undefined && time !== beforeTime));
+  const label = moved ? 'Дело перенесено' : 'Дело изменено';
+
   s.setCard(null);
-  s.applyChanges([change]);
+  if (edited && occ) {
+    // Отмена уже есть внутри saveSeriesEdit
+    if (!s.saveSeriesEdit(change.chosen, occ, 'one', edited)) {
+      s.setCard({ source: 'voice', transcript, problem: 'info', query: 'Не удалось сохранить изменения' });
+      return;
+    }
+  } else if (edited) {
+    withUndo(label, () => {
+      s.saveItems([{ ...edited, id: change.chosen }]);
+    });
+  } else {
+    withUndo(label, () => {
+      s.applyChanges([change]);
+    });
+  }
+  if (date && moved) s.setCalendarDate(date);
   success();
-  toTabRoute(TAB_FOR[change.type]);
 }
 
 /**
- * C-AskMove «Изменить». Дело: правка всей серии или обычного дела — редактор с применённой правкой (назад — ничего не меняет);
- * перенос одного раза серии — раз отделяется (как «Перенести») и открывается уже он. Отметка — редактор этого дела.
+ * C-AskMove «Изменить». Правка дела редактируется внутри шторки (moveEditorItem → applyMove), здесь ничего не делаем.
+ * Отметка — редактор этого дела.
  * Хотелка, «Смотреть», идея — старое окно правки
  */
 export function editChange(change: ChangeDraft, s: Snapshot) {
@@ -116,24 +205,10 @@ export function editChange(change: ChangeDraft, s: Snapshot) {
     store.setCard(item ? { source: 'edit', items: [item], editing: true } : null);
     return;
   }
+  if (change.action === 'update') return;
   const occ = occOfChange(change, s);
-  if (change.action !== 'update') {
-    store.setCard(null);
-    router.push(nav.taskEditor({ id: change.chosen, ...(occ ? { occ } : null) }));
-    return;
-  }
-  if (occ) {
-    const before = new Set(store.tasks.map((t) => t.id));
-    store.setCard(null);
-    store.applyChanges([change]);
-    const moved = useStore.getState().tasks.find((t) => !before.has(t.id));
-    router.push(nav.taskEditor({ id: moved?.id ?? change.chosen }));
-    return;
-  }
-  const seed = editSeed(change, s);
   store.setCard(null);
-  if (seed) store.setEditorSeed(seed);
-  router.push(nav.taskEditor({ id: change.chosen }));
+  router.push(nav.taskEditor({ id: change.chosen, ...(occ ? { occ } : null) }));
 }
 
 /** C-AskWeek / C-AskWeekend «Открыть неделю / день» */

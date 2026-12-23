@@ -151,14 +151,15 @@ const Editor = ({ item, back, onSave, onRemove, onClose }: Props & { item: TaskI
       whoPanel: data.whoPanel && { ...data.whoPanel, ...handlers.who },
       insets,
       onBack: onClose,
-      onMore,
+      creating: !item.id ? data.creating : true,
+      onMore: item.id && !draft.date ? undefined : onMore,
       onEditTitle,
       onField,
       onClearEnd,
-      onDelete: onRemove,
+      onDelete: item.id ? undefined : onRemove,
       onSave: save,
     }),
-    [data, handlers, insets, onClose, onMore, onEditTitle, onField, onClearEnd, onRemove, save],
+    [data, handlers, insets, onClose, onMore, onEditTitle, onField, onClearEnd, onRemove, save, item.id, draft.date],
   );
 
   const color = colorOf(colors, draft.people[0] ?? draft.createdBy);

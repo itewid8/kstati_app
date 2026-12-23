@@ -15,6 +15,23 @@ async function check(width, theme, scenario, group='@me') {
   if(scenario==='solo') groups.length=0;
   else groups.push({...groups[0],id:'other',name:'Команда'});
   const isTask=['task','pair','solo','duplicate','edit','rerecord','retryFail','both','exhaust'].includes(scenario);
+  const del=['delete','deleteOnce','deleteSeries'].includes(scenario);
+  const move=['move','moveEdit','moveOnce','moveCancel','moveBlocked'].includes(scenario);
+  const agenda=['show','showCurrent','emptyDay','showWeek'].includes(scenario);
+  const repeat=['deleteOnce','deleteSeries','moveOnce'].includes(scenario);
+  const date2='2026-12-21';
+  const task=(id,title,time,groupId='g')=>({id,title,time,date,groupId,share:{g:groupId==='g',other:groupId==='other'},
+    createdBy:'me',createdAt:stamp('08:00'),doneAt:null});
+  const target=task('tickets','Купить билеты','20:30');
+  if(repeat) Object.assign(target,{date:'2026-12-13',repeat:{freq:'week',every:1}});
+  if(scenario==='moveBlocked'){
+    groups[0].ownerId='otherUser';groups[0].memberIds.push('otherUser');
+    users.push({id:'otherUser',name:'Участник'});
+    Object.assign(target,{createdBy:'otherUser',in:['g']});
+  }
+  const tasks=agenda&&scenario!=='emptyDay'?[task('order','Забрать заказ','10:00'),task('cafe','Встреча в кофейне','15:30','other'),
+    task('ice','Каток в парке','18:30'),target]:move||del?[target]:[];
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('kstati:kstati-state')).state);
   const hold=scenario.startsWith('hold');
   const quota={used:12,left:18,limit:30};
   if(scenario==='spent') Object.assign(quota,{used:30,left:0});
@@ -57,16 +74,19 @@ async function check(width, theme, scenario, group='@me') {
       if(scenario==='server'||(scenario==='retryFail'&&uploads.length===2)) return route.fulfill({headers,status:500,json:{error:'server'}});
       const item={key:'a',type:'task',data:{title:'Забрать книгу',date,time:'13:00',people:['me']}};
       const second={...item,key:'b',data:{...item.data,title:'Отнести куртку в химчистку',date:'2026-12-21',time:'09:00'}};
-      const result=isTask ? {type:'items',items:['pair','edit','rerecord','retryFail','both'].includes(scenario)?[item,second]:[item]}:{type:'unknown'};
-      const phrase=result.items?.length===2?'Сегодня в час дня забрать книгу, а завтра в девять отнести куртку в химчистку':'Забрать книгу';
+      const change={key:'c',type:'task',candidates:['tickets'],chosen:'tickets',...(repeat&&{occ:date})};
+      const result=del||move?{type:'changes',changes:[{...change,action:del?'delete':'update',...(move&&{patch:{date:date2,time:'19:00'}})}]}
+        :agenda?{type:'queryPlans',plans:{from:date,to:scenario==='showWeek'?'2026-12-26':date,query:'',scope:{kind:scenario==='showCurrent'?'current':'me'}}}
+        :isTask ? {type:'items',items:['pair','edit','rerecord','retryFail','both'].includes(scenario)?[item,second]:[item]}:{type:'unknown'};
+      const phrase=del?'Удали дело «Купить билеты»':move?'Перенеси покупку билетов на завтра на семь вечера':agenda?'Какие у меня планы на сегодня?':result.items?.length===2?'Сегодня в час дня забрать книгу, а завтра в девять отнести куртку в химчистку':'Забрать книгу';
       const left=scenario==='exhaust'?0:17;
-      return route.fulfill({headers,json:{cmdId:'example',spend:{tokens:scenario==='duplicate'?0:2551,rub:0,charged:isTask,limit:30,left},transcript:scenario==='silent'?'':phrase,left,result}});
+      return route.fulfill({headers,json:{cmdId:'example',spend:{tokens:move||del?685:agenda?1333:scenario==='duplicate'?0:2551,rub:0,charged:isTask||del||move||agenda,limit:30,left},transcript:scenario==='silent'?'':phrase,left,result}});
 
     }
     if (url.pathname.endsWith('/activity')) return route.fulfill({headers,json:{events:[]}});
     if(url.pathname.endsWith('/voice/rate')) return route.fulfill({headers,json:{ok:true}});
     if(url.pathname.endsWith('/sync')&&scenario==='offline') return route.abort();
-    if(url.pathname.endsWith('/sync')) return route.fulfill({headers,json:{me,users,groups,items:{},tasks:scenario==='duplicate'?[{id:'existing',groupId:'g',title:'Забрать книгу',date,time:'13:00',createdBy:'me',createdAt:stamp('10:00'),doneAt:null}]:[],wishes:{},
+    if(url.pathname.endsWith('/sync')) return route.fulfill({headers,json:{me,users,groups,items:{},tasks:scenario==='duplicate'?[{id:'existing',groupId:'g',title:'Забрать книгу',date,time:'13:00',createdBy:'me',createdAt:stamp('10:00'),doneAt:null}]:tasks,wishes:{},
       prefs:{reminders:null,overrides:{}},revs:{groups:{},owners:{me:1}}}});
     if (url.origin!==origin) return route.abort();
     const file = path.resolve(dir, '.' + (['/settings/groups','/home','/ideas','/watch','/wishes'].includes(url.pathname)?'/index.html':decodeURIComponent(url.pathname)));
@@ -133,11 +153,85 @@ async function check(width, theme, scenario, group='@me') {
           await page.waitForTimeout(1100);
           assert.equal(await txt('Не понял фразу').count(),0);
         }else{
-          const title=isTask?(['pair','edit','rerecord','retryFail','both'].includes(scenario)?'Новые дела':'Новое дело'):({silent:'Не слышно речи',task:'Забрать книгу',server:'Не удалось разобрать'})[scenario]??'Не понял фразу';
-          await txt(title).waitFor();await snap(scenario);
+          const title=scenario==='moveBlocked'?'Нет прав на изменение этого дела':move?'Перенести дело?':del?'Удалить дело?':agenda?'Планы на сегодня':isTask?(['pair','edit','rerecord','retryFail','both'].includes(scenario)?'Новые дела':'Новое дело'):({silent:'Не слышно речи',task:'Забрать книгу',server:'Не удалось разобрать'})[scenario]??'Не понял фразу';
+          if(scenario==='showWeek') await btn('Открыть неделю').waitFor();
+          else await txt(title).waitFor();
+          await snap(scenario);
           assert.equal(uploads.length,1);
           assert.equal(uploads[0].groupId,group==='@me'&&groups.length?'g':group);
           assert.ok(uploads[0].length>100);
+          if(del||move){
+            const before=async()=>{
+              const list=(await read()).tasks;
+              assert.equal(list.length,1);
+              assert.equal(list[0].date,target.date);
+              assert.equal(list[0].time,target.time);
+              assert.equal(list[0].skipDates?.length??0,0);
+            };
+            await before();
+            if(scenario==='moveBlocked'){
+              assert.equal(await btn('Перенести').count(),0);
+            }else if(scenario==='moveCancel'){
+              await page.keyboard.press('Escape');
+              await txt(title).waitFor({state:'hidden'});
+              await before();
+            }else {
+              if(['moveOnce','moveEdit'].includes(scenario)){
+                await btn('Изменить · Купить билеты').click();
+                await btn('Сохранить').waitFor();
+                await snap('edit-'+scenario);
+                await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+                await before();
+                await btn('Сохранить').click();
+                await btn('Сохранить').waitFor({state:'hidden'});
+                await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+                await before();
+                await page.keyboard.press('Escape');
+                await txt('Закрыть без сохранения?').waitFor();
+                await btn('Продолжить редактирование').click();
+              }
+              if(scenario==='deleteSeries') await role('radio','Вся серия').click();
+              const confirm=move?'Перенести':!repeat?'Удалить дело':scenario==='deleteSeries'?'Удалить всю серию':'Удалить один раз';
+              await btn(confirm).click();
+              await btn('Вернуть').waitFor();
+              await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+              const after=await read();
+              assert.equal(new URL(page.url()).pathname,'/home');
+              if(move){
+                const moved=after.tasks.find(t=>t.date===date2);
+                assert.equal(moved?.time,'19:00');
+                assert.equal(moved.title,target.title);
+                assert.equal(after.tasks.length,repeat?2:1);
+              }else if(scenario!=='deleteOnce'){
+                assert.equal(after.tasks.length,0);
+                assert.ok(JSON.stringify(after.trash).includes(target.title));
+              }
+              if(repeat&&scenario!=='deleteSeries') assert.deepEqual(after.tasks.find(t=>t.id===target.id)?.skipDates,[date]);
+              await btn('Вернуть').click();
+              await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+              await before();
+              assert.equal((await read()).trash.length,0);
+            }
+          }
+          if(agenda){
+            const week=scenario==='showWeek';
+            if(!week){
+              if(scenario==='emptyDay') await txt('Сегодня дел нет.').waitFor();
+              else {
+                const rows=await page.locator('body').innerText();
+                assert.ok(rows.includes('Сегодня · 10:00 · Друзья'));
+                assert.ok(rows.includes('Сегодня · 15:30 · Команда'));
+                assert.ok(rows.includes('Сегодня · 20:30 · Друзья'));
+                assert.equal((rows.match(/Сегодня · /g)??[]).length,4);
+              }
+            }
+            await btn(week?'Открыть неделю':'Открыть день').click();
+            await page.waitForTimeout(450);
+            await snap('calendar-'+scenario);
+            const tab=role('tab',week?'Неделя':'День');
+            assert.equal(await tab.getAttribute('aria-selected'),'true');
+            if(!week) await txt('20').waitFor();
+          }
           if(isTask){
             const cb=role('checkbox',/Забрать книгу/);
             await cb.waitFor();
@@ -236,7 +330,19 @@ const cases = [
   [390,"light","edit"],
   [320,"light","rerecord"],
   [320,"light","retryFail"],
-  [390,"dark","both"]
+  [390,"dark","both"],
+  [390,"light","move"],
+  [390,"light","delete"],
+  [320,"dark","moveOnce"],
+  [320,"light","deleteOnce"],
+  [390,"dark","deleteSeries"],
+  [320,"dark","moveBlocked"],
+  [320,"light","moveEdit"],
+  [390,"dark","moveCancel"],
+  [390,"light","showCurrent"],
+  [320,"dark","show"],
+  [390,"dark","emptyDay"],
+  [320,"light","showWeek"]
 ];
 const only = process.argv.slice(3);
 try {

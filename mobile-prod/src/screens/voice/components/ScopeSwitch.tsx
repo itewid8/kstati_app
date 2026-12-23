@@ -26,6 +26,7 @@ function ScopeSwitchImpl<K extends string>({ options, value, onChange }: Props<K
             key={o.key}
             accessibilityRole="radio"
             accessibilityState={{ selected: on, checked: on }}
+            aria-checked={on}
             accessibilityLabel={o.label}
             onPress={onChange ? () => onChange(o.key) : undefined}
             style={[

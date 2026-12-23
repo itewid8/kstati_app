@@ -7,8 +7,10 @@
  */
 import { duplicateOf } from '@/lib/dupes';
 import type { PlansAnswer } from '@/lib/plans';
-import type { ChangeDraft, DraftItem } from '@/lib/types';
-import { PERSONAL, taskGroups } from '@/lib/visibility';
+import type { ChangeDraft, DraftItem, Task } from '@/lib/types';
+import { canEditTask, PERSONAL, taskGroups } from '@/lib/visibility';
+import { same } from '@/lib/merge';
+import { occurrences } from '@/lib/recur';
 import type { Clock, Snapshot } from '../snapshot';
 import { deleteSheetProps, moveSheetProps } from './change';
 import type { ProblemCard } from './problem';
@@ -18,7 +20,7 @@ export type VoiceTaskItem = Extract<DraftItem, { type: 'task' }>;
 /** Голосовые варианты Card из хранилища (структурно) */
 export type VoiceCard =
   | { source: 'voice' | 'manual' | 'edit'; transcript?: string; items: DraftItem[]; editing: boolean }
-  | { source: 'voice'; transcript: string; changes: ChangeDraft[] }
+  | { source: 'voice'; transcript: string; changes: ChangeDraft[]; originalTask?: Task }
   | { source: 'voice'; transcript: string; plans: PlansAnswer }
   | ({ source: 'voice' } & ProblemCard);
 
@@ -43,7 +45,17 @@ export function voiceView(card: VoiceCard | null, s: Snapshot, clock: Clock): Vo
   if ('changes' in card) {
     const [change, ...rest] = card.changes;
     if (!change || rest.length) return null;
-    // Запись пропала или показать нечего (правка без изменений) — старое окно
+    if (change.type === 'task') {
+      const task = s.tasks.find(t => t.id === change.chosen);
+      const transcript = card.transcript;
+      if (!task) return { kind: 'problem', card: { transcript, problem: 'notFound' } };
+      if (card.originalTask && !same(task, card.originalTask))
+        return { kind: 'problem', card: { transcript, problem: 'info', query: 'Дело изменилось. Проверьте его и повторите команду.' } };
+      if (!canEditTask(task, s.groups, s.me.id))
+        return { kind: 'problem', card: { transcript, problem: 'info', query: 'Нет прав на изменение этого дела' } };
+      if (change.occ && (!task.repeat || !occurrences(task, change.occ, change.occ).length))
+        return { kind: 'problem', card: { transcript, problem: 'info', query: 'Этого повтора уже нет' } };
+    }
     if (change.action === 'delete') return deleteSheetProps(change, s, clock) ? { kind: 'delete', change, transcript: card.transcript } : null;
     return moveSheetProps(change, s, clock) ? { kind: 'move', change, transcript: card.transcript } : null;
   }

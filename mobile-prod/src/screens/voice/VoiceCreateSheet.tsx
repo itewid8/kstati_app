@@ -142,10 +142,10 @@ function ResultRow({ row, first, narrow }: { row: VoiceRow; first: boolean; narr
             {row.title}
           </Text>
           {row.from || row.to ? (
-            <Text style={[styles.meta, { color: c.muted }]}>
+            <Text style={[styles.move, narrow && styles.metaNarrow, { color: c.muted }]}>
               {row.from ?? ''}
-              {row.from && row.to ? ' → ' : ''}
-              {row.to ? <Text style={[styles.changeTo, { color: off ? c.muted : c.text }]}>{row.to}</Text> : null}
+              {row.from && row.to ? '  →  ' : ''}
+              {row.to ? <Text style={{ fontFamily: fonts.sans600, color: off ? c.muted : c.accent }}>{row.to}</Text> : null}
             </Text>
           ) : null}
           {row.meta ? <Text style={[styles.meta, narrow && styles.metaNarrow, { color: c.muted }]}>{row.meta}</Text> : null}
@@ -160,7 +160,7 @@ function ResultRow({ row, first, narrow }: { row: VoiceRow; first: boolean; narr
   );
   return (
     <View style={[styles.rowWrap, !first && { borderTopWidth: 1, borderTopColor: c.hair }]}>
-      <View style={styles.row}>
+      <View style={[styles.row, !first && { minHeight: 67 }]}>
         {row.onEdit ? (
           <Pressable
             style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}
@@ -337,7 +337,7 @@ export function VoiceResult({
         <Pressable
           style={({ pressed }) => [
             styles.confirm,
-            { minHeight: buttonHeight, backgroundColor: danger ? c.red : c.text },
+            { minHeight: buttonHeight, backgroundColor: danger ? (dark ? '#ff9384' : '#b32c22') : c.text },
             pressed && styles.pressed,
             disabled && styles.disabled,
           ]}
@@ -348,7 +348,7 @@ export function VoiceResult({
           accessibilityState={{ disabled }}
           aria-disabled={disabled}
         >
-          <Text style={[styles.confirmText, narrow && styles.confirmTextNarrow, { color: danger ? '#ffffff' : c.bg }]}>
+          <Text style={[styles.confirmText, narrow && styles.confirmTextNarrow, { color: c.bg }]}>
             {confirmLabel}
           </Text>
         </Pressable>
@@ -433,7 +433,7 @@ const styles = StyleSheet.create({
   rowTitleNarrow: { fontSize: 15, lineHeight: 19 },
   metaNarrow: { fontSize: 12, lineHeight: 15.5 },
   meta: { marginTop: 5, fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
-  changeTo: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 17 },
+  move: { marginTop: 5, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
   pencil: { width: 17, marginLeft: 10, marginRight: 9, alignItems: 'center', justifyContent: 'center' },
   checkHit: { width: 44, height: 52, alignItems: 'center', justifyContent: 'center' },
   check: { width: 22, height: 22, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
-  description: { marginBottom: 11, fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
+  description: { marginBottom: 9, fontFamily: fonts.sans500, fontSize: 15, lineHeight: 21 },
   usage: { marginBottom: 14, borderTopWidth: 1, paddingTop: 12, paddingBottom: 4 },
   usageLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 3 },
   usageLabel: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 12.5, lineHeight: 17 },

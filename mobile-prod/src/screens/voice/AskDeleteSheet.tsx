@@ -1,12 +1,11 @@
 /**
- * C-AskDelete — голосовое удаление: карточка дела (зачёркнута), для повторяющегося —
- * выбор «только этот раз / все повторы», красная «Удалить».
+ * C-AskDelete — голосовое удаление дела или записи: одна строка, для повторяющегося —
+ * выбор «один раз / вся серия», красная кнопка удаления.
  */
 import { memo, useMemo } from 'react';
-import { VoiceSheet } from './components/VoiceSheet';
-import { TaskCard } from './components/TaskCard';
 import { ScopeSwitch, type ScopeOption } from './components/ScopeSwitch';
-import type { SheetAction, VoiceSheetHeader, VoiceTaskCard } from './types';
+import { VoiceResult, type VoiceRow } from './VoiceCreateSheet';
+import type { VoiceSheetHeader, VoiceTaskCard } from './types';
 
 export type DeleteScope = 'one' | 'all';
 
@@ -18,7 +17,11 @@ export type AskDeleteSheetProps = {
   /** Для повторяющегося дела: подпись «только этот раз» — «ТОЛЬКО 10 ОКТ». Нет — выбор не показывается */
   onceLabel?: string;
   scope?: DeleteScope;
+  /** true — дело, false — запись */
+  isTask?: boolean;
   visible?: boolean;
+  quota?: { used: number; left: number; limit: number } | null;
+  onRetry?: () => void;
   bottomInset?: number;
   onScopeChange?: (scope: DeleteScope) => void;
   onCancel?: () => void;
@@ -32,7 +35,10 @@ export const AskDeleteSheet = memo(function AskDeleteSheet({
   task,
   onceLabel,
   scope = 'one',
-  visible,
+  isTask = true,
+  visible = true,
+  quota,
+  onRetry,
   bottomInset,
   onScopeChange,
   onCancel,
@@ -44,22 +50,32 @@ export const AskDeleteSheet = memo(function AskDeleteSheet({
       onceLabel
         ? [
             { key: 'one', label: onceLabel },
-            { key: 'all', label: 'Все повторы' },
+            { key: 'all', label: 'Вся серия' },
           ]
         : null,
     [onceLabel],
   );
-  const actions = useMemo<SheetAction[]>(
-    () => [
-      { key: 'cancel', label: 'Отмена', onPress: onCancel },
-      { key: 'delete', label: 'Удалить', tone: 'danger', onPress: onDelete },
-    ],
-    [onCancel, onDelete],
-  );
+  const rows = useMemo<VoiceRow[]>(() => [{ key: task.id, title: task.title, meta: task.meta }], [task]);
+  if (!visible) return null;
+  const singleLabel = isTask ? 'Удалить дело' : 'Удалить запись';
+  const seriesLabel = scope === 'all' ? 'Удалить всю серию' : 'Удалить один раз';
   return (
-    <VoiceSheet header={header} phrase={phrase} actions={actions} visible={visible} onClose={onClose} bottomInset={bottomInset}>
-      <TaskCard task={task} struck />
+    <VoiceResult
+      title={isTask ? 'Удалить дело?' : 'Удалить запись?'}
+      phrase={phrase}
+      rows={rows}
+      note={header.note}
+      rate={header.rate}
+      quota={quota}
+      bottomInset={bottomInset}
+      description={isTask && !options ? 'Дело попадёт в «Недавно удалённые».' : undefined}
+      onClose={onClose ?? onCancel}
+      onRetry={onRetry}
+      onConfirm={onDelete}
+      confirmLabel={options ? seriesLabel : singleLabel}
+      danger
+    >
       {options ? <ScopeSwitch options={options} value={scope} onChange={onScopeChange} /> : null}
-    </VoiceSheet>
+    </VoiceResult>
   );
 });

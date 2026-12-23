@@ -55,7 +55,10 @@ describe('voiceView — что рисует VoiceHost, а что старый Ca
     const base = { key: 'c', type: 'task' as const, candidates: ['dent'], chosen: 'dent' };
     assert.equal(kind({ source: 'voice', transcript: 'т', changes: [{ ...base, action: 'delete' }] }), 'delete');
     assert.equal(kind({ source: 'voice', transcript: 'т', changes: [{ ...base, action: 'update', patch: { time: '11:00' } }] }), 'move');
-    assert.equal(kind({ source: 'voice', transcript: 'т', changes: [{ ...base, action: 'delete', chosen: 'gone' }] }), null);
+    assert.equal(kind({ source: 'voice', transcript: 'т', changes: [{ ...base, action: 'delete', chosen: 'gone' }] }), 'problem');
+    const originalTask = { ...s.tasks.find(t => t.id === 'dent')!, time: '16:00' };
+    assert.equal(kind({ source: 'voice', transcript: 'т', originalTask, changes: [{ ...base, action: 'delete' }] }), 'problem');
+    assert.equal(kind({ source: 'voice', transcript: 'т', changes: [{ ...base, action: 'delete', occ: CLOCK.today }] }), 'problem');
     assert.equal(kind({ source: 'voice', transcript: 'т', changes: [{ ...base, action: 'delete' }, { ...base, key: 'd', action: 'mark' }] }), null);
   });
 

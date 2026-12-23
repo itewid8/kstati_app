@@ -13,6 +13,18 @@ const ask = (q: Partial<PlansQuery>, tasks = TASKS) => {
 };
 
 describe('answerPlans', () => {
+  test('«Все группы» объединяет группы и личные дела без повторов', () => {
+    const today = '2026-12-20';
+    const one = task('one', today, '09:00', 'Заказ', ['s']);
+    const two = { ...one, id: 'two', groupId: 'g2' };
+    const own = { ...one, id: 'own', only: true, groupId: '@me' };
+    const q: PlansQuery = { scope: { kind: 'current' }, from: today, to: today, query: '' };
+    for (const currentGroupId of ['@me', '@all']) {
+      const r = answerPlans(q, { ...state([one,two,own]), currentGroupId });
+      assert.ok(r.ok);
+      assert.deepEqual(r.answer.sections.flatMap((x) => x.taskIds), ['one','two','own']);
+    }
+  });
   test('scope me: все мои группы, только мои дела', () => {
     const party = { ...task('party', '2026-10-10', '18:00', 'Вечеринка', ['d']), groupId: 'g2' };
     const mine = { ...task('ride', '2026-10-11', '10:00', 'Велопрогулка', ['s', 'd']), groupId: 'g2' };

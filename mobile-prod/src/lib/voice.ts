@@ -564,10 +564,13 @@ function applyResult(transcript: string, r: ParseResult) {
       toTab('wishes');
       return;
     }
-    case 'changes':
-      // Одну правку показывает VoiceHost (C-AskDelete / C-AskMove), несколько — CardSheet
-      s.setCard({ source: 'voice', transcript, changes: r.changes });
+    case 'changes': {
+      // Для проверки перед подтверждением запоминаем запись, которую показали человеку.
+      const change = r.changes.length === 1 ? r.changes[0] : undefined;
+      const originalTask = change?.type === 'task' ? s.tasks.find(t => t.id === change.chosen) : undefined;
+      s.setCard({ source: 'voice', transcript, changes: r.changes, originalTask });
       return;
+    }
     case 'notFound':
       s.setCard({ source: 'voice', transcript, problem: 'notFound', query: r.query });
       return;

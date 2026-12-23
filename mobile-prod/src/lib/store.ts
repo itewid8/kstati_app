@@ -88,7 +88,7 @@ export type Card =
       items: DraftItem[];
       editing: boolean;
     }
-  | { source: 'voice'; transcript: string; changes: ChangeDraft[] }
+  | { source: 'voice'; transcript: string; changes: ChangeDraft[]; originalTask?: Task }
   | { source: 'voice'; transcript: string; plans: PlansAnswer }
   | {
       source: 'voice';

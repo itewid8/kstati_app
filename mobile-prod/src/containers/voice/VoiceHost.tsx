@@ -14,11 +14,8 @@ import { CardTaskEditor } from '@/components/CardTaskEditor';
 import { addDays, fromISODate, shortDate, toISODate } from '@/lib/dates';
 import { useStore } from '@/lib/store';
 import { closeRateDown, sendRateDown, useVoiceRate, useVoiceUi } from '@/lib/voice';
-import { VoiceAction, VoicePanel } from '@/screens/voice/RecordingSheet';
 import { VoiceResult } from '@/screens/voice/VoiceCreateSheet';
 import { InputSheet } from '@/ui/InputSheet';
-import { Text } from '@/ui/ScaledText';
-import { fonts, useTheme } from '@/ui';
 import { useSignedIn } from '../common/signedIn';
 import { useClock } from '../common/useClock';
 import { useInsets } from '../common/useInsets';
@@ -27,6 +24,7 @@ import { closeVoice, retryVoice, saveVoiceTasks } from './actions';
 import { useLevelHistory, useRecordedMs } from './useLevelHistory';
 import {
   AgendaSheet,
+  DiscardVoiceChanges,
   ArmSheet,
   CreateSheet,
   DeleteSheet,
@@ -74,7 +72,6 @@ type TaskReviewProps = {
 
 /** Проверка новых дел перед сохранением: отметки, правка, дубли */
 function TaskReview({ items, transcript, s, bottomInset, backRef }: TaskReviewProps) {
-  const { c } = useTheme();
   const previous = reviews.get(items);
   const [rows, setRows] = useState<ReviewRow[]>(() =>
     previous?.rows ?? items.map((item, i) => ({ id: `task-${i}`, item: { ...item, key: item.key || `task-${i}` } })),
@@ -136,17 +133,7 @@ function TaskReview({ items, transcript, s, bottomInset, backRef }: TaskReviewPr
     );
   };
 
-  if (guard) {
-    return (
-      <VoicePanel title="Закрыть без сохранения?" onClose={() => setGuard(false)} bottomInset={bottomInset}>
-        <Text style={{ fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20, color: c.muted, marginVertical: 14 }}>
-          Изменения в делах пропадут. Команда уже учтена.
-        </Text>
-        <VoiceAction label="Продолжить редактирование" tone="primary" onPress={() => setGuard(false)} />
-        <VoiceAction label="Закрыть без сохранения" onPress={() => closeVoice()} />
-      </VoicePanel>
-    );
-  }
+  if (guard) return <DiscardVoiceChanges bottomInset={bottomInset} onContinue={() => setGuard(false)} />;
 
   return (
     <>
@@ -254,7 +241,9 @@ export function VoiceHost() {
         clock={clock}
       />
     );
-  else if (view?.kind === 'move') sheet = <MoveSheet {...base} change={view.change} transcript={view.transcript} s={s} clock={clock} />;
+  else if (view?.kind === 'move') sheet = (
+    <MoveSheet key={view.change.key} {...base} change={view.change} transcript={view.transcript} s={s} clock={clock} backRef={backRef} />
+  );
   else if (view?.kind === 'agenda')
     sheet = <AgendaSheet {...base} answer={view.answer} transcript={view.transcript} s={s} clock={clock} insets={insets} />;
   else if (view?.kind === 'tasks')
