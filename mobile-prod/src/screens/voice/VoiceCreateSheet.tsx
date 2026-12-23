@@ -310,7 +310,7 @@ export function VoiceResult({
         </View>
       ) : null}
 
-      {description ? <Text style={[styles.description, { color: c.muted }]}>{description}</Text> : null}
+      {description ? <Text style={[styles.description, !rows.length && { marginTop: 11 }, { color: c.muted }]}>{description}</Text> : null}
       {children}
 
       <Usage note={note} quota={quota} />

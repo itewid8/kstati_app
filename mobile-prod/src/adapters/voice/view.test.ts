@@ -37,6 +37,17 @@ describe('voiceView — что рисует VoiceHost, а что старый Ca
     assert.equal(reviewTasks([one], solo, '@me')[0]!.item.data.only, true);
   });
 
+  test('подзадача с планом идёт в редактор, без него даёт ошибку, дубль требует выбора', () => {
+    const plan = s.tasks.find(t => t.id === 'dent')!;
+    const child = item('Забрать справку');
+    child.data.parentId = plan.id;
+    const card = { source: 'voice' as const, transcript: 'т', items: [child], editing: false };
+    assert.equal(kind(card), 'create');
+    assert.equal(voiceView(card, { ...s, tasks: [] }, CLOCK)?.kind, 'problem');
+    const copy = { ...plan, ...child.data, id: 'step', doneAt: null };
+    assert.equal(voiceView(card, { ...s, tasks: [plan,copy] }, CLOCK)?.kind, 'tasks');
+  });
+
   test('дубли в пакете и календаре учитывают время, план и статус', () => {
     const one = item('Купить мёд');
     const copy = item('купить  мед!');

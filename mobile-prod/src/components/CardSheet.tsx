@@ -162,7 +162,8 @@ const ItemsSheet = ({ visible, card, snapshot, taskKey, onTask }: ItemsProps) =>
   // Один фильм на мобильном (ручное добавление или правка) — компактное окно с выбором группы
   const desktop = useDesktop();
   const single = card.items.length === 1 ? card.items[0] : undefined;
-  const film = !desktop && card.editing && (card.source === 'manual' || card.source === 'edit') && single?.type === 'watch' ? single : null;
+  const film = !desktop && card.editing && single?.type === 'watch' ? single : null;
+  const previewed = card.editing && single && !single.id && (single.type === 'watch' || single.type === 'wish');
   const existing = film?.id ? snapshot.watch.find((x) => x.id === film.id) : undefined;
   // Выбор группы привязан к ключу записи; ключ может повториться, поэтому при закрытии сбрасываем
   const [picked, setPicked] = useState<{ key: string; groupId: string } | null>(null);
@@ -298,7 +299,9 @@ const ItemsSheet = ({ visible, card, snapshot, taskKey, onTask }: ItemsProps) =>
         )
       }
     >
-      {card.source === 'voice' && card.transcript ? <Phrase text={card.transcript} onReparse={reparse} /> : null}
+      {card.source === 'voice' && card.transcript && !previewed ? (
+        <Phrase text={card.transcript} onReparse={reparse} />
+      ) : null}
       {card.items.map((item) => {
         const text = dups.get(item.key);
         const dup: DraftDuplicate | null = text
@@ -386,6 +389,7 @@ const FilmFooter = ({ label, disabled, onPress }: { label: string; disabled: boo
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ disabled }}
+        aria-disabled={disabled}
         disabled={disabled}
         onPress={onPress}
         style={[filmStyles.save, { backgroundColor: c.text, opacity: disabled ? 0.4 : 1 }]}

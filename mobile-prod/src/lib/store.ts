@@ -261,6 +261,8 @@ type State = {
   quarantine: readonly Quarantined[];
   /** Черновик для окна дела (голос → «Изменить»); окно забирает его при открытии */
   editorSeed: EditorSeed | null;
+  /** Черновик распознанной заметки до открытия редактора. Не пишем на диск и в URL. */
+  voiceNoteSeed: { id: ID; ownerId: ID; text: string; newTopic: string | null } | null;
 };
 
 export type Profile = { name: string; nick: string; gender: Gender | null };
@@ -460,6 +462,7 @@ const emptyData = () => ({
   voiceQuota: null as VoiceQuota | null,
   voiceQuotaDay: '',
   editorSeed: null as EditorSeed | null,
+  voiceNoteSeed: null,
   quarantine: [] as readonly Quarantined[],
 });
 

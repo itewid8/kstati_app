@@ -35,6 +35,7 @@ import {
   type SheetAction,
   type VoiceRate,
 } from '@/screens/voice';
+import { VoiceResult } from '@/screens/voice/VoiceCreateSheet';
 import type { Insets } from '../common/useInsets';
 import {
   applyDelete,
@@ -164,6 +165,25 @@ export const ArmSheet = memo(function ArmSheet({ bottomInset }: { bottomInset: n
 
 type CreateProps = SheetBase & { item: DraftItem; transcript: string; s: Snapshot };
 
+/** Заголовок окна новой записи; null — прежнее окно */
+function resultTitle(item: DraftItem): string | null {
+  if (item.id) return null;
+  switch (item.type) {
+    case 'wish': return 'Новое желание';
+    case 'watch': return 'Новый фильм';
+    case 'idea': return 'Новая заметка';
+    case 'task': return item.data.parentId ? 'Подзадача' : null;
+    default: return null;
+  }
+}
+
+/** Текст записи одной строкой, без разметки заголовков; у подзадачи — со временем */
+function resultDescription(item: DraftItem): string {
+  const parts = item.data.title.split(/\r?\n/).map((line) => line.replace(/^\s*#{1,6}(?:\s+|$)/, '').trim());
+  if (item.type === 'task' && item.data.time) parts.push(item.data.time);
+  return parts.filter(Boolean).join(' · ');
+}
+
 export const CreateSheet = memo(function CreateSheet({ item, transcript, s, levels, ms, bottomInset }: CreateProps) {
   const fields = useMemo(() => createFields(item, s), [item, s]);
   const onSave = useCallback(() => saveVoiceItem(item, transcript), [item, transcript]);
@@ -171,6 +191,25 @@ export const CreateSheet = memo(function CreateSheet({ item, transcript, s, leve
   const quota = useTodayQuota();
   const note = useNote();
   const rate = useRate();
+  const title = resultTitle(item);
+  if (title) {
+    return (
+      <VoiceResult
+        title={title}
+        phrase={transcript}
+        rate={rate}
+        note={note ?? undefined}
+        quota={quota}
+        bottomInset={bottomInset}
+        rows={[]}
+        description={resultDescription(item)}
+        confirmLabel="Открыть редактор"
+        onConfirm={onEdit}
+        onClose={closeCard}
+        onRetry={retryVoice}
+      />
+    );
+  }
   return (
     <VoiceCreateSheet
       quota={quota}

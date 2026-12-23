@@ -12,7 +12,7 @@ const stamp = (hhmm, day = date) => day + 'T' + hhmm + ':00+03:00';
 async function check(width, theme, scenario, group='@me') {
   const me={id:'me',name:'Тест',color:'blue',hasPassword:true};
   const users=[me],groups=[{id:'g',name:'Друзья',category:'other',ownerId:'me',adminIds:[],memberIds:['me']}];
-  if(scenario==='solo') groups.length=0;
+  if(scenario==='solo'||scenario==='filmSolo') groups.length=0;
   else groups.push({...groups[0],id:'other',name:'Команда'});
   const isTask=['task','pair','solo','duplicate','edit','rerecord','retryFail','both','exhaust'].includes(scenario);
   const del=['delete','deleteOnce','deleteSeries'].includes(scenario);
@@ -31,6 +31,14 @@ async function check(width, theme, scenario, group='@me') {
   }
   const tasks=agenda&&scenario!=='emptyDay'?[task('order','Забрать заказ','10:00'),task('cafe','Встреча в кофейне','15:30','other'),
     task('ice','Каток в парке','18:30'),target]:move||del?[target]:[];
+  const special={
+    wish:{title:'Новое желание',phrase:'Хочу термос для походов',item:{type:'wish',data:{title:'Термос для походов',note:'',link:''}}},
+    film:{title:'Новый фильм',phrase:'Хочу посмотреть «Идеальные дни»',item:{type:'watch',data:{title:'Идеальные дни',year:null,kind:null,genres:[],origin:null}}},
+    note:{title:'Новая заметка',phrase:'Запиши, взять с собой термос и запасные перчатки',item:{type:'idea',data:{title:'# Взять с собой\nТермос и запасные перчатки',topicId:null,newTopic:null}}},
+    subtask:{title:'Подзадача',phrase:'В пять вечера купить сувениры',item:{type:'task',data:{title:'Купить сувениры',parentId:'plan',date,time:'17:00'}}},
+  }[scenario==='filmSolo'?'film':scenario==='noteTopic'?'note':scenario];
+  if(scenario==='noteTopic') special.item.data.newTopic='Сборы';
+  if(scenario==='subtask') tasks.push(task('plan','Поездка','09:00'));
   const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('kstati:kstati-state')).state);
   const hold=scenario.startsWith('hold');
   const quota={used:12,left:18,limit:30};
@@ -75,12 +83,12 @@ async function check(width, theme, scenario, group='@me') {
       const item={key:'a',type:'task',data:{title:'Забрать книгу',date,time:'13:00',people:['me']}};
       const second={...item,key:'b',data:{...item.data,title:'Отнести куртку в химчистку',date:'2026-12-21',time:'09:00'}};
       const change={key:'c',type:'task',candidates:['tickets'],chosen:'tickets',...(repeat&&{occ:date})};
-      const result=del||move?{type:'changes',changes:[{...change,action:del?'delete':'update',...(move&&{patch:{date:date2,time:'19:00'}})}]}
+      const result=special?{type:'items',items:[{key:'special',...special.item}]}:del||move?{type:'changes',changes:[{...change,action:del?'delete':'update',...(move&&{patch:{date:date2,time:'19:00'}})}]}
         :agenda?{type:'queryPlans',plans:{from:date,to:scenario==='showWeek'?'2026-12-26':date,query:'',scope:{kind:scenario==='showCurrent'?'current':'me'}}}
         :isTask ? {type:'items',items:['pair','edit','rerecord','retryFail','both'].includes(scenario)?[item,second]:[item]}:{type:'unknown'};
-      const phrase=del?'Удали дело «Купить билеты»':move?'Перенеси покупку билетов на завтра на семь вечера':agenda?'Какие у меня планы на сегодня?':result.items?.length===2?'Сегодня в час дня забрать книгу, а завтра в девять отнести куртку в химчистку':'Забрать книгу';
+      const phrase=special?special.phrase:del?'Удали дело «Купить билеты»':move?'Перенеси покупку билетов на завтра на семь вечера':agenda?'Какие у меня планы на сегодня?':result.items?.length===2?'Сегодня в час дня забрать книгу, а завтра в девять отнести куртку в химчистку':'Забрать книгу';
       const left=scenario==='exhaust'?0:17;
-      return route.fulfill({headers,json:{cmdId:'example',spend:{tokens:move||del?685:agenda?1333:scenario==='duplicate'?0:2551,rub:0,charged:isTask||del||move||agenda,limit:30,left},transcript:scenario==='silent'?'':phrase,left,result}});
+      return route.fulfill({headers,json:{cmdId:'example',spend:{tokens:special?0:move||del?685:agenda?1333:scenario==='duplicate'?0:2551,rub:0,charged:!!special||isTask||del||move||agenda,limit:30,left},transcript:scenario==='silent'?'':phrase,left,result}});
 
     }
     if (url.pathname.endsWith('/activity')) return route.fulfill({headers,json:{events:[]}});
@@ -153,13 +161,61 @@ async function check(width, theme, scenario, group='@me') {
           await page.waitForTimeout(1100);
           assert.equal(await txt('Не понял фразу').count(),0);
         }else{
-          const title=scenario==='moveBlocked'?'Нет прав на изменение этого дела':move?'Перенести дело?':del?'Удалить дело?':agenda?'Планы на сегодня':isTask?(['pair','edit','rerecord','retryFail','both'].includes(scenario)?'Новые дела':'Новое дело'):({silent:'Не слышно речи',task:'Забрать книгу',server:'Не удалось разобрать'})[scenario]??'Не понял фразу';
+          const title=special?special.title:scenario==='moveBlocked'?'Нет прав на изменение этого дела':move?'Перенести дело?':del?'Удалить дело?':agenda?'Планы на сегодня':isTask?(['pair','edit','rerecord','retryFail','both'].includes(scenario)?'Новые дела':'Новое дело'):({silent:'Не слышно речи',task:'Забрать книгу',server:'Не удалось разобрать'})[scenario]??'Не понял фразу';
           if(scenario==='showWeek') await btn('Открыть неделю').waitFor();
           else await txt(title).waitFor();
           await snap(scenario);
           assert.equal(uploads.length,1);
           assert.equal(uploads[0].groupId,group==='@me'&&groups.length?'g':group);
           assert.ok(uploads[0].length>100);
+          if(special){
+            assert.equal(await btn('Открыть редактор').count(),1);
+            await btn('Открыть редактор').click();
+            await page.waitForTimeout(850);
+            await snap('open-'+scenario);
+            const flush=()=>page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+            if(scenario==='filmSolo'){
+              await btn('Войти по коду').waitFor();
+              await btn('Закрыть').click();
+            }else if(special.item.type==='idea'){
+              assert.match(new URL(page.url()).pathname,/^\/note\/[a-z0-9]+$/);
+              assert.equal(new URL(page.url()).search,'');
+              const text=await page.locator('body').innerText();
+              assert.ok(text.includes('Взять с собой')&&text.includes('Термос и запасные перчатки'));
+              assert.equal((await read()).voiceNoteSeed,undefined);
+              await btn('Готово').click();
+              await flush();
+              const current=await read();
+              assert.equal(current.ideas.length,1);
+              assert.ok(current.ideas[0].text.includes('Термос и запасные перчатки'));
+              if(scenario==='noteTopic'){
+                assert.equal(current.topics[0].title,'Сборы');
+                assert.equal(current.ideas[0].topicId,current.topics[0].id);
+              }
+              await btn('Назад').click();
+              await page.waitForURL('**/home');
+              await flush();
+              assert.equal((await read()).ideas.length,1);
+            }else{
+              if(scenario==='film'){
+                assert.ok(await btn('Сохранить').isDisabled());
+                await btn('Группа: Друзья').click();
+              }
+              await btn('Сохранить').click();
+              await btn('Сохранить').waitFor({state:'hidden'});
+              await flush();
+              const current=await read();
+              const list=scenario==='subtask'?current.tasks:scenario==='wish'?current.wishes:current.watch;
+              const saved=list.find(t=>t.title===special.item.data.title);
+              assert.ok(saved);
+              if(scenario==='film') assert.equal(saved.groupId,'g');
+              if(scenario==='subtask'){
+                assert.equal(saved.parentId,'plan');
+                assert.equal(saved.groupId,'g');
+                assert.equal(saved.time,'17:00');
+              }
+            }
+          }
           if(del||move){
             const before=async()=>{
               const list=(await read()).tasks;
@@ -342,7 +398,13 @@ const cases = [
   [390,"light","showCurrent"],
   [320,"dark","show"],
   [390,"dark","emptyDay"],
-  [320,"light","showWeek"]
+  [320,"light","showWeek"],
+  [390,"light","note"],
+  [390,"light","wish"],
+  [320,"dark","film"],
+  [320,"light","subtask"],
+  [390,"dark","filmSolo"],
+  [320,"dark","noteTopic"]
 ];
 const only = process.argv.slice(3);
 try {

@@ -51,10 +51,17 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
   const [id] = useState(() => (routeId === NEW_NOTE ? uid() : routeId));
   const idea = useStore((s) => s.ideas.find((x) => x.id === id));
   const meId = useStore((s) => s.me?.id);
+  const [voiceDraft] = useState(() => {
+    const seed = useStore.getState().voiceNoteSeed;
+    return !idea && seed?.id === id && seed.ownerId === meId ? seed : null;
+  });
+  useEffect(() => {
+    if (voiceDraft && useStore.getState().voiceNoteSeed === voiceDraft) useStore.setState({ voiceNoteSeed: null });
+  }, [voiceDraft]);
   const topicId = idea ? idea.topicId : routeTopic;
   const topic = useStore((s) => topicId ? s.topics.find((t) => t.id === topicId) : undefined);
   const root = idea && isTopicRoot(idea, topic);
-  const topicTitle = topic?.title;
+  const topicTitle = topic?.title ?? (!idea ? voiceDraft?.newTopic : null);
   const insets = useInsets();
   // Аккаунт, под которым открыли экран: после смены аккаунта отсюда ничего не пишем
   const [accountId] = useState(meId);
@@ -64,7 +71,7 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
 
   // Текст при открытии; дальше его хранит поле, сюда приходит каждая правка
   const [{ text: initial, revision }, setRestored] = useState(() => ({
-    text: idea ? shownText(idea) : NEW_TEXT,
+    text: idea ? shownText(idea) : voiceDraft?.text || NEW_TEXT,
     revision: 0,
   }));
   // Последний непустой текст поля — его возвращает «Вернуть текст»
@@ -84,7 +91,7 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
     [],
   );
   const current = useRef(initial);
-  const saved = useRef(initial);
+  const saved = useRef(voiceDraft ? NEW_TEXT : initial);
   /** Показать в поле текст, пришедший не от человека */
   const load = useCallback((text: string) => {
     current.current = text;
@@ -115,14 +122,15 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
       }
       const next = live && text === saved.current ? live.text : text;
       const kept = photos ?? (hiddenRef.current.length ? visible(live) : undefined);
-      st.putNote(id, live ? live.topicId : topicId, isBlankNote(parseNote(next)) ? PHOTO_TEXT : next, kept);
+      const destination = live ? live.topicId : voiceDraft?.newTopic ? st.createTopic(voiceDraft.newTopic) : topicId;
+      st.putNote(id, destination, isBlankNote(parseNote(next)) ? PHOTO_TEXT : next, kept);
       if (hiddenRef.current.length) hide([]);
       if (!live || text !== saved.current) stored.current = useStore.getState().ideas.find((x) => x.id === id)?.text;
       saved.current = text;
       // Сразу, не дожидаясь рендера: удалённую после этого заметку нельзя создать заново
       if (useStore.getState().ideas.some((x) => x.id === id)) existed.current = true;
     },
-    [hide, id, load, topicId, visible],
+    [hide, id, load, topicId, visible, voiceDraft],
   );
 
   /**

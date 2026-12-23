@@ -1,6 +1,6 @@
 /**
  * Какие голосовые карточки (s.card) рисует VoiceHost, а какие — старый CardSheet.
- * VoiceHost: одно или несколько новых дел (включая дубли), одна новая запись другого типа (C-Voice), одна правка (C-AskDelete / C-AskMove), ответ о планах (C-AskWeek/-Weekend),
+ * VoiceHost: одно или несколько новых дел (включая дубли), одна новая подзадача или запись другого типа (C-Voice), одна правка (C-AskDelete / C-AskMove), ответ о планах (C-AskWeek/-Weekend),
  * ошибка. CardSheet: несколько записей не только из дел, несколько правок, правка карточки (editing),
  * дубликат не-дела, ручное добавление.
  * Одна и та же функция в обоих местах — карточка не теряется и не рисуется дважды.
@@ -62,6 +62,14 @@ export function voiceView(card: VoiceCard | null, s: Snapshot, clock: Clock): Vo
   const { items } = card;
   // Дубли дел тоже здесь: их помечает reviewTasks
   if (!card.editing && items.length > 0 && items.every(isNewTask)) {
+    const [task, ...others] = items;
+    if (task?.data.parentId && !others.length) {
+      const transcript = card.transcript ?? '';
+      const parent = s.tasks.find((t) => t.id === task.data.parentId);
+      if (!parent || parent.parentId) return { kind: 'problem', card: { transcript, problem: 'notFound' } };
+      // Дубль подзадачи остаётся в окне проверки дел
+      if (!reviewTasks([task], s, parent.groupId)[0]?.duplicate) return { kind: 'create', item: task, transcript };
+    }
     return { kind: 'tasks', items, transcript: card.transcript ?? '' };
   }
   const [item, ...rest] = items;

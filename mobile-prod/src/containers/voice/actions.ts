@@ -14,6 +14,7 @@ import { track } from '@/lib/analytics';
 import type { PlansAnswer } from '@/lib/plans';
 import { instance, occurrences } from '@/lib/recur';
 import { same } from '@/lib/merge';
+import { uid } from '@/lib/ids';
 import { useStore } from '@/lib/store';
 import { canEditTask, voiceGroup } from '@/lib/visibility';
 import type { VoiceTaskItem } from '@/adapters/voice/view';
@@ -21,6 +22,7 @@ import { INBOX, type ChangeDraft, type DraftItem, type ID, type ItemType } from 
 import { TAB_FOR, beginRecording, cancelVoice } from '@/lib/voice';
 import { toPlanGrid, toTabRoute, toTopic } from '../common/go';
 import { nav } from '../common/nav';
+import { accountRoutes } from '../account/routes';
 import { withUndo } from '../quick/actions';
 
 const success = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -77,11 +79,34 @@ export function saveVoiceItem(item: DraftItem, transcript = '') {
   else toTabRoute(TAB_FOR[item.type]);
 }
 
-/** C-Voice «Изменить»: дело — полный редактор с черновиком, остальное — старое окно правки */
+/** Экран новой заметки с черновиком. Текст идёт через хранилище, не через URL; ничего не сохраняется */
+export function openVoiceNote(text: string, topicId: ID | null = null, newTopic?: string | null) {
+  const st = useStore.getState();
+  if (!st.me) return;
+  const id = uid();
+  useStore.setState({
+    voiceNoteSeed: { id, ownerId: st.me.id, text, newTopic: newTopic?.trim() || null },
+    card: null,
+  });
+  router.push(nav.note(id, topicId));
+}
+
+/** C-Voice «Изменить»: дело — полный редактор, новая идея — экран заметки, остальное — старое окно правки */
 export function editVoiceItem(item: DraftItem, transcript: string) {
   const s = useStore.getState();
+  if (item.type === 'watch' && !item.id && !s.groups.length) return offerFilmGroup();
+  if (item.type === 'idea' && !item.id) {
+    openVoiceNote(item.data.title, item.data.topicId, item.data.newTopic);
+    return;
+  }
   if (item.type !== 'task') {
     s.setCard({ source: 'voice', transcript, items: [item], editing: true });
+    return;
+  }
+  // Родителя могли удалить, пока окно было открыто
+  const { parentId } = item.data;
+  if (!item.id && parentId && !s.tasks.some((t) => t.id === parentId && !t.parentId)) {
+    s.setCard({ source: 'voice', transcript, problem: 'notFound' });
     return;
   }
   s.setCard(null);
@@ -221,8 +246,25 @@ export function openAgenda(answer: PlansAnswer, data: Pick<AgendaSheetData, 'gro
   toTabRoute(nav.tab('tasks'));
 }
 
-/** Новая запись с готовым названием: дело — полный редактор (черновик через editorSeed), остальное — старое окно правки */
+/** У фильма обязательно должна быть группа. */
+function offerFilmGroup() {
+  const s = useStore.getState();
+  s.setCard(null);
+  s.setMenu({
+    title: 'Фильмы собирают вместе — создайте группу или войдите по коду',
+    actions: [
+      { label: 'Создать группу', onPress: () => router.push(accountRoutes.createGroup('onboarding')) },
+      { label: 'Войти по коду', onPress: () => router.push(accountRoutes.joinGroup('onboarding')) },
+    ],
+  });
+}
+
 export function addManually(type: ItemType, title: string) {
+  if (type === 'watch' && !useStore.getState().groups.length) return offerFilmGroup();
+  if (type === 'idea') {
+    openVoiceNote(title.trim() ? title : '# ');
+    return;
+  }
   const s = useStore.getState();
   s.setCard(null);
   if (type === 'task') {

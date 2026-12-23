@@ -102,6 +102,7 @@ export function VoicePanel({ title, onClose, bottomInset = 0, live = false, chil
         </View>
         <ScrollView
           style={styles.scroll}
+          contentContainerStyle={styles.scrollBody}
           alwaysBounceVertical={false}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -264,7 +265,9 @@ const styles = StyleSheet.create({
   title: { flex: 1, minWidth: 0, fontFamily: fonts.sans700, fontSize: 22, lineHeight: 26, letterSpacing: -0.6 },
   titleNarrow: { fontSize: 20 },
   close: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
-  scroll: { flexGrow: 0, flexShrink: 1 },
+  // Оставить место под обводку цитаты и отступ чекбокса за краем текста.
+  scroll: { flexGrow: 0, flexShrink: 1, marginHorizontal: -7 },
+  scrollBody: { paddingHorizontal: 7 },
   meter: { marginBottom: 12 },
   meterRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 4, columnGap: 7 },
   meterLabel: { fontFamily: fonts.sans400, fontSize: 12.5, lineHeight: 17 },
