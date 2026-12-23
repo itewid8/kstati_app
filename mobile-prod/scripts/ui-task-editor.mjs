@@ -115,9 +115,10 @@ async function check(width, theme, uiScale, combined = false) {
       await edit('Английский');
       await title.fill('Разговорный клуб');
       await tap(finish);
-      await btn('Только этот раз').waitFor();
+      await role('radio',/^Только этот раз/).waitFor();
       await snap('scope');
-      await tap('Только этот раз');
+      await role('radio',/^Только этот раз/).tap();
+      await tap('Изменить 1 повтор');
       await btn('Вернуть').waitFor();
       await btn('Разговорный клуб').waitFor();
       assert.deepEqual((await getTask('class')).skipDates,[date]);
@@ -176,7 +177,7 @@ async function check(width, theme, uiScale, combined = false) {
     await tap('Связать с записью');
     await role('textbox','Поиск записи').waitFor();
     await snap('link');
-    await tap('Закрыть');
+    await tap('Назад');
     await tap('Изменить');
     await page.waitForURL('**/edit/task/meet');
     const input=role('textbox','Название');

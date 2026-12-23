@@ -179,7 +179,7 @@ async function check(width, theme, banner) {
     await moved.scrollIntoViewIfNeeded();
     const initial = await moved.boundingBox();
     await moved.click();
-    await btn('Выполнить').click();
+    await btn('Отметить выполненным').click();
     await btn(/Вы отметили дело выполненным/).waitFor();
     await btn('Вернуть').click();
     await btn(/Вы отметили дело выполненным/).waitFor({state:'hidden'});
