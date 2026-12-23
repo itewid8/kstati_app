@@ -34,7 +34,7 @@ type Props = {
   title: string;
   time: string;
   note?: string;
-  /** «САНЯ, КАРИНА» */
+  /** Участники дела */
   who: string;
   done?: boolean;
   colors: readonly string[];

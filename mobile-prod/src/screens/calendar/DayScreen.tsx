@@ -91,7 +91,7 @@ const D = {
 /** Ночное дело (через полночь): размер полосы дня, но 26px */
 const NIGHT_BAR: AllDayBarSize = { ...DAY_BAR, height: 26 };
 
-/** « · ВЕСЬ ДЕНЬ · САНЯ», « · 8–10 ОКТ · САНЯ, КАРИНА» */
+/** Подпись полосы — весь день или диапазон дат и участники. */
 function barMeta(bar: CalendarBar, names: string): string {
   const a = parts(bar.startDate);
   const b = parts(bar.endDate);
