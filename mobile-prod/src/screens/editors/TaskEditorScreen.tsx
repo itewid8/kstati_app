@@ -110,6 +110,10 @@ export type TaskEditorScreenProps = {
   done?: boolean;
   /** Отметка выполнения; окно не закрывает и не сохраняет */
   onToggleDone?: () => void;
+  /** Есть несохранённые правки — вместо обычной отметки совместное действие onSaveDone */
+  dirty?: boolean;
+  /** Сохранить правки и сменить отметку выполнения */
+  onSaveDone?: () => void;
   onDelete?: () => void;
   onSave?: () => void;
   /** Блок «Связи» (у сохранённой записи) — под полями */
@@ -157,6 +161,8 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
       creating={props.creating}
       done={props.done}
       onToggleDone={props.onToggleDone}
+      dirty={props.dirty}
+      onSaveDone={props.onSaveDone}
       onDelete={props.onDelete}
       onSave={props.onSave}
     >

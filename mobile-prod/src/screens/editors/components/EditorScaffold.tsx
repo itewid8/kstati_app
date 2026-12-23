@@ -6,7 +6,7 @@
  *  - поля с top 108, прокручиваются (ScrollView из gesture-handler — колесо времени забирает вертикаль у прокрутки);
  *    поле в фокусе не прячется под клавиатурой (useEditorKeyboard);
  *  - снизу плашка 76px над линией и кнопки «Удалить» / «Сохранить» (48px, bottom 14); saveDisabled — «Сохранить» бледная.
- *    С onToggleDone: корзина, «Выполнить» / «Вернуть в работу», «Сохранить». У новой записи (creating) — «Отмена».
+ *    С onToggleDone: корзина, «Выполнить» / «Отменить выполнение» (с правками — «Сохранить и …»), «Сохранить». У новой записи (creating) — «Отмена».
  * Тап мимо полей, по строке или кнопке закрывает клавиатуру.
  */
 import { createDensityStyles, useDensity } from '@/ui/density';
@@ -45,6 +45,8 @@ const DONE_GREEN = '#3F9463';
 const DONE_SOFT = 'rgba(63, 148, 99, 0.16)';
 /** Уже этой ширины (с учётом масштаба) «выполненным» не помещается — короткая подпись */
 const FULL_TOGGLE_WIDTH = 340;
+/** Уже этой ширины «Сохранить и …» — без пиктограммы и мельче */
+const FULL_SAVE_TOGGLE_WIDTH = 360;
 /**
  * Только для react-native-web: transform: [] снимает translateZ(0) у ScrollView, из-за которого Chromium рисует
  * часть текста без субпиксельного сглаживания (стенд сверки видит это как +1.7%). На телефоне стиль не нужен
@@ -92,6 +94,10 @@ type Props = {
   done?: boolean;
   /** Отметка выполнения; окно не закрывает и не сохраняет */
   onToggleDone?: () => void;
+  /** Есть несохранённые правки — вместо обычной отметки совместное действие onSaveDone */
+  dirty?: boolean;
+  /** Сохранить правки и сменить отметку выполнения */
+  onSaveDone?: () => void;
   onDelete?: () => void;
   onSave?: () => void;
   children: ReactNode;
@@ -118,7 +124,9 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
   const group = groupOf(caption);
   const onDelete = useMemo(() => dismissThen(props.onDelete), [props.onDelete]);
   const toggleDone = useMemo(() => dismissThen(props.onToggleDone), [props.onToggleDone]);
-  const onToggleDone = creating ? undefined : toggleDone;
+  const saveDone = useMemo(() => dismissThen(props.onSaveDone), [props.onSaveDone]);
+  const combined = !!props.dirty && !!saveDone;
+  const onToggleDone = creating ? undefined : combined ? saveDone : toggleDone;
   const onSecondary = creating ? onBack : onDelete;
   const onSave = useMemo(() => dismissThen(props.onSave), [props.onSave]);
   const actions = useMemo<TopBarAction[]>(() => [{ key: 'more', icon: 'dots', accessibilityLabel: 'Ещё', onPress: onMore }], [onMore]);
@@ -128,6 +136,14 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
   const { width: windowWidth, fontScale } = useWindowDimensions();
   const textScale = Math.max(1, density.px(100) / 100) * Math.min(Math.max(1, fontScale), 1.2);
   const shortToggle = windowWidth / textScale < FULL_TOGGLE_WIDTH;
+  const smallToggle = combined ? windowWidth / textScale < FULL_SAVE_TOGGLE_WIDTH : done && shortToggle;
+  const toggleDisabled = combined && saveDisabled;
+  const toggleLabel = combined
+    ? done ? 'Сохранить и снять отметку' : 'Сохранить и выполнить'
+    : done ? 'Отменить выполнение' : 'Выполнить';
+  const toggleCaption = combined
+    ? done ? 'Сохранить и\nснять отметку' : 'Сохранить\nи выполнить'
+    : done ? 'Отменить\nвыполнение' : shortToggle ? 'Выполнить' : 'Отметить\nвыполненным';
   const [titleHeight, setTitleHeight] = useState(TITLE_ONE_LINE);
   const onTitleLayout = useCallback((e: LayoutChangeEvent) => setTitleHeight(e.nativeEvent.layout.height), []);
   const contentTop = insets.top + density.tabsTop + titleShift(titleHeight, density.px(TITLE_ONE_LINE));
@@ -270,16 +286,26 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
         {onToggleDone ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={done ? 'Вернуть в работу' : 'Выполнить'}
+            accessibilityLabel={toggleLabel}
+            accessibilityState={{ disabled: toggleDisabled }}
+            disabled={toggleDisabled}
             onPress={onToggleDone}
-            style={[styles.button, styles.toggle]}
+            style={[styles.button, styles.toggle, { opacity: toggleDisabled ? 0.4 : 1 }]}
           >
-            <View style={styles.toggleInner}>
-              <View style={styles.checkBox}>
-                <View style={styles.check} />
-              </View>
-              <Text numberOfLines={2} maxFontSizeMultiplier={1.2} style={[T.action, styles.toggleText, { color: c.text }]}>
-                {done ? 'Вернуть\nв работу' : shortToggle ? 'Выполнить' : 'Отметить\nвыполненным'}
+            <View style={[styles.toggleInner, smallToggle && styles.toggleInnerSmall]}>
+              {combined && smallToggle ? null : done ? (
+                <Icon name="undo" size={18} color={c.text} />
+              ) : (
+                <View style={styles.checkBox}>
+                  <View style={styles.check} />
+                </View>
+              )}
+              <Text
+                numberOfLines={2}
+                maxFontSizeMultiplier={1.2}
+                style={[T.action, styles.toggleText, smallToggle && styles.toggleTextSmall, combined && smallToggle && styles.toggleTextCenter, { color: c.text }]}
+              >
+                {toggleCaption}
               </Text>
             </View>
           </Pressable>
@@ -359,6 +385,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   toggle: { flexGrow: 1.5, flexShrink: 1, flexBasis: 0, borderWidth: 0, backgroundColor: DONE_SOFT },
   /** Отступы внутри, чтобы не сбивать соотношение ширин кнопок */
   toggleInner: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: px(8), paddingHorizontal: px(6) },
+  toggleInnerSmall: { gap: px(6), paddingHorizontal: px(2) },
   saveCompact: { flexGrow: 1 },
   checkBox: { width: 22, height: 22, flexShrink: 0, borderRadius: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: DONE_GREEN },
   check: {
@@ -371,6 +398,8 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     transform: [{ rotate: '45deg' }],
   },
   toggleText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 16, letterSpacing: 0 },
+  toggleTextSmall: { fontSize: 12, lineHeight: 14 },
+  toggleTextCenter: { textAlign: 'center' },
   deleteText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18, letterSpacing: 0 },
   saveText: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18, letterSpacing: 0 },
   noticeText: { fontFamily: fonts.sans500, letterSpacing: 0 },

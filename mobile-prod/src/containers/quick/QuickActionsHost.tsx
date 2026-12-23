@@ -110,7 +110,7 @@ export const QuickActionsHost = () => {
   pathRef.current = pathname;
   const meId = useRef(s.me.id);
   meId.current = s.me.id;
-  const back = useRef<{ target: TaskTarget; from: string; me: QuickSnapshot['me']['id']; entered: boolean } | null>(null);
+  const back = useRef<{ target: TaskTarget; from: string; me: QuickSnapshot['me']['id']; entered: boolean; priorUndo: StoreState['undo'] } | null>(null);
   useEffect(() => {
     const b = back.current;
     if (!b) return;
@@ -120,6 +120,9 @@ export const QuickActionsHost = () => {
     else if (pathname !== b.from) back.current = null;
     else if (b.entered) {
       back.current = null;
+      // После сохранения с отметкой оставить доступной отмену обоих изменений.
+      const undo = useStore.getState().undo;
+      if (undo !== b.priorUndo && undo?.taskEdit === b.target.id) return;
       const next = backTarget(s.tasks, b.target);
       if (next && quickView(s, colors, { today }, next)) reopenQuickActions(next);
     }
@@ -130,7 +133,7 @@ export const QuickActionsHost = () => {
     if (!v) return;
     const t = useQuick.getState().target;
     back.current =
-      key === 'edit' && t?.kind === 'task' ? { target: t, from: pathRef.current, me: meId.current, entered: false } : null;
+      key === 'edit' && t?.kind === 'task' ? { target: t, from: pathRef.current, me: meId.current, entered: false, priorUndo: useStore.getState().undo } : null;
     runTile(v, key);
   }, []);
   const onSegment = useCallback((key: string) => {

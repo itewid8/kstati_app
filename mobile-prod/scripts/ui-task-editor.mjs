@@ -8,7 +8,7 @@ const dir = path.resolve(process.argv[2] || 'dist-web');
 const origin = 'https://layout.test';
 const browser = await chromium.launch({ channel: 'chrome' });
 const date = '2026-12-20';
-async function check(width, theme, uiScale) {
+async function check(width, theme, uiScale, combined = false) {
   const me = { id:'me', name:'Тест', color:'blue' };
   const users = [me, { id:'two', name:'Коллега', color:'green' }];
   const groups = [{ id:'g', name:'Команда', category:'other', ownerId:'me', adminIds:[], memberIds:['me','two'] }];
@@ -73,6 +73,62 @@ async function check(width, theme, uiScale) {
     await view('Список');
     await btn('Встреча в кофейне').waitFor();
     await page.evaluate(()=>document.fonts.ready);
+    if (combined) {
+      const tap = name => btn(name).tap();
+      const title = role('textbox','Название');
+      const edit = async name => {await tap(name);await tap('Изменить');await title.waitFor()};
+      const getTask = id => page.evaluate(id=>JSON.parse(localStorage.getItem('kstati:kstati-state')).state.tasks.find(t=>t.id===id),id);
+      const old='Встреча в кофейне', changed='Встреча в парке';
+      await edit(old);
+      await title.fill(changed);
+      await snap('changed');
+      const finish='Сохранить и выполнить';
+      const reopen='Сохранить и снять отметку';
+      const confirm = async (id,name,done) => {
+        await page.waitForURL('**/tasks');
+        await btn('Вернуть').waitFor();
+        await btn(name).waitFor();
+        assert.equal(await btn('Изменить').count(),0);
+        const t=await getTask(id);
+        assert.equal(t.title,name);
+        assert.equal(!!t.doneAt,done);
+      };
+      await btn(finish).waitFor();
+      await title.fill('');
+      assert.ok(await btn(finish).isDisabled());
+      await title.fill(changed);
+      await tap(finish);
+      await confirm('meet',changed,true);
+      await snap('combined');
+      await tap('Вернуть');
+      await btn(old).waitFor();
+      assert.ok(!(await getTask('meet')).doneAt);
+      await edit('Забрать заказ');
+      await btn('Отменить выполнение').waitFor();
+      await title.fill('Доставить заказ');
+      await snap('reopen');
+      await tap(reopen);
+      await confirm('order','Доставить заказ',false);
+      await tap('Вернуть');
+      await btn('Забрать заказ').waitFor();
+      assert.ok((await getTask('order')).doneAt);
+      await edit('Английский');
+      await title.fill('Разговорный клуб');
+      await tap(finish);
+      await btn('Только этот раз').waitFor();
+      await snap('scope');
+      await tap('Только этот раз');
+      await btn('Вернуть').waitFor();
+      await btn('Разговорный клуб').waitFor();
+      assert.deepEqual((await getTask('class')).skipDates,[date]);
+      await page.getByRole('checkbox',{name:'Выполнено «Разговорный клуб»',checked:true}).waitFor();
+      await tap('Вернуть');
+      await btn('Английский').waitFor();
+      assert.ok(!(await getTask('class')).skipDates?.length);
+      assert.deepEqual(errors,[]);
+      console.log(width,theme,uiScale,'completion OK');
+      return;
+    }
     await snap('list');
 
     const meet='Встреча в кофейне';
@@ -189,7 +245,7 @@ async function check(width, theme, uiScale) {
 }
 try {
   for (const [width,theme,scale] of [[390,'light',100],[320,'dark',110],[390,'dark',75],[320,'light',100]]) {
-    await check(width,theme,scale);
+    await Promise.all([check(width,theme,scale),check(width,theme,scale,true)]);
   }
 } finally {
   await browser.close();

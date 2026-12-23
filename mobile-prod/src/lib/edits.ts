@@ -355,6 +355,65 @@ export function editSeriesOcc(lists: Lists, id: ID, occ: string, scope: SeriesSc
   return { lists: { ...lists, tasks, overrides }, id: nid };
 }
 
+/**
+ * Сохранить существующее дело из редактора и сразу выставить статус done (не переключить).
+ * Со scope item — в датах раза occ; без него — обычное сохранение, у серии occ — раз до сдвига её начала.
+ * В серии отмечается только один раз. id — где дело оказалось после выделения или возврата в серию.
+ * null — сохранить нельзя (нет дела или такого раза), исходные списки не тронуты
+ */
+export function saveCompletedTask(
+  lists: Lists,
+  item: Extract<DraftItem, { type: 'task' }>,
+  ctx: SaveCtx,
+  done: boolean,
+  occ?: string,
+  scope?: SeriesScope,
+): { lists: Lists; id: ID; occ?: string } | null {
+  const old = lists.tasks.find((t) => t.id === item.id);
+  if (!old) return null;
+  const start = old.repeat ? old.date : null;
+  if ((scope && !start) || (old.repeat && !occ)) return null;
+  if (start && occ && !occurrences(old, occ, occ).includes(occ)) return null;
+
+  let saved: Lists;
+  let id: ID | null | undefined;
+  if (scope && occ) {
+    const res = editSeriesOcc(lists, old.id, occ, scope, item, ctx.now);
+    saved = res.lists;
+    id = res.id;
+  } else {
+    // Статус обычного дела — до сохранения: иначе план пересчитается по прежнему статусу
+    const tasks = old.repeat ? lists.tasks : lists.tasks.map((t) => (t.id === old.id ? { ...t, doneAt: done ? (t.doneAt ?? ctx.now) : null } : t));
+    const res = saveDraftItems({ ...lists, tasks }, [item], ctx);
+    saved = res.lists;
+    id = res.ids[0];
+  }
+  const target = saved.tasks.find((t) => t.id === id);
+  if (!target) return null;
+
+  let next: Task;
+  let completedDate: string | undefined;
+  if (target.repeat) {
+    let date: string | null | undefined = target.date;
+    if (!scope) {
+      if (target.id !== old.id) date = old.seriesOrigin?.date;
+      else if (start) date = occ && target.date ? isoOf(dayNo(occ) + dayNo(target.date) - dayNo(start)) : null;
+    }
+    if (!date || !occurrences(target, date, date).includes(date)) return null;
+    next = toggleOcc(target, date, done);
+    completedDate = date;
+    // Отметки старше года не хранятся — не выдаём такую за сохранённую
+    if ((next.doneDates ?? []).includes(date) !== done) return null;
+  } else {
+    next = { ...target, doneAt: done ? (target.doneAt ?? ctx.now) : null };
+  }
+  const tasks = syncParent(
+    saved.tasks.map((t) => (t.id === next.id ? next : t)),
+    next.parentId,
+  );
+  return { lists: { ...saved, tasks }, id: next.id, occ: completedDate };
+}
+
 /* ---------- голосовые правки ---------- */
 
 export type ChangeCtx = { meId: ID | undefined; now: string; linkedTaskIds?: ReadonlySet<ID> };

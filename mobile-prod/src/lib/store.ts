@@ -25,9 +25,9 @@ import { NO_PHONE_SETTINGS, type PhoneCal, type PhoneCalSettings, type PhoneDraf
 import { uid as newUid } from './ids';
 import type { IncomingNote } from './noteImport';
 import { addToTrash, canRestore, removedEntries, restore as restoreFromTrash, trashKey, type TrashEntry } from './trash';
-import { applyAccess, PERSONAL as PERSONAL_VIEW, newTaskShare as shareFor } from './visibility';
+import { applyAccess, canEditTask, PERSONAL as PERSONAL_VIEW, newTaskShare as shareFor } from './visibility';
 import type { GroupAccessChoice, GroupPreview } from './ops';
-import { applyChangeList, editSeriesOcc, ownTopic, saveDraftItems, skipOcc, syncParent, toggleOcc, type Lists, type SavedIds, type SeriesScope } from './edits';
+import { applyChangeList, editSeriesOcc, ownTopic, saveCompletedTask, saveDraftItems, skipOcc, syncParent, toggleOcc, type Lists, type SavedIds, type SeriesScope } from './edits';
 import { captureList, isEmptyUndo, revertList, type ListUndo } from './undo';
 import type { Revs } from './remote';
 import type { PlansAnswer } from './plans';
@@ -72,7 +72,7 @@ const code = () => {
 
 /** Сообщение внизу экрана: с отменой (после удаления) или просто текст (restore нет) */
 export type Undo = { label: string; groupNotice?: ID; restore?: () => void; watchId?: ID; filmEdit?: boolean; at: number;
-  completion?: { id: ID; occ?: string } };
+  completion?: { id: ID; occ?: string }; taskEdit?: ID };
 
 /** Сколько висит «ВЕРНУТЬ». Пока висит, правка не уходит на сервер (sync.ts ждёт): вернули — серверу нечего отменять */
 export const UNDO_MS = 5000;
@@ -337,6 +337,7 @@ type Actions = {
   /** Завершить серию: больше не повторять после этой даты (включительно) */
   endSeries: (id: ID, lastDate: string) => void;
   /** Правка раза серии из окна: только этот раз или этот и все следующие (item — в датах этого раза). id нового дела */
+  saveTaskCompletion: (item: Extract<DraftItem, { type: 'task' }>, done: boolean, occ?: string, scope?: SeriesScope) => boolean;
   saveSeriesEdit: (id: ID, occ: string, scope: SeriesScope, item: Extract<DraftItem, { type: 'task' }>) => ID | null;
   deleteWish: (id: ID) => void;
   /** Своя хотелка: получил / не получил */
@@ -511,7 +512,7 @@ export const useStore = create<State & Actions>()(
   // Удаление вместе со связанным — одна отмена на всё: внутренние удаления отмену не ставят
   let muteUndo = false;
   const withUndo = (label: string, before: Partial<UndoLists>, filmEdit = false,
-    completion?: Undo['completion']) => {
+    completion?: Undo['completion'], edit?: { id: ID; reminder?: TaskReminderOverride }) => {
     if (muteUndo) return;
     const after = get();
     const plan: { [K in keyof UndoLists]?: ListUndo<UndoLists[K][number]> } = {};
@@ -543,14 +544,21 @@ export const useStore = create<State & Actions>()(
           }
         }
       }
+      // Отмена общей правки возвращает и личное напоминание, если с тех пор его не меняли.
+      if (edit && cur.overrides[edit.id] === after.overrides[edit.id] && patch.tasks?.some(t => t.id === edit.id)) {
+        overrides ??= { ...cur.overrides };
+        if (edit.reminder) overrides[edit.id] = edit.reminder;
+        else delete overrides[edit.id];
+      }
       // Вернули — из «Недавно удалённых» тоже
       const back = new Set(removed.map(trashKey));
       set({ ...patch, ...(overrides && { overrides }), undo: null, ...(back.size && { trash: get().trash.filter((e) => !back.has(trashKey(e))) }) });
     };
     // Что исчезло из списков — в «Недавно удалённые»
     const now = new Date().toISOString();
-    const removed = removedEntries(before, after, now, newUid());
-    set({ undo: { label, at: Date.now(), restore, filmEdit, completion }, ...(removed.length && { trash: addToTrash(get().trash, removed) }) });
+    // При возврате исключения в серию отдельная запись исчезает без удаления в корзину.
+    const removed = edit ? [] : removedEntries(before, after, now, newUid());
+    set({ undo: { label, at: Date.now(), restore, filmEdit, completion, taskEdit: edit?.id }, ...(removed.length && { trash: addToTrash(get().trash, removed) }) });
   };
 
   /** Профиль на экране: и me, и запись в users */
@@ -1164,6 +1172,26 @@ export const useStore = create<State & Actions>()(
         tasks: before.tasks.map((t) => (t.id === id && t.repeat ? { ...t, repeat: { ...t.repeat, until: lastDate, count: null } } : t)),
       });
       withUndo('Повторы завершены', before);
+    },
+    saveTaskCompletion: (item, done, occ, scope) => {
+      const state = get();
+      const { me, tasks, groups, currentGroupId, links, overrides } = state;
+      const task = tasks.find(t => t.id === item.id);
+      if (!me || !task || !canEditTask(task, groups, me.id)) {
+        state.notice('Дело недоступно для изменений');
+        return false;
+      }
+      const result = saveCompletedTask(state, item, {
+        meId: me.id, currentGroupId, linkedTaskIds: taskIdsInLinks(links), now: new Date().toISOString(),
+      }, done, occ, scope);
+      if (!result) {
+        state.notice('Проверьте дату повтора. Изменения не сохранены');
+        return false;
+      }
+      set({ tasks: result.lists.tasks, overrides: result.lists.overrides });
+      withUndo(done ? 'Дело выполнено' : 'Отметка о выполнении снята', { tasks }, false,
+        done ? { id: result.id, occ: result.occ } : undefined, { id: task.id, reminder: overrides[task.id] });
+      return true;
     },
     saveSeriesEdit: (id, occ, scope, item) => {
       const { tasks, wishes, watch, overrides, topics, ideas } = get();

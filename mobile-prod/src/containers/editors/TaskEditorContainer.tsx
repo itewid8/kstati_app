@@ -217,7 +217,11 @@ function saveSeries(d: EditorDraft, scope: 'one' | 'following' | 'all') {
  * Окно открыто на разе серии — что спросить перед сохранением: меню «только этот / этот и следующие / все»,
  * 'none' — ничего не поменяли, null — сохранить как обычно (не серия; поменяли только конец серии; правило с первого раза)
  */
-function seriesQuestion(d: EditorDraft, s: Parameters<typeof draftFromTask>[1]): { title: string; actions: MenuAction[] } | 'none' | null {
+function seriesQuestion(
+  d: EditorDraft,
+  s: Parameters<typeof draftFromTask>[1],
+  save: (scope: 'one' | 'following' | 'all') => void,
+): { title: string; actions: MenuAction[] } | 'none' | null {
   const task = d.id ? useStore.getState().tasks.find((t) => t.id === d.id) : undefined;
   if (!task?.repeat || !task.date || !d.occ) return null;
   const diff = seriesDiff(d, draftFromTask(task, s, d.occ));
@@ -225,9 +229,9 @@ function seriesQuestion(d: EditorDraft, s: Parameters<typeof draftFromTask>[1]):
   if (diff.endOnly) return null;
   const first = d.occ <= task.date;
   const actions: MenuAction[] = [];
-  if (!diff.rule) actions.push({ label: 'Только этот раз', onPress: () => saveSeries(d, 'one') });
-  if (!first) actions.push({ label: 'Этот и все следующие', onPress: () => saveSeries(d, 'following') });
-  actions.push({ label: 'Все повторы', onPress: () => saveSeries(d, 'all') });
+  if (!diff.rule) actions.push({ label: 'Только этот раз', onPress: () => save('one') });
+  if (!first) actions.push({ label: 'Этот и все следующие', onPress: () => save('following') });
+  actions.push({ label: 'Все повторы', onPress: () => save('all') });
   return actions.length > 1 ? { title: 'Изменить повторяющееся дело', actions } : null;
 }
 
@@ -336,30 +340,47 @@ function TaskEditor({ start }: { start: EditorState }) {
     });
   }, [latest, base, exit]);
 
-  const onSave = useCallback(() => {
+  /** Сохранить правки; done — вместе с ними поставить (true) или снять (false) отметку выполнения */
+  const commit = useCallback((done?: boolean) => {
     const d = latest.current.draft;
     // Кнопка без названия недоступна; на всякий случай — курсор в заголовок
     if (!canSaveDraft(d)) return titleRef.current?.focus();
     Keyboard.dismiss();
     // Слияние с правками, пришедшими, пока окно открыто; конфликт — выбор, без него окно не закрывается
     saveMerged(base, d, (r, recheck) => {
-      const ask = seriesQuestion(r, ctx.current.snapshot);
-      if (ask === 'none') return exit();
+      const complete = (status: boolean, scope?: 'one' | 'following') => {
+        // Уже сохранили и выходим — второе нажатие не считается
+        if (free.current) return;
+        free.current = true;
+        const item = scope ? draftToItem(r, { occurrence: true }) : draftToItem(r);
+        // Повтор добавили этими же правками — отмечаем только раз с датой дела, а не всю серию
+        const occ = r.occ ?? (r.repeat ? r.date : null) ?? undefined;
+        if (useStore.getState().saveTaskCompletion(item, status, occ, scope)) return leaveEditor();
+        // Не сохранилось (сообщение уже показано) — остаёмся, вопрос при выходе снова нужен
+        free.current = false;
+        wake((n) => n + 1);
+      };
+      const ask = seriesQuestion(r, ctx.current.snapshot, (scope) =>
+        done === undefined ? exit(() => saveSeries(r, scope)) : complete(done, scope === 'all' ? undefined : scope),
+      );
+      if (ask === 'none') return done === undefined ? exit() : complete(done);
       if (ask) {
         // Выбор серии — как был; данные снова изменились — перечитываем
         const actions = ask.actions.map((a) => ({
           ...a,
           onPress: () => {
-            if (recheck()) exit(a.onPress);
+            if (recheck()) a.onPress();
           },
         }));
         return useStore.getState().setMenu({ ...ask, actions });
       }
+      if (done !== undefined) return complete(done);
       // Новое дело без группы не сохраняется — не закрываем окно молча
       if (!saveDraft(r)) return r.id ? exit(() => notSaved(r)) : notSaved(r);
       exit();
     });
   }, [latest, base, exit]);
+  const onSave = useCallback(() => commit(), [commit]);
 
   /** Есть изменения — спросить (true); закрыли меню — остаёмся в окне */
   const askLeave = useCallback(
@@ -503,11 +524,14 @@ function TaskEditor({ start }: { start: EditorState }) {
   const saved = state.draft.id ? s.tasks.find((t) => t.id === state.draft.id) : undefined;
   const linkSelf = useMemo(() => (saved ? taskRef(saved) : null), [saved]);
   const links = useMemo(() => (linkSelf ? <LinksContainer self={linkSelf} /> : null), [linkSelf]);
+  const done = !!(saved && (saved.repeat ? state.draft.occ && saved.doneDates?.includes(state.draft.occ) : saved.doneAt));
   const screen = useMemo<TaskEditorScreenProps>(
     () => ({
       ...data,
       creating: !state.draft.id,
-      done: !!(saved && (saved.repeat ? state.draft.occ && saved.doneDates?.includes(state.draft.occ) : saved.doneAt)),
+      done,
+      dirty,
+      onSaveDone: editable && saved && (!saved.repeat || state.draft.occ) ? () => commit(!done) : undefined,
       onToggleDone: editable && saved && (!saved.repeat || state.draft.occ)
         ? () => useStore.getState().toggleTask(saved.id, state.draft.occ ?? undefined)
         : undefined,
@@ -548,7 +572,7 @@ function TaskEditor({ start }: { start: EditorState }) {
         onCelebrantPick: undefined,
       }),
     }),
-    [data, onBack, dispatch, clock.today, state.draft.time, handlers, insets, onMore, onChangeTitle, onChangeNote, onField, onClearEnd, onKind, onCelebrantName, onCelebrantPick, onDelete, onSave, editable, remindOnly, links, saved, state.draft.id, state.draft.occ],
+    [data, onBack, dispatch, clock.today, state.draft.time, handlers, insets, onMore, onChangeTitle, onChangeNote, onField, onClearEnd, onKind, onCelebrantName, onCelebrantPick, onDelete, onSave, editable, remindOnly, links, saved, state.draft.id, state.draft.occ, done, dirty, commit],
   );
 
   if (blocked) {

@@ -190,8 +190,8 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
                   onPress={() => onTile?.(done.key)}
                   style={[styles.taskButton, styles.taskDone, { backgroundColor: dark ? '#213f30' : '#dcefe5' }, done.disabled && styles.taskDisabled]}
                 >
-                  {!isDone && <Icon name="check" size={20} strokeWidth={1.9} color={c.success} />}
-                  <Text style={[styles.filmButtonLabel, { color: c.success }]}>{isDone ? 'Вернуть в работу' : 'Отметить выполненным'}</Text>
+                  <Icon name={isDone ? 'undo' : 'check'} size={20} strokeWidth={1.9} color={c.success} />
+                  <Text style={[styles.filmButtonLabel, { color: c.success }]}>{isDone ? 'Отменить выполнение' : 'Отметить выполненным'}</Text>
                 </Pressable>
               ) : null}
               {second ? (

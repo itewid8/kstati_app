@@ -2,7 +2,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TASKS } from '@/adapters/common/fixture';
-import { applyChangeList, editSeriesOcc, saveDraftItems, type Lists } from './edits';
+import { applyChangeList, editSeriesOcc, saveCompletedTask, saveDraftItems, type Lists } from './edits';
 import { occurrences } from './recur';
 import type { DraftItem, Task } from './types';
 
@@ -150,6 +150,100 @@ describe('editSeriesOcc (правка раза серии из окна)', () =>
   test('не серия — ничего не меняется', () => {
     const r = editSeriesOcc({ ...base(), tasks: [{ ...yoga, repeat: null }] }, 'yoga', '2026-10-19', 'one', item({}), '');
     assert.equal(r.id, null);
+  });
+});
+
+describe('saveCompletedTask (правка вместе с отметкой)', () => {
+  type TaskItem = Extract<DraftItem, { type: 'task' }>;
+  const START = '2090-03-01';
+  const OCC = '2090-03-03';
+  const single: Task = {
+    id: 'd1', groupId: 'g1', createdBy: 's', title: 'Зарядка', note: '', date: START, time: '08:00', endTime: '09:00', doneAt: null, createdAt: '', repeat: null,
+  };
+  const daily: Task = { ...single, repeat: { freq: 'day', every: 1 }, doneDates: [], skipDates: [] };
+  const withTask = (t: Task): Lists => ({ ...lists(), tasks: [t] });
+  const edit = (t: Task, data: Partial<TaskItem['data']> = {}): TaskItem => ({
+    key: t.id, type: 'task', id: t.id, data: { title: t.title, date: t.date, time: '08:00', endTime: '09:00', note: '', repeat: t.repeat, ...data },
+  });
+  const byId = (l: Lists, id: string) => l.tasks.find((t) => t.id === id)!;
+
+  test('обычное дело: название меняется вместе с выполнением и снятием', () => {
+    const done = saveCompletedTask(withTask(single), edit(single, { title: 'Бег' }), ctx('g1'), true)!;
+    assert.equal(done.id, 'd1');
+    assert.equal(byId(done.lists, 'd1').title, 'Бег');
+    assert.ok(byId(done.lists, 'd1').doneAt);
+    const undone = saveCompletedTask(done.lists, edit(single, { title: 'Плавание' }), ctx('g1'), false)!;
+    assert.equal(undone.id, 'd1');
+    assert.equal(byId(undone.lists, 'd1').title, 'Плавание');
+    assert.ok(!byId(undone.lists, 'd1').doneAt);
+  });
+
+  test('обычное сохранение не трогает статус', () => {
+    const doneAt = '2090-03-01T09:00:00.000Z';
+    for (const t of [single, { ...single, doneAt }]) {
+      const r = saveDraftItems(withTask(t), [edit(t, { title: 'Бег' })], ctx('g1'));
+      assert.equal(byId(r.lists, 'd1').title, 'Бег');
+      assert.equal(byId(r.lists, 'd1').doneAt, t.doneAt);
+    }
+    const s: Task = { ...daily, doneDates: [OCC] };
+    const r = saveDraftItems(withTask(s), [edit(s, { title: 'Бег' })], ctx('g1'));
+    assert.deepEqual(byId(r.lists, 'd1').doneDates, [OCC]);
+  });
+
+  test('только этот раз: статус у отдельного дела, в серии — пропуск', () => {
+    for (const done of [true, false]) {
+      const s: Task = { ...daily, doneDates: done ? [] : [OCC] };
+      const r = saveCompletedTask(withTask(s), edit(s, { title: 'Бег', date: OCC }), ctx('g1'), done, OCC, 'one')!;
+      assert.notEqual(r.id, 'd1');
+      const one = byId(r.lists, r.id);
+      assert.deepEqual([one.title, one.date, one.repeat, !!one.doneAt], ['Бег', OCC, null, done]);
+      const rest = byId(r.lists, 'd1');
+      assert.deepEqual([rest.title, rest.doneAt, rest.skipDates], ['Зарядка', null, [OCC]]);
+    }
+  });
+
+  test('этот и следующие: отметка только на выбранном дне новой серии', () => {
+    for (const done of [true, false]) {
+      const s: Task = { ...daily, doneDates: done ? [START] : [START, OCC] };
+      const r = saveCompletedTask(withTask(s), edit(s, { title: 'Бег', date: OCC }), ctx('g1'), done, OCC, 'following')!;
+      assert.notEqual(r.id, 'd1');
+      const next = byId(r.lists, r.id);
+      assert.deepEqual([next.title, next.date, next.doneDates ?? []], ['Бег', OCC, done ? [OCC] : []]);
+      assert.ok(!next.doneAt, 'серия целиком не выполнена');
+      const old = byId(r.lists, 'd1');
+      assert.deepEqual([old.title, old.repeat?.until, old.doneDates], ['Зарядка', '2090-03-02', [START]]);
+    }
+  });
+
+  test('вся серия со сдвигом начала: отметка сдвигается вместе с выбранным разом', () => {
+    const r = saveCompletedTask(withTask(daily), edit(daily, { title: 'Бег', date: '2090-03-02' }), ctx('g1'), true, OCC)!;
+    assert.equal(r.id, 'd1');
+    assert.equal(r.lists.tasks.length, 1);
+    const s = byId(r.lists, 'd1');
+    assert.deepEqual([s.title, s.date, s.doneDates], ['Бег', '2090-03-02', ['2090-03-04']]);
+    assert.ok(!s.doneAt, 'серия целиком не выполнена');
+  });
+
+  test('возврат исключения к исходному: склейка с серией, статус — на её дне', () => {
+    for (const done of [true, false]) {
+      const s: Task = { ...daily, doneDates: done ? [] : [OCC] };
+      const one = editSeriesOcc(withTask(s), 'd1', OCC, 'one', edit(s, { title: 'Бег', date: OCC }), ctx('g1').now);
+      const back = edit(byId(one.lists, one.id!), { title: 'Зарядка' });
+      const r = saveCompletedTask(one.lists, back, ctx('g1'), done)!;
+      assert.equal(r.id, 'd1');
+      assert.deepEqual(r.lists.tasks.map((t) => [t.id, t.doneAt, t.skipDates, t.doneDates ?? []]), [['d1', null, [], done ? [OCC] : []]]);
+    }
+  });
+
+  test('нет дела или раз пропущен — null, списки не меняются', () => {
+    const l = withTask({ ...daily, skipDates: [OCC] });
+    const before = JSON.stringify(l);
+    assert.equal(saveCompletedTask(l, { ...edit(single), id: 'gone' }, ctx('g1'), true), null);
+    for (const scope of ['one', 'following', undefined] as const) {
+      const item = edit(daily, { title: 'Бег', date: scope ? OCC : START });
+      assert.equal(saveCompletedTask(l, item, ctx('g1'), true, OCC, scope), null, scope ?? 'вся серия');
+    }
+    assert.equal(JSON.stringify(l), before);
   });
 });
 
