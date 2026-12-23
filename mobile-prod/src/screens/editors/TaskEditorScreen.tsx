@@ -37,13 +37,13 @@ export type TaskField = 'when' | 'end' | 'repeat' | 'who' | 'visible' | 'remind'
 /** Выбранный человек в строке «КТО» */
 export type EditorPersonRef = {
   id: string;
-  /** «САНЯ» */
+  /** Имя участника */
   name: string;
   color: PersonColor;
 };
 
 export type TaskEditorScreenProps = {
-  /** «ДЕЛО · МЫ С КАРИНОЙ» */
+  /** Тип записи и группа */
   caption: string;
   title: string;
   /** Тип дела; нет — плиток типа нет */
@@ -66,7 +66,7 @@ export type TaskEditorScreenProps = {
   note: string | null;
   /** Сводка подзадач «05 · 1 СДЕЛАНО»; null — «+ ПЛАН»; undefined — строки нет */
   subtasks?: string | null;
-  /** Плашка под полями: «КАРИНА ЗАНЯТА · Йога 19:00–20:00» */
+  /** Плашка под полями о пересечении дел */
   notice?: EditorNotice | null;
 
   /** Раскрытая строка */

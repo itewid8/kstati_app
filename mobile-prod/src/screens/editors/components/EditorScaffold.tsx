@@ -1,6 +1,6 @@
 /**
  * Каркас окна редактирования дела/плана (C-Edit*):
- *  - сверху «‹  ДЕЛО · МЫ С КАРИНОЙ  ⋯» (top 8);
+ *  - сверху тип записи и группа (top 8);
  *  - заголовок 24/28 с полосой цветов участников слева и линией снизу (top 58). С onChangeTitle это поле ввода того же
  *    вида: тап ставит курсор, пустое — «—» бледным; длинное название в несколько строк сдвигает поля вниз;
  *  - поля с top 108, прокручиваются (ScrollView из gesture-handler — колесо времени забирает вертикаль у прокрутки);
@@ -50,7 +50,7 @@ export type EditorInsets = { top: number; bottom: number };
 const NO_INSETS: EditorInsets = { top: 0, bottom: 0 };
 
 type Props = {
-  /** «ДЕЛО · МЫ С КАРИНОЙ» */
+  /** Тип записи и группа */
   caption: string;
   title: string;
   /** Цвета участников под тему — полоса у заголовка делится поровну сверху вниз */
@@ -221,7 +221,7 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
 export type NoticeTone = 'red' | 'warn';
 
 export type EditorNotice = {
-  /** «КАРИНА ЗАНЯТА», «ВНЕ ПЕРИОДА» */
+  /** Предупреждение о пересечении или выходе за период */
   label: string;
   /** «Йога · 19:00–20:00» */
   text: string;

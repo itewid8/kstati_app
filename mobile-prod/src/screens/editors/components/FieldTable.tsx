@@ -218,7 +218,7 @@ export const FieldDescription = memo(function FieldDescription({ text }: { text:
 
 export type EditorPerson = {
   id: string;
-  /** «САНЯ», «КАРИНА» */
+  /** Имя участника */
   name: string;
   /** Цвет под тему (useTheme().person) */
   color: string;
