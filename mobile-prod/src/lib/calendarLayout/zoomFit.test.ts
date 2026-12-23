@@ -132,7 +132,7 @@ describe('geometry', () => {
       const frame = { ...MOCK, width, top: 22, height: width === 320 ? 640 : 844 };
       for (const weeks of [4, 5, 6]) {
         const { gridTop, rowH, panelTop, panelMax } = monthLayout(weeks, frame);
-        assert.ok(panelMax >= 122);
+        assert.ok(panelMax >= 136);
         assert.ok(gridTop + rowH * weeks <= panelTop);
         for (let col = 0; col < 7; col++) {
           const x = GRID.left + (col + 0.5) * (width - GRID.left - GRID.right) / 7;
@@ -193,9 +193,31 @@ describe('geometry', () => {
 
   test('месяц на низком экране: панель дня поднимается над навигацией', () => {
     const l = monthLayout(5, SE);
-    assert.equal(l.panelTop, 667 - 98 - 122);
-    assert.equal(l.panelMax, 122);
+    assert.equal(l.panelTop, 667 - 98 - 136);
+    assert.equal(l.panelMax, 136);
     assert.ok(156 + 20 + 5 * l.rowH + 8 <= l.panelTop);
+  });
+
+  test('месяц на высоте 640 и 740: в панели две полные строки, наложений нет', () => {
+    // Размеры панели дня при масштабе текста 110%
+    const head = 44;
+    const row = 46;
+    for (const height of [640, 740]) {
+      for (const weeks of [5, 6]) {
+        const frame: ViewFrame = { width: 390, height, top: 22, bottom: 75 };
+        const name = `${height}, недель: ${weeks}`;
+        const { gridTop, rowH, panelTop, panelMax } = monthLayout(weeks, frame);
+        const gridBottom = gridTop + weeks * rowH;
+        assert.equal(Math.floor((panelMax - head) / row), 2, name);
+        assert.ok(rowH > 0, name);
+        assert.ok(gridBottom + 8 <= panelTop, name);
+        assert.ok(panelTop + head + 2 * row <= height - frame.bottom, name);
+        assert.ok(panelTop + panelMax <= height - frame.bottom, name);
+        // Жесты считают по той же сетке: последняя неделя под пальцем, панель — уже не сетка
+        assert.deepEqual(monthCellAt(195, gridBottom - 1, weeks, frame), { row: weeks - 1, col: 3 }, name);
+        assert.equal(monthCellAt(195, panelTop, weeks, frame), null, name);
+      }
+    }
   });
 
   test('месяц: ячейка под пальцем, вне сетки по высоте — null', () => {

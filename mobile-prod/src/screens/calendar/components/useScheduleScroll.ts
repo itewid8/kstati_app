@@ -2,7 +2,11 @@ import { useCallback, useContext, useEffect, useRef } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent, ScrollView } from 'react-native';
 import { DragScroll } from './useDragMove';
 
-/** При входе показываем текущий час. Обновление часов и отметка дела не сбивают ручную прокрутку. */
+/** Запас под текущим временем (около часа), при котором прокрутка на старте не нужна */
+const NOW_MARGIN = 60;
+
+/** При входе показываем текущий час; если он и так виден с запасом, остаёмся вверху, где полосы и утро.
+ * Обновление часов и отметка дела не сбивают ручную прокрутку. */
 export function useScheduleScroll(period: string, top: number, height: number, content: number, nowY?: number) {
   const scrollRef = useRef<ScrollView>(null);
   const offset = useRef(0);
@@ -22,7 +26,7 @@ export function useScheduleScroll(period: string, top: number, height: number, c
   }, []);
   const originY = useCallback(() => top - offset.current, [top]);
   const start = useRef(0);
-  start.current = nowY == null ? 0 : Math.max(0, Math.min(content - height, nowY - height / 3));
+  start.current = nowY == null || nowY + NOW_MARGIN <= height ? 0 : Math.max(0, Math.min(content - height, nowY - height / 3));
   const ready = height > 0;
   useEffect(() => {
     if (!ready) return;

@@ -1,7 +1,8 @@
 /**
  * Полоса над сеткой (на весь день, многодневное, план): скругление 4, мягкая заливка цветом людей, кромка 3px слева,
  * название и приглушённая подпись (Geist SemiBold) в одну строку; не влезает — бегущая строка (Marquee).
- * С rangeLabel — плашка 26px: название с многоточием слева, отдельная надпись диапазона справа.
+ * Размер с lines > 1 (неделя) — вместо бегущей строки перенос до lines строк с многоточием.
+ * С rangeLabel — плашка 26px: название с многоточием слева, справа диапазон, который всегда виден целиком.
  * Строка рисуется, только если полоса вмещает её по высоте целиком (fitTextLines).
  */
 import { memo } from 'react';
@@ -21,10 +22,16 @@ export type AllDayBarSize = {
   paddingLeft: number;
   /** Высота строки текста; нет — 1.2 кегля */
   lineHeight?: number;
+  /** Наибольшее число строк названия; нет — одна бегущая строка */
+  lines?: number;
+  /** Отступ текста от верха полосы; нет — текст по центру */
+  paddingTop?: number;
+  /** Начертание Medium вместо SemiBold */
+  medium?: boolean;
 };
 
-/** C-Week: 20px, Geist SemiBold 8/11 */
-export const WEEK_BAR: AllDayBarSize = { height: 20, fontSize: 8, letterSpacing: -0.08, paddingLeft: 6, lineHeight: 11 };
+/** C-Week: 29px, Geist Medium 9.5/11.5, до двух строк */
+export const WEEK_BAR: AllDayBarSize = { height: 29, fontSize: 9.5, letterSpacing: -0.15, paddingLeft: 4, paddingTop: 3, lineHeight: 11.5, lines: 2, medium: true };
 /** C-Day: 22px, Geist SemiBold 11/15 */
 export const DAY_BAR: AllDayBarSize = { height: 22, fontSize: 11, paddingLeft: 8, lineHeight: 15 };
 
@@ -33,6 +40,9 @@ const RADIUS = 4;
 const PAD_RIGHT = 4;
 /** Высота компактной плашки с надписью диапазона (rangeLabel) */
 const RANGE_HEIGHT = 26;
+const RANGE_LINE = 14;
+/** Кегль диапазона: на тесных ширинах чуть мельче, чтобы осталось место названию */
+const rangeFontSize = (width: number) => (width < 300 ? 10 : width < 360 ? 10.5 : 11);
 /** Без lineHeight в размере строке нужно хотя бы 1.2 кегля (line-height: normal) */
 const LINE = 1.2;
 
@@ -72,6 +82,10 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
   const scale = useUiScale();
   const scaleFont = useFontScaler();
   const rowHeight = Math.round(scaleFont(lineHeight, scale));
+  const paddingTop = range ? 0 : size.paddingTop ?? 0;
+  const multiline = !range && (size.lines ?? 1) > 1;
+  // При крупном шрифте оставляем только строки, которые помещаются целиком
+  const lines = Math.max(1, Math.min(size.lines ?? 1, Math.floor((height - paddingTop) / rowHeight)));
   const markSize = Math.round(scaleFont(fontSize, scale));
   const ink = props.done || props.phone ? c.muted : c.text;
   const a11y = [
@@ -83,17 +97,23 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
     .filter(Boolean)
     .join(', ');
   const lift = useLift(onLongPress, 'block', () => <AllDayBar {...props} x={0} y={0} onPress={undefined} onLongPress={undefined} />);
-  const fits = fitTextLines(height, [{ lineHeight: rowHeight, lines: 1 }]).height > 0;
-  const textStyle = [styles.title, { fontSize, letterSpacing, lineHeight, color: ink }];
+  const fits = fitTextLines(height - paddingTop, [{ lineHeight: rowHeight, lines: 1 }]).height > 0;
+  const textStyle = [styles.title, size.medium && styles.medium, { fontSize, letterSpacing, lineHeight, color: ink }];
+  const rowStyle = [styles.row, paddingTop > 0 && styles.rowTop];
   const label = range ? (
     <>
       <Text numberOfLines={1} ellipsizeMode="tail" style={[textStyle, styles.flex]}>
         {title}
       </Text>
-      <Text numberOfLines={1} style={[textStyle, styles.range, { color: c.muted }]}>
+      <Text numberOfLines={1} ellipsizeMode="clip" style={[styles.range, { fontSize: rangeFontSize(width), lineHeight: RANGE_LINE, color: c.muted }]}>
         {rangeLabel}
       </Text>
     </>
+  ) : multiline ? (
+    <Text numberOfLines={lines} ellipsizeMode="tail" style={[textStyle, styles.flex]}>
+      {title}
+      {meta ? <Text style={{ color: c.muted }}>{meta}</Text> : null}
+    </Text>
   ) : (
     <Marquee style={[textStyle, styles.flex]}>
       {title}
@@ -106,10 +126,10 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
         accessibilityRole="button"
         accessibilityLabel={a11y}
         onPress={onPress}
-        style={[styles.bar, styles.phone, { left: x, top: y, width, height, paddingLeft: Math.max(0, paddingLeft - 2), borderColor: c.muted, backgroundColor: tint(c.panel, 0.75) }]}
+        style={[styles.bar, styles.phone, { left: x, top: y, width, height, paddingLeft: Math.max(0, paddingLeft - 2), paddingTop: Math.max(0, paddingTop - 1), borderColor: c.muted, backgroundColor: tint(c.panel, 0.75) }]}
       >
         {fits ? (
-          <View style={styles.row}>
+          <View style={rowStyle}>
             <Icon name="phone" size={markSize} color={c.muted} />
             {label}
           </View>
@@ -128,13 +148,13 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
       onLongPress={lift.onLongPress}
       {...lift.menu}
       delayLongPress={LONG_PRESS_MS}
-      style={[styles.bar, { left: x, top: y, width, height, paddingLeft }]}
+      style={[styles.bar, { left: x, top: y, width, height, paddingLeft, paddingTop, paddingRight: multiline ? 1 : PAD_RIGHT }]}
     >
       <PeopleFill colors={colors} alpha={c.tintAlpha} />
       {props.hidden ? <Hatch /> : null}
       <PeopleTip colors={colors} width={TIP} />
       {fits ? (
-        <View style={styles.row}>
+        <View style={rowStyle}>
           {props.done ? <Icon name="check" size={markSize} color={c.success} /> : null}
           <EventMarks kind={props.kind} plan={props.plan} repeat={props.repeat} size={markSize} lineHeight={rowHeight} />
           {label}
@@ -148,8 +168,10 @@ const styles = StyleSheet.create({
   bar: { position: 'absolute', overflow: 'hidden', borderRadius: RADIUS, paddingRight: PAD_RIGHT },
   phone: { borderWidth: 1, borderStyle: 'dashed' },
   title: { fontFamily: fonts.sans600 },
+  medium: { fontFamily: fonts.sans500 },
+  rowTop: { alignItems: 'flex-start' },
   row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 3 },
   flex: { flex: 1, minWidth: 0 },
-  /** Надпись диапазона справа: не сжимается до нечитаемого, но оставляет место названию */
-  range: { flexShrink: 0, maxWidth: '62%', marginLeft: 3, fontVariant: ['tabular-nums'] },
+  /** Надпись диапазона справа: всегда целиком, сжимается только название */
+  range: { flexShrink: 0, marginLeft: 3, fontFamily: fonts.sans500, letterSpacing: 0, fontVariant: ['tabular-nums'] },
 });

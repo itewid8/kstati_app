@@ -1,5 +1,6 @@
 /** Календарь недели. Шапка фиксирована, под ней прокручиваются полосы и сетка часов.
- * Пересекающиеся дела располагаются одно под другим с фактическим временем на карточках. */
+ * Дела с одновременным началом делят ширину колонки, остальные пересекающиеся располагаются одно под другим;
+ * на карточках фактическое время. */
 import { useDensity } from '@/ui/density';
 import { memo, useCallback, useContext, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -66,7 +67,7 @@ const W = {
   strip: 136,
   scroll: 184,
   barsTop: 6,
-  barPitch: 24,
+  barPitch: 33,
   nightPitch: 30,
   gridGap: 6,
 } as const;
@@ -251,8 +252,9 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
   const nights = useMemo(() => bars.filter((bar) => !!bar.rangeLabel), [bars]);
   const barRows = useMemo(() => packAllDayBars(bars.filter((bar) => !bar.rangeLabel), weekStart, DAYS), [bars, weekStart]);
   const barById = useMemo(() => new Map(bars.map((b) => [b.id, b])), [bars]);
-  const barsTop = W.barsTop + nights.length * W.nightPitch;
-  const barsBottom = barsTop + barRows.rowCount * W.barPitch;
+  // Сначала обычные полосы, под ними, прямо над часами, ночные
+  const nightsTop = W.barsTop + barRows.rowCount * W.barPitch;
+  const barsBottom = nightsTop + nights.length * W.nightPitch;
   const gridY = barsBottom + W.gridGap;
   const scrollTop = top + W.scroll;
   const viewH = Math.max(0, screen.height - scrollTop - insets.bottom - density.bottom - WIN.bottom);
@@ -275,7 +277,8 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
     [days, phone, events, col, hourPx, range],
   );
 
-  const contentH = columns.reduce((h, list) => Math.max(h, gridY + (list.length ? list[list.length - 1].y + list[list.length - 1].h + 2 : 0)), gridY + hours * hourPx);
+  // Последний блок не всегда самый нижний: при одновременном начале он может быть короче соседа
+  const contentH = [...columns.flat(), ...phoneColumns.flat()].reduce((h, b) => Math.max(h, gridY + b.y + b.h + 2), gridY + hours * hourPx);
   const { scrollRef, originY, onScroll } = useScheduleScroll(weekStart, scrollTop, viewH, contentH,
     nowShown === undefined ? undefined : gridY + minuteToY(nowShown, { hourPx, h0: range.h0 }));
   const first = parts(days[0]);
@@ -317,11 +320,6 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
       {days.map((d, i) => i % 2 === 1 ? (
         <View key={d} pointerEvents="none" style={[styles.shade, { left: gx + i * col, width: col, top: gridY, bottom: 0, backgroundColor: c.alt }]} />
       ) : null)}
-      {nights.map((bar, idx) => (
-        <WeekBar key={bar.id} bar={bar} x={gx} width={DAYS * col} dayIdx={Math.max(0, days.indexOf(bar.startDate))}
-          originY={originY} y={W.barsTop + idx * W.nightPitch} byId={byId}
-          onOpenBar={onOpenBar} onLongPressBar={onLongPressBar} onOpenPhone={onOpenPhone} />
-      ))}
       {barRows.bars.map((pb) => {
         const bar = barById.get(pb.id);
         if (!bar) return null;
@@ -330,7 +328,7 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
             key={pb.id}
             bar={bar}
             x={gx + pb.d0 * col + 1}
-            y={barsTop + pb.row * W.barPitch}
+            y={W.barsTop + pb.row * W.barPitch}
             originY={originY}
             width={(pb.d1 - pb.d0 + 1) * col - 2}
             dayIdx={pb.d0}
@@ -341,6 +339,12 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
           />
         );
       })}
+
+      {nights.map((bar, idx) => (
+        <WeekBar key={bar.id} bar={bar} x={gx} width={DAYS * col} dayIdx={Math.max(0, days.indexOf(bar.startDate))}
+          originY={originY} y={nightsTop + idx * W.nightPitch} byId={byId}
+          onOpenBar={onOpenBar} onLongPressBar={onLongPressBar} onOpenPhone={onOpenPhone} />
+      ))}
 
       <HourLines
         halfHours
