@@ -1,0 +1,191 @@
+// Снимки приложения для сверки с макетами: по сцене на каждый макет, 320 и 390, обе темы.
+// EXPO_PUBLIC_API_URL=https://fixture.test npx expo export -p web --output-dir dist-web
+// SHOTS=<папка> node scripts/ui-pairs.mjs [dist-web] [id…]. Данные вымышленные, сеть перехвачена.
+import path from 'node:path';
+import { chromium } from 'playwright-core';
+
+const [arg, ...only] = process.argv.slice(2);
+const dir = path.resolve(arg || 'dist-web');
+const origin = 'https://layout.test';
+const out = process.env.SHOTS;
+const today = '2026-12-20';
+const at = (t, d = today) => `${d}T${t}:00+03:00`;
+const createdAt = at('08:00');
+const me = { id: 'me', name: 'Саня', nick: 'sasha', email: 'sasha@example.com', hasPassword: true, color: 'blue', gender: 'm' };
+const users = [me, { id: 'l', name: 'Лена', gender: 'f', color: 'pink' }, { id: 'o', name: 'Олег', gender: 'm', color: 'green' },
+  { id: 'k', name: 'Кирилл', gender: 'm', color: 'teal' }, { id: 'a', name: 'Аня', gender: 'f', color: 'orange' }, { id: 'm', name: 'Маша', gender: 'f', color: 'violet' }];
+const group = (id, name, memberIds, extra = {}) => ({ id, name, category: 'friends', inviteCode: 'KST426', memberIds, ownerId: 'me', adminIds: [], ...extra });
+const groups = [group('g', 'Друзья', ['me', 'l', 'o']),
+  group('b', 'Книжный клуб', ['me', 'a', 'm', 'k'], { category: 'other', ownerId: 'a', adminIds: ['me', 'm'], selectOnly: ['me'] })];
+const task = (id, title, date, time, endTime, extra = {}) => ({ id, title, groupId: 'g', in: ['g'], createdBy: 'me', date, time, endTime, createdAt, doneAt: null, people: ['me'], ...extra });
+const day = n => '2026-12-' + String(n).padStart(2, '0');
+const done = { doneAt: createdAt };
+const homeTasks = [
+  task('order', 'Забрать заказ', today, '10:00', null, { note: 'Пункт выдачи', ...done }),
+  task('meet', 'Встреча в кофейне', today, '15:30', null, { note: 'Покровка, 12', people: ['me', 'l'], groupId: 'b', in: ['b'] }),
+  task('rink', 'Каток в парке', today, '18:30', null, { note: 'Взять перчатки' }),
+  task('tickets', 'Купить билеты', today, '20:30', null, { note: 'На утренний сеанс' }),
+  task('dent', 'Стоматолог', day(21), '11:30', null, { note: 'Библиотека' }),
+];
+const week = [
+  task('trip', 'Поездка в Казань', day(21), null, null, { endDate: day(24), people: ['me', 'l'] }),
+  task('ski', 'Прокат лыж', day(24), null, null, { people: ['o'], createdBy: 'o', endDate: day(25) }),
+  task('gifts', 'Выбрать подарки', day(26), null, null),
+  task('night', 'Ночной поезд', day(27), '23:30', '07:15', { endDate: day(28) }),
+  task('w1', 'Билеты на поезд', day(21), '09:00', '09:45', done), task('w2', 'Записаться к врачу', day(21), '10:00', '11:00'),
+  task('w3', 'Казанский кремль', day(22), '10:45', '11:15'), task('w4', 'Кофе', day(23), '10:00', '11:30'),
+  task('w5', 'Звонок', day(23), '10:00', '10:30', { people: ['l'], createdBy: 'l' }), task('w6', 'Курьер', day(23), '10:15', '11:15', { people: ['o'], createdBy: 'o' }),
+  task('w7', 'Зал', day(24), '08:30', '10:30', { people: ['l'], createdBy: 'l' }), task('w8', 'Почта', day(25), '10:00', '11:30'),
+  task('w9', 'Каток', day(26), '09:30', '11:30', { people: ['me', 'l'] }), task('w10', 'Парк', day(27), '11:00', '13:00', { people: ['o'], createdBy: 'o' }),
+  task('w11', 'Банк', day(24), '12:10', '13:25'), task('w12', 'Обед', day(22), '13:15', '14:30', { people: ['l'], createdBy: 'l' }),
+];
+const agenda = [
+  task('order', 'Забрать заказ', today, '09:30', null, done), task('meet', 'Встреча в кофейне', today, '12:30', null, { people: ['me', 'l'] }),
+  task('tickets', 'Купить билеты', today, '16:00', null, { people: ['o'], createdBy: 'o' }),
+  task('class', 'Английский', day(13), '18:00', null, { repeat: { freq: 'week', every: 1 }, doneDates: [day(13)] }),
+  task('books', 'Вернуть книги', null, null, null, { people: ['l'], createdBy: 'l' }), task('passport', 'Заказать новый паспорт', null, null, null),
+  task('dent', 'Стоматолог', day(21), '11:30', null), task('bank', 'Банк', day(21), '15:00', null),
+  task('x1', 'Почта', day(17), '10:00', null), task('x2', 'Аптека', day(18), '10:00', null), task('x3', 'Ужин', day(19), '19:00', null),
+];
+const month = Array.from({ length: 26 }, (_, i) => task('m' + i, ['Отчёт', 'Съёмка', 'Банк', 'Дача', 'Йога', 'Ужин', 'Каток', 'Кино'][i % 8], day(1 + (i * 7) % 31), i % 5 ? '1' + (i % 9) + ':00' : null, null,
+  { ...(i % 4 ? {} : done), people: [['me', 'l', 'o'][i % 3]], createdBy: ['me', 'l', 'o'][i % 3] }))
+  .concat(Array.from({ length: 6 }, (_, i) => task('d' + i, ['Подарок Лене', 'Стоматолог', 'Созвон', 'Обед', 'Йога', 'Кино'][i], today, i ? 9 + i * 2 < 10 ? '09:30' : 9 + i * 2 + ':00' : null, null, i === 1 ? done : {})));
+const dayTasks = [
+  task('d0', 'Подарок Лене', today, null, null), task('d1', 'Стоматолог', today, '09:30', '10:30', { note: 'Клиника на Мира, каб. 4', ...done }),
+  task('d2', 'Созвон с Олегом', today, '13:00', '13:30'), task('d3', 'Забрать посылку', today, '13:00', '14:00', { people: ['l'], createdBy: 'l' }),
+  task('d4', 'Йога', today, '19:00', '20:00', { people: ['l'], createdBy: 'l' }),
+];
+const plan = [
+  task('plan', 'Поездка в Казань', day(16), null, null, { endDate: day(18), people: ['me', 'l'], kind: 'trip' }),
+  ...[['Поезд в Казань', 16, '09:00', '12:15', 'me', 1], ['Заселиться в отель', 16, '14:00', '15:00', 'l', 1], ['Казанский кремль', 17, '10:00', '12:15', 'me'],
+    ['Ужин с друзьями', 17, '18:30', '20:30', 'l'], ['Поезд домой', 18, '13:00', '15:30', 'me'], ['Выбрать подарки', null, null, null, 'me'], ['Разобрать фотографии', 19, '12:00', '13:00', 'l']]
+    .map(([t, d, a, b, p, ok], i) => task('p' + i, t, d && day(d), a, b, { parentId: 'plan', people: [p], createdBy: p, ...(ok ? done : {}) })),
+];
+const english = [task('eng', 'Английский', day(16), '18:00', '19:00', { repeat: { freq: 'day', every: 1, count: 5 }, doneDates: [day(16)] })];
+const wish = (id, ownerId, title, note, extra = {}) => ({ id, ownerId, title, note, link: '', receivedAt: null, createdAt, ...extra });
+const wishes = [
+  wish('phones', 'me', 'Наушники с шумоподавлением', 'Sony WH-1000XM5, чёрные. Важно, чтобы чехол был в комплекте.', { link: 'https://ozon.ru/a\nhttps://sony.co.uk/b' }),
+  wish('plaid', 'l', 'Шерстяной плед', 'Серый, 140 × 200 см, без бахромы.'),
+  wish('grinder', 'o', 'Ручная кофемолка', 'Timemore C2, графит. Лучше с чехлом.', { link: 'https://ozon.ru/c\nhttps://timemore.com/d' }),
+  wish('nut', 'l', 'Билеты на «Щелкунчика»', 'Декабрь · на двоих', { giftedBy: 'o', giftedAt: createdAt }),
+  wish('book', 'o', 'Книга о кофе', 'Джеймс Хоффман, в твёрдом переплёте.'),
+  wish('film', 'me', 'Плёночный фотоаппарат', 'Компактный, на плёнку 35 мм.'), wish('vinyl', 'me', 'Виниловая пластинка', 'Для проигрывателя'),
+  wish('thermos', 'me', 'Термос', 'Поездка в Карелию · 750 мл'), wish('lamp', 'me', 'Настольная лампа', 'Тёплый свет'),
+  wish('bag', 'me', 'Дорожный рюкзак', 'Для поездок на выходные, до 30 литров.', { receivedAt: createdAt, giftedBy: 'o', giftedAt: createdAt }),
+].map((w, i) => ({ ...w, createdAt: at('07:' + (59 - i)) }));
+const film = (id, title, kind, genres, year, extra = {}) => ({ id, groupId: 'b', title, kind, genres, origin: 'foreign', year, addedBy: 'me', watchedAt: null, createdAt, ...extra });
+const poster = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 270"><path fill="#1f86c7" d="M0 0h180v270H0z"/><circle cx="121" cy="141" r="25" fill="#ffe59c"/><text x="90" y="65" fill="#fff6d3" font-family="Arial" font-weight="900" font-size="30" text-anchor="middle">PERFECT</text><text x="90" y="97" fill="#fff6d3" font-family="Arial" font-weight="900" font-size="36" text-anchor="middle">DAYS</text></svg>');
+const watch = [
+  film('sev', 'Разделение', 'series', ['thriller', 'scifi'], 2022),
+  film('days', 'Идеальные дни', 'movie', ['drama'], 2023, { rating: 7.8, kpId: 5283168, poster, description: 'Хираяма убирает общественные туалеты в Токио. По дороге на работу он слушает старые кассеты, а в обед фотографирует свет в кронах деревьев. Однажды к нему без предупреждения приезжает племянница.' }),
+  film('sher', 'Шерлок', 'series', ['detective', 'drama'], 2010, { description: 'В современном Лондоне военный врач Джон Ватсон ищет соседа по квартире.' }),
+  film('dogs', 'Остров собак', 'cartoon', ['adventure', 'comedy'], 2018), film('north', 'Северный рейс', 'movie', ['adventure', 'drama'], 2025, { rating: 7.6, origin: 'ru' }),
+  film('bear', 'Медведь', 'series', ['drama', 'comedy'], 2022), film('pat', 'Патерсон', 'movie', ['drama'], 2016, { groupId: 'g' }),
+  film('italy', 'Поездка в Италию', 'movie', ['comedy'], 2014, { groupId: 'g' }), film('col', 'Коломбо', 'series', ['detective'], 1971), film('ari', 'Ариэтти', 'cartoon', ['adventure'], 2010), film('luna', 'Луна', 'movie', ['scifi'], 2009),
+  film('s1', 'Амели', 'movie', ['comedy'], 2001, { watchedAt: createdAt }), film('s2', 'Дюна', 'movie', ['scifi'], 2021, { watchedAt: createdAt }),
+].map((w, i) => ({ ...w, createdAt: at('07:' + (59 - i)) }));
+const topic = (id, title, extra = {}) => ({ id, ownerId: 'me', title, groupIds: [], createdAt, ...extra });
+const topics = [topic('travel', 'Путешествия', { body: 'Карелия, 3–6 января. Едем на машине через Сортавалу.' }), topic('bookt', 'Книги', { groupIds: ['b'] }), topic('house', 'Для дома'),
+  topic('wk', 'Выходные', { ownerId: 'l', groupIds: ['g'] }), topic('rec', 'Рецепты', { ownerId: 'o', groupIds: ['g'] }), topic('old', 'Ремонт', { archivedAt: createdAt })];
+const karelia = '# Поездка в Карелию\nВыезжаем в субботу в 7:30. По дороге заедем в Приозерск на завтрак, а к обеду будем в Сортавале.\n## Взять с собой\n- [x] Паспорта и билеты\n- [x] Термос с чаем\n- [ ] Фотоаппарат и запасная плёнка на 36 кадров\n- [ ] Зарядка и пауэрбанк\n- [ ] Тёплые носки\n## Маршрут\n1. Погулять по набережной\n2. Съездить в горный парк Рускеала\n3. Встретить закат на Ладоге\n## Домик у озера\nЗаселение после 15:00. За час до приезда позвонить хозяину и уточнить, где забрать ключи.\n### В воскресенье\n- Забрать с собой калитки из пекарни.\n- Зайти в книжную лавку.';
+const note = (id, topicId, text, updatedAt = at('10:24'), extra = {}) => ({ id, ownerId: 'me', topicId, text, createdAt: updatedAt, updatedAt, ...extra });
+const ideas = [note('karelia', 'travel', karelia), note('route', 'travel', '# Маршрут по Карелии\nСортавала, Рускеала и Ладожские шхеры', at('14:04', day(19))), note('tula', 'travel', '# Поездка в Тулу\nМузей самоваров, кремль и набережная.', at('12:00', day(11))),
+  note('jan', 'bookt', '# Книги на январь\nПатерсон'), note('club', 'bookt', '# Следующая встреча клуба\nОбсудить план'), note('kitchen', 'house', '# Замеры для кухни\n2,4 м'), note('party', null, '# Идеи на праздники\nСписок'), note('misc', null, '# Разное\nСписок'),
+  note('swap', 'wk', '# Обмен подарками\nСписок', at('10:00'), { ownerId: 'l' }), note('sled', 'wk', '# Лыжная прогулка\nОбщий маршрут', at('10:00'), { ownerId: 'l' }), note('picnic', 'rec', '# Меню на пикник\nСписок', at('10:00'), { ownerId: 'o' })];
+const link = (id, type, x, owner = 'me') => ({ id: 'ln' + id, ownerId: 'me', a: { type: 'task', id: 'meet', owner: 'me' }, b: { type, id: x, owner }, createdAt });
+const links = [link(1, 'note', 'jan'), link(2, 'watch', 'sher', 'b')];
+const activity = [
+  ['14:11', 'l', 'task.edit', 'g', 'rink', 'Каток в парке', { date: today, time: '18:30', previousTime: '18:00', fields: ['time'] }], ['14:04', 'me', 'idea.edit', 'self:me', 'route'],
+  ['13:52', 'k', 'watch.add', 'b', 'sher', 'Шерлок'], ['12:18', 'a', 'task.add', 'b', 'meet', 'Встреча в кофейне', { date: today, time: '15:30' }], ['11:24', 'me', 'wish.add', 'u:me', 'film', 'Плёночный фотоаппарат'],
+  ['18:55', 'l', 'idea.edit', 'g', 'sled'], ['16:32', 'l', 'watch.delete', 'g', 'gone', 'Однажды в августе'], ['12:59', 'me', 'task.add', 'g', 'tickets', 'Купить билеты', { date: today, time: '20:30' }],
+].map(([t, actor, kind, scope, itemId, title, more], i) => ({ id: String(99 - i), at: at(t, i < 5 ? today : day(19)), actor, kind, scope, itemId, title, groupId: /^[gb]$/.test(scope) ? scope : undefined, ...more }));
+const base = { session: { token: 'local-only' }, me, users, groups, currentGroupId: '@me', wishPersonId: 'all', tasks: homeTasks, wishes, watch, topics, ideas, links, activity, activitySeen: '97', activitySynced: true, compactLists: true, bugButton: false };
+const quota = { left: 18, limit: 30 };
+const usage = { limit: 30, used: 12, left: 18, resetAt: at('00:00', day(21)) };
+
+// Сцена: состояние, адрес, шаги. same — последнее решение по макету, который потом заменили.
+const home = { path: '/home' };
+const cal = (tasks, view, extra = {}) => ({ state: { tasks, ...extra.state }, path: '/home', run: async h => { await h.tab('Дела'); await h.view(view); if (extra.date) await h.pickDay(extra.date); await extra.run?.(h); }, now: extra.now });
+const weekNext = cal(week.concat(plan.slice(0, 1).map(t => ({ ...t, id: 'q', date: day(1), endDate: day(1) }))), 'Неделя', { now: at('10:15', day(27)) });
+const quick = extra => ({ ...home, ...extra, run: async h => { await h.btn(/^15:30|^Встреча в кофейне/).tap(); await extra?.run?.(h); } });
+const voicePair = { ...home, run: async h => { await h.btn('Голосовая команда').click(); await h.txt('Говорите').waitFor(); await h.wait(1200); await h.btn('Разобрать').click(); await h.txt('Новые дела').waitFor({ timeout: 9000 }); } };
+const noteOpen = { path: '/note/karelia' };
+export const scenes = {
+  mobile: { same: 'winter-week' }, 'mobile-flow': home, style: { same: 'winter-week' }, unified: { same: 'icon-dock' },
+  auth: { state: null, path: '/login' }, welcome: { state: { groups: [], currentGroupId: '@me', tasks: [], wishes: [], watch: [], topics: [], ideas: [], links: [], activity: [], users: [me] }, path: '/home' },
+  'first-group': { same: 'welcome' }, 'first-steps': { same: 'welcome' },
+  panel: { same: 'home-activity' }, home: { same: 'home-activity' }, 'home-tab': { same: 'home-activity' }, 'home-activity': home, activity: { path: '/activity' },
+  'add-actions': { same: 'icon-dock' }, 'even-dock': { same: 'icon-dock' }, 'icon-dock': { ...home, run: async h => { await h.btn(/^Добавить( вручную| запись|$)/).tap(); await h.txt('Что добавить?').waitFor(); } },
+  'winter-week': weekNext, garland: { same: 'winter-week' }, 'garland-live': { same: 'winter-week' },
+  'calendar-compact': cal(month, 'Месяц'), 'calendar-flow': weekNext, 'day-month': cal(dayTasks, 'День', { now: at('17:52') }), 'agenda-year': cal(agenda, 'Список'),
+  'week-direct': { same: 'week-type' }, 'week-check': { same: 'week-type' }, 'week-crossing': { same: 'week-type' }, 'week-compact-night': { same: 'week-type' }, 'week-type': weekNext,
+  'calendar-drag': { same: 'week-type' }, 'calendar-gestures': weekNext, 'calendar-touch': { same: 'week-type' },
+  editor: { path: '/edit/task/meet', run: h => h.btn(/^Когда/).tap() }, 'editor-return': { path: '/edit/task/meet' }, 'task-completion': { same: 'task-access' }, 'task-access': quick(),
+  repeats: { state: { tasks: english }, now: at('14:15', day(17)), path: '/home', run: async h => { await h.tab('Дела'); await h.view('Список'); await h.btn(/^Английский/).tap(); await h.btn('+1 час').tap(); } },
+  plans: { state: { tasks: plan }, path: '/tasks/plan/plan' },
+  lists: { path: '/wishes' }, 'wish-watch': { path: '/wishes' }, 'wishes-shared': { path: '/wishes' }, 'steady-lists': { path: '/wishes' },
+  gifts: { path: '/wishes', run: h => h.btn(/^Наушники/).tap() }, 'watch-queue': { path: '/watch' }, 'watch-film': { path: '/watch', run: h => h.btn(/^Идеальные дни/).tap() },
+  'notes-ios': { same: 'notes-paper' }, 'notes-paper': noteOpen, 'notes-compact': noteOpen, 'notes-selection': { path: '/ideas/travel' },
+  'notes-photo': { ...noteOpen, state: { ideas: ideas.map(n => n.id === 'karelia' ? { ...n, photos: ['ph'], text: n.text } : n) } }, 'notes-topics': { path: '/ideas' }, 'scale-and-notes': { path: '/settings/options?section=scale' },
+  'group-neutral': { same: 'welcome' }, 'group-access': { path: '/group/share?id=b' }, 'group-return': { path: '/group/b' }, 'group-arrow': { path: '/group/b' }, personal: { path: '/settings/details' },
+  'profile-settings': { path: '/settings' }, 'settings-complete': { path: '/settings/app' }, 'settings-tokens': { path: '/settings/usage' }, 'reminders-widget': { path: '/settings/reminders' },
+  'voice-input': voicePair, press: home, wave: { path: '/settings/app', run: h => h.txt('О приложении').tap() }, 'voice-quota': { path: '/settings' }, 'voice-usage': voicePair,
+  search: { path: '/search', run: h => h.page.locator('input').last().fill('поезд') }, links: quick(), connection: quick({ run: async h => { await h.btn(/^Добавить$|Связать|Добавить связь/).tap(); await h.page.locator('input').last().fill('сон'); } }),
+  'shared-edits': { path: '/edit/task/meet' }, recovery: quick(), 'screen-recovery': { path: '/home', crash: true },
+  import: { path: '/settings/phone-import' }, feedback: { path: '/settings/feedback' },
+};
+
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+let bad = 0;
+async function shoot(id, scene, width, theme) {
+  const page = await browser.newPage({ viewport: { width, height: width === 390 ? 740 : 640 }, isMobile: true, hasTouch: true, colorScheme: theme, timezoneId: 'Europe/Moscow', locale: 'ru-RU', serviceWorkers: 'block',
+    userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/132.0.0.0 Mobile Safari/537.36' });
+  page.setDefaultTimeout(3500);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.clock.setSystemTime(new Date(scene.now ?? at('14:15')));
+  const state = scene.state === null ? null : { ...base, ...scene.state };
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': '*, Authorization' };
+    const json = json => route.fulfill({ headers, json });
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ headers, status: 204 });
+    const p = url.pathname;
+    if (url.origin !== origin) {
+      if (scene.api) { const r = scene.api(p, route.request()); if (r) return json(r); }
+      if (p.endsWith('/ops')) return json({ results: route.request().postDataJSON().ops.map(() => ({ ok: true })) });
+      if (p.endsWith('/voice/quota')) return json(quota);
+      if (p.endsWith('/voice')) return json({ cmdId: 'c', left: 17, transcript: 'Сегодня в час дня забрать книгу, а завтра в девять отнести куртку в химчистку', spend: { tokens: 2551, rub: 0, charged: true, limit: 30, left: 17 },
+        result: { type: 'items', items: [{ key: 'a', type: 'task', data: { title: 'Забрать книгу', date: today, time: '13:00', people: ['me'] } }, { key: 'b', type: 'task', data: { title: 'Отнести куртку в химчистку', date: day(21), time: '09:00', people: ['me'] } }] } });
+      if (p.endsWith('/activity')) return json({ events: state?.activity ?? [] });
+      if (p.endsWith('/sync') && state) return json({ me, users: state.users, groups: state.groups, items: {}, wishes: {}, prefs: { reminders: null, overrides: {} }, revs: { groups: { g: 1, b: 1 }, owners: { me: 1, l: 1, o: 1, k: 1, a: 1, m: 1 } } });
+      return route.abort();
+    }
+    const file = path.resolve(dir, '.' + (route.request().isNavigationRequest() ? '/index.html' : decodeURIComponent(p)));
+    return file.startsWith(dir + path.sep) ? route.fulfill({ path: file }) : route.abort();
+  });
+  if (state) await page.addInitScript(s => { if (!localStorage.getItem('kstati:kstati-state')) localStorage.setItem('kstati:kstati-state', JSON.stringify({ version: 6, state: s })); }, state);
+  const role = (kind, name) => page.getByRole(kind, { name, exact: typeof name === 'string' }).last();
+  const h = { page, role, btn: n => role('button', n), txt: n => page.getByText(n, { exact: true }).last(), wait: ms => page.waitForTimeout(ms),
+    tab: async n => { await role('tab', n).tap(); await h.wait(250); }, view: async n => { const t = role('tab', n); if (await t.getAttribute('aria-selected') !== 'true') await t.tap(); await h.wait(300); } };
+  let note = '';
+  try {
+    await page.goto(origin + scene.path);
+    await page.waitForFunction(() => document.body.innerText.trim().length > 20, null, { timeout: 9000 });
+    await page.evaluate(() => document.fonts.ready);
+    await h.wait(700);
+    await scene.run?.(h);
+    await h.wait(600);
+  } catch (e) { note = e.message.split('\n')[0].slice(0, 160); }
+  const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+  if (sw !== width) note += ' ширина ' + sw;
+  if (errors.length) note += ' ошибка ' + errors.join('|').slice(0, 160);
+  if (note) { bad++; console.log('!', id, width, theme, note); }
+  if (out) await page.screenshot({ path: path.join(out, `${id}-${width}-${theme}.png`) });
+  await page.close();
+}
+const jobs = Object.entries(scenes).filter(([id, s]) => !s.same && (!only.length || only.includes(id))).flatMap(([id, s]) => [320, 390].flatMap(w => ['light', 'dark'].map(t => [id, s, w, t])));
+const total = jobs.length;
+await Promise.all(Array.from({ length: 5 }, async () => { while (jobs.length) await shoot(...jobs.shift()); }));
+await browser.close();
+console.log(`Снимков ${total}, с замечаниями ${bad}`);
