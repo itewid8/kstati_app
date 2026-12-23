@@ -1,6 +1,6 @@
 /**
  * Дело в дне (C-Day): прямоугольник дорожки из layoutDayLanes, скругление 5, мягкая заливка цветом людей, кромка 3px слева.
- * Название у верхнего края; сделано — галочка c.success, текст приглушён.
+ * Название у верхнего края; сделано — квадрат c.success с белой галочкой, текст приглушён.
  * Строки: название + время справа, описание, кто (заглавными). Рисуются только строки, которые влезают
  * в блок целиком (fitTextLines): у короткого дела нет обрезанного по высоте текста.
  */
@@ -17,12 +17,25 @@ import { useTextLines } from './useTextLines';
 
 const TIP = 3;
 const RADIUS = 5;
-const PAD_TOP = 3;
+/** Отступ сверху; в низком блоке сжимается до PAD_TOP_MIN, чтобы название и время влезли целиком */
+const PAD_TOP = 7;
+const PAD_TOP_MIN = 2;
+/** Отступ текста от левого края блока (вместе с кромкой); в узком блоке меньше */
+const PAD_LEFT = 10;
+const PAD_LEFT_NARROW = TIP + 4;
+const NARROW = 72;
+const PAD_RIGHT = 4;
+const HEAD_GAP = 4;
+const MARK_GAP = 3;
 const GAP = 1;
-const TIME_SIZE = 9.5;
+const TIME_SIZE = 11;
 const LINE = { head: 14, note: 13, who: 11 } as const;
-/** Галочка «сделано» */
-const CHECK = 11;
+/** «Сделано»: зелёный квадрат и белая галочка в нём */
+const CHECK_BOX = 12;
+const CHECK = 9;
+const CHECK_INK = '#FFFFFF';
+/** Значок повтора в строке времени */
+const MARK = 10;
 /** Меньше места названию рядом со временем — время уходит строкой под название */
 const MIN_TITLE = 56;
 
@@ -56,7 +69,10 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
   const a11y = [title, time, note, who, done ? 'сделано' : '', props.hidden ? 'скрыто от группы' : ''].filter(Boolean).join(', ');
   const scale = useUiScale();
   const scaleFont = useFontScaler();
-  const stack = width - TIP - 8 - time.length * scaleFont(TIME_SIZE, scale) * 0.6 < scaleFont(MIN_TITLE, scale);
+  const padLeft = width >= NARROW ? PAD_LEFT : PAD_LEFT_NARROW;
+  const marksW = (done ? CHECK_BOX + MARK_GAP : 0) + (props.repeat ? MARK + MARK_GAP : 0);
+  const timeW = time.length * scaleFont(TIME_SIZE, scale) * 0.6;
+  const stack = width - padLeft - PAD_RIGHT - HEAD_GAP - marksW - timeW < scaleFont(MIN_TITLE, scale);
   const lift = useLift(onLongPress, 'block', () => <DayEventBlock {...props} x={0} y={0} onPress={undefined} onLongPress={undefined} />);
   const heights = useMemo(() => [
     Math.round(scaleFont(LINE.head, scale)),
@@ -64,8 +80,9 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
     Math.round(scaleFont(LINE.who, scale)),
   ] as const, [scale, scaleFont]);
   const [headHeight, noteHeight, whoHeight] = heights;
+  const padTop = Math.max(PAD_TOP_MIN, Math.min(PAD_TOP, height - headHeight * (stack ? 2 : 1)));
   const [lines, measure] = useTextLines(heights);
-  const fit = fitTextLines(height - PAD_TOP, [
+  const fit = fitTextLines(height - padTop, [
     { lineHeight: headHeight, lines: lines[0] },
     { lineHeight: noteHeight, lines: note ? lines[1] : 0, gapBefore: GAP },
     { lineHeight: whoHeight, lines: who ? lines[2] : 0, gapBefore: GAP },
@@ -81,7 +98,7 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
       onLongPress={lift.onLongPress}
       {...lift.menu}
       delayLongPress={LONG_PRESS_MS}
-      style={[styles.block, { left: x, top: y, width, height }]}
+      style={[styles.block, { left: x, top: y, width, height, paddingTop: padTop, paddingLeft: padLeft }]}
     >
       <PeopleFill colors={colors} alpha={c.tintAlpha} />
       {props.hidden ? <Hatch /> : null}
@@ -92,14 +109,16 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
             <View style={stack ? styles.titleStack : styles.titleRow}>
               {done ? (
                 <View style={[styles.check, { height: headHeight }]}>
-                  <Icon name="check" size={CHECK} color={c.success} />
+                  <View style={[styles.checkBox, { backgroundColor: c.success }]}>
+                    <Icon name="check" size={CHECK} color={CHECK_INK} />
+                  </View>
                 </View>
               ) : null}
-              <Text numberOfLines={Math.max(1, Math.floor((height - PAD_TOP) / headHeight) - (stack ? 1 : 0))}
+              <Text numberOfLines={Math.max(1, Math.floor((height - padTop) / headHeight) - (stack ? 1 : 0))}
                 style={[styles.title, { color: ink }]}>{title}</Text>
             </View>
             <View style={styles.timeRow}>
-              <EventMarks kind={props.kind} repeat={props.repeat} size={10} lineHeight={headHeight} />
+              <EventMarks kind={props.kind} repeat={props.repeat} size={MARK} lineHeight={headHeight} />
               <Text numberOfLines={1} style={[styles.time, { color: ink }]}>
                 {time}
               </Text>
@@ -122,18 +141,19 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
 });
 
 const styles = StyleSheet.create({
-  block: { position: 'absolute', overflow: 'hidden', borderRadius: RADIUS, paddingTop: PAD_TOP, paddingRight: 4, paddingLeft: TIP + 4 },
+  block: { position: 'absolute', overflow: 'hidden', borderRadius: RADIUS, justifyContent: 'flex-start', paddingRight: PAD_RIGHT },
   /** Окно текста высотой в целые строки: что ниже — не видно */
   text: { overflow: 'hidden', gap: GAP },
-  head: { flexShrink: 0, flexDirection: 'row', justifyContent: 'space-between', gap: 4 },
+  head: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: HEAD_GAP },
   /** Узкий блок: время строкой под названием */
   headStack: { flexShrink: 0 },
   titleRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 3 },
   titleStack: { flexDirection: 'row', alignItems: 'flex-start', gap: 3 },
   timeRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 3 },
   check: { height: LINE.head, justifyContent: 'center', flexShrink: 0 },
+  checkBox: { width: CHECK_BOX, height: CHECK_BOX, borderRadius: 3, alignItems: 'center', justifyContent: 'center' },
   title: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 12, lineHeight: LINE.head },
-  time: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: TIME_SIZE, lineHeight: LINE.head, fontVariant: ['tabular-nums'] },
+  time: { flexShrink: 1, minWidth: 0, fontFamily: fonts.mono500, fontSize: TIME_SIZE, lineHeight: LINE.head, fontVariant: ['tabular-nums'] },
   note: { flexShrink: 0, fontFamily: fonts.sans400, fontSize: 10.5, lineHeight: LINE.note },
   who: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.36, lineHeight: LINE.who },
 });

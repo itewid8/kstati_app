@@ -61,6 +61,12 @@ export function monthProps(s: CalendarSnapshot, clock: Pick<Clock, 'today'>, col
     ...(isDone(t) && { done: true }),
   }));
 
+  // Конец — отдельным словарём: только у дел, которые начинаются и кончаются в выбранный день
+  const agendaEnds: Record<string, string> = {};
+  for (const t of [...dayPlans, ...dayTasks]) {
+    if (t.date === date && t.time && t.endTime && (lastDay(t) ?? t.date) === date) agendaEnds[taskKey(t)] = t.endTime;
+  }
+
   return {
     people: groupPeople(s, colors, s.currentGroupId),
     year: y,
@@ -70,5 +76,6 @@ export function monthProps(s: CalendarSnapshot, clock: Pick<Clock, 'today'>, col
     items,
     plans: monthPlans,
     agenda,
+    agendaEnds,
   };
 }

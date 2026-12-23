@@ -9,6 +9,7 @@
 import { useDensity } from '@/ui/density';
 import { memo, useCallback, useContext, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '@/ui/ScaledText';
 import {
   fitHourGrid,
   hourRange,
@@ -21,7 +22,7 @@ import {
   type LaneBlock,
 } from '@/lib/calendarLayout';
 import type { ID } from '@/lib/types';
-import { WIN, useDesktop, useTheme, type LiftTarget } from '@/ui';
+import { WIN, fonts, useDesktop, useTheme, type LiftTarget } from '@/ui';
 import { AllDayBar, DAY_BAR, type AllDayBarSize } from './components/AllDayBar';
 import { CAL, CalendarScaffold, NO_INSETS, useScreenSize } from './components/CalendarScaffold';
 import { DayEventBlock } from './components/DayEventBlock';
@@ -33,9 +34,9 @@ import { useLongPressId } from './components/longPress';
 import { CalendarDragging, CalendarTouch, type PressStart, useDragMove } from './components/useDragMove';
 import { NowMarker } from './components/NowMarker';
 import { usePeopleColors, usePeopleMap } from './components/PeopleColor';
-import { PeriodArrows, PeriodNote, PeriodTitle, TodayButton, WeekStrip } from './components/PeriodBar';
+import { PeriodArrows, PeriodTitle, TodayButton, WeekStrip, usePeriodSlot } from './components/PeriodBar';
 import { PersonTabs } from './components/PersonTabs';
-import { MONTHS_SHORT, addDays, hhmm, namesOf, pad2, parts, peopleOf, timeRange, weekday } from './format';
+import { MONTHS_GEN, MONTHS_SHORT, addDays, hhmm, namesOf, parts, peopleOf, timeRange, weekday } from './format';
 import type { CalendarBar, CalendarChromeProps, CalendarPerson, PersonFilterProps, PhoneLayerProps, PhoneSlot, TimedEvent } from './types';
 
 export type DayScreenProps = CalendarChromeProps &
@@ -231,6 +232,18 @@ const DayBar = memo(function DayBar({
   );
 });
 
+/** Месяц и год рядом с числом. Отдельный компонент: хук места вызывается внутри шапки периода */
+const DayPeriodNote = memo(function DayPeriodNote({ month, year }: { month: string; year: string }) {
+  const { c } = useTheme();
+  const onLayout = usePeriodSlot('left');
+  return (
+    <View onLayout={onLayout} style={styles.note}>
+      <Text numberOfLines={1} style={[styles.noteMonth, { color: c.text }]}>{month}</Text>
+      <Text numberOfLines={1} style={[styles.noteYear, { color: c.muted }]}>{year}</Text>
+    </View>
+  );
+});
+
 export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
   const {
     date,
@@ -326,8 +339,8 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
   const { y, m, d } = parts(date);
   const period = (
     <>
-      <PeriodTitle text={pad2(d)} />
-      <PeriodNote lines={[MONTHS_SHORT[m - 1], String(y)]} style={styles.note} />
+      <PeriodTitle text={String(d)} />
+      <DayPeriodNote month={MONTHS_GEN[m - 1]} year={String(y)} />
       <PeriodArrows prevLabel="Предыдущий день" nextLabel="Следующий день" onPrev={onPrev} onNext={onNext} />
       <TodayButton active={isToday} onPress={onToday} />
     </>
@@ -450,7 +463,10 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
 });
 
 const styles = StyleSheet.create({
-  note: { marginLeft: 2 },
+  /** Сжимается на узком экране, чтобы не вытеснять стрелки и «Сегодня» */
+  note: { marginLeft: 2, flexShrink: 1, minWidth: 0, maxWidth: 88 },
+  noteMonth: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 18 },
+  noteYear: { fontFamily: fonts.mono500, fontSize: 10.5, lineHeight: 12 },
   rule: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
   hair: { position: 'absolute', left: 0, right: 0, height: 1 },
   scroll: { position: 'absolute', left: 0, right: 0 },

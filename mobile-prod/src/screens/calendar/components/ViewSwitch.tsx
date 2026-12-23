@@ -7,7 +7,9 @@ import type { CalendarView } from '../types';
 
 /** Что выбрано: список или вид календаря */
 export type TasksSwitchValue = 'list' | CalendarView;
-export const VIEW_HEIGHT = 40;
+export const VIEW_HEIGHT = 42;
+/** Поля строки периода и переключателя на телефоне */
+export const HEADER_SIDE = 12;
 
 const VIEWS: ReadonlyArray<{ key: CalendarView; label: string }> = [
   { key: 'day', label: 'День' },
@@ -24,24 +26,31 @@ type Props = {
   onTogglePhone?: () => void;
   /** Зимой (веб): сугроб на переключателе, на телефоне в нём ещё и снеговик */
   snow?: boolean;
+  /** Свободное место от центра до ближайшего элемента строки периода: не хватает — снеговика нет */
+  snowRoom?: number;
   style?: StyleProp<ViewStyle>;
 };
 
-export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, onTogglePhone, snow, style }: Props) {
+export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, onTogglePhone, snow, snowRoom = 0, style }: Props) {
   const { c } = useTheme();
   const desktop = useDesktop();
   const { width } = useWindowDimensions();
   const fontSize = width < 360 ? (onTogglePhone ? 11 : 12) : 13;
   const press = (key: TasksSwitchValue) => (onChange && key !== value ? () => onChange(key) : undefined);
   const listOn = value === 'list';
+  const listWidth = desktop || (width < 360 && onTogglePhone) ? 40 : 46;
+  const flexOf = (key: CalendarView) =>
+    desktop ? (key === 'week' ? 1.22 : key === 'year' ? 0.82 : 1) : key === 'year' ? 0.71 : 1;
+  // Половина ширины снеговика: 22 при клетке 1.5 и 15 при клетке 1; плюс зазор 3
+  const manCell = width >= 340 && snowRoom >= 25 ? 1.5 : width >= 320 && snowRoom >= 18 ? 1 : 0;
   return (
-    <View style={[styles.row, { backgroundColor: c.alt }, style]}>
+    <View style={[styles.row, desktop && styles.rowDesktop, { backgroundColor: c.alt }, style]}>
       <Pressable
         accessibilityRole="tab"
         accessibilityState={{ selected: listOn }} aria-selected={listOn}
         accessibilityLabel="Список"
         onPress={press('list')}
-        style={[styles.button, styles.icon, listOn && { backgroundColor: c.text }]}
+        style={[styles.button, { width: listWidth }, listOn && { backgroundColor: c.text }]}
       >
         <Icon name="list" size={18} color={listOn ? c.bg : c.muted} />
       </Pressable>
@@ -54,7 +63,7 @@ export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, o
             accessibilityState={{ selected: on }} aria-selected={on}
             accessibilityLabel={label}
             onPress={press(key)}
-            style={[styles.button, { flex: key === 'week' ? 1.22 : key === 'year' ? 0.82 : 1 }, on && { backgroundColor: c.text }]}
+            style={[styles.button, { flex: flexOf(key) }, on && { backgroundColor: c.text }]}
           >
             <Text numberOfLines={1} style={{ fontFamily: fonts.sans500, fontSize, color: on ? c.bg : c.muted }}>{label}</Text>
           </Pressable>
@@ -71,9 +80,9 @@ export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, o
           <Icon name="phone" size={18} color={phoneOn ? c.bg : c.muted} />
         </Pressable>
       ) : null}
-      {snow && !desktop && value === 'week' && width >= 320 ? (
+      {snow && !desktop && !listOn && manCell > 0 ? (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <SunkSprite kind="man" cell={width < 340 ? 1 : 1.5} frac={0.22} lip={3} seed={71} side="right" x={Math.round(width / 2) - (width < 340 ? 31 : 38)} />
+          <SunkSprite kind="man" cell={manCell} frac={0.22} lip={3} seed={71} side="right" x={Math.round(width / 2) - HEADER_SIDE - (manCell === 1 ? 15 : 22)} />
         </View>
       ) : null}
     </View>
@@ -82,6 +91,7 @@ export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, o
 
 const styles = StyleSheet.create({
   row: { height: VIEW_HEIGHT, flexDirection: 'row', padding: 3, borderRadius: 9 },
+  rowDesktop: { height: 40 },
   button: { minWidth: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
   icon: { width: 40 },
 });

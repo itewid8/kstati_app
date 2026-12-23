@@ -161,35 +161,65 @@ function textBand(bands: readonly Band[]): Band {
   return wide.find((b) => b.y1 - b.y0 >= COLUMN.TEXT_MIN_H) ?? wide[0] ?? bands[0];
 }
 
-/** На узкой неделе оставляем каждому делу всю ширину и место под время.
- * Если места хотя бы на строку хватает, начало соседнего дела всегда точно на сетке. */
+/** На узкой неделе начало каждого дела всегда точно на сетке.
+ * Пока до следующего начала помещается строка, дело занимает всю ширину; иначе близкие дела
+ * делят ширину на дорожки, и у каждого остаётся свой прямоугольник для нажатия. */
 export function layoutWeekColumn(events: readonly ColumnEvent[], opts: ColumnOptions & { minHeight?: number; titleHeight?: number }): ColumnBlock[] {
-  const { INSET, TEXT_LEFT, TEXT_TOP } = COLUMN;
-  const w = opts.colWidth - 2 * INSET;
+  const { INSET, GAP, TEXT_LEFT, TEXT_TOP } = COLUMN;
+  const fullW = Math.max(0, opts.colWidth - 2 * INSET);
   const { minHeight = 50, titleHeight = COLUMN.TEXT_MIN_H } = opts;
-  let next = 0;
+  /** Высота блока от начала from до начала to с учётом зазоров */
+  const roomBetween = (from: number, to: number) => minuteToY(to, opts) - minuteToY(from, opts) - 2 * INSET;
+  const fits = (from: number, to: number) => roomBetween(from, to) + EPS >= titleHeight;
+  const visible = [...events]
+    .sort((a, b) => a.start - b.start)
+    .map((ev) => ({
+      id: ev.id,
+      start: Math.max(opts.h0 * 60, ev.start),
+      end: Math.min(opts.hEnd * 60, ev.end > ev.start ? ev.end : ev.start + MIN_DURATION),
+    }))
+    .filter((ev) => ev.end > ev.start);
   const result: ColumnBlock[] = [];
-  const ordered = [...events].sort((a, b) => a.start - b.start);
-  for (const [i, ev] of ordered.entries()) {
-    const start = Math.max(opts.h0 * 60, ev.start);
-    const end = Math.min(opts.hEnd * 60, ev.end > ev.start ? ev.end : ev.start + MIN_DURATION);
-    if (end <= start) continue;
-    const y = Math.max(next, minuteToY(start, opts) + INSET);
-    const room = minuteToY(ordered[i + 1]?.start ?? Infinity, opts) - y - INSET;
-    const preferred = Math.max(minHeight, minuteToY(end, opts) - y - INSET);
-    // Одновременные или очень близкие начала сохраняем отдельными, доступными для нажатия.
-    const h = room + EPS >= titleHeight ? Math.min(preferred, room) : minHeight;
-    const textInsetTop = Math.max(0, Math.min(TEXT_TOP, h - titleHeight));
-    const bands = [{ left: 0, right: w, y0: 0, y1: h }];
-    const L = contour(bands, 'left');
-    const R = contour(bands, 'right');
-    result.push({
-      id: ev.id, x: INSET, y, w, h, bands,
-      path: roundedPath([...L, ...R.reverse()], true, h, 5),
-      edgePath: roundedPath(L, false, h, 5),
-      textInsetTop, textInsetLeft: TEXT_LEFT, textWidth: Math.max(0, w - TEXT_LEFT),
+  let first = 0;
+  while (first < visible.length) {
+    // Группа: соседние начала, между которыми не помещается даже строка
+    let last = first;
+    while (last + 1 < visible.length && !fits(visible[last].start, visible[last + 1].start)) last++;
+    const group = visible.slice(first, last + 1);
+    const groupLimit = visible[last + 1]?.start ?? Infinity;
+    // Дорожку занимаем повторно, если над новым делом в ней остаётся место на строку
+    const laneStarts: number[] = [];
+    const lanes = group.map((ev) => {
+      const free = laneStarts.findIndex((s) => fits(s, ev.start));
+      const lane = free < 0 ? laneStarts.length : free;
+      laneStarts[lane] = ev.start;
+      return lane;
     });
-    next = y + h + 2 * INSET;
+    const count = laneStarts.length;
+    const gap = count > 1 ? Math.min(GAP, fullW / (2 * count)) : 0;
+    const w = (fullW - gap * (count - 1)) / count;
+    const textInsetLeft = count > 1 ? Math.min(TEXT_LEFT, w / 4) : TEXT_LEFT;
+    const radius = Math.min(5, w / 2);
+    group.forEach((ev, i) => {
+      const limit = group.find((_, j) => j > i && lanes[j] === lanes[i])?.start ?? groupLimit;
+      const preferred = Math.max(minHeight, roomBetween(ev.start, ev.end));
+      const h = Math.max(0, Math.min(preferred, roomBetween(ev.start, limit)));
+      const bands = [{ left: 0, right: w, y0: 0, y1: h }];
+      const L = contour(bands, 'left');
+      const R = contour(bands, 'right');
+      result.push({
+        id: ev.id,
+        x: INSET + lanes[i] * (w + gap),
+        y: minuteToY(ev.start, opts) + INSET,
+        w, h, bands,
+        path: roundedPath([...L, ...R.reverse()], true, h, radius),
+        edgePath: roundedPath(L, false, h, radius),
+        textInsetTop: Math.max(0, Math.min(TEXT_TOP, h - titleHeight)),
+        textInsetLeft,
+        textWidth: Math.max(0, w - textInsetLeft),
+      });
+    });
+    first = last + 1;
   }
   return result;
 }

@@ -28,6 +28,8 @@ const toggle = (key: string) => {
   useStore.getState().toggleTask(id, occ);
 };
 const openYear = () => useStore.getState().setTasksView('year');
+/** Дата не меняется: день откроется на выбранной s.calendarDate */
+const openDay = () => useStore.getState().setTasksView('day');
 
 /** C-Month: месяц s.calendarDate, панель выбранного дня */
 export const MonthContainer = () => {
@@ -62,6 +64,7 @@ export const MonthContainer = () => {
       onToggleEvent={toggle}
       onOpenEvent={openTaskKey}
       onOpenYear={openYear}
+      onOpenDay={openDay}
     />
   );
 };

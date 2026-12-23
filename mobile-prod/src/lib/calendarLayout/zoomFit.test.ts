@@ -1,10 +1,25 @@
 /** Текст целыми строками, геометрия видов (что под пальцами), щипок между видами */
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { layoutDayColumn, layoutWeekColumn } from './dayColumn';
+import { layoutDayColumn, layoutWeekColumn, minuteToY, type ColumnBlock } from './dayColumn';
 import { fitRows, fitTextLines, linesOf, textRoom } from './textFit';
 import { GRID, monthCellAt, monthLayout, weekColumnAt, yearLayout, yearMonthAt, type ViewFrame } from './viewGeometry';
 import { ZOOM, zoomCommits, zoomDir, zoomEnterScale, zoomExitScale, zoomFollow, zoomNext, zoomProgress, zoomShift } from './zoom';
+
+/** У каждого дела своя область нажатия: внутри колонки, с местом под строку и без пересечений */
+function assertSeparate(blocks: readonly ColumnBlock[], colWidth: number) {
+  const eps = 1e-6;
+  blocks.forEach((b, i) => {
+    assert.ok(b.w > 0 && b.h >= 12 - eps && b.textWidth > 0, b.id);
+    assert.ok(b.x >= 1 - eps && b.x + b.w <= colWidth - 1 + eps, b.id);
+    assert.ok(b.textInsetLeft + b.textWidth <= b.w + eps, b.id);
+    for (const o of blocks.slice(i + 1)) {
+      const apart =
+        b.x + b.w <= o.x + eps || o.x + o.w <= b.x + eps || b.y + b.h <= o.y + eps || o.y + o.h <= b.y + eps;
+      assert.ok(apart, `${b.id} × ${o.id}`);
+    }
+  });
+}
 
 /** Дело недели: название 9.5, время и кто 8.5, зазор 1 */
 const week = (title: number, time = 1, who = 1) => [
@@ -133,14 +148,36 @@ describe('geometry', () => {
       { id: 'call', start: 570, end: 630 }, { id: 'visit', start: 555, end: 630 },
       { id: 'parcel', start: 575, end: 600 }, { id: 'dinner', start: 1140, end: 1155 },
     ];
-    const blocks = layoutWeekColumn(events, { colWidth: 38, hourPx: 48, h0: 8, hEnd: 21 });
+    const opts = { colWidth: 38, hourPx: 48, h0: 8, hEnd: 21 };
+    const blocks = layoutWeekColumn(events, opts);
     assert.deepEqual(blocks.map((b) => b.id), ['visit', 'call', 'parcel', 'dinner']);
-    blocks.forEach((b, i) => {
-      assert.ok(b.h >= 44 && b.w === 36);
-      if (i) assert.ok(b.y >= blocks[i - 1].y + blocks[i - 1].h + 2);
-    });
+    for (const b of blocks) {
+      const ev = events.find((e) => e.id === b.id)!;
+      assert.equal(b.y, minuteToY(ev.start, opts) + 1, b.id);
+    }
+    assertSeparate(blocks, opts.colWidth);
     assert.equal(blocks[3].y, 11 * 48 + 1);
+    assert.equal(blocks[3].w, 36);
+    assert.ok(blocks[3].h >= 44);
   });
+
+  test('одинаковые и близкие начала недели не сдвигают ни друг друга, ни поздние дела', () => {
+    const events = [
+      { id: 'a', start: 600, end: 660 }, { id: 'b', start: 600, end: 630 },
+      { id: 'c', start: 615, end: 645 }, { id: 'd', start: 660, end: 690 },
+      { id: 'e', start: 690, end: 720 },
+    ];
+    const opts = { colWidth: 38, hourPx: 48, h0: 8, hEnd: 21 };
+    const blocks = layoutWeekColumn(events, opts);
+    assert.deepEqual(blocks.map((b) => b.id), ['a', 'b', 'c', 'd', 'e']);
+    blocks.forEach((b, i) => assert.equal(b.y, minuteToY(events[i].start, opts) + 1, b.id));
+    assertSeparate(blocks, opts.colWidth);
+    // Обычные соседние дела — на всю ширину, с вертикальным зазором 2
+    assert.equal(blocks[3].w, 36);
+    assert.equal(blocks[4].w, 36);
+    assert.ok(Math.abs(blocks[4].y - blocks[3].y - blocks[3].h - 2) < 1e-6);
+  });
+
   test('неделя: колонка под пальцем, за краями — крайняя', () => {
     assert.equal(weekColumnAt(26 + 1, 390), 0);
     assert.equal(weekColumnAt(26 + 338 / 7 + 1, 390), 1);

@@ -1,12 +1,12 @@
 /**
  * Год (C-Year). Презентационный экран: занятость по дням, счётчики месяцев и легенда людей приходят пропсами.
  *
- * Раскладка: фильтры людей (YEAR_GRID.legendTop, горизонтальная прокрутка), сетка 3×4 карточек месяцев с YEAR_GRID.gridTop (yearLayout).
+ * Раскладка: строка легенды (YEAR_GRID.legendTop) — слева фильтры людей с горизонтальной прокруткой, справа число дел за год; сетка 3×4 карточек месяцев с YEAR_GRID.gridTop (yearLayout).
  * В карточке — название и число дел, под ним дни квадратами 12px по неделям (5 или 6 строк).
  * Декабрь не уходит под навигацию: на низком экране строки карточек и квадраты дней меньше (yearLayout),
  * а если и так не влезает — сетка прокручивается.
  * День с делами — цвет человека с насыщенностью level (несколько людей — диагональ 135°), без дел — «пустой»,
- * сегодня — красный со свечением. Выбранный месяц (calendarDate) — рамка 1.5px акцентом.
+ * сегодня — красный со свечением. Выбранный месяц (calendarDate) — рамка 1.5px цветом текста.
  */
 import { useDensity } from '@/ui/density';
 import { memo, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
@@ -17,7 +17,7 @@ import type { ID } from '@/lib/types';
 import { fonts, size as S, space, useTheme, type Scheme } from '@/ui';
 import { CalendarScaffold, NO_INSETS, frameOf, useScreenSize } from './components/CalendarScaffold';
 import { DiagonalFill, DiagonalSwatch, usePeopleColors, usePeopleMap } from './components/PeopleColor';
-import { PeriodArrows, PeriodNote, PeriodTitle, TodayButton } from './components/PeriodBar';
+import { PeriodArrows, PeriodTitle, TodayButton } from './components/PeriodBar';
 import { MONTHS, addDays, daysInMonth, isoDate, parts, tasksWord, weekday } from './format';
 import type { CalendarChromeProps, CalendarPerson } from './types';
 
@@ -32,11 +32,11 @@ export type YearScreenProps = CalendarChromeProps & {
   people: readonly CalendarPerson[];
   year: number;
   today?: IsoDate;
-  /** Всего дел за год: «214 ДЕЛ» */
+  /** Всего дел за год: «214 дел» справа в строке легенды */
   total: number;
   /** Дни с делами */
   days: Readonly<Record<IsoDate, YearDay>>;
-  /** Дел в каждом месяце (12 чисел); 0 — без подписи */
+  /** Дел в каждом месяце (12 чисел); 0 тоже показывается */
   monthCounts: readonly number[];
 
   onPrev?: () => void;
@@ -47,9 +47,9 @@ export type YearScreenProps = CalendarChromeProps & {
   onOpenMonth?: (month: number) => void;
   /** Прокрутка сетки в пределах её диапазона: во время прокрутки и инерции; 0 — сетка влезает или экран ушёл */
   onScrollY?: (y: number) => void;
-  /** Выбранный месяц 1…12 (из calendarDate) — рамка акцентом */
+  /** Выбранный месяц 1…12 (из calendarDate) — рамка цветом текста */
   selectedMonth?: number;
-  /** Скрытые люди: фильтр без заливки (дни и итоги уже отфильтрованы адаптером) */
+  /** Скрытые люди: фильтр приглушён (дни и итоги уже отфильтрованы адаптером) */
   hiddenPeople?: readonly ID[];
   onTogglePerson?: (id: ID) => void;
 };
@@ -67,6 +67,24 @@ const QUARTERS = [[1, 2, 3], [4, 5, 6], [7, 8, 9], [10, 11, 12]] as const;
 /** Высота фильтра: место между legendTop и gridTop с зазором 12 (по макету 32) */
 const CHIP_H = Math.max(24, Math.min(32, Y.gridTop - Y.legendTop - 12));
 const HIT = { top: 6, bottom: 6, left: 2, right: 2 } as const;
+
+/** Зазор между названием месяца и счётчиком */
+const HEAD_GAP = 4;
+/** Оценка ширины знака с запасом на масштаб текста 110%: название 12 semibold и цифра счётчика 11 medium */
+const NAME_CHAR_W = 8.2;
+const COUNT_CHAR_W = 7.3;
+
+/** Название месяца с заглавной буквы */
+function monthName(month: number): string {
+  const name = MONTHS[month - 1];
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/** Заголовок карточки: полное название, а если рядом со счётчиком ему тесно — первые три буквы («Сен») */
+function cardTitle(name: string, count: number, inner: number): string {
+  const need = name.length * NAME_CHAR_W + HEAD_GAP + String(count).length * COUNT_CHAR_W;
+  return need > inner ? name.slice(0, 3) : name;
+}
 
 type DayCell = { date: IsoDate; inMonth: boolean };
 
@@ -125,18 +143,21 @@ const MonthCard = memo(function MonthCard({ year, month, count, selected, width,
   const { c } = useTheme();
   const weeks = useMemo(() => monthWeeks(year, month), [year, month]);
   const border = selected ? S.border : 1;
+  const name = monthName(month);
+  // Рамка берётся по выбранному месяцу, чтобы название не менялось при выборе
+  const title = cardTitle(name, count, width - 2 * (Y.pad + S.border));
   const open = useCallback(() => onOpenMonth?.(month), [onOpenMonth, month]);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${MONTHS[month - 1]}, ${count} ${tasksWord(count).toLowerCase()}`}
+      accessibilityLabel={`${name}, ${count} ${tasksWord(count).toLowerCase()}`}
       accessibilityState={{ selected }} aria-selected={selected}
       onPress={onOpenMonth ? open : undefined}
-      style={[styles.card, { width, height, borderWidth: border, borderColor: selected ? c.accent : c.hair, backgroundColor: c.panel }]}
+      style={[styles.card, { width, height, borderWidth: border, borderColor: selected ? c.text : c.hair, backgroundColor: c.panel }]}
     >
       <View style={styles.cardHead}>
-        <Text numberOfLines={1} style={[styles.cardName, { color: c.text }]}>{MONTHS[month - 1]}</Text>
-        {count ? <Text style={[styles.cardCount, { color: c.muted }]}>{count}</Text> : null}
+        <Text numberOfLines={1} style={[styles.cardName, { color: c.text }]}>{title}</Text>
+        <Text numberOfLines={1} style={[styles.cardCount, { color: c.muted }]}>{count}</Text>
       </View>
       <View style={styles.days}>
         {weeks.map((week) => (
@@ -153,7 +174,7 @@ const MonthCard = memo(function MonthCard({ year, month, count, selected, width,
 
 type ChipProps = { person: CalendarPerson; off: boolean; byId: ReadonlyMap<ID, CalendarPerson>; onToggle?: (id: ID) => void };
 
-/** Фильтр человека: цвет и имя; скрытый — без заливки, размер тот же, чтобы ряд не прыгал */
+/** Фильтр человека: цветной квадрат и имя без фона и обводки; скрытый — приглушён, размер тот же, чтобы ряд не прыгал */
 const PersonChip = memo(function PersonChip({ person, off, byId, onToggle }: ChipProps) {
   const { c } = useTheme();
   const ids = useMemo(() => [person.id], [person.id]);
@@ -168,7 +189,7 @@ const PersonChip = memo(function PersonChip({ person, off, byId, onToggle }: Chi
       disabled={!onToggle}
       onPress={press}
       hitSlop={HIT}
-      style={[styles.chip, { borderColor: off ? c.hair : c.border, backgroundColor: off ? 'transparent' : c.panel }]}
+      style={styles.chip}
     >
       <View style={off ? styles.swatchOff : undefined}>
         <DiagonalSwatch colors={colors} width={10} height={10} />
@@ -177,18 +198,6 @@ const PersonChip = memo(function PersonChip({ person, off, byId, onToggle }: Chi
         {person.name}
       </Text>
     </Pressable>
-  );
-});
-
-/** Подсказка к диагоналям: в этот день заняты несколько человек */
-const TogetherHint = memo(function TogetherHint({ ids, byId }: { ids: readonly ID[]; byId: ReadonlyMap<ID, CalendarPerson> }) {
-  const { c } = useTheme();
-  const colors = usePeopleColors(ids, byId);
-  return (
-    <View style={styles.hint} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <DiagonalSwatch colors={colors} width={10} height={10} />
-      <Text style={[styles.chipText, { color: c.muted }]}>вместе</Text>
-    </View>
   );
 });
 
@@ -211,6 +220,7 @@ export const YearScreen = memo(function YearScreen(props: YearScreenProps) {
     insets = NO_INSETS,
     ...chrome
   } = props;
+  const { c } = useTheme();
   const density = useDensity();
   const [screen, onLayout] = useScreenSize();
   const frame = frameOf(screen, insets, density.bottom);
@@ -239,7 +249,6 @@ export const YearScreen = memo(function YearScreen(props: YearScreenProps) {
   }, [onScrollY, maxScroll]);
   const byId = usePeopleMap(people);
   const top = insets.top;
-  const allIds = useMemo(() => people.map((p) => p.id), [people]);
   const off = useMemo(() => new Set(hiddenPeople), [hiddenPeople]);
   const cardW = (screen.width - 2 * space.side - (Y.cols - 1) * Y.gap) / Y.cols;
   const t = today ? parts(today) : null;
@@ -247,7 +256,6 @@ export const YearScreen = memo(function YearScreen(props: YearScreenProps) {
   const period = (
     <>
       <PeriodTitle text={String(year)} />
-      <PeriodNote lines={[String(total), tasksWord(total)]} style={styles.note} />
       <PeriodArrows prevLabel="Предыдущий год" nextLabel="Следующий год" onPrev={onPrev} onNext={onNext} />
       <TodayButton active={t?.y === year} onPress={onToday} />
     </>
@@ -255,18 +263,22 @@ export const YearScreen = memo(function YearScreen(props: YearScreenProps) {
 
   return (
     <CalendarScaffold view="year" period={period} onLayout={onLayout} insets={insets} {...chrome}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={[styles.legend, { top: top + Y.legendTop }]}
-        contentContainerStyle={styles.legendRow}
-        accessibilityLabel="Фильтр людей"
-      >
-        {people.map((p) => (
-          <PersonChip key={p.id} person={p} off={off.has(p.id)} byId={byId} onToggle={onTogglePerson} />
-        ))}
-        {people.length > 1 ? <TogetherHint ids={allIds} byId={byId} /> : null}
-      </ScrollView>
+      <View style={[styles.side, styles.legend, { top: top + Y.legendTop }]}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.legendScroll}
+          contentContainerStyle={styles.legendRow}
+          accessibilityLabel="Фильтр людей"
+        >
+          {people.map((p) => (
+            <PersonChip key={p.id} person={p} off={off.has(p.id)} byId={byId} onToggle={onTogglePerson} />
+          ))}
+        </ScrollView>
+        <Text numberOfLines={1} style={[styles.total, { color: c.muted }]}>
+          {`${total} ${tasksWord(total).toLowerCase()}`}
+        </Text>
+      </View>
 
       <YearGridFrame scrolls={scrolls} top={layout.gridTop} bottom={screen.height - floor} onScroll={onScrollY ? reportScroll : undefined}>
         {QUARTERS.map((row) => (
@@ -324,21 +336,21 @@ const YearGridFrame = ({ scrolls, top, bottom, onScroll, children }: GridFramePr
 
 const styles = StyleSheet.create({
   side: { position: 'absolute', left: space.side, right: space.side },
-  note: { marginLeft: 4 },
-  legend: { position: 'absolute', left: 0, right: 0, height: CHIP_H },
-  legendRow: { paddingHorizontal: space.side, gap: 6, alignItems: 'center' },
-  chip: { height: CHIP_H, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, borderWidth: 1 },
+  legend: { height: CHIP_H, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  legendScroll: { flex: 1, minWidth: 0, height: CHIP_H },
+  legendRow: { gap: 4, alignItems: 'center' },
+  total: { flexShrink: 0, fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'] },
+  chip: { height: CHIP_H, flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 10 },
   chipText: { fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16, maxWidth: 120 },
   swatchOff: { opacity: 0.3 },
-  hint: { height: CHIP_H, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
   grid: { gap: Y.gap },
   scroll: { position: 'absolute', left: 0, right: 0 },
   scrollContent: { paddingHorizontal: space.side },
   gridRow: { flexDirection: 'row', gap: Y.gap },
   card: { borderRadius: 8, paddingTop: Y.pad, paddingHorizontal: Y.pad, gap: Y.headGap },
-  cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 4, height: Y.head },
-  cardName: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 11, lineHeight: Y.head },
-  cardCount: { fontFamily: fonts.sans500, fontSize: 11, lineHeight: Y.head, fontVariant: ['tabular-nums'] },
+  cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: HEAD_GAP, height: Y.head },
+  cardName: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 12, lineHeight: Y.head },
+  cardCount: { flexShrink: 0, fontFamily: fonts.sans500, fontSize: 11, lineHeight: Y.head, fontVariant: ['tabular-nums'] },
   days: { gap: Y.dayGap },
   week: { flexDirection: 'row', gap: Y.dayGap },
   day: { flex: 1, minWidth: 0, height: Y.dayH },

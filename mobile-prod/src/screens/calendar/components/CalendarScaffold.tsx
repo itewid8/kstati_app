@@ -12,7 +12,21 @@ import { Text } from '@/ui/ScaledText';
 import { GRID, type ViewFrame } from '@/lib/calendarLayout';
 import { BottomNav, Icon, fonts, KnitWatermark, SagGarland, SnowCap, Snowfall, WIN, WINTER, size as S, type as T, space, useDesktop, useTheme } from '@/ui';
 import type { CalendarChromeProps, CalendarView } from '../types';
-import { ViewSwitch, type TasksSwitchValue } from './ViewSwitch';
+import { PeriodSlots, type PeriodSlot } from './PeriodBar';
+import { HEADER_SIDE, ViewSwitch, type TasksSwitchValue } from './ViewSwitch';
+
+const PERIOD_GAP = 6;
+
+/** Свободное место от центра экрана до ближайшего элемента строки периода; до измерения — 0 */
+function roomAtCenter(slots: Record<string, PeriodSlot>, width: number) {
+  const all = Object.values(slots);
+  if (!all.length) return 0;
+  const used = (side: PeriodSlot['side']) => {
+    const items = all.filter((s) => s.side === side);
+    return items.reduce((sum, s) => sum + s.width, 0) + PERIOD_GAP * Math.max(0, items.length - 1);
+  };
+  return width / 2 - HEADER_SIDE - Math.max(used('left'), used('right'));
+}
 
 /** Вертикальная сетка экрана календаря (макеты C-Day/Week/Month/Year) */
 export const CAL = {
@@ -132,6 +146,18 @@ export const CalendarScaffold = memo(function CalendarScaffold(props: Props) {
     onTogglePhone,
   } = props;
   const { c } = useTheme();
+  const { width } = useWindowDimensions();
+  const [slots, setSlots] = useState<Record<string, PeriodSlot>>({});
+  const reportSlot = useCallback((id: string, slot: PeriodSlot | null) => {
+    setSlots((prev) => {
+      const old = prev[id];
+      if (slot ? old && old.side === slot.side && old.width === slot.width : !old) return prev;
+      const next = { ...prev };
+      if (slot) next[id] = slot;
+      else delete next[id];
+      return next;
+    });
+  }, []);
   const Wrap = useContext(CalendarContentWrap);
   const desktop = useDesktop();
   const changeView = useCallback(
@@ -152,9 +178,12 @@ export const CalendarScaffold = memo(function CalendarScaffold(props: Props) {
         phoneOn={phoneOn}
         onTogglePhone={onTogglePhone}
         snow={WINTER}
-        style={[styles.side, { top: insets.top + CAL.viewTop }]}
+        snowRoom={roomAtCenter(slots, width)}
+        style={[styles.side, !desktop && styles.headerSide, { top: insets.top + CAL.viewTop }]}
       />
-      <View style={[styles.side, styles.period, { top: insets.top + CAL.periodTop }]}>{period}</View>
+      <View style={[styles.side, !desktop && styles.headerSide, styles.period, { top: insets.top + CAL.periodTop }]}>
+        <PeriodSlots.Provider value={reportSlot}>{period}</PeriodSlots.Provider>
+      </View>
       <BottomNav active="tasks" onSelect={onNavigate} onRec={onRec} onAdd={onAdd} addLabel="Добавить" style={[styles.side, { bottom: insets.bottom + S.navBottom }]} />
     </View>
   );
@@ -163,11 +192,12 @@ export const CalendarScaffold = memo(function CalendarScaffold(props: Props) {
 const styles = StyleSheet.create({
   screen: { flex: 1, overflow: 'hidden' },
   side: { position: 'absolute', left: space.side, right: space.side },
+  headerSide: { left: HEADER_SIDE, right: HEADER_SIDE },
   top: { height: 44, flexDirection: 'row', alignItems: 'center', marginRight: -7 },
   group: { minHeight: 44, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, paddingRight: 8 },
   groupLabel: { ...T.group, flexShrink: 1 },
   target: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   news: { position: 'absolute', top: 10, right: 10, width: 9, height: 9, borderRadius: 5, borderWidth: 1 },
   profile: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  period: { height: CAL.periodHeight, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  period: { height: CAL.periodHeight, flexDirection: 'row', alignItems: 'center', gap: PERIOD_GAP },
 });
