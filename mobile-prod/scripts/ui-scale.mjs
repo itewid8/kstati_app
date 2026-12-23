@@ -170,7 +170,7 @@ async function checkHome(browser, width, theme, scale, solo = false) {
       await privacy.click();
       await page.getByText(/^Участники увидят список/).waitFor();
       await privacy.click();
-      for (const name of ['Дело','Желание','Фильм','Заметка']) await button('Создать: ' + name).waitFor();
+      for (const name of ['Создать: Дело','Создать: Желание','Смотреть: добавить фильм','Создать: Заметка']) await button(name).waitFor();
     }
     if (scale === 100) {
       const first = await button('Создать: Дело').boundingBox();

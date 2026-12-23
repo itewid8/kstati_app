@@ -418,7 +418,7 @@ export function HomeScreen(p: HomeProps) {
             </View>
             <View style={[s.quick, { borderBottomColor: c.hair, gap: narrow ? 0 : 2 }]}>
               {KINDS.map(([kind, label, , path]) => (
-                <Pressable key={kind} onPress={() => createItem(kind)} style={(st) => [s.qa, dim(st)]} accessibilityRole="button" accessibilityLabel={`Создать: ${label}`}>
+                <Pressable key={kind} onPress={() => createItem(kind)} style={(st) => [s.qa, dim(st)]} accessibilityRole="button" accessibilityLabel={kind === 'watch' ? 'Смотреть: добавить фильм' : `Создать: ${label}`}>
                   <KindMark kind={kind} path={path} w={44} h={38} icon={22} plus={17} />
                   <Text style={[s.qaT, narrow && s.qaTN, { color: c.text }]} numberOfLines={1}>{label}</Text>
                 </Pressable>
