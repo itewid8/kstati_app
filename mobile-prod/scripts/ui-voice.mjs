@@ -1,0 +1,248 @@
+// EXPO_PUBLIC_API_URL=https://fixture.test npx expo export -p web --output-dir dist-web
+// node scripts/ui-voice.mjs [dist-web] [сценарий…]. Синтетические данные, весь сетевой обмен перехватывается.
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { chromium } from 'playwright-core';
+
+const dir = path.resolve(process.argv[2] || 'dist-web');
+const origin = 'https://layout.test';
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'] });
+const date = '2026-12-20';
+const stamp = (hhmm, day = date) => day + 'T' + hhmm + ':00+03:00';
+async function check(width, theme, scenario, group='@me') {
+  const me={id:'me',name:'Тест',color:'blue',hasPassword:true};
+  const users=[me],groups=[{id:'g',name:'Друзья',category:'other',ownerId:'me',adminIds:[],memberIds:['me']}];
+  if(scenario==='solo') groups.length=0;
+  else groups.push({...groups[0],id:'other',name:'Команда'});
+  const isTask=['task','pair','solo','duplicate','edit','rerecord','retryFail','both','exhaust'].includes(scenario);
+  const hold=scenario.startsWith('hold');
+  const quota={used:12,left:18,limit:30};
+  if(scenario==='spent') Object.assign(quota,{used:30,left:0});
+  if(scenario==='last') Object.assign(quota,{used:29,left:1});
+  const uploads=[];
+  const page = await browser.newPage({ viewport:{width, height:width===390?720:640}, isMobile:true,userAgent:"Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/132.0.0.0 Mobile Safari/537.36", hasTouch:true,
+    colorScheme:theme, timezoneId:'Europe/Moscow', serviceWorkers:'block' });
+  page.setDefaultTimeout(6000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.clock.setSystemTime(new Date(stamp('14:15')));
+  await page.addInitScript(blocked=>{
+    window.requests=0;
+    navigator.mediaDevices.getUserMedia=async ()=>{
+      window.requests++;
+      if(blocked) throw new DOMException('Denied','NotAllowedError');
+      // Синтезируем тестовый сигнал разной громкости без чтения микрофона.
+      const ctx=new AudioContext(), dest=ctx.createMediaStreamDestination();
+      const source=ctx.createOscillator(), gain=ctx.createGain();
+      source.connect(gain).connect(dest);
+      gain.gain.setValueAtTime(.02,ctx.currentTime);
+      gain.gain.setValueAtTime(.6,ctx.currentTime+.35);
+      source.start();
+      return dest.stream;
+    };
+  },scenario==='blocked');
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+
+    const headers = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'* , Authorization'};
+    if (route.request().method()==='OPTIONS') return route.fulfill({headers,status:204});
+    if(url.pathname.endsWith('/ops')){
+      return route.fulfill({headers,json:{results:[]}});
+    }
+    if(url.pathname.endsWith('/voice/quota')) return route.fulfill({headers,json:quota});
+    if(url.pathname.endsWith('/voice')){
+      const {groupId,audio}=route.request().postDataJSON();
+      uploads.push({groupId,length:audio.length});
+      await new Promise(resolve=>setTimeout(resolve,650));
+      if(scenario==='server'||(scenario==='retryFail'&&uploads.length===2)) return route.fulfill({headers,status:500,json:{error:'server'}});
+      const item={key:'a',type:'task',data:{title:'Забрать книгу',date,time:'13:00',people:['me']}};
+      const second={...item,key:'b',data:{...item.data,title:'Отнести куртку в химчистку',date:'2026-12-21',time:'09:00'}};
+      const result=isTask ? {type:'items',items:['pair','edit','rerecord','retryFail','both'].includes(scenario)?[item,second]:[item]}:{type:'unknown'};
+      const phrase=result.items?.length===2?'Сегодня в час дня забрать книгу, а завтра в девять отнести куртку в химчистку':'Забрать книгу';
+      const left=scenario==='exhaust'?0:17;
+      return route.fulfill({headers,json:{cmdId:'example',spend:{tokens:scenario==='duplicate'?0:2551,rub:0,charged:isTask,limit:30,left},transcript:scenario==='silent'?'':phrase,left,result}});
+
+    }
+    if (url.pathname.endsWith('/activity')) return route.fulfill({headers,json:{events:[]}});
+    if(url.pathname.endsWith('/voice/rate')) return route.fulfill({headers,json:{ok:true}});
+    if(url.pathname.endsWith('/sync')&&scenario==='offline') return route.abort();
+    if(url.pathname.endsWith('/sync')) return route.fulfill({headers,json:{me,users,groups,items:{},tasks:scenario==='duplicate'?[{id:'existing',groupId:'g',title:'Забрать книгу',date,time:'13:00',createdBy:'me',createdAt:stamp('10:00'),doneAt:null}]:[],wishes:{},
+      prefs:{reminders:null,overrides:{}},revs:{groups:{},owners:{me:1}}}});
+    if (url.origin!==origin) return route.abort();
+    const file = path.resolve(dir, '.' + (['/settings/groups','/home','/ideas','/watch','/wishes'].includes(url.pathname)?'/index.html':decodeURIComponent(url.pathname)));
+    return file.startsWith(dir + path.sep) ? route.fulfill({path:file}) : route.abort();
+  });
+  await page.addInitScript(state => localStorage.setItem('kstati:kstati-state',JSON.stringify({version:6,state})),
+    {session:{token:'local-only'},me,users,groups,currentGroupId:group,micMode:hold?'hold':'tap',...(scenario==='spent'?{voiceQuotaDay:date,voiceQuota:quota}:{}),compactLists:true,bugButton:false});
+  const role = (kind,name) => page.getByRole(kind,{name,exact:typeof name==='string'}).last();
+  const btn = name => role('button',name);
+  const txt = name => page.getByText(name,{exact:true}).last();
+  const snap=async tag=>{
+    await page.waitForTimeout(170);
+    assert.equal(await page.evaluate(()=>document.body.scrollWidth),width);
+    if(process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'voice-'+tag+'-'+width+'-'+theme+'.png')});
+  };
+  try {
+    await page.goto(origin+'/home');
+    const rec=btn('Голосовая команда');
+    await rec.waitFor();
+    await page.evaluate(()=>document.fonts.ready);
+    await page.waitForTimeout(360);
+    const box=await rec.boundingBox(), x=box.x+box.width/2,y=box.y+box.height/2;
+    if(hold){await page.mouse.move(x,y);await page.mouse.down()} else await rec.click();
+    const initial=({spent:'Команды закончились',blocked:'Микрофон недоступен',offline:'Нет сети'})[scenario];
+    if(initial){
+      await txt(initial).waitFor();
+      await snap(scenario);
+      if(scenario!=='blocked') assert.equal(await page.evaluate(()=>window.requests),0);
+      await btn('Добавить вручную').click();
+      await txt('Что добавить?').waitFor();
+      assert.equal(uploads.length,0);
+    } else {
+      await txt('Говорите').waitFor();
+      if(scenario==='holdShort'){
+        await page.mouse.up();
+      } else {
+        await txt(scenario==='last'?'Осталась одна':'Осталось 18 из 30').waitFor();
+        await txt('00:01').waitFor();
+        await snap(hold?'hold':'live');
+        const heights=await txt('00:01').evaluate(el=>Array.from(el.previousElementSibling.children,b=>b.getBoundingClientRect().height));
+        assert.equal(heights.length,54);
+        assert.ok(Math.max(...heights)>Math.min(...heights)+7,heights.join());
+        assert.ok(await btn('Закончить запись').isVisible());
+        if(hold){
+          await txt('Отпустите для разбора').waitFor();
+          if(scenario==='holdLeft') await page.mouse.move(x-100,y,{steps:8});
+          if(scenario==='holdUp') await page.mouse.move(x,y-100,{steps:8});
+          await page.mouse.up();
+        }else if(scenario==='cancel') await btn('Отмена').click();
+        else if(scenario==='last') await btn('Закончить запись').click();
+        else await btn('Разобрать').click();
+      }
+      const cancel=['holdLeft','holdUp','holdShort','cancel'].includes(scenario);
+      await txt('Говорите').waitFor({state:'hidden'});
+      if(cancel){
+        await page.waitForTimeout(900);
+        assert.equal(uploads.length,0);
+        await rec.waitFor();
+      }else{
+        await txt('Разбираем фразу…').waitFor();
+        await snap('processing');
+        if(scenario==='drop'){
+          await btn('Отменить').click();
+          await page.waitForTimeout(1100);
+          assert.equal(await txt('Не понял фразу').count(),0);
+        }else{
+          const title=isTask?(['pair','edit','rerecord','retryFail','both'].includes(scenario)?'Новые дела':'Новое дело'):({silent:'Не слышно речи',task:'Забрать книгу',server:'Не удалось разобрать'})[scenario]??'Не понял фразу';
+          await txt(title).waitFor();await snap(scenario);
+          assert.equal(uploads.length,1);
+          assert.equal(uploads[0].groupId,group==='@me'&&groups.length?'g':group);
+          assert.ok(uploads[0].length>100);
+          if(isTask){
+            const cb=role('checkbox',/Забрать книгу/);
+            await cb.waitFor();
+            assert.equal(await cb.getAttribute('aria-checked'),String(scenario!=='duplicate'));
+            if(scenario==='duplicate'){
+              assert.ok(await btn('Выберите дело').isDisabled());
+              await cb.click();
+            }
+            if(scenario==='pair'){
+              await btn('Верный разбор').click();
+              await txt('Оценка принята').waitFor();
+              assert.ok((await page.locator('body').innerText()).includes('2 551 токен'));
+            }
+            if(scenario==='exhaust') assert.ok(await btn('Записать заново').isDisabled());
+            if(['pair','edit','rerecord','retryFail'].includes(scenario)){
+              await btn('Сохранить 2 дела').waitFor();
+              await cb.click();
+              await btn('Сохранить дело').waitFor();
+              if(scenario==='rerecord'||scenario==='retryFail'){
+                await btn('Записать заново').click();
+                await txt('Говорите').waitFor();
+                if(scenario==='retryFail'){
+                  await txt('00:01').waitFor();
+                  await btn('Разобрать').click();
+                  await btn('К результату').click();
+                }else await btn('Отмена').click();
+                await btn('Сохранить дело').waitFor();
+                assert.equal(await cb.getAttribute('aria-checked'),'false');
+              }
+              if(scenario==='edit'){
+                await btn('Изменить · Отнести куртку в химчистку').click();
+                await page.waitForTimeout(600);
+                await snap('editor');
+                await btn('Сохранить').click();
+                await btn('Сохранить дело').waitFor();
+                assert.equal(await cb.getAttribute('aria-checked'),'false');
+                await page.keyboard.press('Escape');
+                await txt('Закрыть без сохранения?').waitFor();
+                await snap('guard');
+                await btn('Продолжить редактирование').click();
+              }
+            }
+            const both=scenario==='both';
+            await btn(both?'Сохранить 2 дела':'Сохранить дело').click();
+            await txt(both?'Сохранено 2 дела':'Дело сохранено').waitFor();
+            await page.waitForTimeout(230);
+            const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('kstati:kstati-state')).state);
+            const saved=(await state()).tasks.filter(t=>t.id!=='existing');
+            assert.equal(saved.length,both?2:1);
+            assert.equal(saved[0].groupId,uploads[0].groupId);
+            if(both) assert.deepEqual(saved.map(t=>t.title).sort(),['Забрать книгу','Отнести куртку в химчистку']);
+            else assert.equal(saved[0].title,['pair','edit','rerecord','retryFail'].includes(scenario)?'Отнести куртку в химчистку':'Забрать книгу');
+            if(scenario==='solo') assert.equal(saved[0].only,true);
+            else assert.deepEqual(saved[0].share,{g:group!=='other',other:group==='other'});
+            assert.equal((await state()).currentGroupId,group);
+            await btn('Вернуть').click();
+            await page.waitForTimeout(270);
+            assert.equal((await state()).tasks.filter(t=>t.id!=='existing').length,0);
+          }
+          if(scenario==='retry'){
+            await btn('Записать снова').click();
+            await txt('Говорите').waitFor();
+            await btn('Отмена').click();
+          }
+        }
+      }
+    }
+    assert.deepEqual(errors,[]);
+    console.log('OK',width,theme,scenario,group);
+  }catch(e){
+    console.log((await page.locator('body').innerText()).slice(-350),errors,uploads);
+    await snap('failure');throw e;
+  }finally{await page.close()}
+}
+
+const cases = [
+  [390,"light","silent"],
+  [320,"dark","hold"],
+  [390,"dark","holdShort"],
+  [320,"light","holdLeft"],
+  [390,"dark","holdUp"],
+  [320,"light","blocked"],
+  [390,"dark","spent"],
+  [320,"light","last"],
+  [390,"dark","server"],
+  [320,"light","retry"],
+  [390,"dark","cancel"],
+  [320,"light","drop"],
+  [390,"light","pair"],
+  [320,"dark","duplicate"],
+  [390,"dark","solo"],
+  [320,"light","task","other"],
+  [390,"light","rerecord"],
+  [320,"dark","exhaust"],
+  [390,"dark","offline"],
+  [390,"light","edit"],
+  [320,"light","rerecord"],
+  [320,"light","retryFail"],
+  [390,"dark","both"]
+];
+const only = process.argv.slice(3);
+try {
+  const selected = only.length ? cases.filter(([, , name]) => only.includes(name)) : cases;
+  assert.ok(selected.length, 'Нет такого сценария');
+  for(const args of selected) await check(...args);
+} finally {
+  await browser.close();
+}

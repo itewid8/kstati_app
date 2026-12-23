@@ -1,24 +1,54 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { DraftItem } from '@/lib/types';
+import type { VoiceTaskItem } from './view';
 import { CLOCK, snapshot } from '../common/fixture';
 import { mmss, sheetHeader, spendNote } from './header';
 import { QUOTA_DETAIL, problemSheet, quotaText } from './problem';
-import { voiceView, type VoiceCard } from './view';
+import { reviewTasks, voiceGroup, voiceView, type VoiceCard } from './view';
 
 const s = snapshot();
-const item = (title: string, date: string | null = '2026-10-10'): DraftItem => ({ key: title, type: 'task', data: { title, date, time: null } });
+const item = (title: string, date: string | null = '2026-10-10'): VoiceTaskItem => ({ key: title, type: 'task', data: { title, date, time: null } });
 const kind = (card: VoiceCard) => voiceView(card, s, CLOCK)?.kind ?? null;
 
 describe('voiceView — что рисует VoiceHost, а что старый CardSheet', () => {
-  test('одна запись — C-Voice; несколько, правка, ручное, дубликат — CardSheet', () => {
-    assert.equal(kind({ source: 'voice', transcript: 'т', items: [item('Ужин')], editing: false }), 'create');
-    assert.equal(kind({ source: 'voice', transcript: 'т', items: [item('Ужин'), item('Кино')], editing: false }), null);
+  test('единое подтверждение для новых дел голосом, включая несколько и дубли', () => {
+    assert.equal(kind({ source: 'voice', transcript: 'т', items: [item('Ужин')], editing: false }), 'tasks');
+    assert.equal(kind({ source: 'voice', transcript: 'т', items: [item('Ужин'), item('Кино')], editing: false }), 'tasks');
     assert.equal(kind({ source: 'voice', transcript: 'т', items: [item('Ужин')], editing: true }), null);
     assert.equal(kind({ source: 'manual', items: [item('Ужин')], editing: false }), null);
     // «Подарок Лене» на пн 05 уже есть
-    assert.equal(kind({ source: 'voice', transcript: 'т', items: [item('Подарок Лене', '2026-10-05')], editing: false }), null);
-    assert.equal(kind({ source: 'voice', transcript: 'т', items: [{ ...item('Подарок Лене', '2026-10-05'), force: true }], editing: false }), 'create');
+    assert.equal(kind({ source: 'voice', transcript: 'т', items: [item('Подарок Лене', '2026-10-05')], editing: false }), 'tasks');
+  });
+
+  test('контекст голоса и видимость при открытых всех группах', () => {
+    const g = { ...s.groups[0]!, memberIds: [s.me.id], selectOnly: [] };
+    const all = { ...s, groups: ['a','b'].map(id => ({ ...g, id })), currentGroupId: '@me' };
+    assert.equal(voiceGroup(all), 'a');
+    assert.equal(voiceGroup({ ...all, currentGroupId: 'b' }), 'b');
+    assert.equal(voiceGroup({ ...all, currentGroupId: 'lost' }), null);
+    const one = item('Тренировка');
+    const [row] = reviewTasks([one], all, 'a');
+    assert.deepEqual(row!.visible, ['a']);
+    assert.deepEqual(row!.item.data.share, { a: true, b: false });
+    assert.deepEqual(reviewTasks([one], { ...all, currentGroupId: 'b' }, 'b')[0]!.visible, ['b']);
+    assert.equal(one.data.share, undefined);
+    const solo = { ...all, groups: [] };
+    assert.equal(voiceGroup(solo), '@me');
+    assert.equal(reviewTasks([one], solo, '@me')[0]!.item.data.only, true);
+  });
+
+  test('дубли в пакете и календаре учитывают время, план и статус', () => {
+    const one = item('Купить мёд');
+    const copy = item('купить  мед!');
+    const base = { ...s.tasks[0]!, ...one.data, groupId: 'a', doneAt: null, parentId: null };
+    const set = { ...s, tasks: [base] };
+    const later = { ...one, data: { ...one.data, time: '10:00' } };
+    assert.deepEqual(reviewTasks([copy,later,later], set, 'a').map(r => r.duplicate), [true,false,true]);
+    assert.equal(reviewTasks([one], { ...set, tasks: [{...base, doneAt: CLOCK.nowIso}] }, 'a')[0]!.duplicate, false);
+    const child = { ...copy, data: { ...copy.data, parentId: base.id } };
+    const [step] = reviewTasks([child], { ...set, tasks: [{ ...base, only: true }] }, 'a');
+    assert.equal(step!.duplicate, false);
+    assert.deepEqual(step!.visible, []);
   });
 
   test('одна правка — удаление или перенос; пропавшая запись и несколько правок — CardSheet', () => {

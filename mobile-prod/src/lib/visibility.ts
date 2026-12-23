@@ -18,6 +18,15 @@ export const ALL_GROUPS = '@all';
 /** Как вид «Все группы» называется в выборе группы и в верхней панели */
 export const ALL_GROUPS_NAME = 'Все группы';
 
+/** Общий вид не имеет собственного раздела для команд. Личный календарь работает и без групп. */
+export function voiceGroup(s: { groups: readonly Pick<Group, 'id' | 'memberIds'>[]; currentGroupId: ID | null; me: { id: ID } | null }): ID | null {
+  const id = s.me?.id;
+  if (!id) return null;
+  const mine = s.groups.filter((g) => g.memberIds.includes(id));
+  if (!s.currentGroupId || s.currentGroupId === PERSONAL || s.currentGroupId === ALL_GROUPS) return mine[0]?.id ?? PERSONAL;
+  return mine.find((g) => g.id === s.currentGroupId)?.id ?? null;
+}
+
 /** Какой вид показывать спискам: выбран PERSONAL и группы есть — все группы, иначе выбранное как есть */
 export function listViewId(s: { groups: readonly { id: ID }[]; currentGroupId: ID | null }): ID | null {
   return s.groups.length > 0 && s.currentGroupId === PERSONAL ? ALL_GROUPS : s.currentGroupId;

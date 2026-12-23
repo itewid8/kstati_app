@@ -13,6 +13,8 @@ import type { DeleteScope } from '@/screens/voice';
 import { track } from '@/lib/analytics';
 import type { PlansAnswer } from '@/lib/plans';
 import { useStore } from '@/lib/store';
+import { voiceGroup } from '@/lib/visibility';
+import type { VoiceTaskItem } from '@/adapters/voice/view';
 import { INBOX, type ChangeDraft, type DraftItem, type ID, type ItemType } from '@/lib/types';
 import { TAB_FOR, beginRecording, cancelVoice } from '@/lib/voice';
 import { toPlanGrid, toTabRoute, toTopic } from '../common/go';
@@ -26,6 +28,22 @@ export const closeCard = () => useStore.getState().setCard(null);
 export const closeVoice = () => cancelVoice();
 
 export const retryVoice = () => void beginRecording();
+
+export function saveVoiceTasks(items: VoiceTaskItem[], groupId: ID) {
+  const s = useStore.getState();
+  const card = s.card;
+  if (!items.length || card?.source !== 'voice' || !('items' in card) || s.voice !== 'idle') return;
+  if (voiceGroup(s) !== groupId || items.some(({ data }) =>
+    data.parentId && !s.tasks.some((t) => t.id === data.parentId && !t.parentId))) return;
+  const n = items.length;
+  const noun = n % 100 >= 11 && n % 100 <= 14 ? 'дел' : n % 10 === 1 ? 'дело' : [2, 3, 4].includes(n % 10) ? 'дела' : 'дел';
+  const label = n === 1 ? 'Дело сохранено' : `Сохранено ${n} ${noun}`;
+  s.setCard(null);
+  if (!s.saveItems(items, { groupId, label }).length) return showNoGroup(card.transcript ?? '');
+  if (items[0]?.data.date) s.setCalendarDate(items[0].data.date);
+  track('save', { type: 'task', source: 'voice' });
+  success();
+}
 
 export function openMicSettings() {
   closeCard();

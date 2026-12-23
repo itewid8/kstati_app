@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
   sheet: { width: '100%', borderTopLeftRadius: 17, borderTopRightRadius: 17 },
   dialog: { width: DIALOG_WIDTH, maxWidth: '92%', borderRadius: 17 },
   head: { minHeight: 45, flexDirection: 'row', alignItems: 'center' },
-  title: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 22, letterSpacing: -0.6 },
+  title: { flex: 1, minWidth: 0, fontFamily: fonts.sans700, fontSize: 22, lineHeight: 26, letterSpacing: -0.6 },
   titleNarrow: { fontSize: 20 },
   close: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
   scroll: { flexGrow: 0, flexShrink: 1 },

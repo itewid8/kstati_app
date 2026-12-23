@@ -47,14 +47,18 @@ import {
 import { ProblemSheet } from './ProblemSheet';
 
 /** Расход команды, а сразу после оценки — пару секунд ответ на неё («СПАСИБО») */
-function useNote(): string | null {
-  const spend = useVoiceSpend((x) => x.note);
+export function useNote(): string | null {
+  return useVoiceSpend((x) => x.note);
+}
+
+function useHeaderNote(): string | null {
+  const spend = useNote();
   const flash = useVoiceRate((x) => x.flash);
   return flash ? flash.text : spend;
 }
 
 /** 👍 / 👎 разбора последней команды; нет номера команды (старый сервер, заглушка) — без оценки */
-function useRate(): VoiceRate | undefined {
+export function useRate(): VoiceRate | undefined {
   const id = useVoiceRate((x) => x.id);
   const value = useVoiceRate((x) => x.rating);
   return useMemo(() => (id ? { value, onUp: rateUp, onDown: rateDown } : undefined), [id, value]);
@@ -62,7 +66,7 @@ function useRate(): VoiceRate | undefined {
 
 /** Шапка окна ответа: вместо ярлыка — расход команды («1 840 ТОК · 0,37 ₽»), если сервер его прислал; оценка разбора */
 function useAnswerHeader(levels: readonly number[], ms: number, badge?: string) {
-  const note = useNote();
+  const note = useHeaderNote();
   const rate = useRate();
   return useMemo(() => ({ ...sheetHeader(levels, ms, badge), ...(note && { note }), ...(rate && { rate }) }), [levels, ms, badge, note, rate]);
 }
@@ -79,7 +83,7 @@ const BUTTON: Record<RecButton, SheetAction> = {
 
 type LiveProps = SheetBase & { live: boolean; mode: RecMode };
 
-function useTodayQuota() {
+export function useTodayQuota() {
   const today = voiceDay();
   return useStore((s) => s.voiceQuotaDay === today ? s.voiceQuota : null);
 }
@@ -133,10 +137,13 @@ export const CreateSheet = memo(function CreateSheet({ item, transcript, s, leve
   const fields = useMemo(() => createFields(item, s), [item, s]);
   const onSave = useCallback(() => saveVoiceItem(item, transcript), [item, transcript]);
   const onEdit = useCallback(() => editVoiceItem(item, transcript), [item, transcript]);
+  const quota = useTodayQuota();
   const note = useNote();
   const rate = useRate();
   return (
     <VoiceCreateSheet
+      quota={quota}
+      onRetry={retryVoice}
       duration={sheetHeader(levels, ms).duration}
       note={note ?? undefined}
       rate={rate}

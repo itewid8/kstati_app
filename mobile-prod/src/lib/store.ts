@@ -326,7 +326,7 @@ type Actions = {
    * [] — ничего не сохранено (например, новое дело без текущей группы и без плана).
    * ideaTopicId — тема первой идеи (куда перейти после сохранения)
    */
-  saveItems: (items: DraftItem[]) => SavedIds;
+  saveItems: (items: DraftItem[], voiceTasks?: { groupId: ID; label: string }) => SavedIds;
   applyChanges: (changes: ChangeDraft[]) => void;
   /** occ — дата повтора: у серии отмечается только этот раз */
   toggleTask: (id: ID, occ?: string) => void;
@@ -507,7 +507,7 @@ export const useStore = create<State & Actions>()(
    */
   // Удаление вместе со связанным — одна отмена на всё: внутренние удаления отмену не ставят
   let muteUndo = false;
-  const withUndo = (label: string, before: Partial<UndoLists>, made?: { id: ID; ov: TaskReminderOverride }, filmEdit = false,
+  const withUndo = (label: string, before: Partial<UndoLists>, filmEdit = false,
     completion?: Undo['completion']) => {
     if (muteUndo) return;
     const after = get();
@@ -517,6 +517,11 @@ export const useStore = create<State & Actions>()(
     if (before.watch) plan.watch = captureList(before.watch, after.watch);
     if (before.topics) plan.topics = captureList(before.topics, after.topics);
     if (before.ideas) plan.ideas = captureList(before.ideas, after.ideas);
+    const created = new Map<ID, TaskReminderOverride>();
+    for (const id of plan.tasks?.added ?? []) {
+      const ov = after.overrides[id];
+      if (ov) created.set(id, ov);
+    }
     const restore = () => {
       const cur = get();
       const patch: Partial<UndoLists> = {};
@@ -525,12 +530,15 @@ export const useStore = create<State & Actions>()(
       if (plan.watch && !isEmptyUndo(plan.watch)) patch.watch = revertList(cur.watch, plan.watch);
       if (plan.topics && !isEmptyUndo(plan.topics)) patch.topics = revertList(cur.topics, plan.topics);
       if (plan.ideas && !isEmptyUndo(plan.ideas)) patch.ideas = revertList(cur.ideas, plan.ideas);
-      // Отмена saveSeriesEdit: override нового дела уходит, если дело откатилось и override с тех пор не меняли
+      // Личные напоминания убираем вместе с отменёнными новыми делами.
       let overrides: Record<ID, TaskReminderOverride> | undefined;
-      const madeId = made?.id;
-      if (made && patch.tasks && !patch.tasks.some((t) => t.id === madeId) && cur.overrides[made.id] === made.ov) {
-        overrides = { ...cur.overrides };
-        delete overrides[made.id];
+      if (created.size && patch.tasks) {
+        for (const [id, ov] of created) {
+          if (!patch.tasks.some((t) => t.id === id) && cur.overrides[id] === ov) {
+            overrides ??= { ...cur.overrides };
+            delete overrides[id];
+          }
+        }
       }
       // Вернули — из «Недавно удалённых» тоже
       const back = new Set(removed.map(trashKey));
@@ -1076,19 +1084,20 @@ export const useStore = create<State & Actions>()(
       });
     },
 
-    saveItems: (items) => {
+    saveItems: (items, voiceTasks) => {
       const { me, currentGroupId } = get();
       if (!me) return [];
       const { tasks, wishes, watch, overrides, topics, ideas } = get();
       const res = saveDraftItems({ tasks, wishes, watch, overrides, topics, ideas }, items, {
         meId: me.id,
-        currentGroupId,
+        currentGroupId: voiceTasks?.groupId ?? currentGroupId,
         now: new Date().toISOString(),
         linkedTaskIds: taskIdsInLinks(get().links),
       });
       set(res.lists);
+      if (voiceTasks && res.ids.length) withUndo(voiceTasks.label, { tasks });
       if (items.length === 1 && items[0]?.type === 'watch' && items[0].id && res.ids.length) {
-        withUndo('Изменения сохранены', { watch }, undefined, true);
+        withUndo('Изменения сохранены', { watch }, true);
       }
       return res.ids;
     },
@@ -1116,7 +1125,7 @@ export const useStore = create<State & Actions>()(
         // Подсказываем, когда следующий раз: строка в списке сразу переезжает на новую дату
         if (done) {
           const n = nextOpen(next, toISODate(new Date()));
-          withUndo(n ? `Готово · следующий раз ${shortDate(n)}` : 'Готово · повторов больше нет', before, undefined, false, { id, occ });
+          withUndo(n ? `Готово · следующий раз ${shortDate(n)}` : 'Готово · повторов больше нет', before, false, { id, occ });
         }
         return;
       }
@@ -1124,7 +1133,7 @@ export const useStore = create<State & Actions>()(
       const toggled = before.tasks.map((t) => (t.id === id ? { ...t, doneAt: t.doneAt ? null : new Date().toISOString() } : t));
       set({ tasks: syncParent(toggled, t0.parentId) });
       // Отмечено — «ВЕРНУТЬ» внизу: видно, что именно отметили; дело остаётся на месте зачёркнутым
-      if (!t0.doneAt) withUndo(`Готово · ${t0.title}`, before, undefined, false, { id });
+      if (!t0.doneAt) withUndo(`Готово · ${t0.title}`, before, false, { id });
     },
     deleteTask: (id, occ) => {
       const before = { tasks: get().tasks };
@@ -1158,8 +1167,7 @@ export const useStore = create<State & Actions>()(
       const res = editSeriesOcc({ tasks, wishes, watch, overrides, topics, ideas }, id, occ, scope, item, new Date().toISOString());
       if (!res.id) return null;
       set({ tasks: res.lists.tasks, overrides: res.lists.overrides });
-      const made = !(res.id in overrides) && res.id in res.lists.overrides ? { id: res.id, ov: res.lists.overrides[res.id] } : undefined;
-      withUndo(scope === 'one' ? 'Изменён только этот раз' : 'Изменены этот и следующие', { tasks }, made);
+      withUndo(scope === 'one' ? 'Изменён только этот раз' : 'Изменены этот и следующие', { tasks });
       return res.id;
     },
     deleteTasksMany: (keys) => {

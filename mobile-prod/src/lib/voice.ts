@@ -236,9 +236,11 @@ function dispatch(e: RecEvent) {
     case 'drop':
       // Разбор уже идёт: новый номер команды — опоздавший ответ ничего не покажет
       run++;
-      return useStore.getState().setVoice('idle');
+      useStore.getState().setVoice('idle');
+      return restoreReview();
     case 'close':
       disarmRecording();
+      if (returnToReview) return restoreReview();
       return useStore.getState().setCard(null);
   }
 }
@@ -250,10 +252,32 @@ export function beginRecording() {
   return begin('tap');
 }
 
+let returnToReview: (() => void) | undefined;
+export const canRestoreReview = () => !!returnToReview;
+
+function restoreReview() {
+  const restore = returnToReview;
+  returnToReview = undefined;
+  restore?.();
+}
+
 async function begin(mode: RecMode) {
   const s = useStore.getState();
   useVoiceUi.setState({ armed: false });
   if (s.voice !== 'idle' || starting) return;
+  const previous = s.card;
+  if (previous?.source === 'voice' && !('problem' in previous)) {
+    const rate = useVoiceRate.getState();
+    const spend = useVoiceSpend.getState();
+    const owner = s.me;
+    returnToReview = () => {
+      const current = useStore.getState();
+      if (current.me?.id !== owner?.id || (current.card && !('problem' in current.card))) return;
+      useVoiceRate.setState({ ...rate, asking: false, flash: null });
+      useVoiceSpend.setState(spend);
+      current.setCard(previous);
+    };
+  } else if (!previous || !('problem' in previous)) returnToReview = undefined;
   s.setCard(null);
   noteSpend(undefined);
   noteCmd(undefined);
@@ -348,7 +372,7 @@ export async function cancelRecording() {
   if (starting) {
     // Микрофон ещё включается — begin увидит новый run и сразу его выключит
     run++;
-    return;
+    return restoreReview();
   }
   if (useStore.getState().voice !== 'recording') return;
   if (autoStop) clearTimeout(autoStop);
@@ -362,6 +386,7 @@ export async function cancelRecording() {
   else if (engine === 'mic' && recorder) deleteRecording(await recorder.stop().catch(() => null));
   useStore.getState().setVoice('idle');
   useVoiceUi.setState({ cancelling: false });
+  restoreReview();
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 }
 
@@ -515,10 +540,11 @@ function applyResult(transcript: string, r: ParseResult) {
   const s = useStore.getState();
   const me = s.me;
   if (!me) return;
+  if (!['notFound', 'unknownPerson', 'unknown'].includes(r.type)) returnToReview = undefined;
   track('voice', { result: r.type });
   switch (r.type) {
     case 'items':
-      // Одну запись показывает VoiceHost (C-Voice), несколько — CardSheet списком
+      // Новые дела показываем вместе, с выбором и проверкой дублей.
       s.setCard({ source: 'voice', transcript, items: r.items, editing: false });
       return;
     case 'queryWatch':

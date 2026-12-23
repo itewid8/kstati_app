@@ -3,7 +3,7 @@
  * расход лимита и кнопки. VoiceResult — общий макет, VoiceCreateSheet — одна новая запись.
  */
 import { memo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Text } from '@/ui/ScaledText';
 import { Icon, fonts, useTheme } from '@/ui';
@@ -148,7 +148,7 @@ function ResultRow({ row, first, narrow }: { row: VoiceRow; first: boolean; narr
               {row.to ? <Text style={[styles.changeTo, { color: off ? c.muted : c.text }]}>{row.to}</Text> : null}
             </Text>
           ) : null}
-          {row.meta ? <Text style={[styles.meta, { color: c.muted }]}>{row.meta}</Text> : null}
+          {row.meta ? <Text style={[styles.meta, narrow && styles.metaNarrow, { color: c.muted }]}>{row.meta}</Text> : null}
         </View>
       </View>
       {row.onEdit ? (
@@ -179,8 +179,9 @@ function ResultRow({ row, first, narrow }: { row: VoiceRow; first: boolean; narr
             style={styles.checkHit}
             onPress={row.onToggle}
             accessibilityRole='checkbox'
-            accessibilityLabel={row.title}
+            accessibilityLabel={`${row.duplicate ? 'Добавить ещё раз' : 'Сохранить'} · ${row.title}`}
             accessibilityState={{ checked: !off }}
+            aria-checked={!off}
           >
             <View
               style={[
@@ -204,18 +205,19 @@ function ResultRow({ row, first, narrow }: { row: VoiceRow; first: boolean; narr
 
 function Usage({ note, quota }: { note?: string; quota?: VoiceQuota | null }) {
   const { c } = useTheme();
+  const narrow = useWindowDimensions().width <= NARROW_WIDTH;
   if (!note && !quota) return null;
   const parsed = note ? parseNote(note) : null;
   const exhausted = !!quota && quota.left <= 0;
   const percent = quota && quota.limit > 0 ? Math.min(100, Math.max(0, (quota.used / quota.limit) * 100)) : 0;
   return (
     <View style={[styles.usage, { borderTopColor: c.hair }]}>
-      <View style={styles.usageLine}>
+      <View style={[styles.usageLine, narrow && { columnGap: 5 }]}>
         {parsed ? (
-          <Text style={[styles.usageLabel, { color: c.text }]}>
+          <Text style={[styles.usageLabel, narrow && styles.usageNarrow, { color: c.text }]}>
             {parsed.label}
             {parsed.tokens ? (
-              <Text style={[styles.usageTokens, { color: c.muted }]}>
+              <Text style={[styles.usageTokens, narrow && styles.usageNarrow, { color: c.muted }]}>
                 {parsed.label ? ' · ' : ''}
                 {parsed.tokens}
               </Text>
@@ -223,7 +225,7 @@ function Usage({ note, quota }: { note?: string; quota?: VoiceQuota | null }) {
           </Text>
         ) : null}
         {quota ? (
-          <Text style={[styles.usageLeft, { color: c.accent }]}>
+          <Text style={[styles.usageLeft, narrow && styles.usageNarrow, { color: c.accent }]}>
             {exhausted ? 'Лимит исчерпан' : `Осталось ${quota.left} из ${quota.limit}`}
           </Text>
         ) : null}
@@ -272,9 +274,9 @@ export function VoiceResult({
   const buttonHeight = narrow ? 44 : 47;
   return (
     <VoicePanel title={title} onClose={onClose} bottomInset={bottomInset}>
-      <View style={[styles.quote, { backgroundColor: c.panel, borderColor: c.hair }]}>
+      <View style={[styles.quote, narrow && { paddingHorizontal: 11 }, { backgroundColor: c.panel, borderColor: c.hair }]}>
         <View style={styles.quoteHead}>
-          <Text style={[styles.quoteLabel, { color: c.muted }]} accessibilityLiveRegion='polite'>
+          <Text style={[styles.quoteLabel, narrow && styles.metaNarrow, { color: c.muted }]} accessibilityLiveRegion='polite'>
             {mark ? 'Оценка принята' : 'Голосовая команда'}
           </Text>
           {rate ? (
@@ -301,7 +303,7 @@ export function VoiceResult({
       </View>
 
       {rows.length > 0 ? (
-        <View style={styles.rows}>
+        <View style={[styles.rows, rows[rows.length - 1]?.duplicate && { marginBottom: 0 }]}>
           {rows.map((row, i) => (
             <ResultRow key={row.key} row={row} first={i === 0} narrow={narrow} />
           ))}
@@ -318,7 +320,7 @@ export function VoiceResult({
           <Pressable
             style={({ pressed }) => [
               styles.retry,
-              { height: buttonHeight, backgroundColor: dark ? '#512f29' : '#fbe4db' },
+              { height: 47, backgroundColor: dark ? '#512f29' : '#fbe4db' },
               pressed && styles.pressed,
               retryDisabled && styles.disabled,
             ]}
@@ -327,6 +329,7 @@ export function VoiceResult({
             accessibilityRole='button'
             accessibilityLabel='Записать заново'
             accessibilityState={{ disabled: retryDisabled }}
+            aria-disabled={retryDisabled}
           >
             <Icon name='mic' size={22} color={dark ? '#ffb7a7' : '#aa3623'} />
           </Pressable>
@@ -343,6 +346,7 @@ export function VoiceResult({
           accessibilityRole='button'
           accessibilityLabel={confirmLabel}
           accessibilityState={{ disabled }}
+          aria-disabled={disabled}
         >
           <Text style={[styles.confirmText, narrow && styles.confirmTextNarrow, { color: danger ? '#ffffff' : c.bg }]}>
             {confirmLabel}
@@ -411,32 +415,32 @@ export const VoiceCreateSheet = memo(function VoiceCreateSheet({
 });
 
 const styles = StyleSheet.create({
-  quote: { marginTop: 7, paddingTop: 2, paddingHorizontal: 14, paddingBottom: 13, borderWidth: 1, borderRadius: 9 },
+  quote: { marginTop: 6, marginHorizontal: -1, paddingTop: 2, paddingHorizontal: 14, paddingBottom: 13, borderWidth: 1, borderRadius: 9 },
   quoteHead: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  quoteLabel: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17 },
-  rates: { flexDirection: 'row', marginRight: -10 },
+  quoteLabel: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
+  rates: { flexDirection: 'row', marginRight: -7 },
   rate: { width: 44, height: 44, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  phrase: { fontFamily: fonts.sans500, fontSize: 16, lineHeight: 22, letterSpacing: -0.2 },
+  phrase: { marginTop: 2, fontFamily: fonts.sans500, fontSize: 16, lineHeight: 22.4, letterSpacing: -0.2, ...(Platform.OS === 'web' && { textWrap: 'pretty' }) },
   phraseNarrow: { fontSize: 15, lineHeight: 21 },
-  rows: { marginVertical: 11 },
+  rows: { marginTop: 10, marginBottom: 11 },
   rowWrap: { marginRight: -7 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 68 },
-  rowMain: { flex: 1, minHeight: 68, flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
+  rowMain: { flex: 1, minHeight: 67, flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
   rowBody: { flex: 1, flexDirection: 'row', alignItems: 'stretch' },
-  bar: { width: 3, borderRadius: 2 },
+  bar: { width: 3, marginVertical: 1, borderRadius: 2 },
   rowText: { flex: 1, marginLeft: 9 },
   rowTitle: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 20, letterSpacing: -0.3 },
-  rowTitleNarrow: { fontSize: 15 },
+  rowTitleNarrow: { fontSize: 15, lineHeight: 19 },
+  metaNarrow: { fontSize: 12, lineHeight: 15.5 },
   meta: { marginTop: 5, fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
   changeTo: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 17 },
-  pencil: { width: 31, alignItems: 'center', justifyContent: 'center' },
+  pencil: { width: 17, marginLeft: 10, marginRight: 9, alignItems: 'center', justifyContent: 'center' },
   checkHit: { width: 44, height: 52, alignItems: 'center', justifyContent: 'center' },
   check: { width: 22, height: 22, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   duplicate: {
-    marginLeft: 12,
     marginRight: 7,
     paddingBottom: 12,
-    fontFamily: fonts.sans400,
+    fontFamily: fonts.sans500,
     fontSize: 13,
     lineHeight: 18,
   },
@@ -444,8 +448,9 @@ const styles = StyleSheet.create({
   usage: { marginBottom: 14, borderTopWidth: 1, paddingTop: 12, paddingBottom: 4 },
   usageLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 3 },
   usageLabel: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 12.5, lineHeight: 17 },
-  usageTokens: { fontFamily: fonts.sans400, fontSize: 12.5, lineHeight: 17 },
-  usageLeft: { marginLeft: 'auto', fontFamily: fonts.sans500, fontSize: 12.5, lineHeight: 17 },
+  usageTokens: { fontFamily: fonts.sans500, fontSize: 12.5, lineHeight: 17 },
+  usageLeft: { marginLeft: 'auto', fontFamily: fonts.sans600, fontSize: 12.5, lineHeight: 17 },
+  usageNarrow: { fontSize: 11.5, lineHeight: 15.5 },
   track: { marginTop: 9, height: 4, borderRadius: 3, overflow: 'hidden' },
   fill: { height: 4, borderRadius: 3, backgroundColor: BLUE },
   limitHint: { marginTop: 7, fontFamily: fonts.sans400, fontSize: 12.5, lineHeight: 17 },
@@ -459,7 +464,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  confirmText: { fontFamily: fonts.sans500, fontSize: 15, textAlign: 'center' },
+  confirmText: { fontFamily: fonts.sans600, fontSize: 15, textAlign: 'center' },
   confirmTextNarrow: { fontSize: 14 },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.45 },

@@ -10,6 +10,7 @@ import { QUOTA_DETAIL, type ProblemCard, type ProblemSheetData } from '@/adapter
 import type { VoiceSheetHeader } from '@/screens/voice';
 import { VoiceAction, VoiceMeter, VoicePanel } from '@/screens/voice/RecordingSheet';
 import { fonts, useTheme } from '@/ui';
+import { canRestoreReview } from '@/lib/voice';
 
 type Props = {
   header: VoiceSheetHeader;
@@ -77,6 +78,7 @@ export const ProblemSheet = memo(function ProblemSheet({ header, data, card, quo
       {phrase ? <Text style={[styles.phrase, { color: c.text, fontSize: width <= 365 ? 15 : 16 }]}>{`«${phrase}»`}</Text> : null}
       {description ? <Text style={[styles.description, { color: c.muted }]}>{description}</Text> : null}
       <VoiceMeter quota={quota} top={24} />
+      {canRestoreReview() ? <VoiceAction label="К результату" onPress={onClose} /> : null}
       {manualOnly ? (
         <VoiceAction label="Добавить вручную" onPress={onAdd} tone="primary" />
       ) : (

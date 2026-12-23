@@ -3,6 +3,7 @@ import { toHHMM, toISODate } from './dates';
 import type { ParseResult } from './mockParser';
 import { ApiError, NetError, request } from './net';
 import { useStore } from './store';
+import { PERSONAL, voiceGroup } from './visibility';
 
 export type VoiceProblem = 'offline' | 'server' | 'limit';
 type VoiceFail = { ok: false; problem: VoiceProblem; detail: string };
@@ -15,7 +16,11 @@ function meta() {
   const s = useStore.getState();
   const now = new Date();
   // Открытая тема идей: идея без названной темы ляжет в неё
-  return { groupId: s.currentGroupId ?? '', today: toISODate(now), now: toHHMM(now), topicId: s.voiceTopicId, parentId: s.voiceParentId };
+  const parent = s.voiceParentId && s.tasks.find((t) => t.id === s.voiceParentId);
+  const groupId = parent && parent.groupId === PERSONAL ? PERSONAL
+    : parent ? voiceGroup({ ...s, currentGroupId: parent.groupId }) : voiceGroup(s);
+  if (!groupId) throw new Error('Нет доступа к группе');
+  return { groupId, today: toISODate(now), now: toHHMM(now), topicId: s.voiceTopicId, parentId: s.voiceParentId };
 }
 
 function fail(e: unknown): VoiceFail {
