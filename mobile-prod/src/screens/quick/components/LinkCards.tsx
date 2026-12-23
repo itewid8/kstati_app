@@ -34,7 +34,7 @@ export function LinkCards({ urls, poster, onRemove, outlined, previews }: { outl
               <Text numberOfLines={1} style={[styles.host, outlined ? [styles.hostMono, { color: c.accent }] : { color: c.text }]}>{film || search ? 'Кинопоиск' : host}</Text>
               {site ? <Text numberOfLines={2} style={[styles.siteTitle, { color: c.text }]}>{site.title}</Text> : null}
               {site && failed !== url && !site.description ? null : <Text numberOfLines={site ? 2 : 1} style={[styles.path, site && styles.siteText, { color: failed === url ? c.red : c.muted }]}>
-                {failed === url ? 'Не удалось открыть' : film ? 'Открыть карточку' : search ? 'Найти по названию' : site ? site.description : parsed.pathname + parsed.search}
+                {failed === url ? 'Не удалось открыть' : film ? 'Открыть карточку' : search ? 'Найти по названию' : site ? site.description : previews === 'load' ? 'Открыть сайт' : parsed.pathname + parsed.search}
               </Text>}
             </View>
             <Icon name="link" size={18} color={c.accent} />

@@ -21,7 +21,9 @@ type FilmDetails = { item: WatchItem; group: string; author: string };
 /** Подробности дела для телефона; links — готовая кнопка связи с окном выбора */
 type TaskDetails = { note?: string | null; group: string; period: string; done: boolean; links?: ReactNode;
   /** Почему менять нельзя; unsent — своя правка, которую сервер не принял */
-  locked?: string; unsent?: { text: string; onPress: () => void } };
+  locked?: string;
+  /** Своё напоминание: «За 30 минут» */
+  remind?: string; unsent?: { text: string; onPress: () => void } };
 
 /** Подробности желания для телефона */
 type WishDetails = { own: boolean; owner: string; color: string; received: boolean };
@@ -205,49 +207,10 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
         <View style={[styles.filmGrabber, { backgroundColor: c.border }]} />
         <View style={styles.filmHeader}>
           <Text accessibilityRole="header" style={[styles.taskKind, { color: c.text }]}>Дело</Text>
-          {hasMore ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Ещё"
-              accessibilityState={{ expanded }}
-              onPress={() => setExpanded((v) => !v)}
-              style={[styles.taskMoreToggle, expanded && { backgroundColor: c.alt }]}
-            >
-              <Icon name="dots" size={22} strokeWidth={1.7} color={c.text} />
-            </Pressable>
-          ) : null}
           <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={styles.filmClose}>
             <Icon name="close" size={22} strokeWidth={1.7} color={c.text} />
           </Pressable>
         </View>
-        {expanded && hasMore ? (
-          <View style={styles.taskMore}>
-            {moreTiles.map((t) => (
-              <Pressable
-                key={t.key}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: Boolean(t.disabled) }}
-                disabled={t.disabled}
-                onPress={() => onTile?.(t.key)}
-                style={[styles.taskMoreButton, { backgroundColor: c.alt }, t.disabled && styles.taskDisabled]}
-              >
-                <Text style={[styles.taskSmallLabel, { color: c.text }]}>{TASK_LABEL[t.key] ?? t.label}</Text>
-              </Pressable>
-            ))}
-            {moreSegments.map((x) => (
-              <Pressable
-                key={x.key}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: Boolean(x.disabled) }}
-                disabled={x.disabled}
-                onPress={() => onSegment?.(x.key)}
-                style={[styles.taskMoreButton, { backgroundColor: c.alt }, x.disabled && styles.taskDisabled]}
-              >
-                <Text style={[styles.taskSmallLabel, { color: c.text }]}>{TASK_LABEL[x.key] ?? x.label}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
         <ScrollView style={styles.filmScroll}>
           <Text style={[styles.taskTitle, { color: c.text }]}>{card.title}</Text>
           {meta ? <Text style={[styles.taskMeta, { color: c.muted }]}>{meta}</Text> : null}
@@ -271,6 +234,7 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
             <Pressable accessibilityRole="button" onPress={() => onTile?.(second.key)} style={[styles.taskRemind, { borderColor: c.hair }]}>
               <Icon name="bell" size={18} strokeWidth={1.7} color={c.text} />
               <Text style={[styles.taskRemindT, { color: c.text }]}>Напомнить мне</Text>
+              {task.remind ? <Text numberOfLines={1} style={[styles.taskMeta, styles.taskRemindV, { color: c.muted }]}>{task.remind}</Text> : null}
               <Icon name="chevronRight" size={16} color={c.muted} />
             </Pressable>
           ) : null}
@@ -328,11 +292,46 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
             </View>
           ) : null}
           {task.links ? <View style={[styles.taskLinks, { borderTopColor: c.hair }]}>{task.links}</View> : null}
-          {deletable ? (
-            <Pressable accessibilityRole="button" onPress={onDelete} style={styles.filmDelete}>
-              <Text style={[styles.filmButtonLabel, { color: c.red }]}>Удалить</Text>
-            </Pressable>
-          ) : null}
+        {expanded && hasMore ? (
+          <View style={styles.taskMore}>
+            {moreTiles.map((t) => (
+              <Pressable
+                key={t.key}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: Boolean(t.disabled) }}
+                disabled={t.disabled}
+                onPress={() => onTile?.(t.key)}
+                style={[styles.taskMoreButton, { backgroundColor: c.alt }, t.disabled && styles.taskDisabled]}
+              >
+                <Text style={[styles.taskSmallLabel, { color: c.text }]}>{TASK_LABEL[t.key] ?? t.label}</Text>
+              </Pressable>
+            ))}
+            {moreSegments.map((x) => (
+              <Pressable
+                key={x.key}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: Boolean(x.disabled) }}
+                disabled={x.disabled}
+                onPress={() => onSegment?.(x.key)}
+                style={[styles.taskMoreButton, { backgroundColor: c.alt }, x.disabled && styles.taskDisabled]}
+              >
+                <Text style={[styles.taskSmallLabel, { color: c.text }]}>{TASK_LABEL[x.key] ?? x.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+          <View style={styles.taskFoot}>
+            {hasMore ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Ещё" accessibilityState={{ expanded }} onPress={() => setExpanded((v) => !v)} style={styles.taskFootButton}>
+                <Text style={[styles.filmButtonLabel, { color: c.accent }]}>{expanded ? 'Свернуть' : 'Ещё'}</Text>
+              </Pressable>
+            ) : null}
+            {deletable ? (
+              <Pressable accessibilityRole="button" onPress={onDelete} style={styles.taskFootButton}>
+                <Text style={[styles.filmButtonLabel, { color: c.red }]}>Удалить</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </ScrollView>
       </Animated.View>
     </View>
@@ -477,7 +476,8 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   wishLabel: { marginTop: px(16), marginBottom: px(4), fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
   wishText: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
   taskKind: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28 },
-  taskMoreToggle: { width: 44, height: 44, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  taskFoot: { flexDirection: 'row', marginTop: px(5) },
+  taskFootButton: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
   taskMore: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: px(12) },
   taskMoreButton: { flexGrow: 1, minHeight: 44, borderRadius: 7, paddingHorizontal: 12, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
   taskTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
@@ -488,7 +488,8 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   taskUnsent: { marginTop: px(12), borderRadius: 8, paddingHorizontal: px(12), paddingVertical: px(9), flexDirection: 'row', alignItems: 'center', gap: px(8) },
   taskUnsentText: { flex: 1, minWidth: 0, gap: px(2) },
   taskRemind: { marginTop: px(12), minHeight: hit(48), borderTopWidth: S.hairline, borderBottomWidth: S.hairline, flexDirection: 'row', alignItems: 'center', gap: px(10) },
-  taskRemindT: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
+  taskRemindV: { marginTop: 0, flexShrink: 1 },
+  taskRemindT: { flexGrow: 1, flexShrink: 0, fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
   taskActions: { flexDirection: 'row', gap: 8, marginTop: px(16) },
   taskButton: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', gap: 5, minHeight: 54, borderRadius: 7, paddingHorizontal: 6, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
   taskDone: { flexGrow: 1.35 },

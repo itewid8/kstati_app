@@ -241,7 +241,7 @@ function Usage({ note, quota, onOpen }: { note?: string; quota?: VoiceQuota | nu
       </View>
       {quota ? (
         <View
-          style={[styles.track, { backgroundColor: c.alt }]}
+          style={[styles.track, { backgroundColor: c.hairStrong }]}
           accessible
           accessibilityRole='progressbar'
           accessibilityLabel='Использовано голосовых команд'
@@ -474,7 +474,7 @@ const styles = StyleSheet.create({
   },
   description: { marginBottom: 9, fontFamily: fonts.sans500, fontSize: 15, lineHeight: 21 },
   usage: { marginBottom: 14, borderTopWidth: 1, paddingTop: 12, paddingBottom: 4 },
-  usageLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 3 },
+  usageLine: { marginTop: 5, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 3 },
   usageLabel: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 12.5, lineHeight: 17 },
   usageTokens: { fontFamily: fonts.sans500, fontSize: 12.5, lineHeight: 17 },
   usageLink: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 2 },

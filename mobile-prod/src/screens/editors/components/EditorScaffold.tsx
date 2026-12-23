@@ -42,7 +42,7 @@ const BUTTON_BOTTOM = 14;
 /** Квадрат с галочкой — виден на светлой и тёмной теме */
 const DONE_GREEN = '#3F9463';
 /** Мягкий фон кнопки отметки: полупрозрачный, поэтому подходит обеим темам */
-const DONE_SOFT = 'rgba(63, 148, 99, 0.16)';
+const DONE_SOFT = 'rgba(63, 148, 99, 0.24)';
 /** Уже этой ширины (с учётом масштаба) «выполненным» не помещается — короткая подпись */
 const FULL_TOGGLE_WIDTH = 340;
 /** Уже этой ширины «Сохранить и …» — без пиктограммы и мельче */
@@ -116,7 +116,7 @@ const yes = () => true;
 export const EditorScaffold = memo(function EditorScaffold(props: Props) {
   const styles = useStyles();
   const { caption, title, colors, insets = NO_INSETS, saveDisabled = false, titleRef, onChangeTitle, children } = props;
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   const ic = useInputColors();
   const onBack = useMemo(() => dismissThen(props.onBack), [props.onBack]);
   const onMore = useMemo(() => dismissThen(props.onMore), [props.onMore]);
@@ -294,7 +294,7 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
           >
             <View style={[styles.toggleInner, smallToggle && styles.toggleInnerSmall]}>
               {combined && smallToggle ? null : done ? (
-                <Icon name="undo" size={18} color={c.text} />
+                <Icon name="undo" size={18} color={dark ? '#8fd3ac' : '#12613c'} />
               ) : (
                 <View style={styles.checkBox}>
                   <View style={styles.check} />
@@ -303,7 +303,7 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
               <Text
                 numberOfLines={2}
                 maxFontSizeMultiplier={1.2}
-                style={[T.action, styles.toggleText, smallToggle && styles.toggleTextSmall, combined && smallToggle && styles.toggleTextCenter, { color: c.text }]}
+                style={[T.action, styles.toggleText, smallToggle && styles.toggleTextSmall, combined && smallToggle && styles.toggleTextCenter, { color: dark ? '#8fd3ac' : '#12613c' }]}
               >
                 {toggleCaption}
               </Text>

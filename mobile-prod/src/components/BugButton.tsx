@@ -65,7 +65,8 @@ export function BugButton() {
     x: Math.min(Math.max(x, EDGE), width - SIZE - EDGE),
     y: Math.min(Math.max(y, insets.top + EDGE), height - insets.bottom - SIZE - EDGE),
   });
-  const start = clamp(pos ? pos.x * width : width - SIZE - EDGE, pos ? pos.y * height : height * 0.55);
+  // Пока кнопку не переложили, она в верхней строке, на месте жучка в шапке: не закрывает крестик и содержимое шторок
+  const start = clamp(pos ? pos.x * width : width * 0.6 - SIZE / 2, pos ? pos.y * height : insets.top + EDGE);
   const cur = useRef(start);
   const xy = useRef(new Animated.ValueXY(start)).current;
   useEffect(() => {

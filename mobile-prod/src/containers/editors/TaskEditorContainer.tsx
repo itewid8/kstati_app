@@ -532,7 +532,7 @@ function TaskEditor({ start }: { start: EditorState }) {
   // Связи — у сохранённого дела (у нового ещё нечего связывать)
   const saved = state.draft.id ? s.tasks.find((t) => t.id === state.draft.id) : undefined;
   const linkSelf = useMemo(() => (saved ? taskRef(saved) : null), [saved]);
-  const links = useMemo(() => (linkSelf ? <LinksContainer self={linkSelf} /> : null), [linkSelf]);
+  const links = useMemo(() => (linkSelf ? <LinksContainer self={linkSelf} row /> : null), [linkSelf]);
   const done = !!(saved && (saved.repeat ? state.draft.occ && saved.doneDates?.includes(state.draft.occ) : saved.doneAt));
   const screen = useMemo<TaskEditorScreenProps>(
     () => ({

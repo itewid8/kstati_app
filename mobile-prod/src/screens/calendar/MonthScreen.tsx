@@ -167,7 +167,7 @@ const CellItem = memo(function CellItem({ item, byId, onPress, onLongPressEvent,
           </View>
         ) : null}
         <View style={styles.itemTitle}>
-          <Marquee ellipsis={false} style={[styles.itemText, { color: c.text }]}>
+          <Marquee style={[styles.itemText, { color: c.text }]}>
             {item.title}
           </Marquee>
         </View>
@@ -212,7 +212,10 @@ type CellProps = {
 const MonthCell = memo(function MonthCell({ cell, onOpenEvent, onOpenPhone, width, onAddAt, height, items, plan, today, selected, byId, onSelectDate, onLongPressEvent }: CellProps) {
   const styles = useStyles();
   const { c } = useTheme();
-  const cap = fitRows(height - CELL_ITEMS.top - 2 * CELL_ITEMS.border, useItemHeight(), CELL_ITEMS.gap, CELL_ITEMS.max);
+  // На узком экране число мельче: под ним остаются две строки, рядом — «+N»
+  const small = width < 46;
+  const itemsTop = small ? 20 : CELL_ITEMS.top;
+  const cap = fitRows(height - itemsTop - 2 * CELL_ITEMS.border, useItemHeight(), CELL_ITEMS.gap, CELL_ITEMS.max);
   // «+N» стоит в углу рядом с числом, поэтому все вмещающиеся строки отданы делам
   const shown = cap > 0 ? items.slice(0, cap) : NO_ITEMS;
   const more = cap > 0 ? items.length - shown.length : 0;
@@ -234,11 +237,11 @@ const MonthCell = memo(function MonthCell({ cell, onOpenEvent, onOpenPhone, widt
         aria-selected={selected}
         accessibilityLabel={`${cell.n} ${MONTHS_GEN[m - 1]}`}
         onPress={onSelectDate ? select : undefined}
-        style={[styles.number, today ? { backgroundColor: c.red } : !cell.inMonth ? styles.outside : null]}>
-        <Text style={[styles.numberText, { color: today ? ON_FILL : cell.inMonth ? c.text : c.muted }]}>{cell.n}</Text>
+        style={[styles.number, small && styles.numberSmall, today ? { backgroundColor: c.red } : !cell.inMonth ? styles.outside : null]}>
+        <Text style={[styles.numberText, small && styles.numberTextSmall, { color: today ? ON_FILL : cell.inMonth ? c.text : c.muted }]}>{cell.n}</Text>
       </Pressable>
       {cap < 1 && items.length ? <View style={[styles.dot, { backgroundColor: c.accent }]} /> : null}
-      <View style={styles.items} pointerEvents="box-none">
+      <View style={[styles.items, { top: itemsTop }]} pointerEvents="box-none">
         {shown.map((it) => (
           <CellItem
             key={it.id}
@@ -496,6 +499,8 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   selected: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderWidth: 1 },
   outside: { opacity: 0.55 },
   number: { width: 24, height: 23, borderRadius: 4, justifyContent: 'center', alignItems: 'center' },
+  numberSmall: { width: 21, height: 17 },
+  numberTextSmall: { fontSize: 13, lineHeight: 16 },
   numberText: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
   dot: { position: 'absolute', bottom: 2, right: 3, width: 4, height: 4, borderRadius: 2 },
   planBar: { position: 'absolute', left: 0, top: 0, right: 0, height: 2 },

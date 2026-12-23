@@ -279,7 +279,7 @@ export const NoteEditor = memo(
         codeblock: { color: c.text, borderRadius: 8, backgroundColor: c.panel },
         code: { color: c.text, backgroundColor: MARKER_BG },
         a: { color: person('blue'), textDecorationLine: 'underline' },
-        ol: { gapWidth: scaleSpace(10, scale), marginLeft: scaleSpace(6, scale), markerColor: c.muted },
+        ol: { gapWidth: scaleSpace(10, scale), marginLeft: 0, markerColor: c.muted },
         ul: { bulletColor: c.muted, bulletSize: 6, marginLeft: scaleSpace(8, scale), gapWidth: scaleSpace(12, scale) },
         ulCheckbox: { boxSize: Math.max(16, scaleSpace(20, scale)), gapWidth: scaleSpace(10, scale), marginLeft: 0, boxColor: c.success },
       }),
@@ -354,6 +354,9 @@ export const NoteEditor = memo(
         `${root} h2{display:flex;align-items:center;gap:10px;margin:${scaleSpace(16, scale)}px 0 ${scaleSpace(5, scale)}px}`,
         `${root} h2::after{content:"";flex:1;min-width:16px;height:1px;background:${c.hair}}`,
         `${root} h3{margin:${scaleSpace(14, scale)}px 0 ${scaleSpace(3, scale)}px}`,
+        // Номера и маркеры — от левого поля, как в согласованном макете
+        `${root} ol>li::before{text-align:left;font-family:${fonts.mono400}}`,
+        `${root} ul:not([data-type])>li::before{border-radius:0}`,
         `${each('')}{padding:${scaleSpace(3, scale)}px 0}`,
         `${items.map((i) => `${i}[data-checked=true]>div`).join(',')}{color:${c.muted}}`,
         `${root} h2{line-height:${Math.round(scaleFont(NOTE_TYPE.headingLine, scale))}px}`,

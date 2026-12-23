@@ -81,7 +81,7 @@ function QuotaMeter({ quota, label = 'Использовано сегодня', 
         </Text>
         {left !== null && <Text style={[textStyle(large ? 34 : 32, leftColor, fonts.sans600), s.big, large && s.large]}>{left}</Text>}
       </View>
-      <View style={[s.track, { backgroundColor: dark ? '#404542' : '#e1e3df' }]}>
+      <View style={[s.track, { backgroundColor: dark ? '#4b514d' : '#e1e3df' }]}>
         {quota && quota.limit > 0 && (
           <View style={[s.fill, { backgroundColor: left === 0 ? c.muted : left === 1 ? AMBER : BLUE, width: `${Math.min(100, Math.max(0, (quota.used / quota.limit) * 100))}%` }]} />
         )}
@@ -535,7 +535,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   big: { lineHeight: 34.56, letterSpacing: -1.15 },
   large: { lineHeight: 36.72 },
   of: { lineHeight: 18, letterSpacing: -0.5 },
-  track: { height: px(9), borderRadius: px(5), overflow: 'hidden' },
+  track: { height: px(9), borderRadius: px(5), overflow: 'hidden', marginBottom: px(8) },
   fill: { height: '100%', borderRadius: px(5) },
   update: { flexDirection: 'row', alignItems: 'center', gap: px(6), minHeight: hit(44), marginTop: px(2), marginBottom: px(13) },
   clock: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.2 },

@@ -3,7 +3,7 @@
  * (стек и журнал событий приложатся сами) и ПОПРОБОВАТЬ СНОВА. Окно отчёта — здесь же: корень приложения не отрисован.
  */
 import { useEffect, useRef } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Dimensions, Image, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useBug } from '@/lib/bugReport';
@@ -28,7 +28,7 @@ export function ErrorScreen({ error, retry }: { error: Error; retry: () => void 
     });
   return (
     <SafeAreaProvider>
-      <View style={[styles.screen, { backgroundColor: c.bg }]}>
+      <View style={[styles.screen, Dimensions.get('window').height < 700 && styles.low, { backgroundColor: c.bg }]}>
         <View style={styles.art}>
           <Image source={dark ? CRASH_DARK : CRASH_LIGHT} accessible={false} style={styles.picture} />
           <Text style={[styles.brand, { color: c.text }]}>Кстати<Text style={{ color: c.red }}>.</Text></Text>
@@ -51,6 +51,7 @@ export function ErrorScreen({ error, retry }: { error: Error; retry: () => void 
 
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 20, paddingBottom: 24, justifyContent: 'center' },
+  low: { paddingTop: 64, paddingBottom: 0 },
   art: { marginHorizontal: -20, aspectRatio: 144 / 63, marginBottom: 18 },
   picture: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, width: '100%', height: '100%' },
   brand: { fontFamily: fonts.sans600, fontSize: 26, lineHeight: 32, marginLeft: 20 },

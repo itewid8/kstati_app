@@ -73,7 +73,7 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
   const padLeft = width >= NARROW ? PAD_LEFT : PAD_LEFT_NARROW;
   const marksW = (done ? CHECK_BOX + MARK_GAP : 0) + (props.repeat ? MARK + MARK_GAP : 0);
   const timeW = time.length * scaleFont(TIME_SIZE, scale) * 0.6;
-  const stack = width - padLeft - PAD_RIGHT - HEAD_GAP - marksW - timeW < scaleFont(MIN_TITLE, scale);
+  const stack = width - padLeft - PAD_RIGHT - HEAD_GAP - marksW - timeW < Math.max(scaleFont(MIN_TITLE, scale), Math.min(title.length, 16) * scaleFont(TIME_SIZE, scale) * 0.62);
   const lift = useLift(onLongPress, 'block', () => <DayEventBlock {...props} x={0} y={0} onPress={undefined} onLongPress={undefined} />);
   const heights = useMemo(() => [
     Math.round(scaleFont(LINE.head, scale)),

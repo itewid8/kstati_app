@@ -3,7 +3,7 @@
  * и какую версию общего дела оставить. До подтверждения ничего не меняется.
  */
 import { memo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { WEEKDAY_SHORT, weekdayOf } from '@/lib/recur';
 import { Icon, fonts, size as S, useTheme } from '@/ui';
 import { createDensityStyles } from '@/ui/density';
@@ -24,6 +24,7 @@ const capital = (x: string) => x.charAt(0).toUpperCase() + x.slice(1).toLowerCas
 
 export const ChoiceSheet = memo(function ChoiceSheet({ title, info, items, onPick, onClose }: { title: string; info: ChoiceInfo; items: readonly ChoiceItem[]; onPick: (i: number) => void; onClose: () => void }) {
   const s = useStyles();
+  const small = useWindowDimensions().width < 350;
   const { c } = useTheme();
   const [picked, setPicked] = useState<number | null>(info.open ? null : 0);
   const cur = picked === null ? undefined : items[picked];
@@ -31,7 +32,7 @@ export const ChoiceSheet = memo(function ChoiceSheet({ title, info, items, onPic
   return (
     <View>
       <View style={s.head}>
-        <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>{title}</Text>
+        <Text accessibilityRole="header" style={[s.title, small && s.titleSmall, { color: c.text }]}>{title}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={s.close}>
           <Icon name="close" size={22} strokeWidth={1.7} color={c.text} />
         </Pressable>
@@ -113,6 +114,7 @@ export const ChoiceSheet = memo(function ChoiceSheet({ title, info, items, onPic
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   head: { minHeight: hit(44), flexDirection: 'row', alignItems: 'center' },
+  titleSmall: { fontSize: 20, lineHeight: 26 },
   title: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28 },
   close: { width: hit(44), height: hit(44), marginRight: -9, alignItems: 'center', justifyContent: 'center' },
   text: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },

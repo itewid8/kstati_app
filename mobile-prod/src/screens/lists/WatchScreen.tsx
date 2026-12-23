@@ -325,8 +325,8 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
         ) : null}
         <ListMotion key={props.listKey ?? filter}>
         <SteadySection
-          title="В очереди"
-          count={String(queueCount)}
+          title={selecting ? 'Выбрано' : 'В очереди'}
+          count={String(selecting ? props.selected?.length ?? 0 : queueCount)}
           open={queueOpen}
           onToggle={selecting ? undefined : toggleQueue}
           action={queueOpen ? headerAction(queue.length) : undefined}

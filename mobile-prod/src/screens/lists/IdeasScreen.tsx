@@ -202,8 +202,8 @@ function NoteRow(p: NoteRowProps) {
               {p.meta ? <Text numberOfLines={1} style={[T.secondary, styles.meta, { color: c.muted }]}>{p.owner ? `· ${p.meta}` : p.meta}</Text> : null}
               {p.checks ? (
                 <>
-                  <Icon name="check" size={13} strokeWidth={1.8} color={c.accent} />
-                  <Text style={[T.secondary, { color: c.accent }]}>{p.checks}</Text>
+                  <View style={styles.fixed}><Icon name="check" size={13} strokeWidth={2.2} color={c.accent} /></View>
+                  <Text style={[T.secondary, styles.fixed, { color: c.accent }]}>{p.checks}</Text>
                 </>
               ) : null}
             </View>
@@ -419,8 +419,9 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   rowText: { flex: 1, minWidth: 0 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: px(6) },
   rowTitle: { flexShrink: 1, minWidth: 0 },
+  fixed: { flexShrink: 0 },
   metaLine: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  owner: { flexShrink: 0, maxWidth: '50%' },
+  owner: { flexShrink: 0, maxWidth: '70%' },
   meta: { flexShrink: 1, minWidth: 0 },
   arrow: { width: 18, alignItems: 'flex-end' },
   valueSlot: { width: 84, alignItems: 'flex-end' },

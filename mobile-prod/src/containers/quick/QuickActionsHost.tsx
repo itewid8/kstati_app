@@ -5,6 +5,8 @@
  * Android «назад» закрывает окно (из окна даты — возврат в карточку). ДАТА… — окно даты вместо карточки.
  * После редактора дела/плана на исходном пути окно открывается снова, если запись жива.
  */
+import { remindSummary } from '@/adapters/editors/labels';
+import { mySpecs } from '@/adapters/editors/panels';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { router, usePathname } from 'expo-router';
@@ -78,6 +80,8 @@ export const QuickActionsHost = () => {
   const pathname = usePathname();
   const signedIn = useSignedIn();
   const s = useStore(useShallow(pickQuick));
+  const overrides = useStore((st) => st.overrides);
+  const reminders = useStore((st) => st.reminders);
   const offline = useStore((st) => st.net === 'offline');
   const { today } = useClock();
   const insets = useInsets();
@@ -197,7 +201,8 @@ export const QuickActionsHost = () => {
           } : undefined}
           wish={view.kind === 'wish' ? { own: view.own, received: !!view.wish.receivedAt, owner: s.users.find((u) => u.id === view.wish.ownerId)?.name ?? 'Желание', color: person(colorOf(colors, view.wish.ownerId)) } : undefined}
           task={view.kind === 'task' ? {
-            locked: editTile || view.task.createdBy === s.me.id ? undefined : 'Менять дело могут только автор и администраторы группы.',
+            locked: editTile || view.task.createdBy === s.me.id ? undefined : `${unsent ? 'Теперь менять' : 'Менять'} дело могут только автор и администраторы группы.`,
+            remind: remindSummary(mySpecs({ time: view.shown.time, mine: overrides[view.task.id], shared: view.shown.reminders ?? null }, reminders), view.shown.time) ?? undefined,
             unsent: unsent ? { text: unsent, onPress: openSyncIssues } : undefined,
             note: view.shown.note,
             period: cardWhen(view.shown),

@@ -518,7 +518,7 @@ export function FeedbackEditor({ draft, close, modalBack }: { draft: BugReportDr
               <Icon name="info" size={22} color={c.text} />
               <View style={styles.flex}>
                 <Text style={[styles.shotTitle, { color: c.text }]}>Что получит поддержка</Text>
-                <Text numberOfLines={1} style={[styles.infoSub, { color: c.muted }]}>Профиль · Устройство · Диагностика</Text>
+                <Text numberOfLines={1} style={[styles.infoSub, { color: c.muted }]}>Профиль · {Platform.OS === 'android' ? 'Android' : Platform.OS === 'ios' ? 'iPhone' : 'Браузер'} · Диагностика</Text>
               </View>
               <Icon name={info ? 'chevronDown' : 'chevronRight'} size={14} color={c.muted} />
             </Pressable>
@@ -531,9 +531,6 @@ export function FeedbackEditor({ draft, close, modalBack }: { draft: BugReportDr
                 ))
               : null}
           </View>
-          <Text style={[styles.note, { color: c.muted }]}>
-            {`Отправим тип отзыва, текст${shot ? ', снимок' : ''}${draft.crash ? ', данные о падении' : ''} и всё, что перечислено в «Что получит поддержка».`}
-          </Text>
           {error ? <Text style={[styles.error, { color: c.red }]}>{error}</Text> : null}
         </ScrollView>
         <ShotViewer

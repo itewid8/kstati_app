@@ -28,7 +28,7 @@ const homeTasks = [
   task('dent', 'Стоматолог', day(21), '11:30', null, { note: 'Библиотека' }),
 ];
 const week = [
-  task('trip', 'Поездка в Казань', day(21), null, null, { endDate: day(24), people: ['me', 'l'] }),
+  task('trip', 'Поездка в Казань', day(21), null, null, { endDate: day(23), people: ['me', 'l'] }),
   task('ski', 'Прокат лыж', day(24), null, null, { people: ['o'], createdBy: 'o', endDate: day(25) }),
   task('gifts', 'Выбрать подарки', day(26), null, null),
   task('night', 'Ночной поезд', day(27), '23:30', '07:15', { endDate: day(28) }),
@@ -108,7 +108,9 @@ const spend = { days: [11, 6, 24, 0, 14, 9, 12].map((charged, i) => ({ day: day(
 // Сцена: состояние, адрес, шаги. same — последнее решение по макету, который потом заменили.
 const home = { path: '/home' };
 const cal = (tasks, view, extra = {}) => ({ state: { tasks, ...extra.state }, path: '/home', run: async h => { await h.tab('Дела'); await h.view(view); if (extra.date) await h.pickDay(extra.date); await extra.run?.(h); }, now: extra.now });
-const weekNext = cal(week.concat(plan.slice(0, 1).map(t => ({ ...t, id: 'q', date: day(1), endDate: day(1) }))), 'Неделя', { now: at('10:15', day(27)) });
+// Подзадачи плана: «1/4» в его полосе
+const weekTasks = week.map(t => /^(Билеты на поезд|Казанский кремль|Заселит|Обед)/.test(t.title) ? { ...t, parentId: 'trip' } : t);
+const weekNext = cal(weekTasks.concat(plan.slice(0, 1).map(t => ({ ...t, id: 'q', date: day(1), endDate: day(1) }))), 'Неделя', { now: at('10:15', day(27)) });
 const quick = extra => ({ ...home, ...extra, run: async h => { await h.btn(/^15:30|^Встреча в кофейне/).tap(); await extra?.run?.(h); } });
 const voicePair = { ...home, run: async h => { await h.btn('Голосовая команда').click(); await h.txt('Говорите').waitFor(); await h.wait(1200); await h.btn('Разобрать').click(); await h.txt('Новые дела').waitFor({ timeout: 9000 }); } };
 const everyone = async h => { await h.role('tab', 'Все').tap(); await h.wait(250); };
@@ -142,6 +144,22 @@ export const scenes = {
     run: async h => { await h.btn('+1 час').tap(); await h.page.evaluate(() => window.dispatchEvent(new Event('online'))); await h.btn(/Сравнить/).tap(); await h.wait(300); } }, recovery: quick(), 'screen-recovery': { path: '/home', crash: true, run: async h => { await h.page.evaluate(() => { const old = Array.prototype.flatMap; Array.prototype.flatMap = function (...a) { if (this[0]?.createdBy) throw new Error('test'); return old.apply(this, a); }; }); await h.role('tab', 'Дела').tap(); await h.txt('Экран не открылся').waitFor(); } },
   import: { path: '/settings/phone-import' }, feedback: { ...home, run: async h => { await h.btn(/ошибк|Обратная связь/i).tap(); await h.wait(900); } },
 };
+// Состояния внутри экранов: на начальном виде макета их не видно
+Object.assign(scenes, {
+  's-year': cal(agenda, 'Год'), 's-month': cal(week, 'Месяц', { now: at('10:15', day(27)) }), 's-day': cal(week, 'День', { now: at('10:15', day(27)) }),
+  's-list-select': cal(agenda, 'Список', { run: h => h.btn('Выбрать').tap() }),
+  's-notes-select': { path: '/ideas/travel', run: async h => { await h.btn('Выбрать').tap(); await h.page.getByText('Маршрут по Карелии').last().tap(); } },
+  's-note-fold': { ...noteOpen, run: async h => { const b = await h.page.locator('.tiptap h2').first().boundingBox(); await h.page.touchscreen.tap(b.x + b.width - 9, b.y + b.height / 2); } },
+  's-plan-grid': { ...scenes.plans, run: h => h.view('Сетка') },
+  's-watch-select': { path: '/watch', run: h => h.btn('Выбрать').tap() },
+  's-wish-other': { path: '/wishes', run: async h => { await everyone(h); await h.btn(/^Ручная кофемолка/).tap(); } },
+  's-group-invite': { ...scenes['group-arrow'], run: h => h.btn(/^Пригласить/).tap() }, 's-group-edit': { ...scenes['group-arrow'], run: h => h.btn(/^Название и тип/).tap() },
+  's-group-scope': { ...scenes['group-arrow'], run: h => h.btn(/^Видимость моих дел/).tap() },
+  's-activity-all': { ...home, run: h => h.btn(/^Вся лента/).tap() },
+  's-register': { ...scenes.auth, run: h => h.btn(/^Создать аккаунт/).tap() }, 's-forgot': { ...scenes.auth, run: h => h.btn(/^Забыли пароль/).tap() },
+  's-create-group': { ...scenes.welcome, run: h => h.btn(/^Создать группу/).tap() },
+  's-search-empty': { ...scenes.search, run: h => h.page.locator('input').last().fill('щщщ') },
+});
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 let bad = 0;

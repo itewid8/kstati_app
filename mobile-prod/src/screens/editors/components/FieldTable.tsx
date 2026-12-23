@@ -37,6 +37,7 @@ const FIELD_ICONS: Record<string, IconName | undefined> = {
   Напомнить: 'bell',
   Описание: 'note',
   Подзадачи: 'tasks',
+  Связи: 'link',
 };
 
 /** Строки, где значение целиком собрано приложением. «КТО ВИДИТ» сюда не входит: там могут быть названия групп */
@@ -303,6 +304,6 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   empty: { position: 'absolute', left: 6, right: 6, top: 0, bottom: 0, alignItems: 'flex-end', justifyContent: 'center' },
   people: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', rowGap: px(4), columnGap: px(12) },
   /** Длинное имя не шире колонки значения */
-  person: { maxWidth: '100%' },
+  person: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: px(6) },
   panel: { borderTopWidth: S.hairline, paddingVertical: px(10), paddingHorizontal: px(8), gap: px(8) },
 }));

@@ -72,7 +72,7 @@ export const ListRow = memo(function ListRow(props: Props) {
       {...lift.menu}
       delayLongPress={LONG_PRESS_MS}
       disabled={!onPress && !lift.onLongPress}
-      style={[styles.row, wrapTitle ? { height: undefined, minHeight: rowHeight, paddingVertical: 6 } : { height: rowHeight }, checkAtEnd && styles.rowCheckEnd, { paddingRight: rightInset, backgroundColor: checked && checkLabel === 'Выбрать' ? c.alt : c.bg, borderTopColor: c.hair }, style]}
+      style={[styles.row, wrapTitle ? { height: 'auto', minHeight: rowHeight, paddingVertical: 6 } : { height: rowHeight }, checkAtEnd && styles.rowCheckEnd, { paddingRight: rightInset, backgroundColor: checked && checkLabel === 'Выбрать' ? c.alt : c.bg, borderTopColor: c.hair }, style]}
     >
       {typeof strip === 'string' ? <View style={[styles.strip, { backgroundColor: strip }]} /> : null}
       {Array.isArray(strip) ? (

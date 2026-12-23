@@ -22,9 +22,9 @@ export function useLinkData(): LinkData {
 }
 
 /** compact — блок внутри шторки дела; disabled запрещает добавлять и убирать связи */
-type Props = { self: LinkRef; style?: StyleProp<ViewStyle>; compact?: boolean; disabled?: boolean };
+type Props = { self: LinkRef; style?: StyleProp<ViewStyle>; compact?: boolean; disabled?: boolean; row?: boolean };
 
-export function LinksContainer({ self, style, compact = false, disabled = false }: Props) {
+export function LinksContainer({ self, style, compact = false, disabled = false, row = false }: Props) {
   const data = useLinkData();
   const clock = useClock();
   const insets = useInsets();
@@ -66,7 +66,7 @@ export function LinksContainer({ self, style, compact = false, disabled = false 
 
   return (
     <>
-      <LinksSection rows={rows} onOpen={onOpen} onUnlink={onUnlink} onAdd={onAdd} disabled={disabled} style={style} />
+      <LinksSection rows={rows} onOpen={onOpen} onUnlink={onUnlink} onAdd={onAdd} disabled={disabled} row={row} style={style} />
       <LinkPickerSheet
         visible={picking}
         selfTitle={selfTitle}

@@ -180,7 +180,6 @@ export function Sheet({ visible, onClose, children, header, footer, inset = fals
           style={[
             styles.sheet,
             {
-              borderTopColor: c.border,
               backgroundColor: c.bg,
               maxHeight: header ? Math.max(0, height - insets.top - 36) : height * 0.9,
               paddingBottom: footer ? bottom : 0,
@@ -213,7 +212,7 @@ export function Sheet({ visible, onClose, children, header, footer, inset = fals
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  sheet: { borderTopWidth: S.border, paddingTop: 8 },
+  sheet: { paddingTop: 8, borderTopLeftRadius: 17, borderTopRightRadius: 17 },
   grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: 10 },
   compact: {
     borderTopWidth: 0, paddingTop: 9, borderTopLeftRadius: 17, borderTopRightRadius: 17,

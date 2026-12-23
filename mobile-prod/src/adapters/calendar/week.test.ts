@@ -43,8 +43,17 @@ describe('weekProps (C-Week)', () => {
     assert.equal(week('2026-10-12').weekStart, '2026-10-12');
   });
 
-  test('полосы как в макете: весь день, план (только полосой) с « · 7 окт 07:00 → 9 окт 15:00», многодневное « · 8–10 окт», план в один день « 09–20»', () => {
-    assert.deepEqual(week('2026-10-05').bars, weekFixture().bars);
+  test('полосы как в макете: весь день, план (только полосой) с « · 7 окт 07:00 → 9 окт 15:00», план в один день « 09–20»; у периода без времени внутри недели дат нет', () => {
+    const bars = weekFixture().bars.map(({ meta, ...b }) => (meta === ' · 8–10 окт' ? b : { ...b, ...(meta !== undefined && { meta }) }));
+    assert.deepEqual(week('2026-10-05').bars, bars);
+  });
+
+  test('план без времени внутри недели — счётчик подзадач, выходящий за неделю — даты', () => {
+    const trip = { ...WEEK_TASKS[0]!, id: 'plan', date: '2026-10-06', time: null, endDate: '2026-10-08', endTime: null, repeat: null };
+    const kid = (id: string, doneAt: string | null) => ({ ...trip, id, parentId: 'plan', date: '2026-10-07', time: '10:00', endDate: null, doneAt });
+    const metaOf = (endDate: string) => weekProps(calendarSnapshot([{ ...trip, endDate }, kid('a', '2026-10-07T08:00:00Z'), kid('b', null)]), CLOCK, colors, { date: '2026-10-05', hidden: [] }).bars[0]?.meta;
+    assert.equal(metaOf('2026-10-08'), ' 1/2');
+    assert.equal(metaOf('2026-10-13'), ' · 6–13 окт');
   });
 
   test('дела по дням как в макете: id и порядок, подзадачи с названием плана, сделанное, планов в сетке нет', () => {

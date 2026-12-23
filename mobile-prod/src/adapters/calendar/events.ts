@@ -73,6 +73,8 @@ const dm = (iso: IsoDate) => {
   const { m, d } = parts(iso);
   return `${d} ${MON[m - 1] ?? ''}`;
 };
+/** Последний день дела */
+export const lastDayOf = (t: Pick<Task, 'date' | 'time' | 'endDate' | 'endTime'>): IsoDate => lastDay(t) ?? t.date ?? '';
 /** «09:00» → «09», «09:30» → «09:30» */
 const hourShort = (t: string) => (t.endsWith(':00') ? t.slice(0, 2) : t);
 

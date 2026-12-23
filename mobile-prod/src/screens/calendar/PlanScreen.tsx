@@ -411,7 +411,8 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
             {(owners ?? []).slice(0, 4).map((o, i) => {
               const a = o.color === 'pink' ? { color: tint(person(o.color), theme.dark ? 0.32 : 0.2), ink: person(o.color) } : feedAvatar(o.color, theme);
               return (
-                <View key={i} style={[styles.owner, i > 0 && styles.ownerNext, { backgroundColor: a.color, borderColor: c.bg }]}>
+                <View key={i} style={[styles.owner, i > 0 && styles.ownerNext, { backgroundColor: c.bg, borderColor: c.bg }]}>
+                  <View style={[StyleSheet.absoluteFill, { backgroundColor: a.color }]} />
                   <Text style={[styles.ownerText, { color: a.ink }]}>{o.letter}</Text>
                 </View>
               );

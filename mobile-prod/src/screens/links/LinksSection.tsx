@@ -2,7 +2,9 @@
  * Блок «Связанные записи» на карточке записи: связанные дела, фильмы, хотелки и заметки; нажатие — открыть, «×» — убрать связь,
  * «Добавить» в шапке — выбрать запись. Презентационный: данные и действия — пропсами.
  */
-import { memo } from 'react';
+import { memo, useState } from 'react';
+import { plural } from '@/lib/plans';
+import { FieldRow, FieldValue } from '@/screens/editors/components/FieldTable';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { LinkRow } from '@/adapters/links';
 import { Icon, fonts, useTheme } from '@/ui';
@@ -16,15 +18,23 @@ export type LinksSectionProps = {
   onUnlink?: (row: LinkRow) => void;
   onAdd?: () => void;
   disabled?: boolean;
+  /** Строкой таблицы редактора «Связи · 2 записи»: список раскрывается по нажатию */
+  row?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-export const LinksSection = memo(function LinksSection({ rows, onOpen, onUnlink, onAdd, disabled, style }: LinksSectionProps) {
+export const LinksSection = memo(function LinksSection({ rows, onOpen, onUnlink, onAdd, disabled, row = false, style }: LinksSectionProps) {
+  const [open, setOpen] = useState(false);
   const s = useStyles();
   const { c } = useTheme();
   return (
     <View style={style}>
-      <View style={s.head}>
+      {row ? (
+        <FieldRow label="Связи" expanded={open} onPress={rows.length ? () => setOpen((v) => !v) : disabled ? undefined : onAdd}>
+          <FieldValue text={rows.length ? `${rows.length} ${plural(rows.length, 'запись', 'записи', 'записей')}` : 'Добавить'} muted={!rows.length} />
+        </FieldRow>
+      ) : null}
+      {row && !(open && rows.length) ? null : <View style={s.head}>
         <Text accessibilityRole="header" style={[s.title, { color: c.text }]}>Связанные записи</Text>
         {onAdd ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Связать с записью" accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onAdd} style={[s.add, disabled && s.off]}>
@@ -32,8 +42,8 @@ export const LinksSection = memo(function LinksSection({ rows, onOpen, onUnlink,
             <Text style={[s.addT, { color: c.accent }]}>Добавить</Text>
           </Pressable>
         ) : null}
-      </View>
-      {rows.length ? (
+      </View>}
+      {rows.length && (!row || open) ? (
         <View style={[s.box, { backgroundColor: c.alt }]}>
           {rows.map((r, i) => (
             <LinkRowView key={r.key} row={r} last={i === rows.length - 1} pressLabel="Открыть" onPress={onOpen ? () => onOpen(r) : undefined} onRemove={onUnlink && !disabled ? () => onUnlink(r) : undefined} />

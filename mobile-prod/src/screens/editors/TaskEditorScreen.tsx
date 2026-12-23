@@ -272,8 +272,8 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
             <FieldValue text={props.subtasks ?? 'Добавить'} muted={props.subtasks === null} />
           </FieldRow>
         ) : null}
+        {props.links}
       </FieldTable>
-      {props.links}
       {props.notice ? <Notice {...props.notice} /> : null}
     </EditorScaffold>
   );

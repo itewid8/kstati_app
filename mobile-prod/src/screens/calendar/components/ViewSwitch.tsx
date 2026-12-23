@@ -41,8 +41,8 @@ export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, o
   const listWidth = desktop || (width < 360 && onTogglePhone) ? 40 : 46;
   const flexOf = (key: CalendarView) =>
     desktop ? (key === 'week' ? 1.22 : key === 'year' ? 0.82 : 1) : key === 'year' ? 0.71 : 1;
-  // Половина ширины снеговика: 22 при клетке 1.5 и 15 при клетке 1; плюс зазор 3
-  const manCell = width >= 340 && snowRoom >= 25 ? 1.5 : width >= 320 && snowRoom >= 18 ? 1 : 0;
+  // Половина ширины снеговика: 19 при клетке 1.25 и 15 при клетке 1; плюс зазор 3
+  const manCell = width >= 340 && snowRoom >= 22 ? 1.25 : width >= 320 && snowRoom >= 18 ? 1 : 0;
   return (
     <View style={[styles.row, desktop && styles.rowDesktop, { backgroundColor: c.alt }, style]}>
       <Pressable
@@ -82,7 +82,7 @@ export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, o
       ) : null}
       {snow && !desktop && manCell > 0 ? (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <SunkSprite kind="man" cell={manCell} frac={0.22} lip={3} seed={71} side="right" x={Math.round(width / 2) - HEADER_SIDE - (manCell === 1 ? 15 : 22)} />
+          <SunkSprite kind="man" cell={manCell} frac={0.22} lip={3} seed={71} side="right" x={Math.round(width / 2) - HEADER_SIDE - (manCell === 1 ? 15 : 19)} />
         </View>
       ) : null}
     </View>

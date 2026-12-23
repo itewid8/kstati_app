@@ -387,8 +387,14 @@ export function HomeScreen(p: HomeProps) {
             </>
           ) : (
             <View style={s.nothing}>
+              <Icon name="search" size={26} color={c.muted} />
               <Text style={[s.headT, { color: c.text }]}>Ничего не найдено</Text>
-              <Empty text={kind ? `По запросу «${q}» в разделе «${kindLabel}» совпадений нет` : scope ? `По запросу «${q}» в «${scopeName}» совпадений нет` : `По запросу «${q}» совпадений нет`} />
+              <Text style={[s.nothingT, { color: c.muted }]}>{kind ? `В разделе «${kindLabel}» совпадений нет.` : scope ? `В «${scopeName}» совпадений нет.` : 'Попробуйте другое слово или часть названия.'}</Text>
+              {!scope && !kind ? (
+                <Pressable onPress={() => setQuery('')} style={(st) => [s.more, dim(st)]} accessibilityRole="button">
+                  <Text style={[s.linkT, { color: c.accent }]}>Очистить поиск</Text>
+                </Pressable>
+              ) : null}
               {scope ? (
                 <Pressable onPress={() => setScope(null)} style={(st) => [s.more, dim(st)]} accessibilityRole="button">
                   <Text style={[s.linkT, { color: c.accent }]}>Искать везде</Text>
@@ -559,7 +565,8 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   box: { width: px(21), height: px(21), borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   empty: { ...T.secondary, paddingVertical: px(12) },
   more: { minHeight: hit(44), justifyContent: 'center' },
-  nothing: { paddingTop: px(24) },
+  nothing: { paddingTop: px(34), paddingHorizontal: px(24), alignItems: 'center', gap: px(10) },
+  nothingT: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19, textAlign: 'center' },
   back: { width: hit(44), height: hit(44), marginLeft: -px(12), alignItems: 'center', justifyContent: 'center' },
   searchT: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28 },
   scope: { minHeight: hit(44), maxWidth: '55%', flexDirection: 'row', alignItems: 'center', gap: px(3) },
