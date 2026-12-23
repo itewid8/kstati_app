@@ -1,4 +1,5 @@
 export { ActionSheet, type ActionSheetProps, type SheetActionItem } from './ActionSheet';
+export { ChoiceSheet, type ChoiceInfo, type ChoiceItem } from './ChoiceSheet';
 export { ChangeBlock, type ChangeBlockProps } from './ChangeBlock';
 export { DraftPreview, DupNotice, type DraftDuplicate, type DraftPreviewProps } from './DraftPreview';
 export { GENRES_MAX, IdeaDraftEditor, TopicDraftEditor, WatchDraftEditor, WishDraftEditor, type DraftHead, type TopicChoice } from './DraftEditors';

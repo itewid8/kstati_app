@@ -12,7 +12,7 @@ import { Text } from '@/ui/ScaledText';
 import { createDensityStyles } from '@/ui/density';
 import type { PersonColor, TaskKind } from '@/lib/types';
 import { useStore } from '@/lib/store';
-import { KIND_LABEL, fonts, size as S, useTheme } from '@/ui';
+import { Icon, KIND_LABEL, fonts, size as S, useTheme } from '@/ui';
 import { EditorScaffold, Notice, type EditorInsets, type EditorNotice } from './components/EditorScaffold';
 import {
   ExpandedPanel,
@@ -55,6 +55,8 @@ export type TaskEditorScreenProps = {
   colors: readonly PersonColor[];
   /** «СБ 10 ОКТ · 19:00» */
   when: string;
+  /** Время разошлось с группой */
+  whenNotice?: { text: string; action: string; onPress: () => void };
   /** «11:30»; null — «+ КОНЕЦ» */
   end: string | null;
   /** «КАЖДУЮ НЕДЕЛЮ: СБ · ДО 31 ДЕК»; null — «НЕ ПОВТОРЯЕТСЯ» */
@@ -174,6 +176,13 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
         <FieldRow label="Когда" first={!props.celebrant} expanded={expanded === 'when'} onPress={tap('when')}>
           <FieldValue text={props.when} />
         </FieldRow>
+        {props.whenNotice ? (
+          <Pressable accessibilityRole="button" onPress={props.whenNotice.onPress} style={[styles.notice, { backgroundColor: c.accentSoft }]}>
+            <Text numberOfLines={2} style={[styles.noticeT, { color: c.accent }]}>{props.whenNotice.text}</Text>
+            <Text style={[styles.label, { color: c.accent }]}>{props.whenNotice.action}</Text>
+            <Icon name="chevronRight" size={14} color={c.accent} />
+          </Pressable>
+        ) : null}
         {expanded === 'when' && props.whenPanel ? (
           <ExpandedPanel>
             <DatePicker {...props.whenPanel} />
@@ -272,6 +281,8 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
 
 const MOVES = [['today', 'Сегодня'], ['tomorrow', 'Завтра'], ['hour', '+1 час']] as const;
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  notice: { minHeight: hit(44), borderRadius: 7, flexDirection: 'row', alignItems: 'center', gap: px(6), paddingHorizontal: px(10), marginVertical: px(6) },
+  noticeT: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
   moves: { flexDirection: 'row', gap: px(6), paddingBottom: px(8) },
   move: { flex: 1, minHeight: hit(44), alignItems: 'center', justifyContent: 'center', borderRadius: 6, borderWidth: S.hairline },
   label: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },

@@ -109,6 +109,7 @@ const cal = (tasks, view, extra = {}) => ({ state: { tasks, ...extra.state }, pa
 const weekNext = cal(week.concat(plan.slice(0, 1).map(t => ({ ...t, id: 'q', date: day(1), endDate: day(1) }))), 'Неделя', { now: at('10:15', day(27)) });
 const quick = extra => ({ ...home, ...extra, run: async h => { await h.btn(/^15:30|^Встреча в кофейне/).tap(); await extra?.run?.(h); } });
 const voicePair = { ...home, run: async h => { await h.btn('Голосовая команда').click(); await h.txt('Говорите').waitFor(); await h.wait(1200); await h.btn('Разобрать').click(); await h.txt('Новые дела').waitFor({ timeout: 9000 }); } };
+const everyone = async h => { await h.role('tab', 'Все').tap(); await h.wait(250); };
 const noteOpen = { path: '/note/karelia' };
 export const scenes = {
   mobile: { same: 'winter-week' }, 'mobile-flow': home, style: { same: 'winter-week' }, unified: { same: 'icon-dock' },
@@ -120,18 +121,21 @@ export const scenes = {
   'calendar-compact': cal(month, 'Месяц'), 'calendar-flow': weekNext, 'day-month': cal(dayTasks, 'День', { now: at('17:52') }), 'agenda-year': cal(agenda, 'Список'),
   'week-direct': { same: 'week-type' }, 'week-check': { same: 'week-type' }, 'week-crossing': { same: 'week-type' }, 'week-compact-night': { same: 'week-type' }, 'week-type': weekNext,
   'calendar-drag': { same: 'week-type' }, 'calendar-gestures': weekNext, 'calendar-touch': { same: 'week-type' },
-  editor: { path: '/edit/task/meet', run: h => h.btn(/^Когда/).tap() }, 'editor-return': { path: '/edit/task/meet' }, 'task-completion': { same: 'task-access' }, 'task-access': quick(),
+  editor: { path: '/edit/task/meet', run: h => h.btn(/^Когда/).tap() }, 'editor-return': { path: '/edit/task/meet' }, 'task-completion': { same: 'task-access' }, 'task-access': quick({ state: { groups: groups.map(g => g.id === 'b' ? { ...g, ownerId: 'a', adminIds: ['a'], selectOnly: [] } : g), tasks: homeTasks.map(t => t.id === 'meet' ? { ...t, createdBy: 'a' } : t),
+    quarantine: [{ op: { op: 'task.put', task: { ...homeTasks[1], createdBy: 'a', note: 'Покровка, 12. Встречаемся у входа, беру книгу.' } }, code: 'forbidden', at: at('14:10'), state: 'held' }] } }),
   repeats: { state: { tasks: english }, now: at('14:15', day(17)), path: '/home', run: async h => { await h.tab('Дела'); await h.view('Список'); await h.btn(/^Английский/).tap(); await h.btn('+1 час').tap(); } },
   plans: { state: { tasks: plan }, path: '/tasks/plan/plan' },
-  lists: { path: '/wishes' }, 'wish-watch': { path: '/wishes' }, 'wishes-shared': { path: '/wishes' }, 'steady-lists': { path: '/wishes' },
-  gifts: { path: '/wishes', run: h => h.btn(/^Наушники/).tap() }, 'watch-queue': { path: '/watch' }, 'watch-film': { path: '/watch', run: h => h.btn(/^Идеальные дни/).tap() },
+  lists: { path: '/wishes', run: everyone }, 'wish-watch': { path: '/wishes', run: everyone }, 'wishes-shared': { path: '/wishes', run: everyone }, 'steady-lists': { path: '/wishes', run: everyone },
+  gifts: { path: '/wishes', run: async h => { await everyone(h); await h.btn(/^Наушники/).tap(); } }, 'watch-queue': { path: '/watch' }, 'watch-film': { path: '/watch', run: h => h.btn(/^Идеальные дни/).tap() },
   'notes-ios': { same: 'notes-paper' }, 'notes-paper': noteOpen, 'notes-compact': noteOpen, 'notes-selection': { path: '/ideas/travel' },
   'notes-photo': { ...noteOpen, state: { ideas: ideas.map(n => n.id === 'karelia' ? { ...n, photos: ['ph'], text: n.text } : n) } }, 'notes-topics': { path: '/ideas' }, 'scale-and-notes': { path: '/settings/options?section=scale' },
   'group-neutral': { same: 'welcome' }, 'group-access': { path: '/group/share?id=b' }, 'group-return': { path: '/group/b' }, 'group-arrow': { path: '/group/b' }, personal: { path: '/settings/details' },
   'profile-settings': { path: '/settings' }, 'settings-complete': { path: '/settings/app' }, 'settings-tokens': { path: '/settings/usage' }, 'reminders-widget': { path: '/settings/reminders' },
   'voice-input': voicePair, press: home, wave: { path: '/settings/app', run: h => h.txt('О приложении').tap() }, 'voice-quota': { path: '/settings' }, 'voice-usage': voicePair,
-  search: { path: '/search', run: h => h.page.locator('input').last().fill('поезд') }, links: quick(), connection: quick({ run: async h => { await h.btn(/^Добавить$|Связать|Добавить связь/).tap(); await h.page.locator('input').last().fill('сон'); } }),
-  'shared-edits': { path: '/edit/task/meet' }, recovery: quick(), 'screen-recovery': { path: '/home', crash: true },
+  search: { path: '/search', run: h => h.page.locator('input').last().fill('поезд') }, links: quick(), connection: quick({ run: async h => { await h.btn('Связать с записью').tap(); await h.page.locator('input').last().fill('сон'); } }),
+  'shared-edits': { path: '/edit/task/meet', state: { activity: [{ id: '100', at: at('14:12'), actor: 'l', kind: 'task.edit', scope: 'b', itemId: 'meet', title: 'Встреча в кофейне', groupId: 'b', date: today, time: '17:30', previousTime: '15:30', fields: ['time'] }, ...activity] },
+    sync: n => n > 1 && { items: { b: { tasks: homeTasks.filter(t => t.id === 'meet').map(t => ({ ...t, time: '17:30' })), watch: watch.filter(w => w.groupId === 'b') } }, revs: { b: 2 } },
+    run: async h => { await h.btn('+1 час').tap(); await h.page.evaluate(() => window.dispatchEvent(new Event('online'))); await h.btn(/Сравнить/).tap(); await h.wait(300); } }, recovery: quick(), 'screen-recovery': { path: '/home', crash: true },
   import: { path: '/settings/phone-import' }, feedback: { path: '/settings/feedback' },
 };
 
@@ -142,6 +146,7 @@ async function shoot(id, scene, width, theme) {
     userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/132.0.0.0 Mobile Safari/537.36' });
   page.setDefaultTimeout(3500);
   const errors = [];
+  let syncs = 0;
   page.on('pageerror', e => errors.push(e.message));
   await page.clock.setSystemTime(new Date(scene.now ?? at('14:15')));
   const state = scene.state === null ? null : { ...base, ...scene.state };
@@ -158,7 +163,7 @@ async function shoot(id, scene, width, theme) {
       if (p.endsWith('/voice')) return json({ cmdId: 'c', left: 17, transcript: 'Сегодня в час дня забрать книгу, а завтра в девять отнести куртку в химчистку', spend: { tokens: 2551, rub: 0, charged: true, limit: 30, left: 17 },
         result: { type: 'items', items: [{ key: 'a', type: 'task', data: { title: 'Забрать книгу', date: today, time: '13:00', people: ['me'] } }, { key: 'b', type: 'task', data: { title: 'Отнести куртку в химчистку', date: day(21), time: '09:00', people: ['me'] } }] } });
       if (p.endsWith('/activity')) return json({ events: state?.activity ?? [] });
-      if (p.endsWith('/sync') && state) return json({ me, users: state.users, groups: state.groups, items: {}, wishes: {}, prefs: { reminders: null, overrides: {} }, revs: { groups: { g: 1, b: 1 }, owners: { me: 1, l: 1, o: 1, k: 1, a: 1, m: 1 } } });
+      if (p.endsWith('/sync') && state) { const more = scene.sync?.(++syncs) || {}; return json({ me, users: state.users, groups: state.groups, items: more.items ?? {}, wishes: {}, prefs: { reminders: null, overrides: {} }, revs: { groups: { g: 1, b: 1, ...more.revs }, owners: { me: 1, l: 1, o: 1, k: 1, a: 1, m: 1 } } }); }
       return route.abort();
     }
     const file = path.resolve(dir, '.' + (route.request().isNavigationRequest() ? '/index.html' : decodeURIComponent(p)));

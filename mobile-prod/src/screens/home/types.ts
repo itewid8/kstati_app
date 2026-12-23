@@ -7,6 +7,8 @@ export type HomeHit = {
   time?: string; done?: boolean; color?: PersonColor;
   /** Поиск: совпадение не только в названии, sub содержит фрагмент текста */
   inText?: boolean;
+  /** Поиск: подпись раздела, место записи, фрагмент и слова для подсветки */
+  label?: string; context?: string; snippet?: string; words?: readonly string[];
 };
 export type HomeEvent = {
   id: string; title: string; detail: string; target?: string;
@@ -21,7 +23,11 @@ export type HomeProps = {
   today: HomeHit[]; tomorrow: HomeHit[]; activity: HomeEvent[];
   offline: boolean; pending: number; rejected: number;
   /** Без limit — не больше 60 результатов; вид отбирается до лимита */
-  search: (query: string, kind?: HomeKind, limit?: number) => HomeHit[];
+  search: (query: string, kind?: HomeKind, limit?: number, scope?: string) => HomeHit[];
+  /** Где искать: личное и группы */
+  scopes: readonly { id: string; name: string }[];
+  /** Недавно открытые из поиска по ключам; удалённых и недоступных нет */
+  recall: (keys: readonly string[]) => HomeHit[];
   onNavigate: (tab: NavTab) => void;
   onPickGroup: () => void; onOpenFeed: () => void; onOpenSettings: () => void;
   /** Колокольчик; без него открывается лента */

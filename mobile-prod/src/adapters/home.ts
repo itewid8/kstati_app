@@ -3,16 +3,17 @@ import { eventLines, isFreshEvent } from '@/lib/activity';
 import { plainLine } from '@/lib/note';
 import { addDays as shiftDate, fromISODate, toISODate } from '@/lib/dates';
 import { KIND_LABEL } from '@/lib/types';
-import type { Activity, ID, Task } from '@/lib/types';
-import { listViewId, scopeFilter, taskGroups } from '@/lib/visibility';
+import type { Activity, ID, Task, User } from '@/lib/types';
+import { PERSONAL, listViewId, scopeFilter, taskGroups } from '@/lib/visibility';
 import type { HomeEvent, HomeHit, HomeKind, HomeProps } from '@/screens/home/types';
 import { colorOf, eventNote, letterOf, peopleIds, userOf, wishOwnerOf } from './common/people';
 import type { ColorMap } from './common/people';
+import { genitive } from './common/ru';
 import { instancesIn } from './common/tasks';
 import { dateOfStamp, timeOfStamp } from './common/when';
 import type { Snapshot } from './snapshot';
 
-export type HomeData = Pick<HomeProps, 'dateLabel' | 'tomorrowLabel' | 'today' | 'tomorrow' | 'activity' | 'search'>;
+export type HomeData = Pick<HomeProps, 'dateLabel' | 'tomorrowLabel' | 'today' | 'tomorrow' | 'activity' | 'search' | 'scopes' | 'recall'>;
 
 const WEEKDAYS = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
@@ -111,7 +112,10 @@ function events(s: Snapshot, colors: ColorMap, today: string): HomeEvent[] {
   return out;
 }
 
-type Rec = { hit: HomeHit; type: string; meta: string; title: string; lines: string[]; norms: string[] };
+/** «От Олега», «От Лены» */
+const fromName = (u?: User) => (u ? genitive(u.name, u.gender) : '');
+
+type Rec = { scopes: readonly ID[]; hit: HomeHit; type: string; meta: string; title: string; lines: string[]; norms: string[] };
 
 /** Все видимые записи всех групп для поиска без сети */
 function records(s: Snapshot, colors: ColorMap): Rec[] {
@@ -120,31 +124,36 @@ function records(s: Snapshot, colors: ColorMap): Rec[] {
   const people = new Set(peopleIds(s));
   const nameOf = (id: ID) => (id === me ? '' : (userOf(s, id)?.name ?? ''));
   const topics = new Map(s.topics.map((t) => [t.id, t.title]));
+  const topicGroups = new Map(s.topics.map((t) => [t.id, t.groupIds]));
+  const groupName = (id?: ID) => s.groups.find((g) => g.id === id)?.name ?? '';
   const out: Rec[] = [];
-  const add = (hit: HomeHit, type: string, lines: string[], meta: string) => {
-    if (hit.title.trim()) out.push({ hit, type, meta, lines, title: norm(hit.title), norms: lines.map(norm) });
+  const inGroups = (ids: readonly ID[]) => ids.filter((g) => groups.has(g));
+  const add = (hit: HomeHit, type: string, lines: string[], meta: string, scopes: readonly ID[]) => {
+    if (hit.title.trim()) out.push({ scopes, hit, type, meta, lines, title: norm(hit.title), norms: lines.map(norm) });
   };
   for (const t of s.tasks) {
     if (t.createdBy !== me && !taskGroups(t, s.groups, me).length) continue;
+    const shown = taskGroups(t, s.groups, me);
     const when = t.date ? `${shortLabel(t.date)}${t.time ? ` · ${t.time}` : ''}` : 'без даты';
-    add({ key: `task:${t.id}`, kind: 'task', id: t.id, title: t.title, done: !t.repeat && !!t.doneAt, color: colorOf(colors, t.createdBy) }, 'Дело', linesOf(t.note), when);
+    add({ key: `task:${t.id}`, kind: 'task', id: t.id, title: t.title, done: !t.repeat && !!t.doneAt, color: colorOf(colors, t.createdBy) }, 'Дело', linesOf(t.note), [groupName(shown.includes(t.groupId) ? t.groupId : shown[0]), when].filter(Boolean).join(' · '), shown.length ? shown : [PERSONAL]);
   }
   for (const w of s.wishes) {
     if (!people.has(w.ownerId)) continue;
-    add({ key: `${w.ownerId}/${w.id}`, kind: 'wish', id: w.id, title: w.title, done: !!w.receivedAt, color: colorOf(colors, w.ownerId) }, 'Желание', linesOf(w.note, w.link), nameOf(w.ownerId));
+    add({ key: `${w.ownerId}/${w.id}`, kind: 'wish', id: w.id, title: w.title, done: !!w.receivedAt, color: colorOf(colors, w.ownerId) }, w.ownerId === me ? 'Моё желание' : 'Желание', linesOf(w.note, w.link), w.ownerId === me ? (w.receivedAt && w.giftedBy ? `От ${fromName(userOf(s, w.giftedBy))}` : '') : nameOf(w.ownerId),
+      w.ownerId === me ? [PERSONAL, ...groups] : s.groups.filter((g) => g.memberIds.includes(w.ownerId)).map((g) => g.id));
   }
   for (const w of s.watch) {
     if (!groups.has(w.groupId)) continue;
-    add({ key: `watch:${w.id}`, kind: 'watch', id: w.id, title: w.title, done: !!w.watchedAt, color: colorOf(colors, w.addedBy) }, cap((w.kind && KIND_LABEL[w.kind]) || 'фильм'), linesOf(w.description), w.year ? String(w.year) : '');
+    add({ key: `watch:${w.id}`, kind: 'watch', id: w.id, title: w.title, done: !!w.watchedAt, color: colorOf(colors, w.addedBy) }, cap((w.kind && KIND_LABEL[w.kind]) || 'фильм'), linesOf(w.description), [groupName(w.groupId), w.year ? String(w.year) : ''].filter(Boolean).join(' · '), [w.groupId]);
   }
   for (const t of s.topics) {
     if (t.ownerId !== me && !t.groupIds.some((g) => groups.has(g))) continue;
-    add({ key: `topic:${t.id}`, kind: 'note', id: t.id, title: t.title, color: colorOf(colors, t.ownerId) }, 'Тема', linesOf(t.body), nameOf(t.ownerId));
+    add({ key: `topic:${t.id}`, kind: 'note', id: t.id, title: t.title, color: colorOf(colors, t.ownerId) }, 'Тема', linesOf(t.body), nameOf(t.ownerId), t.groupIds.length ? inGroups(t.groupIds) : [PERSONAL]);
   }
   for (const i of s.ideas) {
     if (i.ownerId !== me) continue;
     const [title = '', ...rest] = linesOf(i.text);
-    add({ key: `idea:${i.id}`, kind: 'note', id: i.id, title, color: colorOf(colors, me) }, 'Заметка', rest, i.topicId ? (topics.get(i.topicId) ?? '') : 'без темы');
+    add({ key: `idea:${i.id}`, kind: 'note', id: i.id, title, color: colorOf(colors, me) }, 'Заметка', rest, i.topicId ? (topics.get(i.topicId) ?? '') : 'без темы', topicGroups.get(i.topicId ?? '')?.length ? inGroups(topicGroups.get(i.topicId ?? '') ?? []) : [PERSONAL]);
   }
   return out;
 }
@@ -159,18 +168,22 @@ function snippet(line: string, token: string): string {
 }
 
 /** Все слова запроса должны найтись; сначала совпадения в заголовке, затем в тексте */
-function searchIn(recs: readonly Rec[], query: string, kind?: HomeKind, limit = LIMIT): HomeHit[] {
+function searchIn(recs: readonly Rec[], query: string, kind?: HomeKind, limit = LIMIT, scope?: ID): HomeHit[] {
   const tokens = norm(query).split(/\s+/).filter(Boolean);
   if (!tokens.length) return [];
   const byTitle: HomeHit[] = [];
   const byText: HomeHit[] = [];
-  const hit = (r: Rec, ctx: string): HomeHit => ({ ...r.hit, sub: [r.type, ctx].filter(Boolean).join(' · ') });
+  const hit = (r: Rec, ctx: string): HomeHit => ({ ...r.hit, sub: [r.type, ctx].filter(Boolean).join(' · '), label: r.type, context: r.meta, words: tokens });
   for (const r of recs) {
     if (kind && r.hit.kind !== kind) continue;
+    if (scope && !r.scopes.includes(scope)) continue;
     if (!tokens.every((tk) => r.title.includes(tk) || r.norms.some((l) => l.includes(tk)))) continue;
     const miss = tokens.find((tk) => !r.title.includes(tk));
     if (!miss) byTitle.push(hit(r, r.meta));
-    else byText.push({ ...hit(r, snippet(r.lines[r.norms.findIndex((l) => l.includes(miss))] ?? '', miss)), inText: true });
+    else {
+      const text = snippet(r.lines[r.norms.findIndex((l) => l.includes(miss))] ?? '', miss);
+      byText.push({ ...hit(r, text), snippet: text, inText: true });
+    }
     if (byTitle.length >= limit) break;
   }
   return [...byTitle, ...byText].slice(0, limit);
@@ -187,6 +200,8 @@ export function homeData(s: Snapshot, colors: ColorMap, today: string): HomeData
     today: day(today),
     tomorrow: day(tomorrow),
     activity: events(s, colors, today),
-    search: (query, kind, limit) => searchIn((recs ??= records(s, colors)), query, kind, limit),
+    search: (query, kind, limit, scope) => searchIn((recs ??= records(s, colors)), query, kind, limit, scope),
+    scopes: [{ id: PERSONAL, name: 'Личное' }, ...s.groups.map((g) => ({ id: g.id, name: g.name }))],
+    recall: (keys) => { const all = (recs ??= records(s, colors)); return keys.flatMap((k) => { const r = all.find((x) => x.hit.key === k); return r ? [{ ...r.hit, label: r.type, context: r.meta }] : []; }); },
   };
 }

@@ -12,12 +12,13 @@ import { Keyboard, Platform, ScrollView, StyleSheet, View, type TextInput } from
 import { canSaveDraft, draftFromSeed, draftFromTask, draftToItem, emptyDraft, initialUi, reduceDraft, seriesDiff, type EditorDraft, type EditorState } from '@/adapters/editors/draft';
 import { endLabel } from '@/adapters/editors/labels';
 import { taskEditorProps } from '@/adapters/editors/taskEditor';
+import { seriesOptions } from '@/adapters/common/series';
 import { colorOf } from '@/adapters/common/people';
 import { kidsOf } from '@/adapters/common/tasks';
 import { dayNo, isoOf, type IsoDate } from '@/lib/calendarLayout';
 import { shortDate } from '@/lib/dates';
 import { nextOpen } from '@/lib/recur';
-import { useStore, type MenuAction } from '@/lib/store';
+import { useStore, type Menu, type MenuAction } from '@/lib/store';
 import type { ID, Task, TaskKind } from '@/lib/types';
 import { canEditTask } from '@/lib/visibility';
 import type { CustomReminder } from '@/screens/editors/panels/RemindPanel';
@@ -44,6 +45,7 @@ import {
   saveBase,
   saveDraft,
   saveMerged,
+  whenClash,
   useEditorState,
   usePanelHandlers,
   type EditorContext,
@@ -221,18 +223,24 @@ function seriesQuestion(
   d: EditorDraft,
   s: Parameters<typeof draftFromTask>[1],
   save: (scope: 'one' | 'following' | 'all') => void,
-): { title: string; actions: MenuAction[] } | 'none' | null {
+): Pick<Menu, 'title' | 'actions' | 'choice'> | 'none' | null {
   const task = d.id ? useStore.getState().tasks.find((t) => t.id === d.id) : undefined;
   if (!task?.repeat || !task.date || !d.occ) return null;
   const diff = seriesDiff(d, draftFromTask(task, s, d.occ));
   if (!diff.changed) return 'none';
   if (diff.endOnly) return null;
   const first = d.occ <= task.date;
-  const actions: MenuAction[] = [];
-  if (!diff.rule) actions.push({ label: 'Только этот раз', onPress: () => save('one') });
-  if (!first) actions.push({ label: 'Этот и все следующие', onPress: () => save('following') });
-  actions.push({ label: 'Все повторы', onPress: () => save('all') });
-  return actions.length > 1 ? { title: 'Изменить повторяющееся дело', actions } : null;
+  const scopes = [...(diff.rule ? [] : ['one'] as const), ...(first ? [] : ['following'] as const), 'all'] as const;
+  if (scopes.length < 2) return null;
+  const from = draftFromTask(task, s, d.occ);
+  const moved = (d.date ?? null) !== (from.date ?? null) || (d.time ?? null) !== (from.time ?? null);
+  const { options, days, when } = seriesOptions(task, d.occ, scopes, moved ? 'move' : 'edit');
+  const change = moved ? [d.date !== from.date && d.date ? shortDate(d.date) : '', d.time ?? 'без времени'].filter(Boolean).join(' · ') : undefined;
+  return {
+    title: moved ? 'Перенос дела' : 'Изменение повторов',
+    choice: { lead: { title: d.title.trim() || task.title, meta: when, change }, days, hint: 'Остальные даты не изменятся.' },
+    actions: options.map(({ scope, ...o }) => ({ ...o, onPress: () => save(scope) })),
+  };
 }
 
 /** «Завершить повторы»: прошлые разы остаются, будущих больше нет. Последний раз — сегодня, открытый раз или своя дата */
@@ -289,6 +297,7 @@ function TaskEditor({ start }: { start: EditorState }) {
   const blocked = switched || (!free.current && ((!!targetId && !target) || revoked));
   // Свой фрагмент — только если запись на месте и аккаунт прежний (отозвано лишь право изменения)
   const fragment = (k: 'title' | 'note') => (blocked && !switched && target ? ownFragment(origin, draft, k) : '');
+  const clash = useMemo(() => (target && draft.id && editable ? whenClash(base, draft, s) : null), [target, draft, editable, base, s]);
   const lock = useRef(blocked);
   lock.current = blocked;
   const exit = useCallback((go: () => void = leaveEditor) => {
@@ -528,6 +537,7 @@ function TaskEditor({ start }: { start: EditorState }) {
   const screen = useMemo<TaskEditorScreenProps>(
     () => ({
       ...data,
+      whenNotice: clash ? { text: clash, action: 'Сравнить', onPress: () => commit() } : undefined,
       creating: !state.draft.id,
       done,
       dirty,
@@ -572,7 +582,7 @@ function TaskEditor({ start }: { start: EditorState }) {
         onCelebrantPick: undefined,
       }),
     }),
-    [data, onBack, dispatch, clock.today, state.draft.time, handlers, insets, onMore, onChangeTitle, onChangeNote, onField, onClearEnd, onKind, onCelebrantName, onCelebrantPick, onDelete, onSave, editable, remindOnly, links, saved, state.draft.id, state.draft.occ, done, dirty, commit],
+    [data, onBack, dispatch, clock.today, state.draft.time, handlers, insets, onMore, onChangeTitle, onChangeNote, onField, onClearEnd, onKind, onCelebrantName, onCelebrantPick, onDelete, onSave, editable, remindOnly, links, saved, state.draft.id, state.draft.occ, done, dirty, commit, clash],
   );
 
   if (blocked) {

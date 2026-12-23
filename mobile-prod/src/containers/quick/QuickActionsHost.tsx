@@ -16,11 +16,14 @@ import { taskRef } from '@/lib/linked';
 import { PERSONAL } from '@/lib/visibility';
 import { periodText } from '@/adapters/voice/labels';
 import { isDone } from '@/adapters/calendar/events';
+import { colorOf } from '@/adapters/common/people';
 import { useStore } from '@/lib/store';
+import { useTheme } from '@/ui';
 import type { Task } from '@/lib/types';
 import { QuickActionsSheet, type QuickTileKey } from '@/screens/quick';
 import { nav, NO_ME, useClock, useInsets, usePersonColors, useSignedIn, type StoreState } from '../common';
 import { UntilSheet } from '../editors/EditorSheets';
+import { openSyncIssues } from '../account/syncIssues';
 import { LinksContainer } from '../links/LinksContainer';
 import { moveOccurrence, runDelete, runSegment, runTile, type DatePick } from './actions';
 import { closeQuickActions, reopenQuickActions, useQuick } from './quickStore';
@@ -80,6 +83,12 @@ export const QuickActionsHost = () => {
   const linkTask = view?.kind === 'task' ? view.task : null;
   const linkSelf = useMemo(() => (linkTask ? taskRef(linkTask) : null), [linkTask]);
   const editTile = view?.kind === 'task' ? view.sheet.tiles.find((t) => t.key === 'edit') : undefined;
+  const quarantine = useStore((st) => st.quarantine);
+  const unsent = useMemo(() => {
+    const op = linkTask ? quarantine.find((q) => q.state === 'held' && q.op.op === 'task.put' && q.op.task.id === linkTask.id)?.op : undefined;
+    return op?.op === 'task.put' ? op.task.note?.trim() || op.task.title : null;
+  }, [quarantine, linkTask]);
+  const { person } = useTheme();
   const latest = useRef(view);
   latest.current = view;
 
@@ -177,7 +186,10 @@ export const QuickActionsHost = () => {
             group: s.groups.find((g) => g.id === view.item.groupId)?.name ?? '—',
             author: view.item.addedBy === s.me.id ? 'Я' : s.users.find((u) => u.id === view.item.addedBy)?.name ?? '—',
           } : undefined}
+          wish={view.kind === 'wish' ? { own: view.own, received: !!view.wish.receivedAt, owner: s.users.find((u) => u.id === view.wish.ownerId)?.name ?? 'Желание', color: person(colorOf(colors, view.wish.ownerId)) } : undefined}
           task={view.kind === 'task' ? {
+            locked: editTile || view.task.createdBy === s.me.id ? undefined : 'Менять дело могут только автор и администраторы группы.',
+            unsent: unsent ? { text: unsent, onPress: openSyncIssues } : undefined,
             note: view.shown.note,
             period: periodText(view.shown),
             done: isDone(view.shown),

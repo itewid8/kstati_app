@@ -6,7 +6,7 @@ import { Text } from '@/ui/ScaledText';
 import { fonts, Icon, useTheme } from '@/ui';
 import { GENRE_LABEL, ORIGIN_LABEL, type WatchItem } from '@/lib/types';
 
-export function LinkCards({ urls, poster, onRemove }: { urls?: string[]; poster?: string; onRemove?: (url: string) => void }) {
+export function LinkCards({ urls, poster, onRemove, outlined }: { outlined?: boolean; urls?: string[]; poster?: string; onRemove?: (url: string) => void }) {
   const styles = useStyles();
   const { c } = useTheme();
   const [failed, setFailed] = useState('');
@@ -22,10 +22,10 @@ export function LinkCards({ urls, poster, onRemove }: { urls?: string[]; poster?
           <View key={url} style={styles.item}>
           <Pressable accessibilityRole="link" accessibilityLabel={`Открыть ${url}`}
             onPress={() => { setFailed(''); void Linking.openURL(url).catch(() => setFailed(url)); }}
-            style={({ pressed }) => [styles.row, { backgroundColor: c.alt, opacity: pressed ? 0.65 : 1 }]}>
+            style={({ pressed }) => [styles.row, outlined ? [styles.outlined, { backgroundColor: c.panel, borderColor: c.hair }] : { backgroundColor: c.alt }, { opacity: pressed ? 0.65 : 1 }]}>
             {poster && poster !== broken ? <Image source={{ uri: poster }} style={styles.poster} onError={() => setBroken(poster)} /> : null}
             <View style={styles.info}>
-              <Text numberOfLines={1} style={[styles.host, { color: c.text }]}>{film || search ? 'Кинопоиск' : host}</Text>
+              <Text numberOfLines={1} style={[styles.host, outlined ? [styles.hostMono, { color: c.accent }] : { color: c.text }]}>{film || search ? 'Кинопоиск' : host}</Text>
               <Text numberOfLines={1} style={[styles.path, { color: failed === url ? c.red : c.muted }]}>
                 {failed === url ? 'Не удалось открыть' : film ? 'Открыть карточку' : search ? 'Найти по названию' : parsed.pathname + parsed.search}
               </Text>
@@ -157,6 +157,8 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   row: { flex: 1, minWidth: 0, borderRadius: 8, paddingHorizontal: px(10), paddingVertical: px(6), minHeight: hit(46), flexDirection: 'row', alignItems: 'center', gap: px(8) },
   poster: { width: hit(40), height: hit(56), borderRadius: 5 },
   info: { flex: 1, minWidth: 0 },
+  outlined: { borderWidth: StyleSheet.hairlineWidth, minHeight: px(61), paddingHorizontal: px(12) },
+  hostMono: { fontFamily: fonts.mono500, fontSize: 12, lineHeight: 16 },
   host: { fontFamily: fonts.sans600, fontSize: 13 },
   path: { fontFamily: fonts.sans400, fontSize: 12 },
   filmHead: { flexDirection: 'row', alignItems: 'center', gap: px(15) },

@@ -105,8 +105,12 @@ export type TasksView = 'list' | 'day' | 'week' | 'month' | 'year';
 
 
 /** Меню действий по долгому нажатию */
-export type MenuAction = { label: string; danger?: boolean; onPress: () => void };
-export type Menu = { title: string; actions: MenuAction[]; accountMessage?: string };
+export type MenuAction = { label: string; danger?: boolean; onPress: () => void; /** Только для выбора с подтверждением (choice) */ sub?: string; value?: string; dates?: readonly string[]; confirm?: string };
+export type Menu = {
+  title: string; actions: MenuAction[]; accountMessage?: string;
+  /** Выбор с переключателями и подтверждением вместо списка действий */
+  choice?: { text?: string; lead?: { title: string; meta?: string; change?: string }; days?: readonly { date: string; done?: boolean }[]; hint?: string; keep?: string; open?: boolean };
+};
 
 export type NickStatus = 'free' | 'taken' | 'invalid' | 'same';
 

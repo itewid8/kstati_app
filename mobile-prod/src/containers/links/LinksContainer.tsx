@@ -3,24 +3,16 @@
  * Новой записи (ещё не сохранена) блока нет
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { BackHandler, type StyleProp, type ViewStyle } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { LINK_LIMIT, describeRef, linkCandidates, linkRows, type LinkData, type LinkFilter, type LinkRow } from '@/adapters/links';
 import { useStore } from '@/lib/store';
 import type { LinkRef } from '@/lib/types';
 import { LinkPickerSheet, LinksSection } from '@/screens/links';
-import { fonts, useTheme } from '@/ui';
-import { Text } from '@/ui/ScaledText';
 import { useClock, useInsets } from '../common';
 import { openRef } from './open';
 
-const styles = StyleSheet.create({
-  compact: { minHeight: 44, justifyContent: 'center' },
-  compactRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  compactLabel: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 15, lineHeight: 19 },
-  disabled: { opacity: 0.4 },
-});
+const KIND_NAME: Record<LinkRef['type'], string> = { task: 'Дело', watch: 'Фильм', wish: 'Желание', note: 'Заметка' };
 
 /** Что нужно блоку из хранилища — те же ссылки на списки, лишних перерисовок нет */
 export function useLinkData(): LinkData {
@@ -29,11 +21,10 @@ export function useLinkData(): LinkData {
   );
 }
 
-/** compact — вместо блока одна кнопка «Связать с записью»; disabled действует только на неё */
+/** compact — блок внутри шторки дела; disabled запрещает добавлять и убирать связи */
 type Props = { self: LinkRef; style?: StyleProp<ViewStyle>; compact?: boolean; disabled?: boolean };
 
 export function LinksContainer({ self, style, compact = false, disabled = false }: Props) {
-  const { c } = useTheme();
   const data = useLinkData();
   const clock = useClock();
   const insets = useInsets();
@@ -75,30 +66,7 @@ export function LinksContainer({ self, style, compact = false, disabled = false 
 
   return (
     <>
-      {compact ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled }}
-          disabled={disabled}
-          onPress={onAdd}
-          style={[styles.compact, disabled && styles.disabled, style]}
-        >
-          <View style={styles.compactRow}>
-            <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-              <Path
-                d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"
-                stroke={c.accent}
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </Svg>
-            <Text style={[styles.compactLabel, { color: c.accent }]}>Связать с записью</Text>
-          </View>
-        </Pressable>
-      ) : (
-        <LinksSection rows={rows} onOpen={onOpen} onUnlink={onUnlink} onAdd={onAdd} style={style} />
-      )}
+      <LinksSection rows={rows} onOpen={onOpen} onUnlink={onUnlink} onAdd={onAdd} disabled={disabled} style={style} />
       <LinkPickerSheet
         visible={picking}
         selfTitle={selfTitle}
@@ -106,6 +74,8 @@ export function LinksContainer({ self, style, compact = false, disabled = false 
         query={query}
         filter={filter}
         rows={candidates}
+        selfKind={KIND_NAME[self.type]}
+        topInset={insets.top}
         bottomInset={insets.bottom}
         onQuery={setQuery}
         onFilter={setFilter}

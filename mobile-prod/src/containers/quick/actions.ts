@@ -7,6 +7,7 @@ import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { Linking } from 'react-native';
 import { shiftDay } from '@/adapters/calendar/events';
+import { seriesOptions } from '@/adapters/common/series';
 import { wishKey } from '@/adapters/lists/wishes';
 import {
   NO_TOPIC,
@@ -281,13 +282,16 @@ const deleteTask = (v: QuickTaskView): void => {
   const st = useStore.getState();
   const { task, occ } = v;
   if (!occ) return st.deleteTask(task.id);
+  const run = {
+    one: () => useStore.getState().deleteTask(task.id, occ),
+    following: () => useStore.getState().endSeries(task.id, shiftDay(occ, -1)),
+    all: () => useStore.getState().deleteTask(task.id),
+  };
+  const { options, days, doneCount, when } = seriesOptions(task, occ, occ === task.date ? ['one', 'all'] : ['one', 'following', 'all'], 'delete');
   st.setMenu({
-    title: `Удалить «${task.title}»?`,
-    actions: [
-      { label: 'Только этот раз', danger: true, onPress: () => useStore.getState().deleteTask(task.id, occ) },
-      { label: 'Этот и все следующие', danger: true, onPress: () => useStore.getState().endSeries(task.id, shiftDay(occ, -1)) },
-      { label: 'Все повторы', danger: true, onPress: () => useStore.getState().deleteTask(task.id) },
-    ],
+    title: 'Удаление дела',
+    choice: { lead: { title: task.title, meta: when }, days, hint: doneCount ? `В серии отмечено выполненными: ${doneCount}. При удалении всей серии отметки исчезнут.` : 'Удаление можно отменить сразу после него.' },
+    actions: options.map(({ scope, ...o }) => ({ ...o, danger: true, onPress: run[scope] })),
   });
 };
 

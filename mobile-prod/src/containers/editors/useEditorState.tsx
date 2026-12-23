@@ -217,13 +217,38 @@ export function saveMerged(base: SaveBase, d: EditorDraft, commit: (r: EditorDra
   const choose = (r: EditorDraft) => () => {
     if (recheck()) commit(r, recheck);
   };
+  const onlyWhen = when && conflicts.length === 1;
+  const time = onlyWhen && mine.date === theirs.date && !!mine.time && !!theirs.time && mine.time !== theirs.time;
+  const who = lastEditor(d.id);
+  const note = d.note.trim();
   useStore.getState().setMenu({
-    title: `Пока вы правили, изменили: ${conflicts.map((g) => GROUP_NAMES[g]).join(', ')}`,
+    title: time ? 'Какое время оставить?' : 'Какой вариант оставить?',
+    choice: {
+      open: true,
+      text: time ? 'Пока вы правили, время этого дела изменили и в группе.' : `Пока вы правили, в группе изменили: ${conflicts.map((g) => GROUP_NAMES[g]).join(', ')}.`,
+      keep: note && note !== base.draft.note.trim() && !conflicts.some((g) => (GROUPS[g] as readonly string[]).includes('note')) ? note : undefined,
+    },
     actions: [
-      { label: when ? `Мой вариант · ${whenText(mine)}` : 'Мой вариант', onPress: choose(mine) },
-      { label: when ? `Вариант группы · ${whenText(theirs)}` : 'Вариант группы', onPress: choose(theirs) },
+      { label: 'Ваш вариант', value: time ? mine.time ?? '' : when ? whenText(mine) : ' ', confirm: 'Сохранить', onPress: choose(mine) },
+      { label: who ?? 'Вариант группы', sub: 'Сейчас в группе', value: time ? theirs.time ?? '' : when ? whenText(theirs) : ' ', confirm: 'Сохранить', onPress: choose(theirs) },
     ],
   });
+}
+
+/** Кто последним менял дело, по ленте; неизвестно — undefined */
+function lastEditor(id: ID | null | undefined): string | undefined {
+  const st = useStore.getState();
+  const e = st.activity.find((x) => x.itemId === id && x.kind === 'task.edit');
+  return e && e.actor !== st.me?.id ? st.users.find((u) => u.id === e.actor)?.name : undefined;
+}
+
+/** Дату или время поменяли и вы, и группа: «Лена: 17:30». Пока выбора нет, поле остаётся вашим */
+export function whenClash(base: SaveBase, d: EditorDraft, s: Snapshot): string | null {
+  const task = s.tasks.find((t) => t.id === d.id);
+  if (!task || base.draft.occ) return null;
+  const { theirs, conflicts } = mergeDrafts(base.draft, d, draftFromTask(task, s, null));
+  if (!conflicts.includes('when')) return null;
+  return `${lastEditor(d.id) ?? 'В группе'}: ${theirs.date === d.date && theirs.time ? theirs.time : whenText(theirs)}`;
 }
 
 type Picker = Pick<DatePickerProps, 'onSelectDay' | 'onShift' | 'onToggleView' | 'onSelectMonth' | 'onChangeTime' | 'onToggleNoTime'>;

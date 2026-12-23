@@ -13,13 +13,18 @@ import { Icon, LIFT_GAP, MENU_WIDTH, fonts, liftFrame, liftShift, size as S, spa
 import { QuickCard } from './components/QuickCard';
 import { QuickLift } from './components/QuickLift';
 import { QuickSegments, QuickTiles } from './components/QuickTiles';
-import { FilmPreview, capitalize } from './components/LinkCards';
+import { FilmPreview, LinkCards, capitalize } from './components/LinkCards';
 import type { QuickActionsSheetProps } from './types';
 import { KIND_LABEL, type WatchItem } from '@/lib/types';
 
 type FilmDetails = { item: WatchItem; group: string; author: string };
 /** Подробности дела для телефона; links — готовая кнопка связи с окном выбора */
-type TaskDetails = { note?: string | null; group: string; period: string; done: boolean; links?: ReactNode };
+type TaskDetails = { note?: string | null; group: string; period: string; done: boolean; links?: ReactNode;
+  /** Почему менять нельзя; unsent — своя правка, которую сервер не принял */
+  locked?: string; unsent?: { text: string; onPress: () => void } };
+
+/** Подробности желания для телефона */
+type WishDetails = { own: boolean; owner: string; color: string; received: boolean };
 
 /** Полные подписи в шторке дела; чего здесь нет — подпись из данных */
 const TASK_LABEL: Partial<Record<string, string>> = {
@@ -87,6 +92,71 @@ function FilmSheet({ film, deletable, bottomInset = 0, onTile, onClose, onDelete
           <Pressable accessibilityRole="button" onPress={() => onTile?.('edit')} style={[styles.filmButton, { backgroundColor: c.text }]}>
             <Text style={[styles.filmButtonLabel, { color: c.bg }]}>Изменить</Text>
           </Pressable>
+        </View>
+        {deletable ? (
+          <Pressable accessibilityRole="button" onPress={onDelete} style={styles.filmDelete}>
+            <Text style={[styles.filmButtonLabel, { color: c.red }]}>Удалить</Text>
+          </Pressable>
+        ) : null}
+      </Animated.View>
+    </View>
+  );
+}
+
+/** Желание на телефоне: описание целиком, все ссылки, получение или подарок */
+function WishSheet({ wish, card, tiles, deletable, bottomInset = 0, onTile, onClose, onDelete }: QuickActionsSheetProps & { wish: WishDetails }) {
+  const styles = useStyles();
+  const { c, dark } = useTheme();
+  const win = useWindowDimensions();
+  useEscape(onClose, true);
+  const narrow = win.width < 350;
+  const main = tiles.find((t) => t.key === 'received' || t.key === 'gift');
+  const second = tiles.find((t) => t.key === 'edit') ?? tiles.find((t) => t.key === 'toTask');
+  const links = card.links ?? [];
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <Animated.View entering={FadeIn.duration(SCRIM_MS)} style={[StyleSheet.absoluteFill, { backgroundColor: dark ? c.scrim : 'rgba(20,20,20,0.23)' }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={StyleSheet.absoluteFill} />
+      </Animated.View>
+      <Animated.View entering={SlideInDown.duration(SHEET_MS)} accessibilityViewIsModal
+        style={[styles.filmSheet, narrow && styles.filmNarrow, { maxHeight: Math.round(win.height * 0.9), backgroundColor: c.bg, paddingBottom: (narrow ? 12 : 15) + bottomInset }]}>
+        <View style={[styles.filmGrabber, { backgroundColor: c.border }]} />
+        <View style={[styles.filmHeader, { marginBottom: 0 }]}>
+          <View style={[styles.wishMark, { backgroundColor: wish.color }]} />
+          <Text style={[styles.filmKind, { color: c.muted }]}>{wish.own ? 'Моё желание' : wish.owner}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={styles.filmClose}>
+            <Icon name="close" size={22} strokeWidth={1.7} color={c.text} />
+          </Pressable>
+        </View>
+        <ScrollView style={styles.filmScroll}>
+          <Text accessibilityRole="header" style={[styles.taskKind, { color: c.text }]}>{card.title}</Text>
+          {card.meta ? <Text style={[styles.taskMeta, { color: c.muted }]}>{card.meta}</Text> : null}
+          {card.description ? (
+            <>
+              <Text style={[styles.wishLabel, { color: c.muted }]}>Описание</Text>
+              <Text style={[styles.wishText, { color: c.text }]}>{card.description}</Text>
+            </>
+          ) : null}
+          {links.length ? (
+            <>
+              <Text style={[styles.wishLabel, { color: c.muted }]}>{links.length > 1 ? `Ссылки · ${links.length}` : 'Ссылка'}</Text>
+              <LinkCards urls={links} outlined />
+            </>
+          ) : null}
+        </ScrollView>
+        <View style={styles.filmActions}>
+          {main ? (
+            <Pressable accessibilityRole="button" disabled={main.disabled} accessibilityState={{ disabled: !!main.disabled }} onPress={() => onTile?.(main.key)}
+              style={[styles.filmButton, { backgroundColor: dark ? '#213f30' : '#dcefe5' }, main.disabled && styles.taskDisabled]}>
+              {wish.received || main.disabled ? null : <Icon name="check" size={20} strokeWidth={1.9} color={c.success} />}
+              <Text style={[styles.filmButtonLabel, { color: c.success }]}>{main.label}</Text>
+            </Pressable>
+          ) : null}
+          {second ? (
+            <Pressable accessibilityRole="button" onPress={() => onTile?.(second.key)} style={[styles.filmButton, { backgroundColor: c.text }]}>
+              <Text style={[styles.filmButtonLabel, { color: c.bg }]}>{second.label}</Text>
+            </Pressable>
+          ) : null}
         </View>
         {deletable ? (
           <Pressable accessibilityRole="button" onPress={onDelete} style={styles.filmDelete}>
@@ -180,6 +250,21 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
           <Text style={[styles.taskTitle, { color: c.text }]}>{card.title}</Text>
           {meta ? <Text style={[styles.taskMeta, { color: c.muted }]}>{meta}</Text> : null}
           {note ? <Text style={[styles.taskNote, { color: c.text }]}>{note}</Text> : null}
+          {task.locked ? (
+            <View style={[styles.taskLocked, { borderTopColor: c.hair }]}>
+              <Icon name="lock" size={16} strokeWidth={1.8} color={c.muted} />
+              <Text style={[styles.taskLockedT, { color: c.muted }]}>{task.locked}</Text>
+            </View>
+          ) : null}
+          {task.unsent ? (
+            <Pressable accessibilityRole="button" onPress={task.unsent.onPress} style={[styles.taskUnsent, { backgroundColor: c.accentSoft }]}>
+              <View style={styles.taskUnsentText}>
+                <Text style={[styles.taskMeta, { color: c.accent, marginTop: 0 }]}>Мой текст · Не отправлен</Text>
+                <Text numberOfLines={3} style={[styles.taskLockedT, { color: c.text }]}>{task.unsent.text}</Text>
+              </View>
+              <Icon name="chevronRight" size={16} color={c.accent} />
+            </Pressable>
+          ) : null}
           {done || second ? (
             <View style={styles.taskActions}>
               {done ? (
@@ -245,7 +330,7 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
   );
 }
 
-export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickActionsSheetProps & { film?: FilmDetails; task?: TaskDetails }) {
+export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickActionsSheetProps & { film?: FilmDetails; task?: TaskDetails; wish?: WishDetails }) {
   const styles = useStyles();
   const { card, tiles, section, deletable, lift, bottomInset = 0, onTile, onSegment, onClose, onDelete } = props;
   const { c } = useTheme();
@@ -295,6 +380,7 @@ export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickAct
   }
 
   if (props.film) return <FilmSheet {...props} film={props.film} />;
+  if (props.wish) return <WishSheet {...props} wish={props.wish} />;
   if (props.task) return <TaskSheet {...props} task={props.task} />;
 
   return (
@@ -378,6 +464,9 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   filmButton: { flex: 1, flexDirection: 'row', gap: px(5), minHeight: hit(46), borderRadius: 7, paddingHorizontal: px(6), alignItems: 'center', justifyContent: 'center' },
   filmButtonLabel: { flexShrink: 1, textAlign: 'center', fontFamily: fonts.sans500, fontSize: 15, lineHeight: 19 },
   filmDelete: { marginTop: px(5), minHeight: 46, alignItems: 'center', justifyContent: 'center' },
+  wishMark: { width: 8, height: 8, borderRadius: 2, marginRight: 8 },
+  wishLabel: { marginTop: px(16), marginBottom: px(4), fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
+  wishText: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
   taskKind: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28 },
   taskMoreToggle: { width: 44, height: 44, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
   taskMore: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: px(12) },
@@ -385,6 +474,10 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   taskTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
   taskMeta: { marginTop: px(4), fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16 },
   taskNote: { marginTop: px(10), fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  taskLocked: { marginTop: px(14), paddingTop: px(12), borderTopWidth: S.hairline, flexDirection: 'row', gap: px(8) },
+  taskLockedT: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
+  taskUnsent: { marginTop: px(12), borderRadius: 8, paddingHorizontal: px(12), paddingVertical: px(9), flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  taskUnsentText: { flex: 1, minWidth: 0, gap: px(2) },
   taskActions: { flexDirection: 'row', gap: 8, marginTop: px(16) },
   taskButton: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', gap: 5, minHeight: 54, borderRadius: 7, paddingHorizontal: 6, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
   taskDone: { flexGrow: 1.35 },

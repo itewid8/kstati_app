@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useStore, type Menu } from '@/lib/store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccountDialog } from '@/screens/account/components/AccountDialog';
-import { ActionSheet } from '@/screens/sheets';
+import { ActionSheet, ChoiceSheet } from '@/screens/sheets';
 import { Sheet } from './Sheet';
 
 /** Меню действий (долгое нажатие, «⋯», выбор «этот раз / вся серия»); одно действие — окно подтверждения */
@@ -43,6 +43,13 @@ export function ActionMenu() {
           action.onPress();
         }}
       />
+    );
+  }
+  if (shown?.choice) {
+    return (
+      <Sheet visible={!!menu} onClose={close} inset>
+        <ChoiceSheet key={shown.title + shown.actions.map((a) => a.label).join()} title={shown.title} info={shown.choice} items={shown.actions} onPick={run} onClose={close} />
+      </Sheet>
     );
   }
   return (

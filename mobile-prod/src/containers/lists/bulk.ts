@@ -4,12 +4,13 @@
  */
 import * as Clipboard from 'expo-clipboard';
 import { shiftDay } from '@/adapters/calendar/events';
+import { seriesOptions } from '@/adapters/common/series';
 import { parseKey } from '@/adapters/common/tasks';
 import { parseWishKey } from '@/adapters/lists/wishes';
 import { draftFromTask, draftToItem } from '@/adapters/editors/draft';
 import { moveChange } from '@/adapters/quick/convert';
 import { moveBy, moveToDate, nextSaturday } from '@/adapters/quick/task';
-import { toISODate } from '@/lib/dates';
+import { shortDate, toISODate } from '@/lib/dates';
 import { syncParent, toggleOcc } from '@/lib/edits';
 import { notePlain } from '@/lib/note';
 import { dayNo, instance, isoOf, occurrences, shiftRepeat } from '@/lib/recur';
@@ -219,15 +220,18 @@ export function moveCalendarTask(key: string, days: number, minutes: number, ori
   st.setCalendarDate(origin);
   const first = occurrences(t, t.date ?? occ, occ, 1)[0] === occ;
   const pick = (scope: SeriesScope) => () => applySeriesMove(key, days, minutes, origin, landing, scope, t);
+  const { options, days: strip, when } = seriesOptions(t, occ, first ? ['one', 'all'] : ['one', 'following', 'all'], 'move');
+  const to = moveBy(instance(t, occ), days, minutes);
   st.setMenu({
-    title: 'Перенести повтор',
-    actions: [
-      { label: 'Только этот раз', onPress: pick('one') },
-      ...(first ? [] : [{ label: 'Этот и все следующие', onPress: pick('following') }]),
-      { label: 'Все повторы', onPress: pick('all') },
-    ],
+    title: 'Перенос дела',
+    choice: { lead: { title: t.title, meta: when, change: to ? movedText(occ, t.time, to) : undefined }, days: strip, hint: 'Остальные даты не изменятся.' },
+    actions: options.map(({ scope, ...o }) => ({ ...o, onPress: pick(scope) })),
   });
 }
+
+/** Куда переносим: только время, если день прежний */
+const movedText = (occ: string, time: string | null, to: { date?: string | null; time?: string | null }): string =>
+  [to.date && to.date !== occ ? shortDate(to.date) : '', to.time && (to.time !== time || to.date === occ) ? to.time : ''].filter(Boolean).join(' · ');
 
 /* ---------- Смотреть ---------- */
 
