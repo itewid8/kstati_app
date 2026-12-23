@@ -1,11 +1,11 @@
 /**
  * Каркас окна редактирования дела/плана (C-Edit*):
- *  - сверху тип записи и группа (top 8);
+ *  - сверху тип записи и группа (top 8); с kindSwitch — «Назад», кнопка типа, имя группы и «Ещё»;
  *  - заголовок 24/28 с полосой цветов участников слева и линией снизу (top 58). С onChangeTitle это поле ввода того же
  *    вида: тап ставит курсор, пустое — «—» бледным; длинное название в несколько строк сдвигает поля вниз;
  *  - поля с top 108, прокручиваются (ScrollView из gesture-handler — колесо времени забирает вертикаль у прокрутки);
  *    поле в фокусе не прячется под клавиатурой (useEditorKeyboard);
- *  - снизу плашка 76px над линией и кнопки «Удалить» / «Сохранить» (44px, bottom 16); saveDisabled — «Сохранить» бледная.
+ *  - снизу плашка 76px над линией и кнопки «Удалить» / «Сохранить» (48px, bottom 14); saveDisabled — «Сохранить» бледная.
  *    С onToggleDone: корзина, «Выполнить» / «Вернуть в работу», «Сохранить». У новой записи (creating) — «Отмена».
  * Тап мимо полей, по строке или кнопке закрывает клавиатуру.
  */
@@ -17,6 +17,7 @@ import {
   Pressable,
   StyleSheet,
   View,
+  useWindowDimensions,
   type LayoutChangeEvent,
   type ScrollView as RNScrollView,
 } from 'react-native';
@@ -36,10 +37,14 @@ const TITLE_ONE_LINE = 28 + 8 + S.hairline;
 const TITLE_MAX_HEIGHT = 28 * 3;
 /** Нижняя плашка с кнопками (без линии) */
 const BAR = 76;
-const BUTTON = 44;
-const BUTTON_BOTTOM = 16;
-/** Галочка «Выполнить» — видна на светлой и тёмной теме */
+const BUTTON = 48;
+const BUTTON_BOTTOM = 14;
+/** Квадрат с галочкой — виден на светлой и тёмной теме */
 const DONE_GREEN = '#3F9463';
+/** Мягкий фон кнопки отметки: полупрозрачный, поэтому подходит обеим темам */
+const DONE_SOFT = 'rgba(63, 148, 99, 0.16)';
+/** Уже этой ширины (с учётом масштаба) «выполненным» не помещается — короткая подпись */
+const FULL_TOGGLE_WIDTH = 340;
 /**
  * Только для react-native-web: transform: [] снимает translateZ(0) у ScrollView, из-за которого Chromium рисует
  * часть текста без субпиксельного сглаживания (стенд сверки видит это как +1.7%). На телефоне стиль не нужен
@@ -49,9 +54,26 @@ const WEB_SCROLL = Platform.OS === 'web' ? { transform: [] } : {};
 export type EditorInsets = { top: number; bottom: number };
 const NO_INSETS: EditorInsets = { top: 0, bottom: 0 };
 
+/** Кнопка типа дела в верхней строке */
+export type EditorKindSwitch = {
+  /** Название текущего типа */
+  label: string;
+  open: boolean;
+  disabled: boolean;
+  onPress: () => void;
+};
+
+/** «Дело · Группа · 2» → «Группа · 2»: отрезается только тип */
+const groupOf = (caption: string) => {
+  const at = caption.indexOf('·');
+  return at < 0 ? '' : caption.slice(at + 1).trim();
+};
+
 type Props = {
   /** Тип записи и группа */
   caption: string;
+  /** Выбор типа в верхней строке; нет — обычный TopBar */
+  kindSwitch?: EditorKindSwitch;
   title: string;
   /** Цвета участников под тему — полоса у заголовка делится поровну сверху вниз */
   colors: readonly string[];
@@ -92,7 +114,8 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
   const ic = useInputColors();
   const onBack = useMemo(() => dismissThen(props.onBack), [props.onBack]);
   const onMore = useMemo(() => dismissThen(props.onMore), [props.onMore]);
-  const { creating = false, done = false } = props;
+  const { creating = false, done = false, kindSwitch } = props;
+  const group = groupOf(caption);
   const onDelete = useMemo(() => dismissThen(props.onDelete), [props.onDelete]);
   const toggleDone = useMemo(() => dismissThen(props.onToggleDone), [props.onToggleDone]);
   const onToggleDone = creating ? undefined : toggleDone;
@@ -102,6 +125,9 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
   const barHeight = insets.bottom + BAR + S.hairline;
 
   const density = useDensity();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const textScale = Math.max(1, density.px(100) / 100) * Math.min(Math.max(1, fontScale), 1.2);
+  const shortToggle = windowWidth / textScale < FULL_TOGGLE_WIDTH;
   const [titleHeight, setTitleHeight] = useState(TITLE_ONE_LINE);
   const onTitleLayout = useCallback((e: LayoutChangeEvent) => setTitleHeight(e.nativeEvent.layout.height), []);
   const contentTop = insets.top + density.tabsTop + titleShift(titleHeight, density.px(TITLE_ONE_LINE));
@@ -111,6 +137,13 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
   const scroll = useRef<RNScrollView>(null);
   const refs = useMemo(() => ({ root, scroll }), []);
   const keyboard = useEditorKeyboard(refs, { top: contentTop, bottom: barHeight });
+  // Выбор типа открывается над полями — показать его, даже если поля прокручены
+  const onKindPress = () => {
+    if (!kindSwitch) return;
+    Keyboard.dismiss();
+    if (!kindSwitch.open) scroll.current?.scrollTo({ y: 0, animated: true });
+    kindSwitch.onPress();
+  };
 
   return (
     <View
@@ -119,12 +152,55 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
       onStartShouldSetResponder={yes}
       onResponderRelease={Keyboard.dismiss}
     >
-      <TopBar
-        lead={{ kind: 'back', label: caption, onBack }}
-        actions={actions}
-        iconSize={S.iconSmall}
-        style={[styles.side, { top: insets.top + S.topBarTop }]}
-      />
+      {kindSwitch ? (
+        <View style={[styles.side, styles.head, { top: insets.top + S.topBarTop }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Назад"
+            disabled={!onBack}
+            onPress={onBack}
+            style={({ pressed }) => [styles.headIcon, styles.headBack, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <View style={styles.backArrow}>
+              <Icon name="chevronRight" size={S.iconSmall} color={c.text} />
+            </View>
+          </Pressable>
+          <View style={styles.headLead}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Тип дела"
+              accessibilityValue={{ text: kindSwitch.label }}
+              accessibilityState={{ expanded: kindSwitch.open, disabled: kindSwitch.disabled }}
+              disabled={kindSwitch.disabled}
+              onPress={onKindPress}
+              style={({ pressed }) => [styles.kind, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Text numberOfLines={1} style={[styles.kindText, { color: c.text }]}>
+                {kindSwitch.label}
+              </Text>
+              <Icon name={kindSwitch.open ? 'chevronUp' : 'chevronDown'} size={12} color={kindSwitch.disabled ? c.muted : c.text} />
+            </Pressable>
+            {group ? <View style={[styles.headDivider, { backgroundColor: c.hair }]} /> : null}
+            {group ? <Marquee style={[styles.groupText, styles.shrink, { color: c.muted }]}>{group}</Marquee> : null}
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Ещё"
+            disabled={!onMore}
+            onPress={onMore}
+            style={({ pressed }) => [styles.headIcon, styles.headMore, { opacity: pressed ? 0.6 : 1 }]}
+          >
+            <Icon name="dots" size={S.iconSmall} color={c.text} />
+          </Pressable>
+        </View>
+      ) : (
+        <TopBar
+          lead={{ kind: 'back', label: caption, onBack }}
+          actions={actions}
+          iconSize={S.iconSmall}
+          style={[styles.side, { top: insets.top + S.topBarTop }]}
+        />
+      )}
       <View
         onLayout={onTitleLayout}
         style={[styles.side, styles.titleBox, { top: insets.top + density.titleTop, borderBottomColor: c.hair }]}
@@ -182,7 +258,7 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
             accessibilityRole="button"
             accessibilityLabel={creating ? 'Отмена' : 'Удалить'}
             onPress={onSecondary}
-            style={[styles.button, onToggleDone ? styles.trash : styles.delete, { borderColor: c.hair, backgroundColor: c.panel }]}
+            style={[styles.button, onToggleDone ? styles.trash : [styles.delete, { borderColor: c.hair, backgroundColor: c.panel }]]}
           >
             {onToggleDone ? (
               <Icon name="trash" size={20} color={c.red} />
@@ -196,12 +272,16 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
             accessibilityRole="button"
             accessibilityLabel={done ? 'Вернуть в работу' : 'Выполнить'}
             onPress={onToggleDone}
-            style={[styles.button, styles.toggle, { borderColor: c.hair, backgroundColor: c.panel }]}
+            style={[styles.button, styles.toggle]}
           >
-            <View style={styles.check} />
-            <Text numberOfLines={2} maxFontSizeMultiplier={1.2} style={[T.action, styles.toggleText, { color: c.text }]}>
-              {done ? 'Вернуть в работу' : 'Выполнить'}
-            </Text>
+            <View style={styles.toggleInner}>
+              <View style={styles.checkBox}>
+                <View style={styles.check} />
+              </View>
+              <Text numberOfLines={2} maxFontSizeMultiplier={1.2} style={[T.action, styles.toggleText, { color: c.text }]}>
+                {done ? 'Вернуть\nв работу' : shortToggle ? 'Выполнить' : 'Отметить\nвыполненным'}
+              </Text>
+            </View>
           </Pressable>
         ) : null}
         <Pressable
@@ -211,7 +291,9 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
           onPress={onSave}
           style={[styles.button, styles.save, onToggleDone && styles.saveCompact, { borderColor: c.text, backgroundColor: c.text, opacity: saveDisabled ? 0.4 : 1 }]}
         >
-          <Text style={[T.action, styles.saveText, { color: c.bg }]}>Сохранить</Text>
+          <Text maxFontSizeMultiplier={onToggleDone ? 1.2 : undefined} style={[T.action, styles.saveText, { color: c.bg }]}>
+            Сохранить
+          </Text>
         </Pressable>
       </View>
     </View>
@@ -247,6 +329,17 @@ export const Notice = memo(function Notice({ label, text, tone }: EditorNotice) 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
   side: { position: 'absolute', left: px(space.side), right: px(space.side) },
+  head: { flexDirection: 'row', alignItems: 'center' },
+  headIcon: { width: 44, height: 44, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
+  /** Значки стоят по краям колонки, область нажатия выходит в поля экрана */
+  headBack: { marginLeft: -12 },
+  headMore: { marginRight: -12 },
+  backArrow: { transform: [{ rotate: '180deg' }] },
+  headLead: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
+  kind: { minHeight: 44, maxWidth: '70%', flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  kindText: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 15, lineHeight: 19, letterSpacing: 0 },
+  headDivider: { width: S.hairline, height: 16, flexShrink: 0, marginHorizontal: px(10) },
+  groupText: { fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16, letterSpacing: 0 },
   titleBox: { paddingLeft: px(12), paddingBottom: px(8), borderBottomWidth: S.hairline },
   titleText: { fontFamily: fonts.sans600 },
   strip: { position: 'absolute', left: 0, top: 2, bottom: 10, width: S.strip },
@@ -257,22 +350,24 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   content: { paddingHorizontal: px(space.side), paddingBottom: px(16), gap: px(12) },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.hairline },
   actions: { height: BUTTON, flexDirection: 'row', gap: px(8) },
-  button: { borderWidth: S.hairline, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  button: { borderWidth: S.hairline, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   /** Основное действие вдвое шире удаления */
   delete: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   save: { flexGrow: 2, flexShrink: 1, flexBasis: 0 },
-  /** Ряд с отметкой: корзина 44px, остальное пополам */
-  trash: { width: BUTTON },
-  toggle: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', gap: px(8), paddingHorizontal: px(8) },
+  /** Ряд с отметкой: корзина 44px без фона и рамки, отметка в полтора раза шире «Сохранить» */
+  trash: { width: 44, borderWidth: 0 },
+  toggle: { flexGrow: 1.5, flexShrink: 1, flexBasis: 0, borderWidth: 0, backgroundColor: DONE_SOFT },
+  /** Отступы внутри, чтобы не сбивать соотношение ширин кнопок */
+  toggleInner: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: px(8), paddingHorizontal: px(6) },
   saveCompact: { flexGrow: 1 },
+  checkBox: { width: 22, height: 22, flexShrink: 0, borderRadius: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: DONE_GREEN },
   check: {
     width: 7,
-    height: 13,
-    marginTop: -4,
-    marginLeft: px(3),
+    height: 12,
+    marginTop: -3,
     borderRightWidth: 2,
     borderBottomWidth: 2,
-    borderColor: DONE_GREEN,
+    borderColor: '#FFFFFF',
     transform: [{ rotate: '45deg' }],
   },
   toggleText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 16, letterSpacing: 0 },

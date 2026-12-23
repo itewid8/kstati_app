@@ -68,7 +68,7 @@ export const TasksListContainer = signedInOnly(function TasksList() {
   const people = useMemo(() => groupPeople(s, colors, s.currentGroupId), [s, colors]);
   const names = useMemo(() => new Map(people.map((p) => [p.id, p.name])), [people]);
   const filter = hidden.some((id) => names.has(id))
-    ? people.filter((p) => !hidden.includes(p.id)).map((p) => p.name).join(', ') || 'Все скрыты'
+    ? people.filter((p) => !hidden.includes(p.id)).map((p) => (p.id === s.me.id ? 'Я' : p.name)).join(', ') || 'Все скрыты'
     : undefined;
   const resetFilter = () => {
     for (const id of hidden) if (names.has(id)) useStore.getState().toggleCalendarPerson(id);
@@ -86,7 +86,7 @@ export const TasksListContainer = signedInOnly(function TasksList() {
   useEffect(() => {
     anchorRef.current = { entry, anchor };
   }, [entry, anchor]);
-  const data = useMemo(() => tasksListProps(s, colors, { today }, anchor, hidden, names), [s, colors, today, anchor, hidden, names]);
+  const data = useMemo(() => tasksListProps(s, colors, { today }, anchor, hidden, names, true), [s, colors, today, anchor, hidden, names]);
   // Выбор: дела, которые я могу менять (свои; чужие — если я создатель или админ группы)
   const pickable = useMemo(() => {
     const st = useStore.getState();

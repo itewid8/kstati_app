@@ -106,6 +106,17 @@ const taskItem = (t: Task, section: ListSection, colors: ColorMap): TaskItem => 
   ...(t.repeat && { repeat: true }),
 });
 
+/** Подпись строки для экрана: «18:30 · Я и Участник». Я — первым и по id; единственный исполнитель я — без имени */
+function captionOf(t: Task, shownTime: string | undefined, meId: string, names: ReadonlyMap<string, string>): string | undefined {
+  const assigned = peopleOf(t);
+  const ids = [...new Set<string>(assigned.length ? assigned : [t.createdBy])];
+  const others = ids.flatMap((id) => (id === meId ? [] : [names.get(id) ?? ''])).filter(Boolean);
+  const people = others.length && ids.includes(meId) ? ['Я', ...others] : others;
+  const who = people.length > 1 ? `${people.slice(0, -1).join(', ')} и ${people[people.length - 1]}` : people[0];
+  const time = t.date && t.time && t.time !== shownTime ? t.time : undefined;
+  return [time, who].filter(Boolean).join(' · ') || undefined;
+}
+
 type ListScope = Pick<Snapshot, 'tasks' | 'currentGroupId' | 'groups' | 'me'>;
 
 const scoped = (s: ListScope) => scopeTasks(s.tasks, { viewId: s.currentGroupId, groups: s.groups, meId: s.me.id });
@@ -202,7 +213,8 @@ export function tasksListAnchor(s: ListScope, clock: Pick<Clock, 'today'>, prev?
 
 /**
  * Разделы списка: пустые не показываются. id строки дела — taskKey («id@дата» у раза серии), шага плана — id подзадачи.
- * anchor — якорь входа (tasksListAnchor): учитывается, только если совпадают группа, пользователь и сегодня
+ * anchor — якорь входа (tasksListAnchor): учитывается, только если совпадают группа, пользователь и сегодня.
+ * display — подписи для экрана (captionOf); без него names — реальные имена через запятую
  */
 export function tasksListSections(
   s: ListScope,
@@ -212,6 +224,7 @@ export function tasksListSections(
   anchor?: ListAnchor | null,
   hidden: readonly string[] = [],
   names?: ReadonlyMap<string, string>,
+  display = false,
 ): TaskSection[] {
   const { today } = clock;
   const tasks = scoped(s);
@@ -234,7 +247,10 @@ export function tasksListSections(
       } else if (visible(t)) {
         const item = taskItem(t, section, colors);
         const ids = peopleOf(t);
-        if (names && ids.length > 1) item.names = ids.map((id) => names.get(id)).filter(Boolean).join(', ');
+        if (names && display) {
+          const caption = captionOf(t, item.time, s.me.id, names);
+          if (caption) item.names = caption;
+        } else if (names && ids.length > 1) item.names = ids.map((id) => names.get(id)).filter(Boolean).join(', ');
         items.push(item);
       }
     }
@@ -252,12 +268,13 @@ export function tasksListProps(
   anchor?: ListAnchor | null,
   hidden?: readonly string[],
   names?: ReadonlyMap<string, string>,
+  display = false,
 ): DataOf<TasksListScreenProps> {
   const group = s.groups.find((g) => g.id === s.currentGroupId);
   return {
     groupLabel: s.currentGroupId === PERSONAL ? PERSONAL_NAME : (group?.name ?? ''),
     me: meBadge(s, colors),
     hasNews: s.activity.some((e) => isFreshEvent(e, s.me.id, s.activitySeen) && e.scope !== `u:${s.me.id}`),
-    sections: tasksListSections(s, colors, clock, s.collapsedSections, anchor, hidden, names),
+    sections: tasksListSections(s, colors, clock, s.collapsedSections, anchor, hidden, names, display),
   };
 }

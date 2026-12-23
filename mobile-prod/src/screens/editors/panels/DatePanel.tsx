@@ -3,11 +3,14 @@
  * месяц с колесом времени или год из 12 мини-месяцев (тогда без колеса).
  */
 import { memo } from 'react';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { IsoDate } from '@/lib/calendarLayout';
 import type { PersonColor } from '@/lib/types';
-import { useTheme } from '@/ui';
+import { fonts, useTheme } from '@/ui';
+import { useDensity } from '@/ui/density';
+import { Text } from '@/ui/ScaledText';
 import { MonthCalendar } from '../components/MonthCalendar';
-import { TimeRow, type TimeValue } from '../components/TimeWheel';
+import { TimeWheel, type TimeValue } from '../components/TimeWheel';
 import { YearPicker } from '../components/YearPicker';
 
 export type DateView = 'month' | 'year';
@@ -38,7 +41,9 @@ export type DatePickerProps = {
 };
 
 export const DatePicker = memo(function DatePicker(p: DatePickerProps) {
-  const { person } = useTheme();
+  const { c, person } = useTheme();
+  const { px } = useDensity();
+  const { width } = useWindowDimensions();
   const range = p.range ? { start: p.range.start, end: p.range.end, color: person(p.range.color) } : null;
   const prev = p.onShift ? () => p.onShift?.(-1) : undefined;
   const next = p.onShift ? () => p.onShift?.(1) : undefined;
@@ -59,7 +64,7 @@ export const DatePicker = memo(function DatePicker(p: DatePickerProps) {
     );
   }
   return (
-    <>
+    <View style={[styles.panel, { backgroundColor: c.panel, borderColor: c.hair, padding: px(8) }]}>
       <MonthCalendar
         year={p.year}
         month={p.month}
@@ -71,14 +76,40 @@ export const DatePicker = memo(function DatePicker(p: DatePickerProps) {
         onNextMonth={next}
         onOpenYear={p.onToggleView}
       />
-      <TimeRow
-        hour={p.time.hour}
-        minute={p.time.minute}
-        step={p.minuteStep}
-        noTime={p.noTime}
-        onChange={p.onChangeTime}
-        onToggleNoTime={p.onToggleNoTime}
-      />
-    </>
+      <View style={[styles.divider, { backgroundColor: c.hair, marginVertical: px(8) }]} />
+      <View style={[styles.timeRow, { gap: px(8) }]}>
+        <View style={styles.wheel}>
+          <TimeWheel
+            sheet
+            hour={p.time.hour}
+            minute={p.time.minute}
+            step={p.minuteStep}
+            dimmed={p.noTime}
+            onChange={p.onChangeTime}
+          />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Без времени"
+          accessibilityState={{ selected: p.noTime }}
+          onPress={p.onToggleNoTime}
+          style={[styles.noTime, { width: width < 360 ? 100 : 112, backgroundColor: p.noTime ? c.text : c.alt }]}
+        >
+          <Text numberOfLines={1} style={[styles.noTimeText, { color: p.noTime ? c.bg : c.text }]}>
+            Без времени
+          </Text>
+        </Pressable>
+      </View>
+    </View>
   );
+});
+
+const styles = StyleSheet.create({
+  /** −8 гасит горизонтальный padding ExpandedPanel, чтобы отступ не удваивался */
+  panel: { marginHorizontal: -8, borderWidth: 1, borderRadius: 10 },
+  divider: { height: 1 },
+  timeRow: { flexDirection: 'row', alignItems: 'center' },
+  wheel: { flex: 1, minWidth: 0 },
+  noTime: { height: 44, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  noTimeText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
 });

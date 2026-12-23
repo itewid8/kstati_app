@@ -12,11 +12,16 @@ import { useShallow } from 'zustand/react/shallow';
 import { quickView, type QuickSnapshot, type QuickTarget } from '@/adapters/quick';
 import type { IsoDate } from '@/lib/calendarLayout';
 import { occurrences } from '@/lib/recur';
+import { taskRef } from '@/lib/linked';
+import { PERSONAL } from '@/lib/visibility';
+import { periodText } from '@/adapters/voice/labels';
+import { isDone } from '@/adapters/calendar/events';
 import { useStore } from '@/lib/store';
 import type { Task } from '@/lib/types';
 import { QuickActionsSheet, type QuickTileKey } from '@/screens/quick';
 import { nav, NO_ME, useClock, useInsets, usePersonColors, useSignedIn, type StoreState } from '../common';
 import { UntilSheet } from '../editors/EditorSheets';
+import { LinksContainer } from '../links/LinksContainer';
 import { moveOccurrence, runDelete, runSegment, runTile, type DatePick } from './actions';
 import { closeQuickActions, reopenQuickActions, useQuick } from './quickStore';
 
@@ -71,6 +76,10 @@ export const QuickActionsHost = () => {
     () => (target && signedIn ? quickView(s, colors, { today, offline }, target) : null),
     [target, signedIn, s, colors, today, offline],
   );
+  // Связывать можно только дело, которое можно править
+  const linkTask = view?.kind === 'task' ? view.task : null;
+  const linkSelf = useMemo(() => (linkTask ? taskRef(linkTask) : null), [linkTask]);
+  const editTile = view?.kind === 'task' ? view.sheet.tiles.find((t) => t.key === 'edit') : undefined;
   const latest = useRef(view);
   latest.current = view;
 
@@ -164,6 +173,13 @@ export const QuickActionsHost = () => {
             item: view.item,
             group: s.groups.find((g) => g.id === view.item.groupId)?.name ?? '—',
             author: view.item.addedBy === s.me.id ? 'Я' : s.users.find((u) => u.id === view.item.addedBy)?.name ?? '—',
+          } : undefined}
+          task={view.kind === 'task' ? {
+            note: view.shown.note,
+            period: periodText(view.shown),
+            done: isDone(view.shown),
+            group: view.shown.groupId === PERSONAL ? 'Личное' : s.groups.find((g) => g.id === view.shown.groupId)?.name ?? '',
+            links: linkSelf && editTile ? <LinksContainer compact self={linkSelf} disabled={editTile.disabled} /> : undefined,
           } : undefined}
           lift={lift}
           bottomInset={insets.bottom}

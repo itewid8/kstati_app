@@ -2,15 +2,23 @@
  * Блок «Связи» для записи self: связанное, убрать связь, связать с другой записью (окно выбора с поиском).
  * Новой записи (ещё не сохранена) блока нет
  */
-import { useCallback, useMemo, useState } from 'react';
-import type { StyleProp, ViewStyle } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BackHandler, Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { LINK_LIMIT, describeRef, linkCandidates, linkRows, type LinkData, type LinkFilter, type LinkRow } from '@/adapters/links';
 import { useStore } from '@/lib/store';
 import type { LinkRef } from '@/lib/types';
 import { LinkPickerSheet, LinksSection } from '@/screens/links';
+import { fonts, useTheme } from '@/ui';
+import { Text } from '@/ui/ScaledText';
 import { useClock, useInsets } from '../common';
 import { openRef } from './open';
+
+const styles = StyleSheet.create({
+  compact: { minHeight: 44, justifyContent: 'center' },
+  compactLabel: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 19 },
+  disabled: { opacity: 0.4 },
+});
 
 /** Что нужно блоку из хранилища — те же ссылки на списки, лишних перерисовок нет */
 export function useLinkData(): LinkData {
@@ -19,9 +27,11 @@ export function useLinkData(): LinkData {
   );
 }
 
-type Props = { self: LinkRef; style?: StyleProp<ViewStyle> };
+/** compact — вместо блока одна кнопка «Связать с записью»; disabled действует только на неё */
+type Props = { self: LinkRef; style?: StyleProp<ViewStyle>; compact?: boolean; disabled?: boolean };
 
-export function LinksContainer({ self, style }: Props) {
+export function LinksContainer({ self, style, compact = false, disabled = false }: Props) {
+  const { c } = useTheme();
   const data = useLinkData();
   const clock = useClock();
   const insets = useInsets();
@@ -51,9 +61,31 @@ export function LinksContainer({ self, style }: Props) {
   );
   const onClose = useCallback(() => setPicking(false), []);
 
+  // Android «назад» поверх шторки дела: сначала закрыть выбор записи, а не саму шторку
+  useEffect(() => {
+    if (!compact || !picking) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setPicking(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [compact, picking]);
+
   return (
     <>
-      <LinksSection rows={rows} onOpen={onOpen} onUnlink={onUnlink} onAdd={onAdd} style={style} />
+      {compact ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled }}
+          disabled={disabled}
+          onPress={onAdd}
+          style={[styles.compact, disabled && styles.disabled, style]}
+        >
+          <Text style={[styles.compactLabel, { color: c.accent }]}>Связать с записью</Text>
+        </Pressable>
+      ) : (
+        <LinksSection rows={rows} onOpen={onOpen} onUnlink={onUnlink} onAdd={onAdd} style={style} />
+      )}
       <LinkPickerSheet
         visible={picking}
         selfTitle={selfTitle}

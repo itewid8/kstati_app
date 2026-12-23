@@ -1,7 +1,7 @@
 /** Список и календарь используют одни и те же шапку и переключатель. */
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor, TaskKind } from '@/lib/types';
 import { BottomNav, Icon, ListMotion, RowMotion, Snowfall, WIN, WINTER, fonts, size as S, space, tint, useTheme, type LiftTarget, type NavTab } from '@/ui';
@@ -9,7 +9,7 @@ import type { SelectionProps } from './selection';
 import { CAL, CalendarTop, NO_INSETS } from '@/screens/calendar/components/CalendarScaffold';
 import { PeriodTitle } from '@/screens/calendar/components/PeriodBar';
 import { ViewSwitch, VIEW_HEIGHT, type TasksSwitchValue } from '@/screens/calendar/components/ViewSwitch';
-import { addDays } from '@/screens/calendar/format';
+import { MONTHS_GEN, MONTHS_SHORT, WEEKDAYS, addDays, parts, weekday } from '@/screens/calendar/format';
 import { TaskRow } from './components/TaskRow';
 
 export type Owners = readonly [PersonColor] | readonly [PersonColor, PersonColor];
@@ -108,12 +108,33 @@ const sectionTitle: Record<string, string> = {
   later: 'Позже', none: 'Без даты', done: 'Выполненные',
 };
 
+/** «Вс» */
+const weekdayLabel = (iso: string) => {
+  const name = WEEKDAYS[weekday(iso)] ?? '';
+  return name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
+};
+/** Номер месяца с нуля — индекс в массивах названий */
+const monthIndex = (iso: string) => Number(iso.slice(5, 7)) - 1;
+/** «Вс, 20 дек» */
+const dayLabel = (iso: string) =>
+  `${weekdayLabel(iso)}, ${Number(parts(iso).d)} ${(MONTHS_SHORT[monthIndex(iso)] ?? '').toLowerCase()}`;
+
+/** Счётчик рядом с заголовком; план считается одной записью */
+const sectionMeta = (sec: TaskSection) => {
+  const total = sec.items.length;
+  if (!total) return '';
+  if (sec.id === 'past' || sec.id === 'done') return String(total);
+  return `${sec.items.filter((item) => item.done).length} из ${total}`;
+};
+
 export const TasksListScreen = memo(function TasksListScreen(props: TasksListScreenProps) {
   const styles = useStyles();
   const { groupLabel, me, sections, insets = NO_INSETS, selected, today, filter } = props;
   const { c, person, scheme } = useTheme();
   const density = useDensity();
   const top = insets.top + WIN.calendar;
+  const { width } = useWindowDimensions();
+  const side = width < 360 ? 8 : 12;
   const expanded = useMemo(() => new Set(props.expandedPlans ?? []), [props.expandedPlans]);
   const allowed = useMemo(() => props.pickable ? new Set(props.pickable) : null, [props.pickable]);
   const order = useMemo(() => selected && new Map(selected.map((id, i) => [id, i + 1])), [selected]);
@@ -158,24 +179,35 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
       {WINTER ? <Snowfall /> : null}
       <CalendarTop top={top} me={me} groupLabel={groupLabel} hasNews={props.hasNews} onOpenGroup={props.onPickGroup}
         onOpenFeed={props.onOpenFeed} onOpenSettings={props.onOpenSettings} onAdd={props.onAdd} />
-      <View style={[styles.abs, styles.row, { top: top + CAL.periodTop, height: CAL.periodHeight }]}>
-        <PeriodTitle text={selected ? `Выбрано · ${selected.length}` : 'Список дел'} />
+      <View style={[styles.edge, styles.row, { top: top + CAL.periodTop, height: CAL.periodHeight }]}>
+        {selected ? (
+          <Text numberOfLines={1} accessibilityLiveRegion="polite" style={[styles.picked, { color: c.text }]}>{`Выбрано · ${selected.length}`}</Text>
+        ) : today ? (
+          <View accessible accessibilityRole="header" style={styles.today}
+            accessibilityLabel={`Список дел, ${weekdayLabel(today)}, ${Number(parts(today).d)} ${MONTHS_GEN[monthIndex(today)] ?? ''} ${parts(today).y}`}>
+            <Text style={[styles.dayNumber, { color: c.text }]}>{Number(parts(today).d)}</Text>
+            <View>
+              <Text numberOfLines={1} style={[styles.month, { color: c.text }]}>{MONTHS_GEN[monthIndex(today)]}</Text>
+              <Text numberOfLines={1} style={[styles.year, { color: c.muted }]}>{`${weekdayLabel(today)} · ${parts(today).y}`}</Text>
+            </View>
+          </View>
+        ) : <PeriodTitle text="Список дел" />}
         {selected || (allowed?.size ?? sections.length) ? (
           <Pressable style={styles.action} accessibilityRole="button" onPress={selected ? props.onCancelSelect : props.onStartSelect}>
             <Text style={[styles.actionText, { color: c.accent }]}>{selected ? 'Отмена' : 'Выбрать'}</Text>
           </Pressable>
         ) : null}
       </View>
-      <ViewSwitch value="list" onChange={props.onChangeView} style={[styles.abs, { top: top + CAL.viewTop }]} />
+      <ViewSwitch value="list" onChange={props.onChangeView} style={[styles.edge, { top: top + CAL.viewTop }]} />
       {filter ? (
-        <View style={[styles.abs, styles.row, { top: top + CAL.viewTop + VIEW_HEIGHT, height: 44 }]}>
+        <View style={[styles.edge, styles.row, { left: side, right: side, top: top + CAL.viewTop + VIEW_HEIGHT, height: 44 }]}>
           <Text numberOfLines={1} style={[styles.filter, { color: c.muted }]}>{filter}</Text>
           <Pressable style={styles.action} accessibilityRole="button" onPress={props.onResetFilter} disabled={!!selected}>
             <Text style={[styles.actionText, { color: selected ? c.muted : c.accent }]}>Показать всех</Text>
           </Pressable>
         </View>
       ) : null}
-      <ScrollView style={[styles.abs, { top: top + CAL.viewTop + VIEW_HEIGHT + (filter ? 44 : 4), bottom: insets.bottom + density.bottom + WIN.bottom }]}
+      <ScrollView style={[styles.edge, { left: side, right: side, top: top + CAL.viewTop + VIEW_HEIGHT + (filter ? 44 : 4), bottom: insets.bottom + density.bottom + WIN.bottom }]}
         contentContainerStyle={{ paddingBottom: 12 }} showsVerticalScrollIndicator={false}>
         <ListMotion key={groupLabel}>
           {sections.length === 0 ? (
@@ -183,19 +215,26 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
           ) : null}
           {sections.map((sec) => {
             const title = sectionTitle[sec.id] ?? sec.label;
+            const meta = sectionMeta(sec);
             const day = today && (sec.id === 'today' || sec.id === 'tomorrow') ? addDays(today, sec.id === 'today' ? 0 : 1) : undefined;
             return (
               <View key={sec.id}>
                 <View style={styles.row}>
-                  <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ expanded: !sec.collapsed }} aria-expanded={!sec.collapsed}
+                  <Pressable accessibilityRole="button" accessibilityLabel={meta ? `${title}, ${meta}` : title} accessibilityState={{ expanded: !sec.collapsed }} aria-expanded={!sec.collapsed}
                     onPress={() => props.onToggleSection?.(sec.id)} style={styles.section}>
-                    <Text style={[styles.heading, { color: c.text }]}>{title}</Text>
+                    <Text numberOfLines={1} style={[styles.heading, { color: c.text }]}>{title}</Text>
+                    {meta ? <Text numberOfLines={1} style={[styles.meta, { color: c.muted }]}>{meta}</Text> : null}
                     <Icon name={sec.collapsed ? 'forward' : 'chevronDown'} size={15} color={c.muted} />
                   </Pressable>
-                  <Pressable disabled={!day || !!selected} style={styles.action} accessibilityRole={day ? 'button' : 'text'}
-                    accessibilityLabel={day ? `Открыть день ${sec.date}` : sec.date} onPress={() => day && props.onDay?.(day)}>
-                    <Text style={[styles.date, { color: day && !selected ? c.accent : c.muted }]}>{sec.date}</Text>
-                  </Pressable>
+                  {day ? (
+                    <Pressable disabled={!!selected} style={[styles.action, styles.dayLink]} accessibilityRole="button"
+                      accessibilityLabel={`Открыть день ${dayLabel(day)}`} accessibilityState={{ disabled: !!selected }} onPress={() => props.onDay?.(day)}>
+                      <Text numberOfLines={1} style={[styles.date, { color: selected ? c.muted : c.accent }]}>{dayLabel(day)}</Text>
+                      <Icon name="forward" size={12} color={selected ? c.muted : c.accent} />
+                    </Pressable>
+                  ) : sec.id === 'week' ? (
+                    <Text numberOfLines={1} style={[styles.date, { color: c.muted }]}>{sec.date}</Text>
+                  ) : null}
                 </View>
                 {!sec.collapsed && sec.items.map(renderEntry)}
               </View>
@@ -204,10 +243,11 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
         </ListMotion>
       </ScrollView>
       {selected ? (
-        <View style={[styles.abs, styles.bulk, { bottom: insets.bottom + S.navBottom + 6, backgroundColor: c.alt }]}>
-          {props.selectActions?.map((a) => (
-            <Pressable key={a.label} accessibilityRole="button" disabled={!a.n} onPress={a.onPress} style={styles.bulkItem}>
-              <Text numberOfLines={1} style={[styles.actionText, { color: !a.n ? c.muted : a.danger ? c.red : c.text }]}>{a.label}</Text>
+        <View style={[styles.bulk, { paddingBottom: insets.bottom + S.navBottom, backgroundColor: c.panel, borderTopColor: c.hair }]}>
+          {props.selectActions?.map((a, i) => (
+            <Pressable key={a.label} accessibilityRole="button" disabled={!a.n} accessibilityState={{ disabled: !a.n }} onPress={a.onPress}
+              style={[styles.bulkItem, { borderLeftWidth: i ? StyleSheet.hairlineWidth : 0, borderLeftColor: c.hair }]}>
+              <Text numberOfLines={1} style={[styles.actionText, { color: !a.n ? c.muted : a.danger ? c.red : c.accent }]}>{a.label}</Text>
             </Pressable>
           ))}
         </View>
@@ -221,14 +261,23 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
+  // Период и переключатель — ровно 12 от краёв при любом масштабе, как в календаре.
+  edge: { position: 'absolute', left: 12, right: 12 },
+  today: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  dayNumber: { fontFamily: fonts.sans600, fontSize: 26, lineHeight: 32 },
+  month: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 18 },
+  year: { fontFamily: fonts.sans400, fontSize: 10.5, lineHeight: 12 },
+  picked: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8) },
-  action: { minHeight: hit(44), justifyContent: 'center', paddingLeft: px(4) },
+  action: { minHeight: Math.max(40, hit(44)), justifyContent: 'center', paddingLeft: px(4) },
+  dayLink: { flexDirection: 'row', alignItems: 'center', gap: px(2) },
   actionText: { fontFamily: fonts.sans500, fontSize: 13 },
-  heading: { fontFamily: fonts.sans600, fontSize: 16 },
+  heading: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
+  meta: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
   filter: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 13 },
   date: { fontFamily: fonts.sans500, fontSize: 12 },
-  section: { flex: 1, height: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(5) },
+  section: { flex: 1, minWidth: 0, height: Math.max(40, hit(44)), flexDirection: 'row', alignItems: 'center', gap: px(5) },
   empty: { fontFamily: fonts.sans400, fontSize: 14, paddingVertical: px(40), textAlign: 'center' },
-  bulk: { flexDirection: 'row', height: hit(50), borderRadius: 10 },
-  bulkItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  bulk: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },
+  bulkItem: { flex: 1, height: Math.max(40, hit(50)), paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
 }));

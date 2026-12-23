@@ -1,6 +1,7 @@
 /**
- * Таблица полей дела: без внешней рамки, тонкие разделители, строки ≥ 44px, слева иконка и подпись (112px), значение справа.
- * Раскрытая строка — фон alt и стрелка вверх справа, под ней ExpandedPanel.
+ * Таблица полей дела: без внешней рамки, тонкие разделители, строки ≥ 52px, слева иконка и подпись (120px), значение справа.
+ * Раскрытая строка — значок акцентом и стрелка вверх справа, под ней ExpandedPanel.
+ * Строка с expanded раскрывается на месте (стрелка вниз), без него — переход (стрелка вправо).
  * Тап по строке закрывает клавиатуру; FieldInputRow — строка, которая правится прямо в ней (описание).
  */
 import { createDensityStyles } from '@/ui/density';
@@ -18,6 +19,10 @@ import { useWebAutoHeight } from './webAutoHeight';
  */
 const sentence = (s: string) => s.toLowerCase().replace(/^[^a-zа-яё0-9]*[a-zа-яё]/, (start) => start.toUpperCase());
 
+/** Высота строки при 100% и межстрочный интервал значения */
+const ROW = 52;
+const VALUE_LINE = 19;
+
 type IconName = ComponentProps<typeof Icon>['name'];
 
 /** Иконка строки по её системной подписи */
@@ -26,13 +31,15 @@ const FIELD_ICONS: Record<string, IconName | undefined> = {
   Конец: 'calendar',
   Повтор: 'repeat',
   Кто: 'people',
+  Участники: 'people',
   Видно: 'lock',
+  'Кто видит': 'lock',
   Напомнить: 'bell',
   Описание: 'note',
   Подзадачи: 'list',
 };
 
-/** Строки, где значение целиком собрано приложением. «ВИДНО» сюда не входит: там могут быть названия групп */
+/** Строки, где значение целиком собрано приложением. «КТО ВИДИТ» сюда не входит: там могут быть названия групп */
 const SYSTEM_VALUE_LABELS: readonly string[] = ['Когда', 'Конец', 'Повтор', 'Напомнить', 'Подзадачи'];
 
 /** Значение внутри строки системное — FieldValue показывает его в обычном регистре */
@@ -50,7 +57,7 @@ export const FieldTable = memo(function FieldTable({ children, style }: { childr
   return <View style={[{ backgroundColor: c.bg }, style]}>{children}</View>;
 });
 
-/** Справа в строке: «›» — открыть, «×» — очистить, пусто */
+/** Справа в строке: стрелка (вниз — раскрыть, вправо — перейти), «×» — очистить, пусто */
 export type FieldTrailing = 'chevron' | 'clear' | 'none';
 
 type FieldRowProps = {
@@ -85,7 +92,7 @@ export const FieldRow = memo(function FieldRow({ label, first, expanded, trailin
     <View
       style={[
         styles.row,
-        { backgroundColor: expanded ? c.alt : c.bg },
+        { backgroundColor: c.bg },
         first ? styles.first : [styles.divided, { borderTopColor: c.hair }],
       ]}
     >
@@ -98,8 +105,8 @@ export const FieldRow = memo(function FieldRow({ label, first, expanded, trailin
         style={styles.main}
       >
         <View style={styles.label}>
-          <FieldIcon label={label} color={expanded ? c.text : c.muted} />
-          <Text style={[T.fieldLabel, styles.labelText, styles.shrink, { color: expanded ? c.text : c.muted }]}>{sentence(label)}</Text>
+          <FieldIcon label={label} color={expanded ? c.accent : c.muted} />
+          <Text style={[T.fieldLabel, ET.description, styles.rowLabel, styles.shrink, { color: expanded ? c.text : c.muted }]}>{sentence(label)}</Text>
         </View>
         <View style={styles.value}>
           <SystemValueContext.Provider value={SYSTEM_VALUE_LABELS.includes(label)}>{children}</SystemValueContext.Provider>
@@ -107,7 +114,9 @@ export const FieldRow = memo(function FieldRow({ label, first, expanded, trailin
         {clear ? null : (
           <View style={styles.trailing}>
             {expanded ? <Icon name="chevronUp" size={12} color={c.text} /> : null}
-            {!expanded && trailing === 'chevron' ? <Icon name="chevronRight" size={12} color={c.muted} /> : null}
+            {!expanded && trailing === 'chevron' ? (
+              <Icon name={expanded === undefined ? 'chevronRight' : 'chevronDown'} size={12} color={c.muted} />
+            ) : null}
           </View>
         )}
       </Pressable>
@@ -136,8 +145,8 @@ type FieldInputRowProps = {
 };
 
 /**
- * Строка, которая правится на месте (описание): тап по любой её части ставит курсор в поле, текст 13/17 — как у
- * FieldDescription. Справа «›», как у остальных строк в макете. Поле в фокусе сообщает окну (useKeyboardTarget),
+ * Строка, которая правится на месте (описание): тап по любой её части ставит курсор в поле, текст 14/19 — как у
+ * FieldDescription; без фокуса прижат вправо, при вводе — влево. Справа «›», как у остальных строк в макете. Поле в фокусе сообщает окну (useKeyboardTarget),
  * и окно прокручивается так, чтобы строка была над клавиатурой
  */
 export const FieldInputRow = memo(function FieldInputRow({ label, value, empty, maxLength, inputRef, first, onChangeText }: FieldInputRowProps) {
@@ -149,7 +158,7 @@ export const FieldInputRow = memo(function FieldInputRow({ label, value, empty, 
   const own = useRef<TextInput>(null);
   const input = inputRef ?? own;
   const [focused, setFocused] = useState(false);
-  const auto = useWebAutoHeight(ET.description.lineHeight);
+  const auto = useWebAutoHeight(VALUE_LINE);
   const focus = useCallback(() => input.current?.focus(), [input]);
   const onFocus = useCallback(() => {
     setFocused(true);
@@ -164,7 +173,7 @@ export const FieldInputRow = memo(function FieldInputRow({ label, value, empty, 
     <Pressable ref={row} accessible={false} onPress={focus} style={[styles.row, first ? styles.first : [styles.divided, { borderTopColor: c.hair }], { backgroundColor: c.bg }]}>
       <View style={styles.label}>
         <FieldIcon label={label} color={c.muted} />
-        <Text style={[T.fieldLabel, styles.labelText, styles.shrink, { color: c.muted }]}>{sentence(label)}</Text>
+        <Text style={[T.fieldLabel, ET.description, styles.rowLabel, styles.shrink, { color: c.muted }]}>{sentence(label)}</Text>
       </View>
       <View style={styles.value}>
         <TextInput
@@ -182,7 +191,7 @@ export const FieldInputRow = memo(function FieldInputRow({ label, value, empty, 
           selectionColor={ic.selectionColor}
           cursorColor={ic.cursorColor}
           accessibilityLabel={label}
-          style={[ET.description, styles.input, auto.style, { color: c.text }]}
+          style={[ET.description, styles.valueText, styles.input, auto.style, { color: c.text, textAlign: focused ? 'left' : 'right' }]}
         />
         {value === null && !focused ? (
           <View pointerEvents="none" style={styles.empty}>
@@ -209,11 +218,11 @@ export const FieldValue = memo(function FieldValue({ text, muted }: { text: stri
   );
 });
 
-/** Описание — обычный текст 13/17 */
+/** Описание — как значение, 14/19 справа */
 export const FieldDescription = memo(function FieldDescription({ text }: { text: string }) {
   const styles = useStyles();
   const { c } = useTheme();
-  return <Text style={[ET.description, styles.shrink, { color: c.text }]}>{text}</Text>;
+  return <Text style={[ET.description, styles.valueText, styles.shrink, { color: c.text }]}>{text}</Text>;
 });
 
 export type EditorPerson = {
@@ -255,16 +264,18 @@ export const PanelLabel = memo(function PanelLabel({ text }: { text: string }) {
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   icon: { width: 16, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   labelText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, letterSpacing: 0 },
-  valueText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18, letterSpacing: 0, textAlign: 'right' },
+  /** Подпись строки: обычное начертание берётся из ET.description */
+  rowLabel: { fontSize: 14, lineHeight: 19, letterSpacing: 0 },
+  valueText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: VALUE_LINE, letterSpacing: 0, textAlign: 'right' },
   clear: { width: hit(44) },
   clearButton: { flex: 1, minHeight: hit(44), alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'stretch' },
   main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'stretch' },
-  first: { minHeight: hit(S.row) },
-  /** В макете min-height 44 + разделитель 1px сверху (content-box) */
-  divided: { minHeight: hit(S.row) + S.hairline, borderTopWidth: S.hairline },
+  first: { minHeight: hit(ROW) },
+  /** В макете min-height 52 + разделитель 1px сверху (content-box) */
+  divided: { minHeight: hit(ROW) + S.hairline, borderTopWidth: S.hairline },
   label: {
-    width: 112,
+    width: 120,
     flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
@@ -284,8 +295,8 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   trailing: { width: 28, alignItems: 'center', justifyContent: 'center' },
   shrink: { flexShrink: 1 },
   /** Без своих отступов (Android — фон EditText, iOS — поля UITextView), до 8 строк — дальше прокрутка внутри */
-  input: { flex: 1, minWidth: 0, padding: 0, margin: 0, maxHeight: 17 * 8 },
-  /** «+ ОПИСАНИЕ» на месте значения (как FieldValue в обычной строке) */
+  input: { flex: 1, minWidth: 0, padding: 0, margin: 0, maxHeight: VALUE_LINE * 8 },
+  /** «Добавить» на месте значения (как FieldValue в обычной строке) */
   empty: { position: 'absolute', left: 6, right: 6, top: 0, bottom: 0, alignItems: 'flex-end', justifyContent: 'center' },
   people: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', rowGap: px(4), columnGap: px(12) },
   /** Длинное имя не шире колонки значения */

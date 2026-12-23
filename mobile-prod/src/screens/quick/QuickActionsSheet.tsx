@@ -5,7 +5,7 @@
  * поля 8 / 16 / 18 + safe area, между блоками 10.
  */
 import { createDensityStyles } from '@/ui/density';
-import { memo, useCallback, useState } from 'react';
+import { memo, useCallback, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
@@ -18,6 +18,20 @@ import type { QuickActionsSheetProps } from './types';
 import { KIND_LABEL, type WatchItem } from '@/lib/types';
 
 type FilmDetails = { item: WatchItem; group: string; author: string };
+/** Подробности дела для телефона; links — готовая кнопка связи с окном выбора */
+type TaskDetails = { note?: string | null; group: string; period: string; done: boolean; links?: ReactNode };
+
+/** Полные подписи в шторке дела; чего здесь нет — подпись из данных */
+const TASK_LABEL: Partial<Record<string, string>> = {
+  copy: 'Скопировать',
+  plan: 'В план',
+  openPlan: 'Открыть план',
+  tomorrow: 'Завтра',
+  hour: '+1 час',
+  date: 'Выбрать дату…',
+  weekend: 'Выходные',
+};
+const MOVE_KEYS: readonly string[] = ['tomorrow', 'hour', 'date'];
 
 const SCRIM_MS = 140;
 const SHEET_MS = 220;
@@ -84,7 +98,154 @@ function FilmSheet({ film, deletable, bottomInset = 0, onTile, onClose, onDelete
   );
 }
 
-export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickActionsSheetProps & { film?: FilmDetails }) {
+/** Дело на телефоне: шапка и «Ещё» закреплены, остальное прокручивается. Набор действий — строго из tiles и section. */
+function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onTile, onSegment, onClose, onDelete, onUndo }: QuickActionsSheetProps & { task: TaskDetails }) {
+  const styles = useStyles();
+  const { c, dark } = useTheme();
+  const win = useWindowDimensions();
+  const [expanded, setExpanded] = useState(false);
+  useEscape(onClose, true);
+  const narrow = win.width < 350;
+
+  const done = tiles.find((t) => t.key === 'done');
+  const isDone = task.done;
+  // Без права правки рядом с выполнением — «Напомнить»
+  const second = tiles.find((t) => t.key === 'edit') ?? tiles.find((t) => t.key === 'remind');
+  const moreTiles = tiles.filter((t) => t !== done && t !== second);
+  const segments = section?.segments ?? [];
+  const moves = MOVE_KEYS.flatMap((key) => segments.filter((x) => x.key === key));
+  const moreSegments = segments.filter((x) => !MOVE_KEYS.includes(x.key));
+  const hasMore = moreTiles.length + moreSegments.length > 0;
+
+  const meta = [task.period, task.group, card.tag].filter(Boolean).join(' · ');
+  const note = task.note?.trim();
+
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      <Animated.View entering={FadeIn.duration(SCRIM_MS)} style={[StyleSheet.absoluteFill, { backgroundColor: dark ? c.scrim : 'rgba(20,20,20,0.23)' }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={StyleSheet.absoluteFill} />
+      </Animated.View>
+      <Animated.View
+        entering={SlideInDown.duration(SHEET_MS)}
+        accessibilityViewIsModal
+        style={[styles.filmSheet, narrow && styles.filmNarrow, { maxHeight: Math.round(win.height * 0.9), backgroundColor: c.bg, paddingBottom: (narrow ? 10 : 13) + bottomInset }]}
+      >
+        <View style={[styles.filmGrabber, { backgroundColor: c.border }]} />
+        <View style={styles.filmHeader}>
+          <Text accessibilityRole="header" style={[styles.taskKind, { color: c.text }]}>Дело</Text>
+          {hasMore ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Ещё"
+              accessibilityState={{ expanded }}
+              onPress={() => setExpanded((v) => !v)}
+              style={[styles.taskMoreToggle, expanded && { backgroundColor: c.alt }]}
+            >
+              <Icon name="dots" size={22} strokeWidth={1.7} color={c.text} />
+            </Pressable>
+          ) : null}
+          <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={styles.filmClose}>
+            <Icon name="close" size={22} strokeWidth={1.7} color={c.text} />
+          </Pressable>
+        </View>
+        {expanded && hasMore ? (
+          <View style={styles.taskMore}>
+            {moreTiles.map((t) => (
+              <Pressable
+                key={t.key}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: Boolean(t.disabled) }}
+                disabled={t.disabled}
+                onPress={() => onTile?.(t.key)}
+                style={[styles.taskMoreButton, { backgroundColor: c.alt }, t.disabled && styles.taskDisabled]}
+              >
+                <Text style={[styles.taskSmallLabel, { color: c.text }]}>{TASK_LABEL[t.key] ?? t.label}</Text>
+              </Pressable>
+            ))}
+            {moreSegments.map((x) => (
+              <Pressable
+                key={x.key}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: Boolean(x.disabled) }}
+                disabled={x.disabled}
+                onPress={() => onSegment?.(x.key)}
+                style={[styles.taskMoreButton, { backgroundColor: c.alt }, x.disabled && styles.taskDisabled]}
+              >
+                <Text style={[styles.taskSmallLabel, { color: c.text }]}>{TASK_LABEL[x.key] ?? x.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        <ScrollView style={styles.filmScroll}>
+          <Text style={[styles.taskTitle, { color: c.text }]}>{card.title}</Text>
+          {meta ? <Text style={[styles.taskMeta, { color: c.muted }]}>{meta}</Text> : null}
+          {note ? <Text style={[styles.taskNote, { color: c.text }]}>{note}</Text> : null}
+          {done || second ? (
+            <View style={styles.taskActions}>
+              {done ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: Boolean(done.disabled) }}
+                  disabled={done.disabled}
+                  onPress={() => onTile?.(done.key)}
+                  style={[styles.taskButton, styles.taskDone, { backgroundColor: dark ? '#213f30' : '#dcefe5' }, done.disabled && styles.taskDisabled]}
+                >
+                  {!isDone && <Icon name="check" size={20} strokeWidth={1.9} color={c.success} />}
+                  <Text style={[styles.filmButtonLabel, { color: c.success }]}>{isDone ? 'Вернуть в работу' : 'Отметить выполненным'}</Text>
+                </Pressable>
+              ) : null}
+              {second ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: Boolean(second.disabled) }}
+                  disabled={second.disabled}
+                  onPress={() => onTile?.(second.key)}
+                  style={[styles.taskButton, { backgroundColor: c.text }, second.disabled && styles.taskDisabled]}
+                >
+                  <Text style={[styles.filmButtonLabel, { color: c.bg }]}>{second.key === 'edit' ? 'Изменить' : second.label}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+          {moves.length || onUndo ? (
+            <View style={styles.taskMoveHeader}>
+              <Text style={[styles.taskMoveTitle, { color: c.text }]}>Перенести</Text>
+              {onUndo ? (
+                <Pressable accessibilityRole="button" onPress={onUndo} style={styles.taskUndo}>
+                  <Text style={[styles.taskSmallLabel, { color: c.accent }]}>Отменить</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+          {moves.length ? (
+            <View style={styles.taskMoves}>
+              {moves.map((x) => (
+                <Pressable
+                  key={x.key}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: Boolean(x.disabled) }}
+                  disabled={x.disabled}
+                  onPress={() => onSegment?.(x.key)}
+                  style={[styles.taskMove, x.key === 'date' && styles.taskMoveWide, { backgroundColor: c.alt }, x.disabled && styles.taskDisabled]}
+                >
+                  <Text style={[styles.taskSmallLabel, { color: c.text }]}>{TASK_LABEL[x.key] ?? x.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          {task.links ? <View style={[styles.taskLinks, { borderTopColor: c.hair }]}>{task.links}</View> : null}
+          {deletable ? (
+            <Pressable accessibilityRole="button" onPress={onDelete} style={styles.filmDelete}>
+              <Text style={[styles.filmButtonLabel, { color: c.red }]}>Удалить</Text>
+            </Pressable>
+          ) : null}
+        </ScrollView>
+      </Animated.View>
+    </View>
+  );
+}
+
+export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickActionsSheetProps & { film?: FilmDetails; task?: TaskDetails }) {
   const styles = useStyles();
   const { card, tiles, section, deletable, lift, bottomInset = 0, onTile, onSegment, onClose, onDelete } = props;
   const { c } = useTheme();
@@ -134,6 +295,7 @@ export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickAct
   }
 
   if (props.film) return <FilmSheet {...props} film={props.film} />;
+  if (props.task) return <TaskSheet {...props} task={props.task} />;
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -216,4 +378,23 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   filmButton: { flex: 1, flexDirection: 'row', gap: px(5), minHeight: hit(46), borderRadius: 7, paddingHorizontal: px(6), alignItems: 'center', justifyContent: 'center' },
   filmButtonLabel: { flexShrink: 1, textAlign: 'center', fontFamily: fonts.sans500, fontSize: 15, lineHeight: 19 },
   filmDelete: { marginTop: px(5), minHeight: 46, alignItems: 'center', justifyContent: 'center' },
+  taskKind: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28 },
+  taskMoreToggle: { width: 44, height: 44, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  taskMore: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: px(12) },
+  taskMoreButton: { flexGrow: 1, minHeight: 44, borderRadius: 7, paddingHorizontal: 12, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
+  taskTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
+  taskMeta: { marginTop: px(4), fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16 },
+  taskNote: { marginTop: px(10), fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  taskActions: { flexDirection: 'row', gap: 8, marginTop: px(16) },
+  taskButton: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', gap: 5, minHeight: 54, borderRadius: 7, paddingHorizontal: 6, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
+  taskDone: { flexGrow: 1.35 },
+  taskDisabled: { opacity: 0.4 },
+  taskMoveHeader: { minHeight: 44, marginTop: px(8), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  taskMoveTitle: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
+  taskUndo: { minHeight: 44, paddingLeft: 12, justifyContent: 'center' },
+  taskMoves: { flexDirection: 'row', gap: 8 },
+  taskMove: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 44, borderRadius: 7, paddingHorizontal: 4, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
+  taskMoveWide: { flexGrow: 1.7 },
+  taskSmallLabel: { textAlign: 'center', fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  taskLinks: { marginTop: px(16), paddingTop: px(4), borderTopWidth: S.hairline },
 }));

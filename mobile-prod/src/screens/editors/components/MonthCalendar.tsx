@@ -1,5 +1,5 @@
 /**
- * Календарь месяца: шапка (месяц/год кнопкой со стрелкой → год, ‹ ›), дни недели, сетка 26px.
+ * Календарь месяца: шапка (месяц/год кнопкой со стрелкой → год, ‹ ›), дни недели, сетка с шагом 36px.
  * Один выбранный день или диапазон: концы инвертированы, середина — заливка цветом человека.
  * Сегодня — красным.
  */
@@ -7,7 +7,8 @@ import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import type { IsoDate } from '@/lib/calendarLayout';
-import { Icon, size as S, tint, useTheme } from '@/ui';
+import { Icon, fonts, size as S, tint, useTheme } from '@/ui';
+import { useDensity } from '@/ui/density';
 import { MONTHS, WEEKDAYS, monthCells, within } from './calendarMath';
 import { ET } from './text';
 
@@ -51,6 +52,41 @@ export const CalendarHeader = memo(function CalendarHeader(p: HeaderProps) {
   );
 });
 
+/** «Май», «Октябрь» — с заглавной независимо от регистра в MONTHS */
+const monthName = (month: number) => {
+  const name = MONTHS[month];
+  return name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
+};
+
+/** Шапка месяца: без рамок, зоны нажатия 44×44. Годовой вид использует CalendarHeader. */
+const MonthHeader = memo(function MonthHeader(p: Omit<HeaderProps, 'chevron'>) {
+  const { c } = useTheme();
+  const { px } = useDensity();
+  return (
+    <View style={styles.header}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={p.labelA11y}
+        onPress={p.onLabel}
+        style={[styles.monthLabel, { paddingHorizontal: px(8) }]}
+      >
+        <Text numberOfLines={1} style={[styles.monthText, { color: c.text }]}>
+          {p.label}
+        </Text>
+        <Icon name="chevronDown" size={12} color={c.text} strokeWidth={2.2} />
+      </Pressable>
+      <View style={styles.monthNavs}>
+        <Pressable accessibilityRole="button" accessibilityLabel={p.prevA11y} onPress={p.onPrev} style={styles.monthNav}>
+          <Icon name="back" size={18} color={c.text} strokeWidth={2} />
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={p.nextA11y} onPress={p.onNext} style={styles.monthNav}>
+          <Icon name="forward" size={18} color={c.text} strokeWidth={2} />
+        </Pressable>
+      </View>
+    </View>
+  );
+});
+
 export type MonthCalendarProps = {
   year: number;
   /** 0 — январь */
@@ -68,6 +104,7 @@ export type MonthCalendarProps = {
 export const MonthCalendar = memo(function MonthCalendar(props: MonthCalendarProps) {
   const { year, month, today, selected, range, onSelectDay, onPrevMonth, onNextMonth, onOpenYear } = props;
   const { c } = useTheme();
+  const { px } = useDensity();
   const weeks = useMemo(() => {
     const cells = monthCells(year, month);
     return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
@@ -76,9 +113,8 @@ export const MonthCalendar = memo(function MonthCalendar(props: MonthCalendarPro
 
   return (
     <>
-      <CalendarHeader
-        label={`${MONTHS[month]} ${year}`}
-        chevron="down"
+      <MonthHeader
+        label={`${monthName(month)} ${year}`}
         labelA11y="Выбрать месяц и год"
         prevA11y="Предыдущий месяц"
         nextA11y="Следующий месяц"
@@ -88,12 +124,12 @@ export const MonthCalendar = memo(function MonthCalendar(props: MonthCalendarPro
       />
       <View style={styles.week}>
         {WEEKDAYS.map((d) => (
-          <Text key={d} style={[ET.weekday, styles.weekday, { color: c.muted }]}>
-            {d}
+          <Text key={d} style={[styles.weekday, { color: c.muted, marginBottom: px(4) }]}>
+            {d.toUpperCase()}
           </Text>
         ))}
       </View>
-      <View style={styles.days}>
+      <View>
         {weeks.map((week) => (
           <View key={week[0].iso} style={styles.week}>
             {week.map((cell) => {
@@ -101,7 +137,7 @@ export const MonthCalendar = memo(function MonthCalendar(props: MonthCalendarPro
                 cell.inMonth && (cell.iso === selected || (!!range && (cell.iso === range.start || cell.iso === range.end)));
               const isMid = cell.inMonth && !isEnd && !!range && within(cell.iso, range.start, range.end);
               const isToday = cell.inMonth && cell.iso === today;
-              const color = isEnd ? c.bg : !cell.inMonth ? c.faint : isToday ? c.red : c.text;
+              const color = isEnd ? c.bg : !cell.inMonth ? c.muted : isToday ? c.red : c.text;
               return (
                 <Pressable
                   key={cell.iso}
@@ -109,9 +145,14 @@ export const MonthCalendar = memo(function MonthCalendar(props: MonthCalendarPro
                   accessibilityState={{ selected: isEnd }}
                   accessibilityLabel={cell.iso}
                   onPress={onSelectDay ? () => onSelectDay(cell.iso) : undefined}
-                  style={[styles.day, isEnd ? { backgroundColor: c.text } : isMid && mid ? { backgroundColor: mid } : null]}
+                  style={[styles.day, { height: px(36) }, isMid && mid ? { backgroundColor: mid } : null]}
                 >
-                  <Text style={[isEnd || isToday ? ET.dayStrong : ET.day, { color }]}>{cell.day}</Text>
+                  <View
+                    style={[styles.mark, { width: px(34), height: px(34) }, isEnd ? { backgroundColor: c.text } : null]}
+                  >
+                    <Text style={[styles.dayText, isEnd || isToday ? styles.dayStrong : null, { color }]}>{cell.day}</Text>
+                    {isToday ? <View style={[styles.dot, { bottom: px(3), backgroundColor: c.red }]} /> : null}
+                  </View>
                 </Pressable>
               );
             })}
@@ -128,8 +169,15 @@ const styles = StyleSheet.create({
   navs: { flexDirection: 'row', gap: 4 },
   nav: { width: 28, height: 28, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   week: { flexDirection: 'row' },
-  weekday: { flex: 1, minWidth: 0, textAlign: 'center' },
-  /** Сетка дней поднята на 4px к строке дней недели */
-  days: { marginTop: -4 },
-  day: { flex: 1, minWidth: 0, height: 26, alignItems: 'center', justifyContent: 'center' },
+  monthLabel: { height: 44, flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  monthText: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 16, lineHeight: 20 },
+  monthNavs: { flexDirection: 'row' },
+  monthNav: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  weekday: { flex: 1, minWidth: 0, textAlign: 'center', fontFamily: fonts.mono500, fontSize: 11, lineHeight: 16 },
+  day: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center' },
+  /** Квадрат выбранной даты по центру ячейки */
+  mark: { borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
+  dayText: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20 },
+  dayStrong: { fontFamily: fonts.sans600 },
+  dot: { position: 'absolute', alignSelf: 'center', width: 4, height: 4, borderRadius: 2 },
 });
