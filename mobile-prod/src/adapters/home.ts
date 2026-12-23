@@ -91,7 +91,9 @@ function events(s: Snapshot, colors: ColorMap, today: string): HomeEvent[] {
     if (!ok(e)) continue;
     const mine = e.actor === me;
     const user = userOf(s, e.actor);
-    const { action: detail, info } = eventLines(e, user, s.users, mine, today);
+    const { action, info } = eventLines(e, user, s.users, mine, today);
+    const series = e.kind.startsWith('watch.') && s.watch.some((w) => w.id === e.itemId && w.groupId === e.groupId && w.kind === 'series');
+    const detail = series ? action.replace(/фильм$/, 'сериал') : action;
     if (!detail) continue;
     // Названия личных записей остаются на клиенте. В журнал уходит только идентификатор.
     let target = e.title;

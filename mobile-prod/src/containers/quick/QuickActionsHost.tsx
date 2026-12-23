@@ -5,6 +5,7 @@
  * Android «назад» закрывает окно (из окна даты — возврат в карточку). ДАТА… — окно даты вместо карточки.
  * После редактора дела/плана на исходном пути окно открывается снова, если запись жива.
  */
+import { genitive } from '@/adapters/common/ru';
 import { remindSummary } from '@/adapters/editors/labels';
 import { mySpecs } from '@/adapters/editors/panels';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -23,7 +24,7 @@ import { isDone } from '@/adapters/calendar/events';
 import { colorOf } from '@/adapters/common/people';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/ui';
-import type { Task } from '@/lib/types';
+import type { Task, User } from '@/lib/types';
 import { QuickActionsSheet, type QuickTileKey } from '@/screens/quick';
 import { nav, NO_ME, useClock, useInsets, usePersonColors, useSignedIn, type StoreState } from '../common';
 import { UntilSheet } from '../editors/EditorSheets';
@@ -72,6 +73,9 @@ const cardWhen = (t: Task): string => {
   const time = timeSpan(t.time, t.endTime);
   return time ? `${longDate(t.date)} · ${time}` : longDate(t.date);
 };
+
+/** «Олега», «Лены»; имени нет — «участника» */
+const nameOf = (u?: User) => (u ? genitive(u.name, u.gender) : 'участника');
 
 export const QuickActionsHost = () => {
   const target = useQuick((q) => q.target);
@@ -199,7 +203,7 @@ export const QuickActionsHost = () => {
             group: s.groups.find((g) => g.id === view.item.groupId)?.name ?? '—',
             author: view.item.addedBy === s.me.id ? 'Я' : s.users.find((u) => u.id === view.item.addedBy)?.name ?? '—',
           } : undefined}
-          wish={view.kind === 'wish' ? { own: view.own, received: !!view.wish.receivedAt, owner: s.users.find((u) => u.id === view.wish.ownerId)?.name ?? 'Желание', color: person(colorOf(colors, view.wish.ownerId)) } : undefined}
+          wish={view.kind === 'wish' ? { own: view.own, received: !!view.wish.receivedAt, ownerOf: nameOf(s.users.find((u) => u.id === view.wish.ownerId)), color: person(colorOf(colors, view.wish.ownerId)) } : undefined}
           task={view.kind === 'task' ? {
             locked: editTile || view.task.createdBy === s.me.id ? undefined : `${unsent ? 'Теперь менять' : 'Менять'} дело могут только автор и администраторы группы.`,
             remind: remindSummary(mySpecs({ time: view.shown.time, mine: overrides[view.task.id], shared: view.shown.reminders ?? null }, reminders), view.shown.time) ?? undefined,

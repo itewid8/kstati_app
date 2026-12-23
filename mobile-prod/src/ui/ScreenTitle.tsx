@@ -11,13 +11,13 @@ import { WINTER } from './winter/season';
 /** Экраны, у которых зимой в мобильном вебе справа от заголовка стоит снеговик */
 const SNOWMAN_TITLES = ['Хочу', 'Смотреть', 'Заметки'];
 
-/** Не выше строки заголовка: в compact она ниже на 12 px, снеговик тоже */
+/** В compact строка ниже на 12 px: снеговик чуть меньше и поднимается над ней к гирлянде */
 function TitleSnowman({ compact }: { compact?: boolean }) {
   const { px } = useDensity();
   const { width } = useWindowDimensions();
-  const height = Math.min(width < 346 ? 36 : 42, S.titleHeight) - (compact ? 12 : 0);
+  const height = Math.min(width < 346 ? 36 : 42, S.titleHeight) - (compact ? 4 : 0);
   const art = useSnowman(px(height) / 36);
-  return <View pointerEvents="none"><PixelSprite art={art} /></View>;
+  return <View pointerEvents="none" style={{ marginTop: -12 }}><PixelSprite art={art} /></View>;
 }
 
 type Props = {

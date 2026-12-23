@@ -178,7 +178,7 @@ function NoteRow(p: NoteRowProps) {
   const on = circle && !!p.checked;
   const disabled = !p.onPress && !p.onLongPress;
   return (
-    <View style={[styles.row, { height, borderTopColor: c.hair, backgroundColor: on ? c.alt : c.bg }]}>
+    <View style={[styles.row, { height, borderTopColor: c.hair, backgroundColor: on ? c.accentSoft : c.bg }]}>
       <Pressable
         accessibilityRole={circle ? 'checkbox' : 'button'}
         accessibilityLabel={[p.title, p.titleIcon && p.titleIconLabel, p.meta, p.value].filter(Boolean).join(', ')}
@@ -424,7 +424,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   owner: { flexShrink: 0, maxWidth: '70%' },
   meta: { flexShrink: 1, minWidth: 0 },
   arrow: { width: 18, alignItems: 'flex-end' },
-  valueSlot: { width: 84, alignItems: 'flex-end' },
+  valueSlot: { flexShrink: 0, alignItems: 'flex-end' },
   /** Вся зона нажатия флажка и зазор */
   beforeCheck: { marginRight: hit(S.checkTap) + px(4) },
   check: { position: 'absolute', right: px(8), top: 0, bottom: 0, justifyContent: 'center' },

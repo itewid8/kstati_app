@@ -446,7 +446,7 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   owner: { flexShrink: 0, maxWidth: '50%' },
   note: { flex: 1, minWidth: 0 },
   status: { fontFamily: fonts.sans500 },
-  link: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, minWidth: hit(S.rowAction), height: hit(S.row) },
+  link: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, minWidth: hit(S.rowAction), height: hit(S.row), marginVertical: -8 },
   /** Та же зона, что у галочки */
   end: { width: hit(S.rowAction), marginRight: -3, alignItems: 'center', justifyContent: 'center' },
 }));

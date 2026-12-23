@@ -129,6 +129,9 @@ const sectionMeta = (sec: TaskSection) => {
   return `${sec.items.filter((item) => item.done).length} из ${total}`;
 };
 
+/** Снеговик слева от «Выбрать» / «Отмена» */
+const LIST_GAP = { width: 60, right: 62 };
+
 export const TasksListScreen = memo(function TasksListScreen(props: TasksListScreenProps) {
   const styles = useStyles();
   const { groupLabel, me, sections, insets = NO_INSETS, selected, today, filter } = props;
@@ -209,7 +212,7 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
           </Pressable>
         ) : null}
       </View>
-      <ViewSwitch value="list" onChange={props.onChangeView} snow={WINTER && !selected} snowRoom={26} style={[styles.edge, { top: top + CAL.viewTop }]} />
+      <ViewSwitch value="list" onChange={props.onChangeView} snow={WINTER} snowGap={LIST_GAP} style={[styles.edge, { top: top + CAL.viewTop }]} />
       {filter ? (
         <View style={[styles.edge, styles.row, { left: side, right: side, top: top + CAL.viewTop + VIEW_HEIGHT, height: 44 }]}>
           <Text numberOfLines={1} style={[styles.filter, { color: c.muted }]}>{filter}</Text>
@@ -260,7 +263,7 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
           {props.selectActions?.map((a, i) => (
             <Pressable key={a.label} accessibilityRole="button" disabled={!a.n} accessibilityState={{ disabled: !a.n }} onPress={a.onPress}
               style={[styles.bulkItem, { borderLeftWidth: i ? StyleSheet.hairlineWidth : 0, borderLeftColor: c.hair }]}>
-              <Text numberOfLines={1} style={[styles.actionText, { color: !a.n ? c.muted : a.danger ? c.red : c.accent }]}>{a.label}</Text>
+              <Text numberOfLines={1} style={[styles.actionText, { color: a.danger ? c.red : c.accent }, !a.n && { opacity: 0.45 }]}>{a.label}</Text>
             </Pressable>
           ))}
         </View>

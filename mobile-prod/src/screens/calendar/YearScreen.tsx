@@ -10,7 +10,7 @@
  */
 import { useDensity } from '@/ui/density';
 import { memo, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { type ViewStyle, Platform, Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { YEAR_GRID, yearLayout, type IsoDate } from '@/lib/calendarLayout';
 import type { ID } from '@/lib/types';
@@ -57,10 +57,12 @@ export type YearScreenProps = CalendarChromeProps & {
 const Y = YEAR_GRID;
 
 /**
- * День без дел. В палитре такого цвета нет (alt светлой темы близок, тёмной — нет): светлая #E2E1DB, тёмная #1E1E1E.
+ * День без дел. В палитре такого цвета нет (alt светлой темы близок, тёмной — нет): светлая #E2E1DB, тёмная #303332.
  * Кандидат в токены (palettes.*.empty) — общий src/ui этой задачей не меняется.
  */
-const EMPTY_DAY: Record<Scheme, string> = { light: '#E2E1DB', dark: '#1E1E1E' };
+const EMPTY_DAY: Record<Scheme, string> = { light: '#E2E1DB', dark: '#303332' };
+/** Имя, которое не поместилось, уходит в прозрачность: видно, что строка прокручивается (веб) */
+const FADE = Platform.OS === 'web' ? ({ maskImage: 'linear-gradient(to right, #000 calc(100% - 28px), transparent)' } as ViewStyle) : null;
 const NO_IDS: readonly ID[] = [];
 /** Месяцы 1…12 строками по три */
 const QUARTERS = [[1, 2, 3], [4, 5, 6], [7, 8, 9], [10, 11, 12]] as const;
@@ -267,7 +269,7 @@ export const YearScreen = memo(function YearScreen(props: YearScreenProps) {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          style={styles.legendScroll}
+          style={[styles.legendScroll, FADE]}
           contentContainerStyle={styles.legendRow}
           accessibilityLabel="Фильтр людей"
         >

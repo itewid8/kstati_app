@@ -19,14 +19,15 @@ import { HEADER_SIDE, ViewSwitch, type TasksSwitchValue } from './ViewSwitch';
 const PERIOD_GAP = 6;
 
 /** Свободное место от центра экрана до ближайшего элемента строки периода; до измерения — 0 */
-function roomAtCenter(slots: Record<string, PeriodSlot>, width: number) {
+function freeGap(slots: Record<string, PeriodSlot>, width: number) {
   const all = Object.values(slots);
-  if (!all.length) return 0;
+  if (!all.length) return undefined;
   const used = (side: PeriodSlot['side']) => {
     const items = all.filter((s) => s.side === side);
     return items.reduce((sum, s) => sum + s.width, 0) + PERIOD_GAP * Math.max(0, items.length - 1);
   };
-  return width / 2 - HEADER_SIDE - Math.max(used('left'), used('right'));
+  const right = used('right');
+  return { right, width: width - 2 * HEADER_SIDE - used('left') - right };
 }
 
 /** Вертикальная сетка экрана календаря (макеты C-Day/Week/Month/Year) */
@@ -182,7 +183,7 @@ export const CalendarScaffold = memo(function CalendarScaffold(props: Props) {
         phoneOn={phoneOn}
         onTogglePhone={onTogglePhone}
         snow={WINTER}
-        snowRoom={roomAtCenter(slots, width)}
+        snowGap={freeGap(slots, width)}
         style={[styles.side, !desktop && styles.headerSide, { top: insets.top + CAL.viewTop }]}
       />
       <View style={[styles.side, !desktop && styles.headerSide, styles.period, { top: insets.top + CAL.periodTop }]}>

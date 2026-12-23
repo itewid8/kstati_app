@@ -212,7 +212,7 @@ function ResultRow({ row, first, narrow }: { row: VoiceRow; first: boolean; narr
 }
 
 function Usage({ note, quota, onOpen }: { note?: string; quota?: VoiceQuota | null; onOpen?: () => void }) {
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   const narrow = useWindowDimensions().width <= NARROW_WIDTH;
   if (!note && !quota) return null;
   const parsed = note ? parseNote(note) : null;
@@ -241,13 +241,13 @@ function Usage({ note, quota, onOpen }: { note?: string; quota?: VoiceQuota | nu
       </View>
       {quota ? (
         <View
-          style={[styles.track, { backgroundColor: c.hairStrong }]}
+          style={[styles.track, { backgroundColor: dark ? '#4b514d' : c.alt }]}
           accessible
           accessibilityRole='progressbar'
           accessibilityLabel='Использовано голосовых команд'
           accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }}
         >
-          <View style={[styles.fill, { width: `${percent}%` }]} />
+          <View style={[styles.fill, { width: `${percent}%` }, dark && { backgroundColor: c.accent }]} />
         </View>
       ) : null}
       {quota ? (

@@ -412,7 +412,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
               const a = o.color === 'pink' ? { color: tint(person(o.color), theme.dark ? 0.32 : 0.2), ink: person(o.color) } : feedAvatar(o.color, theme);
               return (
                 <View key={i} style={[styles.owner, i > 0 && styles.ownerNext, { backgroundColor: c.bg, borderColor: c.bg }]}>
-                  <View style={[StyleSheet.absoluteFill, { backgroundColor: a.color }]} />
+                  <View style={[StyleSheet.absoluteFill, { borderRadius: 6, backgroundColor: a.color }]} />
                   <Text style={[styles.ownerText, { color: a.ink }]}>{o.letter}</Text>
                 </View>
               );
@@ -516,7 +516,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
   meta: { marginTop: 2, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
   owners: { flexDirection: 'row' },
-  owner: { width: 30, height: 30, borderRadius: 7, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  owner: { width: 30, height: 30, borderRadius: 7, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   ownerNext: { marginLeft: -6 },
   ownerText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
   progress: { marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },

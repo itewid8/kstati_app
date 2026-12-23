@@ -10,7 +10,7 @@ import { daysInMonth, isoDate, parts } from '@/screens/calendar/format';
 import type { AgendaRow, MonthItem, MonthPlan, MonthScreenProps } from '@/screens/calendar/MonthScreen';
 import { colorOf, groupPeople, type ColorMap } from '../common/people';
 import type { Clock } from '../snapshot';
-import { groupInstances, isDone, planIndex, type CalendarData, type CalendarSnapshot } from './events';
+import { groupInstances, isDone, mondayOf, planIndex, type CalendarData, type CalendarSnapshot } from './events';
 
 export type MonthOptions = {
   /** Выбранный день (s.calendarDate): по нему же месяц */
@@ -48,7 +48,28 @@ export function monthProps(s: CalendarSnapshot, clock: Pick<Clock, 'today'>, col
   }
 
   const items: Record<IsoDate, MonthItem[]> = {};
-  for (const [day, list] of byDay) items[day] = [...list].sort(byOrder(day)).map(itemOf);
+  // Дело без времени на несколько дней — одна полоса: во всех днях недели на одной строке, свободные строки занимают дела дня
+  const lanes = new Map<Task, number>();
+  const taken = new Map<IsoDate, Set<number>>();
+  const long = [...new Set([...byDay.values()].flat())].filter((t) => !t.time && daysOf(t).length > 1);
+  for (const t of long.sort((a, b) => ((a.date ?? '') < (b.date ?? '') ? -1 : 1))) {
+    let lane = 0;
+    while (daysOf(t).some((d) => taken.get(d)?.has(lane))) lane++;
+    lanes.set(t, lane);
+    for (const d of daysOf(t)) taken.set(d, (taken.get(d) ?? new Set()).add(lane));
+  }
+  for (const [day, list] of byDay) {
+    const row: MonthItem[] = [];
+    for (const t of list) {
+      const lane = lanes.get(t);
+      if (lane === undefined) continue;
+      const week = daysOf(t).filter((d) => d >= from && d <= to && mondayOf(d) === mondayOf(day));
+      row[lane] = { ...itemOf(t), span: { index: week.indexOf(day), days: week.length } };
+    }
+    const single = list.filter((t) => !lanes.has(t)).sort(byOrder(day)).map(itemOf);
+    for (let i = 0; i < row.length; i++) row[i] ??= single.shift() ?? { id: `gap${i}`, title: '', people: [], gap: true };
+    items[day] = [...row, ...single];
+  }
 
   // Панель дня: сначала планы, которые его покрывают, потом дела дня в том же порядке, что в ячейке
   const dayPlans = instances.filter((t) => plans.ids.has(t.id) && !!t.date && t.date <= date && (lastDay(t) ?? t.date) >= date);

@@ -17,7 +17,7 @@ import type { ID } from '@/lib/types';
 import { NoteScreen } from '@/screens/lists/NoteScreen';
 import type { NoteEditorHandle } from '@/screens/lists/components/NoteEditor';
 import { noteRef } from '@/lib/linked';
-import { LinksContainer } from '../links';
+import { LinksContainer, useHasLinks } from '../links';
 import { NEW_NOTE, nav, signedInOnly, useInsets } from '../common';
 import { openConfirm, openMenu } from '@/components/ActionMenu';
 import { holdIdea } from '../quick/quickStore';
@@ -442,6 +442,7 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
     });
     useStore.getState().notice(result.error || 'Возвращено в заметки');
   }, [accountId, commit, id]);
+  const pickLink = useRef<(() => void) | null>(null);
   const onMore = useCallback(() => {
     Keyboard.dismiss();
     commit();
@@ -451,7 +452,13 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
     if (!live) return;
     const rootTopic = st.topics.find((t) => t.id === live.topicId);
     if (!editable || !writable() || !rootTopic || !isTopicRoot(live, rootTopic)) {
-      holdIdea(id);
+      openMenu({
+        title: 'Заметка',
+        actions: [
+          { label: 'Связать с записью', onPress: () => pickLink.current?.() },
+          { label: 'Другие действия', onPress: () => holdIdea(id) },
+        ],
+      });
       return;
     }
     const alone = !st.ideas.some((x) => x.id !== id && x.topicId === rootTopic.id);
@@ -464,6 +471,7 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
             if (writable()?.live?.topicId === rootTopic.id) router.push(nav.note(NEW_NOTE, rootTopic.id));
           },
         },
+        { label: 'Связать с записью', onPress: () => pickLink.current?.() },
         ...(alone ? [{ label: 'Вернуть в заметки', onPress: onRevert }] : []),
         { label: 'Другие действия', onPress: () => { if (writable()?.live) holdIdea(id); } },
       ],
@@ -472,12 +480,13 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
 
   const caption = root || !topicTitle ? 'Заметки' : topicTitle;
   const linkSelf = useMemo(() => (idea ? noteRef(idea) : null), [idea]);
-  const links = useMemo(() => linkSelf ? (
+  const hasLinks = useHasLinks(linkSelf);
+  const links = useMemo(() => linkSelf && (hasLinks || root) ? (
     <>
       {root && topicId ? <NoteChildren topicId={topicId} rootId={id} editable={editable} /> : null}
-      <LinksContainer self={linkSelf} />
+      {hasLinks ? <LinksContainer self={linkSelf} /> : null}
     </>
-  ) : null, [linkSelf, root, topicId, id, editable]);
+  ) : null, [linkSelf, hasLinks, root, topicId, id, editable]);
 
   const groups = useStore((s) => s.groups);
   const onTopic = useCallback(() => {
@@ -508,6 +517,7 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
   const stamp = idea ? stampText(idea.updatedAt ?? idea.createdAt) : undefined;
 
   return (
+    <>
     <NoteScreen
       caption={caption}
       onTopic={editable && idea && !root ? onTopic : undefined}
@@ -536,5 +546,7 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
       onUndoPhoto={editable && steps.undo ? onUndoPhoto : undefined}
       onRedoPhoto={editable && steps.redo ? onRedoPhoto : undefined}
     />
+    {linkSelf ? <LinksContainer self={linkSelf} pickRef={pickLink} /> : null}
+    </>
   );
 });

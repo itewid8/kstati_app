@@ -2,7 +2,7 @@
  * Блок «Связи» для записи self: связанное, убрать связь, связать с другой записью (окно выбора с поиском).
  * Новой записи (ещё не сохранена) блока нет
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
 import { BackHandler, type StyleProp, type ViewStyle } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { LINK_LIMIT, describeRef, linkCandidates, linkRows, type LinkData, type LinkFilter, type LinkRow } from '@/adapters/links';
@@ -21,10 +21,16 @@ export function useLinkData(): LinkData {
   );
 }
 
-/** compact — блок внутри шторки дела; disabled запрещает добавлять и убирать связи */
-type Props = { self: LinkRef; style?: StyleProp<ViewStyle>; compact?: boolean; disabled?: boolean; row?: boolean };
+/** Есть ли у записи видимые связи: у заметки и темы без связей блока нет, связать — в «Ещё» */
+export function useHasLinks(self: LinkRef | null): boolean {
+  const data = useLinkData();
+  return useMemo(() => !!self && linkRows(self, data).length > 0, [self, data]);
+}
 
-export function LinksContainer({ self, style, compact = false, disabled = false, row = false }: Props) {
+/** pickRef — только окно выбора записи без блока, открывается вызовом; compact — блок внутри шторки дела; disabled запрещает добавлять и убирать связи */
+type Props = { self: LinkRef; style?: StyleProp<ViewStyle>; compact?: boolean; disabled?: boolean; row?: boolean; pickRef?: RefObject<(() => void) | null> };
+
+export function LinksContainer({ self, style, compact = false, disabled = false, row = false, pickRef }: Props) {
   const data = useLinkData();
   const clock = useClock();
   const insets = useInsets();
@@ -45,6 +51,11 @@ export function LinksContainer({ self, style, compact = false, disabled = false,
     setFilter('all');
     setPicking(true);
   }, []);
+  useEffect(() => {
+    if (!pickRef) return;
+    pickRef.current = onAdd;
+    return () => { pickRef.current = null; };
+  }, [pickRef, onAdd]);
   const onPick = useCallback(
     (r: LinkRow) => {
       useStore.getState().linkItems(self, r.ref);
@@ -56,17 +67,17 @@ export function LinksContainer({ self, style, compact = false, disabled = false,
 
   // Android «назад» поверх шторки дела: сначала закрыть выбор записи, а не саму шторку
   useEffect(() => {
-    if (!compact || !picking) return;
+    if (!(compact || pickRef) || !picking) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       setPicking(false);
       return true;
     });
     return () => sub.remove();
-  }, [compact, picking]);
+  }, [compact, pickRef, picking]);
 
   return (
     <>
-      <LinksSection rows={rows} onOpen={onOpen} onUnlink={onUnlink} onAdd={onAdd} disabled={disabled} row={row} style={style} />
+      {pickRef ? null : <LinksSection rows={rows} onOpen={onOpen} onUnlink={onUnlink} onAdd={onAdd} disabled={disabled} row={row} style={style} />}
       <LinkPickerSheet
         visible={picking}
         selfTitle={selfTitle}

@@ -66,8 +66,10 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
   // Отступ панели от safe area; экран уже задаёт top: insets.top + 24
   const fromGroup = useContext(GroupReturn) !== null && !desktop;
   const barOffset = fromGroup ? groupHeaderTop(width) + (44 - S.topBarHeight) / 2 : (barH - S.topBarHeight) / 2;
+  // Пять кнопок в ряд: зазор меньше, иначе название группы не помещается
+  const barTight = winterList || fromGroup || (!desktop && lead.kind === 'group' && all.some((a) => a.key === 'feed'));
   return (
-    <View style={[styles.bar, style, (winterList || fromGroup) && { marginTop: barOffset - S.topBarTop - WIN.bar, gap: 3 }]}>
+    <View style={[styles.bar, style, (winterList || fromGroup) && { marginTop: barOffset - S.topBarTop - WIN.bar }, barTight && { gap: 3 }]}>
       {winter && !desktop ? <View pointerEvents="none" style={{ position: 'absolute', left: -px(space.side), top: winterList ? barH - 2 - barOffset : -24 }}>
         <SagGarland width={width} top={0} />
       </View> : null}

@@ -17,7 +17,7 @@ import { PeopleFill, PeopleTip, usePeopleColors, usePeopleMap } from './componen
 import { immediatePress, CalendarTouch, CalendarDragging, type PressStart } from './components/useDragMove';
 import { EmptySlot } from './components/EmptySlot';
 import { useLongPressId } from './components/longPress';
-import { PeriodArrows, TodayButton, WeekStrip } from './components/PeriodBar';
+import { PeriodArrows, TodayButton, WeekStrip, usePeriodSlot } from './components/PeriodBar';
 import {
   MONTHS,
   MONTHS_GEN,
@@ -37,6 +37,10 @@ import type { CalendarChromeProps, CalendarPerson, PhoneLayerProps } from './typ
 
 /** Дело в ячейке месяца: короткое название */
 export type MonthItem = {
+  /** Дело без времени на несколько дней: какой это день полосы и сколько дней она занимает на этой неделе */
+  span?: { index: number; days: number };
+  /** Пустая строка: полоса соседнего дня остаётся на своей высоте */
+  gap?: true;
   id: ID;
   title: string;
   people: readonly ID[];
@@ -119,6 +123,8 @@ type CellItemProps = {
   item: MonthItem;
   byId: ReadonlyMap<ID, CalendarPerson>;
   date?: string;
+  /** Ширина ячейки — для полосы через несколько дней */
+  cellWidth?: number;
   onPress?: () => void;
   onLongPressEvent?: (id: ID, lift: LiftTarget) => void;
 };
@@ -138,7 +144,7 @@ function useMonthPress(key: string, title: string, date?: string) {
   return { start, allowed: () => !touch || touch.canTap() };
 }
 
-const CellItem = memo(function CellItem({ item, byId, onPress, onLongPressEvent, date }: CellItemProps) {
+const CellItem = memo(function CellItem({ item, byId, onPress, onLongPressEvent, date, cellWidth = 0 }: CellItemProps) {
   const styles = useStyles();
   const { c } = useTheme();
   const height = useItemHeight();
@@ -155,7 +161,22 @@ const CellItem = memo(function CellItem({ item, byId, onPress, onLongPressEvent,
       </Pressable>
     );
   }
-  const body = (
+  if (item.gap) return <View style={{ height }} />;
+  const { span } = item;
+  // Полоса через дни: каждая ячейка рисует свой кусок впритык к соседнему, название — одно на все дни этой недели
+  const bar = span && cellWidth ? { marginLeft: span.index ? -2 : 0, marginRight: span.index < span.days - 1 ? -2 : 0 } : null;
+  const body = bar && span ? (
+    <>
+      <View style={{ position: 'absolute', top: 0, bottom: 0, left: -span.index * cellWidth, width: span.days * cellWidth - 4 }}>
+        <PeopleFill colors={colors} alpha={c.tintAlpha} />
+      </View>
+      {item.hidden ? <Hatch /> : null}
+      {span.index ? null : <PeopleTip colors={colors} width={1} />}
+      <Text numberOfLines={1} style={[styles.itemText, { position: 'absolute', left: (span.index ? 2 : 0) + 3 - span.index * cellWidth, width: span.days * cellWidth - 10, maxWidth: span.days * cellWidth, color: c.text }]}>
+        {item.done ? `✓ ${item.title}` : item.title}
+      </Text>
+    </>
+  ) : (
     <>
       <PeopleFill colors={colors} alpha={c.tintAlpha} />
       {item.hidden ? <Hatch /> : null}
@@ -174,7 +195,7 @@ const CellItem = memo(function CellItem({ item, byId, onPress, onLongPressEvent,
       </View>
     </>
   );
-  if (!onPress && !lift.onLongPress) return <View style={[styles.item, { height }]}>{body}</View>;
+  if (!onPress && !lift.onLongPress) return <View style={[styles.item, { height }, bar]}>{body}</View>;
   return (
     <Pressable
       ref={lift.ref}
@@ -186,7 +207,7 @@ const CellItem = memo(function CellItem({ item, byId, onPress, onLongPressEvent,
       onLongPress={lift.onLongPress}
       {...lift.menu}
       delayLongPress={LONG_PRESS_MS}
-      style={[styles.item, { height }]}
+      style={[styles.item, { height }, bar]}
     >
       {body}
     </Pressable>
@@ -218,7 +239,7 @@ const MonthCell = memo(function MonthCell({ cell, onOpenEvent, onOpenPhone, widt
   const cap = fitRows(height - itemsTop - 2 * CELL_ITEMS.border, useItemHeight(), CELL_ITEMS.gap, CELL_ITEMS.max);
   // «+N» стоит в углу рядом с числом, поэтому все вмещающиеся строки отданы делам
   const shown = cap > 0 ? items.slice(0, cap) : NO_ITEMS;
-  const more = cap > 0 ? items.length - shown.length : 0;
+  const more = cap > 0 ? items.slice(cap).filter((it) => !it.gap).length : 0;
   const { m } = parts(cell.date);
   const select = useCallback(() => onSelectDate?.(cell.date), [onSelectDate, cell.date]);
   return (
@@ -237,7 +258,7 @@ const MonthCell = memo(function MonthCell({ cell, onOpenEvent, onOpenPhone, widt
         aria-selected={selected}
         accessibilityLabel={`${cell.n} ${MONTHS_GEN[m - 1]}`}
         onPress={onSelectDate ? select : undefined}
-        style={[styles.number, small && styles.numberSmall, today ? { backgroundColor: c.red } : !cell.inMonth ? styles.outside : null]}>
+        style={[styles.number, small && styles.numberSmall, small && more ? styles.numberAside : null, today ? { backgroundColor: c.red } : !cell.inMonth ? styles.outside : null]}>
         <Text style={[styles.numberText, small && styles.numberTextSmall, { color: today ? ON_FILL : cell.inMonth ? c.text : c.muted }]}>{cell.n}</Text>
       </Pressable>
       {cap < 1 && items.length ? <View style={[styles.dot, { backgroundColor: c.accent }]} /> : null}
@@ -247,6 +268,7 @@ const MonthCell = memo(function MonthCell({ cell, onOpenEvent, onOpenPhone, widt
             key={it.id}
             item={it}
             byId={byId}
+            cellWidth={width}
             date={cell.date}
             onPress={() => (it.phone ? onOpenPhone : onOpenEvent)?.(it.id)}
             onLongPressEvent={onLongPressEvent}
@@ -337,6 +359,14 @@ const AgendaItem = memo(function AgendaItem({
   );
 });
 
+/** Название сообщает свою ширину: по ней видно, есть ли место снеговику */
+const MonthName = memo(function MonthName({ text }: { text: string }) {
+  const styles = useStyles();
+  const { c } = useTheme();
+  const onLayout = usePeriodSlot('left');
+  return <Text onLayout={onLayout} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.monthName, { color: c.text }]}>{text}</Text>;
+});
+
 export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
   const styles = useStyles();
   const {
@@ -414,7 +444,7 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
   const period = (
     <View style={styles.period}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${monthTitle} ${year}, открыть год`} onPress={onOpenYear} style={styles.periodTitle}>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.monthName, { color: c.text }]}>{monthTitle}</Text>
+        <MonthName text={monthTitle} />
         <View style={styles.yearRow}>
           <Text style={[styles.year, { color: c.muted }]}>{year}</Text>
           <Icon name="chevronDown" size={10} color={c.muted} />
@@ -489,7 +519,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   side: { position: 'absolute', left: px(space.side), right: px(space.side) },
   period: { flex: 1, minWidth: 0, height: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
   periodTitle: { flex: 1, minWidth: 0, height: 44, justifyContent: 'center' },
-  monthName: { fontFamily: fonts.sans600, fontSize: 25, lineHeight: 26 },
+  monthName: { alignSelf: 'flex-start', maxWidth: '100%', fontFamily: fonts.sans600, fontSize: 25, lineHeight: 26 },
   yearRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   year: { fontFamily: fonts.mono500, fontSize: 10.5, lineHeight: 12 },
   grid: { position: 'absolute', left: GRID.left, right: GRID.right },
@@ -499,6 +529,8 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   selected: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderWidth: 1 },
   outside: { opacity: 0.55 },
   number: { width: 24, height: 23, borderRadius: 4, justifyContent: 'center', alignItems: 'center' },
+  /** Место для «+N» справа */
+  numberAside: { alignSelf: 'flex-start', marginLeft: 4 },
   numberSmall: { width: 21, height: 17 },
   numberTextSmall: { fontSize: 13, lineHeight: 16 },
   numberText: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },

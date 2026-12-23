@@ -29,7 +29,7 @@ import { preloadNote } from './noteLoader';
 import { useNoteEditor } from './useNoteEditor';
 import { useUnsavedGuard } from './useUnsavedGuard';
 import { noteRef } from '@/lib/linked';
-import { LinksContainer } from '../links';
+import { LinksContainer, useHasLinks } from '../links';
 
 /** Полный редактор заметки — грузится только по «Форматировать текст» */
 const loadNoteScreen = () => import('@/screens/lists/NoteScreen').then((m) => ({ default: m.NoteScreen }));
@@ -280,8 +280,10 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
       .then(() => useStore.getState().notice('Скопировано'))
       .catch(() => useStore.getState().notice('Не скопировалось'));
   }, [ed, data.ideas]);
+  const pickLink = useRef<(() => void) | null>(null);
   const more = useCallback(() => {
     Keyboard.dismiss();
+    const linkItem = { label: 'Связать с записью', onPress: () => pickLink.current?.() };
     const copyItem = { label: 'Скопировать', onPress: copy };
     if (topic && own) {
       openMenu({
@@ -289,16 +291,18 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
         actions: [
           ...(canFormat ? [{ label: 'Форматировать текст', onPress: openFormat }] : []),
           copyItem,
+          linkItem,
           { label: 'Другие действия', onPress: () => topicMenu(topic, share, hasIdeas ? startSelect : undefined) },
         ],
       });
-    } else if (topic) openMenu({ title: topic.title, actions: [copyItem] });
+    } else if (topic) openMenu({ title: topic.title, actions: [copyItem, linkItem] });
     else if (inbox && hasIdeas) openMenu({ title: 'Без темы', actions: [{ label: 'Выбрать заметки', onPress: startSelect }] });
   }, [topic, own, share, hasIdeas, startSelect, inbox, canFormat, openFormat, copy]);
   const open = useCallback((ideaId: ID) => router.push(nav.note(ideaId)), []);
   // Связи — у сохранённой темы
   const linkSelf = useMemo(() => (topic ? noteRef(topic) : null), [topic]);
-  const links = useMemo(() => (linkSelf ? <LinksContainer self={linkSelf} /> : null), [linkSelf]);
+  const hasLinks = useHasLinks(linkSelf);
+  const links = useMemo(() => (linkSelf && hasLinks ? <LinksContainer self={linkSelf} /> : null), [linkSelf, hasLinks]);
   // Название показываем своё (правится), пока темы нет — пустое
   const shownTitle = editable ? title : data.title;
 
@@ -322,6 +326,7 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
   return (
     <PullScreen>
       <View style={styles.fill}>
+        {linkSelf ? <LinksContainer self={linkSelf} pickRef={pickLink} /> : null}
         <TopicScreen
           {...data}
           title={shownTitle}

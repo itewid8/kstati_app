@@ -155,7 +155,7 @@ const IdeaRow = memo(function IdeaRow(props: RowProps) {
       {...lift.menu}
       delayLongPress={LONG_PRESS_MS}
       disabled={!onOpen && !lift.onLongPress}
-      style={[styles.row, { backgroundColor: selected ? c.alt : c.bg, borderTopColor: c.hair }]}
+      style={[styles.row, selected !== undefined && styles.rowPick, { backgroundColor: selected ? c.accentSoft : c.bg, borderTopColor: selected ? 'transparent' : c.hair }]}
     >
       <View style={styles.rowText}>
         <View style={styles.rowLine}>
@@ -164,11 +164,6 @@ const IdeaRow = memo(function IdeaRow(props: RowProps) {
           </Text>
           <View style={styles.dateSlot}>
             <Text style={[styles.noteDate, { color: c.muted }, selected !== undefined && styles.hidden]}>{idea.date}</Text>
-            {selected !== undefined ? (
-              <View style={[styles.selCircle, { borderColor: c.accent }, selected && { backgroundColor: c.accent }]}>
-                {selected ? <Icon name="check" size={13} color={c.bg} /> : null}
-              </View>
-            ) : null}
           </View>
         </View>
         {idea.line || idea.checks || photos.length ? (
@@ -187,6 +182,11 @@ const IdeaRow = memo(function IdeaRow(props: RowProps) {
           </View>
         ) : null}
       </View>
+      {selected !== undefined ? (
+        <View style={[styles.selCircle, { borderColor: selected ? c.accent : c.muted }, selected && { backgroundColor: c.accent }]}>
+          {selected ? <Icon name="check" size={13} color={c.bg} /> : null}
+        </View>
+      ) : null}
     </Pressable>
   );
 });
@@ -428,7 +428,8 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   row: { borderTopWidth: S.hairline, paddingVertical: px(9), },
   dateSlot: { flexShrink: 0, minWidth: 20, alignItems: 'flex-end', justifyContent: 'center' },
   hidden: { opacity: 0 },
-  selCircle: { position: 'absolute', right: 0, width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  rowPick: { flexDirection: 'row', alignItems: 'center', gap: px(8), marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 8 },
+  selCircle: { flexShrink: 0, width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   thumb: { width: 40, height: 40, borderRadius: 6 },
   rowText: { flex: 1, minWidth: 0, gap: px(3) },
   rowLine: { flexDirection: 'row', alignItems: 'center', gap: px(8) },

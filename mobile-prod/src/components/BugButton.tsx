@@ -4,9 +4,9 @@
  * Рисуется в корне и в каждом окне-модалке (у модалок свой слой — иначе кнопка была бы под ними).
  * Перетаскивание на PanResponder: внутри модалок обработчик жестов без своей обёртки не работает.
  */
-import { usePathname } from 'expo-router';
-import { useEffect, useMemo, useRef } from 'react';
-import { Pressable, Animated, Easing, PanResponder, StyleSheet, useWindowDimensions } from 'react-native';
+import { useFocusEffect, usePathname } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { View, Pressable, Animated, Easing, PanResponder, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { openMenu } from '@/components/ActionMenu';
 import { useBug } from '@/lib/bugReport';
@@ -33,20 +33,40 @@ export async function startBugReport(route: string) {
   useBug.getState().open({ shot, route });
 }
 
+/** Где жучок в шапке открытого экрана: плавающий встаёт ровно на него, второго рядом не видно */
+let anchor: { owner: object; x: number; y: number } | null = null;
+
 export function FeedbackShortcut() {
   const { c } = useTheme();
   const enabled = useStore(s => !!s.session && s.bugButton);
   const hidden = useBug(s => s.capturing || !!s.report);
   const route = usePathname();
+  const box = useRef<View>(null);
+  const owner = useRef({}).current;
+  const focused = useRef(false);
+  const measure = useCallback(() => {
+    box.current?.measureInWindow((x, y, w, h) => {
+      if (focused.current && w > 0) anchor = { owner, x: x + w / 2 - SIZE / 2, y: y + h / 2 - SIZE / 2 };
+    });
+  }, [owner]);
+  useFocusEffect(useCallback(() => {
+    focused.current = true;
+    measure();
+    return () => {
+      focused.current = false;
+      if (anchor?.owner === owner) anchor = null;
+    };
+  }, [measure, owner]));
   if (!enabled) return null;
-  return <Pressable accessibilityRole="button" accessibilityLabel="Сообщить об ошибке" disabled={hidden}
+  return <Pressable ref={box} onLayout={measure} accessibilityRole="button" accessibilityLabel="Сообщить об ошибке" disabled={hidden}
     onPress={() => { if(!useBug.getState().capturing) void startBugReport(route); }}
     style={{width:38,height:44,alignItems:'center',justifyContent:'center',opacity:hidden?0:1}}>
     <Icon name="bug" size={19} color={c.text}/>
   </Pressable>;
 }
 
-export function BugButton() {
+/** overScreen — окно закрывает экран целиком: жучок шапки под ним не виден */
+export function BugButton({ overScreen = false }: { overScreen?: boolean }) {
   const { c } = useTheme();
   const signedIn = useStore((s) => !!s.session);
   const enabled = useStore((s) => s.bugButton);
@@ -65,8 +85,9 @@ export function BugButton() {
     x: Math.min(Math.max(x, EDGE), width - SIZE - EDGE),
     y: Math.min(Math.max(y, insets.top + EDGE), height - insets.bottom - SIZE - EDGE),
   });
-  // Пока кнопку не переложили, она в верхней строке, на месте жучка в шапке: не закрывает крестик и содержимое шторок
-  const start = clamp(pos ? pos.x * width : width * 0.6 - SIZE / 2, pos ? pos.y * height : insets.top + EDGE);
+  // Пока кнопку не переложили, она простой значок в верхней строке: на месте жучка шапки, а если его нет — левее «Ещё»
+  const place = pos ? null : overScreen ? null : anchor;
+  const start = pos ? clamp(pos.x * width, pos.y * height) : place ?? { x: width - 2 * SIZE - 12, y: insets.top + EDGE };
   const cur = useRef(start);
   const xy = useRef(new Animated.ValueXY(start)).current;
   useEffect(() => {
@@ -135,9 +156,9 @@ export function BugButton() {
       {...responder.panHandlers}
       accessibilityRole="button"
       accessibilityLabel="Сообщить об ошибке"
-      style={[styles.button, { backgroundColor: c.text, transform: xy.getTranslateTransform() }]}
+      style={[styles.button, pos ? { backgroundColor: c.text } : styles.plain, { transform: xy.getTranslateTransform() }]}
     >
-      <Icon name="bug" size={22} color={c.bg} />
+      <Icon name="bug" size={pos ? 22 : 19} color={pos ? c.bg : c.text} />
     </Animated.View>
   );
 }
@@ -156,4 +177,5 @@ const styles = StyleSheet.create({
     zIndex: 9999,
     elevation: 20,
   },
+  plain: { opacity: 1, elevation: 0 },
 });

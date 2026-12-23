@@ -52,6 +52,17 @@ describe('monthProps (C-Month)', () => {
     assert.deepEqual(Object.keys(m.items).sort(), Object.keys(monthItems).sort());
   });
 
+  test('дело без времени на несколько дней — полоса на одной строке, в новой неделе начинается заново', () => {
+    const long = { ...task('long', '2026-10-09', null, 'Отпуск', ['k'], { endDate: '2026-10-13' }) };
+    const early = { ...task('early', '2026-10-08', null, 'Ремонт', ['o'], { endDate: '2026-10-10' }) };
+    const m = monthProps(calendarSnapshot([long, early, task('one', '2026-10-09', '10:00', 'Звонок', ['k'])]), CLOCK, colors, { date: '2026-10-08' });
+    const row = (day: string) => m.items[day]?.map((it) => (it.gap ? 'пусто' : `${it.id}${it.span ? ` ${it.span.index + 1}/${it.span.days}` : ''}`));
+    assert.deepEqual(row('2026-10-08'), ['early 1/3']);
+    assert.deepEqual(row('2026-10-09'), ['early 2/3', 'long 1/3', 'one']);
+    assert.deepEqual(row('2026-10-11'), ['пусто', 'long 3/3']);
+    assert.deepEqual(row('2026-10-12'), ['пусто', 'long 1/2']);
+  });
+
   test('без времени — раньше дел со временем; многодневное — в каждом своём дне; повтор — в каждом разе; план — только подсветкой', () => {
     const m = monthProps(calendarSnapshot(WEEK_TASKS), CLOCK, colors, { date: '2026-10-08' });
     assert.deepEqual(

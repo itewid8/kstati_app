@@ -26,7 +26,8 @@ type TaskDetails = { note?: string | null; group: string; period: string; done: 
   remind?: string; unsent?: { text: string; onPress: () => void } };
 
 /** Подробности желания для телефона */
-type WishDetails = { own: boolean; owner: string; color: string; received: boolean };
+/** ownerOf — «Олега»: чьё желание */
+type WishDetails = { own: boolean; ownerOf: string; color: string; received: boolean };
 
 /** Полные подписи в шторке дела; чего здесь нет — подпись из данных */
 const TASK_LABEL: Partial<Record<string, string>> = {
@@ -125,14 +126,14 @@ function WishSheet({ wish, card, tiles, deletable, bottomInset = 0, onTile, onCl
         <View style={[styles.filmGrabber, { backgroundColor: c.border }]} />
         <View style={[styles.filmHeader, { marginBottom: 0 }]}>
           <View style={[styles.wishMark, { backgroundColor: wish.color }]} />
-          <Text style={[styles.filmKind, { color: c.muted }]}>{wish.own ? 'Моё желание' : wish.owner}</Text>
+          <Text style={[styles.filmKind, { color: c.muted }]}>{wish.own ? 'Моё желание' : `Желание ${wish.ownerOf}`}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={styles.filmClose}>
             <Icon name="close" size={22} strokeWidth={1.7} color={c.text} />
           </Pressable>
         </View>
         <ScrollView style={styles.filmScroll}>
           <Text accessibilityRole="header" style={[styles.taskKind, { color: c.text }]}>{card.title}</Text>
-          {card.meta ? <Text style={[styles.taskMeta, { color: c.muted }]}>{card.meta}</Text> : null}
+          {wish.own && card.meta ? <Text style={[styles.taskMeta, { color: c.muted }]}>{card.meta}</Text> : null}
           {card.description ? (
             <>
               <Text style={[styles.wishLabel, { color: c.muted }]}>Описание</Text>
@@ -145,21 +146,27 @@ function WishSheet({ wish, card, tiles, deletable, bottomInset = 0, onTile, onCl
               <LinkCards urls={links} outlined previews="load" />
             </>
           ) : null}
+          {!wish.own && main && !main.disabled ? <Text style={[styles.wishLabel, { color: c.muted }]}>{`Ваш выбор увидят все участники группы, кроме ${wish.ownerOf}.`}</Text> : null}
         </ScrollView>
         <View style={styles.filmActions}>
           {main ? (
             <Pressable accessibilityRole="button" disabled={main.disabled} accessibilityState={{ disabled: !!main.disabled }} onPress={() => onTile?.(main.key)}
-              style={[styles.filmButton, { backgroundColor: dark ? '#213f30' : '#dcefe5' }, main.disabled && styles.taskDisabled]}>
-              {wish.received || main.disabled ? null : <Icon name="check" size={20} strokeWidth={1.9} color={c.success} />}
-              <Text style={[styles.filmButtonLabel, { color: c.success }]}>{main.label}</Text>
+              style={[styles.filmButton, { backgroundColor: !wish.own ? c.text : dark ? '#213f30' : '#dcefe5' }, main.disabled && styles.taskDisabled]}>
+              {!wish.own || wish.received || main.disabled ? null : <Icon name="check" size={20} strokeWidth={1.9} color={c.success} />}
+              <Text style={[styles.filmButtonLabel, { color: wish.own ? c.success : c.bg }]}>{main.label}</Text>
             </Pressable>
           ) : null}
-          {second ? (
+          {second && (wish.own || !main) ? (
             <Pressable accessibilityRole="button" onPress={() => onTile?.(second.key)} style={[styles.filmButton, { backgroundColor: c.text }]}>
               <Text style={[styles.filmButtonLabel, { color: c.bg }]}>{second.label}</Text>
             </Pressable>
           ) : null}
         </View>
+        {second && !wish.own && main ? (
+          <Pressable accessibilityRole="button" onPress={() => onTile?.(second.key)} style={styles.filmDelete}>
+            <Text style={[styles.filmButtonLabel, { color: c.accent }]}>{second.label}</Text>
+          </Pressable>
+        ) : null}
         {deletable ? (
           <Pressable accessibilityRole="button" onPress={onDelete} style={styles.filmDelete}>
             <Text style={[styles.filmButtonLabel, { color: c.red }]}>Удалить</Text>

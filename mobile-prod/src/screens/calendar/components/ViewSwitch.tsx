@@ -26,12 +26,12 @@ type Props = {
   onTogglePhone?: () => void;
   /** Зимой (веб): сугроб на переключателе, на телефоне в нём ещё и снеговик */
   snow?: boolean;
-  /** Свободное место от центра до ближайшего элемента строки периода: не хватает — снеговика нет */
-  snowRoom?: number;
+  /** Свободное место в строке периода и его правый край от правого края переключателя: снеговик стоит у стрелок */
+  snowGap?: { width: number; right: number };
   style?: StyleProp<ViewStyle>;
 };
 
-export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, onTogglePhone, snow, snowRoom = 0, style }: Props) {
+export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, onTogglePhone, snow, snowGap, style }: Props) {
   const { c } = useTheme();
   const desktop = useDesktop();
   const { width } = useWindowDimensions();
@@ -41,8 +41,9 @@ export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, o
   const listWidth = desktop || (width < 360 && onTogglePhone) ? 40 : 46;
   const flexOf = (key: CalendarView) =>
     desktop ? (key === 'week' ? 1.22 : key === 'year' ? 0.82 : 1) : key === 'year' ? 0.71 : 1;
-  // Половина ширины снеговика: 19 при клетке 1.25 и 15 при клетке 1; плюс зазор 3
-  const manCell = width >= 340 && snowRoom >= 22 ? 1.25 : width >= 320 && snowRoom >= 18 ? 1 : 0;
+  // Ширина снеговика: 38 при клетке 1.25 и 30 при клетке 1; плюс зазоры
+  const gap = snowGap?.width ?? 0;
+  const manCell = width >= 340 && gap >= 44 ? 1.25 : gap >= 34 ? 1 : 0;
   return (
     <View style={[styles.row, desktop && styles.rowDesktop, { backgroundColor: c.alt }, style]}>
       <Pressable
@@ -82,7 +83,7 @@ export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, o
       ) : null}
       {snow && !desktop && manCell > 0 ? (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <SunkSprite kind="man" cell={manCell} frac={0.22} lip={3} seed={71} side="right" x={Math.round(width / 2) - HEADER_SIDE - (manCell === 1 ? 15 : 19)} />
+          <SunkSprite kind="man" cell={manCell} frac={0.22} lip={3} seed={71} side="right" x={Math.round((snowGap?.right ?? 0) + Math.min(8, (gap - (manCell === 1 ? 30 : 38)) / 2))} />
         </View>
       ) : null}
     </View>

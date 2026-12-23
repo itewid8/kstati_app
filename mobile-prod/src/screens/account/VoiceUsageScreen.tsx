@@ -83,7 +83,7 @@ function QuotaMeter({ quota, label = 'Использовано сегодня', 
       </View>
       <View style={[s.track, { backgroundColor: dark ? '#4b514d' : '#e1e3df' }]}>
         {quota && quota.limit > 0 && (
-          <View style={[s.fill, { backgroundColor: left === 0 ? c.muted : left === 1 ? AMBER : BLUE, width: `${Math.min(100, Math.max(0, (quota.used / quota.limit) * 100))}%` }]} />
+          <View style={[s.fill, { backgroundColor: left === 0 ? c.muted : left === 1 ? AMBER : dark ? c.accent : BLUE, width: `${Math.min(100, Math.max(0, (quota.used / quota.limit) * 100))}%` }]} />
         )}
       </View>
     </>

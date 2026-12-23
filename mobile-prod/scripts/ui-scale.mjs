@@ -209,7 +209,7 @@ async function checkHome(browser, width, theme, scale, solo = false) {
       const height = page.viewportSize().height;
       // Типографика icon-dock. У статического шрифта Expo насыщенность входит в имя семейства.
       const narrow = width === 320;
-      for (const [i, text] of ['Что добавить?', 'Дело', 'Желание', 'Фильм', 'Заметка'].entries()) {
+      for (const [i, text] of ['Что добавить?', 'Дело', 'Желание', 'Смотреть', 'Заметка'].entries()) {
         const node = i ? button(names[i - 1]).getByText(text, { exact: true }) : heading;
         const m = await node.evaluate(el => {
           const css = getComputedStyle(el);

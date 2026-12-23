@@ -43,7 +43,7 @@ export const CardTaskEditor = ({ item, onSave, onRemove, onClose }: Props) => {
       <GestureHandlerRootView style={styles.fill}>
         <ModalShot opaque>
         {item ? <Editor key={item.key} item={item} back={back} onSave={onSave} onRemove={onRemove} onClose={onClose} /> : null}
-        <BugButton />
+        <BugButton overScreen />
         </ModalShot>
       </GestureHandlerRootView>
     </Modal>

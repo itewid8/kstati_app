@@ -195,6 +195,7 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
   return (
     <View ref={root} style={[styles.screen, { backgroundColor: c.bg }]}>
       <TopBar lead={{ kind: 'back', label: caption, onBack, onLabel: props.onTopic, labelHint: 'Тема:' }} actions={actions} style={[styles.side, { top: insets.top + S.topBarTop }]} />
+      <View pointerEvents="none" style={[styles.headLine, { top: insets.top + TOP - 6, backgroundColor: c.hair }]} />
       <View style={[styles.body, { top: insets.top + TOP, bottom }]}>
         {props.stamp || props.access ? (
           <View style={styles.metaRow}>
@@ -295,6 +296,7 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
 });
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+  headLine: { position: 'absolute', left: 0, right: 0, height: S.hairline },
   metaRow: { minHeight: px(24), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(12), marginBottom: px(2) },
   stamp: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: 12, lineHeight: 16 },
   metaAccess: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: px(5) },
