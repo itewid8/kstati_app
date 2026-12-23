@@ -1,5 +1,5 @@
 import { createDensityStyles } from '@/ui/density';
-import { useRowHeight } from '@/ui/ScaledText';
+import { Text, useRowHeight } from '@/ui/ScaledText';
 import { useStore } from '@/lib/store';
 import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
@@ -29,6 +29,8 @@ type Props = {
   rightInset?: number;
   /** Галочка в конце строки, после right (по умолчанию — слева) */
   checkAtEnd?: boolean;
+  /** Длинное название переносится на вторую строку, строка становится выше */
+  wrapTitle?: boolean;
   /** Своя высота строки при 100% вместо общей */
   rowSize?: number;
   titleStyle?: StyleProp<TextStyle>;
@@ -47,7 +49,7 @@ const LIFTED: ViewStyle = { borderTopWidth: 0 };
 /** Строка списка 44px: полоса, галочка в зоне 32px, название 13/16 и подпись 9/11 */
 export const ListRow = memo(function ListRow(props: Props) {
   const styles = useStyles();
-  const { title, meta, strip, checked = false, onToggle, checkLabel, onPress, onLongPress, right, rightInset = 8, checkAtEnd = false, rowSize, titleStyle, metaContent, end, label, style } = props;
+  const { title, meta, strip, checked = false, onToggle, checkLabel, onPress, onLongPress, right, rightInset = 8, checkAtEnd = false, rowSize, wrapTitle, titleStyle, metaContent, end, label, style } = props;
   const { c } = useTheme();
   const compact = useStore((s) => s.compactLists);
   const rowHeight = useRowHeight(rowSize ?? (compact ? S.row : S.row + 12));
@@ -70,7 +72,7 @@ export const ListRow = memo(function ListRow(props: Props) {
       {...lift.menu}
       delayLongPress={LONG_PRESS_MS}
       disabled={!onPress && !lift.onLongPress}
-      style={[styles.row, { height: rowHeight }, checkAtEnd && styles.rowCheckEnd, { paddingRight: rightInset, backgroundColor: checked && checkLabel === 'Выбрать' ? c.alt : c.bg, borderTopColor: c.hair }, style]}
+      style={[styles.row, wrapTitle ? { height: undefined, minHeight: rowHeight, paddingVertical: 6 } : { height: rowHeight }, checkAtEnd && styles.rowCheckEnd, { paddingRight: rightInset, backgroundColor: checked && checkLabel === 'Выбрать' ? c.alt : c.bg, borderTopColor: c.hair }, style]}
     >
       {typeof strip === 'string' ? <View style={[styles.strip, { backgroundColor: strip }]} /> : null}
       {Array.isArray(strip) ? (
@@ -81,7 +83,8 @@ export const ListRow = memo(function ListRow(props: Props) {
       ) : null}
       {checkAtEnd ? null : check}
       <View style={styles.text}>
-        <Marquee style={[T.rowTitle, titleStyle, { color: checked && checkLabel !== 'Выбрать' ? c.muted : c.text }]}>{title}</Marquee>
+        {wrapTitle ? <Text numberOfLines={2} style={[T.rowTitle, titleStyle, { color: checked && checkLabel !== 'Выбрать' ? c.muted : c.text }]}>{title}</Text>
+          : <Marquee style={[T.rowTitle, titleStyle, { color: checked && checkLabel !== 'Выбрать' ? c.muted : c.text }]}>{title}</Marquee>}
         {metaContent ?? (meta ? <Marquee style={[T.rowMeta, { color: c.muted }]}>{meta}</Marquee> : null)}
       </View>
       {right}

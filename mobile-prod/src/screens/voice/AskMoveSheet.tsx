@@ -41,6 +41,8 @@ export type AskMoveSheetProps = {
   disabled?: boolean;
   quota?: { used: number; left: number; limit: number } | null;
   onRetry?: () => void;
+  onReparse?: () => void;
+  onUsage?: () => void;
   bottomInset?: number;
   onCancel?: () => void;
   onEdit?: () => void;
@@ -61,6 +63,8 @@ export const AskMoveSheet = memo(function AskMoveSheet({
   disabled,
   quota,
   onRetry,
+  onReparse,
+  onUsage,
   bottomInset,
   onCancel,
   onEdit,
@@ -95,6 +99,8 @@ export const AskMoveSheet = memo(function AskMoveSheet({
       bottomInset={bottomInset}
       onClose={onClose ?? onCancel}
       onRetry={onRetry}
+      onReparse={onReparse}
+      onUsage={onUsage}
       onConfirm={onConfirm}
       confirmLabel={confirmLabel}
       disabled={disabled}

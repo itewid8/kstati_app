@@ -196,6 +196,7 @@ export function wishRow(w: Wish, colors: ColorMap, meId?: ID, s?: Pick<Snapshot,
     id: wishKey(w),
     title: w.title,
     note: [s ? giftStatus(w, s) : '', about].filter(Boolean).join(' · ') || (links[0] ? linkDomain(links[0]) : ''),
+    ...(s && giftStatus(w, s) && { status: giftStatus(w, s) }),
     link,
     links,
     own: meId ? w.ownerId === meId : undefined,
@@ -250,12 +251,12 @@ export function wishesProps(s: WishesSnapshot, colors: ColorMap, ui: WishesUi): 
   const picked = ui.personId;
   const selectedPersonId: ID = picked !== null && (picked === ALL_PEOPLE || known.has(picked)) ? picked : meId;
 
-  // Порядок: по людям (как во вкладках), внутри — как в хранилище
+  // «Все» — по дате добавления, свои и чужие вместе; при равной дате — по людям, внутри — как в хранилище
   const rank = new Map(people.map((p, i) => [p.id, i]));
   const mine = s.wishes
     .filter((w) => (selectedPersonId === ALL_PEOPLE ? known.has(w.ownerId) : w.ownerId === selectedPersonId))
     .map((w, i) => ({ w, i }))
-    .sort((a, b) => (rank.get(a.w.ownerId) ?? 0) - (rank.get(b.w.ownerId) ?? 0) || a.i - b.i)
+      .sort((a, b) => (selectedPersonId === ALL_PEOPLE ? (b.w.createdAt ?? '').localeCompare(a.w.createdAt ?? '') : 0) || (rank.get(a.w.ownerId) ?? 0) - (rank.get(b.w.ownerId) ?? 0) || a.i - b.i)
     .map(({ w }) => w);
 
   const wishes: WishRow[] = mine

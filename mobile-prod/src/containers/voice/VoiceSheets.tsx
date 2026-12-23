@@ -48,6 +48,8 @@ import {
   addManually,
   openAgenda,
   openMicSettings,
+  openUsage,
+  reparseVoice,
   retryVoice,
   saveVoiceItem,
 } from './actions';
@@ -207,6 +209,8 @@ export const CreateSheet = memo(function CreateSheet({ item, transcript, s, leve
         onConfirm={onEdit}
         onClose={closeCard}
         onRetry={retryVoice}
+        onReparse={reparseVoice}
+        onUsage={openUsage}
       />
     );
   }
@@ -214,6 +218,8 @@ export const CreateSheet = memo(function CreateSheet({ item, transcript, s, leve
     <VoiceCreateSheet
       quota={quota}
       onRetry={retryVoice}
+      onReparse={reparseVoice}
+      onUsage={openUsage}
       duration={sheetHeader(levels, ms).duration}
       note={note ?? undefined}
       rate={rate}
@@ -255,6 +261,8 @@ export const DeleteSheet = memo(function DeleteSheet({ change, transcript, s, cl
       phrase={transcript}
       quota={quota}
       onRetry={retryVoice}
+      onReparse={reparseVoice}
+      onUsage={openUsage}
       isTask={change.type === 'task'}
       task={task}
       onceLabel={data.onceLabel}
@@ -344,6 +352,8 @@ export const MoveSheet = memo(function MoveSheet({ change: initial, transcript, 
       phrase={transcript}
       quota={quota}
       onRetry={retryVoice}
+      onReparse={reparseVoice}
+      onUsage={openUsage}
       task={shown.task}
       changes={shown.changes}
       conflicts={data.conflicts}
@@ -416,6 +426,8 @@ export const AgendaSheet = memo(function AgendaSheet({ answer, transcript, s, cl
       phrase={transcript}
       quota={quota}
       onRetry={retryVoice}
+      onReparse={reparseVoice}
+      onUsage={openUsage}
       title={data.title}
       count={data.count}
       days={data.days}

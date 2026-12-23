@@ -10,6 +10,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import type { PhoneAccess } from '@/lib/phoneCalendarNative';
 import { Icon, SectionBox, fonts, size as S, space, useTheme } from '@/ui';
+import { IconButton } from '@/ui/IconButton';
 import { AccountHeader } from '../account/components/AccountHeader';
 import { OptionGrid, type Option } from '../account/components/OptionGrid';
 import { Loading, PhoneNotice, Tick, accessNotice } from './PhoneParts';
@@ -120,7 +121,7 @@ export const PhoneImportScreen = memo(function PhoneImportScreen(props: PhoneImp
         contentContainerStyle={[styles.content, { paddingTop: insets.top + S.topBarTop, paddingBottom: insets.bottom + (ready ? 170 : 24) }]}
         showsVerticalScrollIndicator={false}
       >
-        <AccountHeader caption="Календари телефона" title="Импорт" onBack={props.onBack} />
+        <AccountHeader title="Импорт" onBack={props.onBack} right={props.onOpenCalendars ? <IconButton icon="filter" accessibilityLabel="Настройки календарей" onPress={props.onOpenCalendars} /> : undefined} />
         {props.tabs}
         <View style={styles.body}>
           {notice ?? (

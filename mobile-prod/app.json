@@ -18,7 +18,7 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "monochromeImage": "./assets/monochrome-icon.png",
-        "backgroundColor": "#1E1E1E"
+        "backgroundColor": "#050506"
       }
     },
     "web": {
@@ -80,7 +80,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 96,
           "resizeMode": "contain",
-          "backgroundColor": "#1E1E1E"
+          "backgroundColor": "#050506"
         }
       ],
       "./plugins/withoutPushEntitlement",

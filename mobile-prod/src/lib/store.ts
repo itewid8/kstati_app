@@ -485,7 +485,7 @@ const initial: State = {
   // При запуске — общая неделя, раскрыт сегодняшний день
   tasksView: 'week',
   calendarView: 'week' as Exclude<TasksView, 'list'>,
-  collapsedSections: ['past', 'done'],
+  collapsedSections: ['past', 'done', 'ideas.archive'],
   expandedPlans: [],
   bugButton: true,
   compactLists: true,

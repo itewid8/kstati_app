@@ -4,6 +4,7 @@
  * она занимает всё место; свёрнутая «Подарено» прижата к низу над навигацией.
  * Прокрутка у каждой секции своя, шапка остаётся на месте.
  */
+import { feedAvatar } from '@/ui/useTheme';
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -35,6 +36,7 @@ import {
   Snowfall,
   WIN,
   WINTER,
+  fonts,
 } from '@/ui';
 import { selectAction, type SelectionProps } from './lists/selection';
 
@@ -46,6 +48,8 @@ export type WishPerson = {
 };
 
 export type WishRow = {
+  /** «Подарит Олег» — начало note, выделяется */
+  status?: string;
   id: ID;
   title: string;
   /** Подпись под названием: заметка и домен ссылки, «SONY WH-1000XM5 · OZON.RU» */
@@ -148,13 +152,20 @@ const WishItem = memo(function WishItem({ wish, owner, onToggleGift, onOpenLink,
   const links = wish.links?.length ?? 0;
   const steady = {
     rowSize: 56,
+    wrapTitle: true,
     // Гасит marginRight: -3 у галочки и шеврона: иначе фокус прокручивает список вбок
     rightInset: 3,
     label: [wish.title, owner, wish.note].filter(Boolean).join(', '),
     metaContent: owner || wish.note ? (
       <View style={styles.metaRow}>
         {owner ? <Text numberOfLines={1} style={[T.rowMeta, styles.owner, { color: person(wish.ownerColor) }]}>{owner}</Text> : null}
-        {wish.note ? <Text numberOfLines={1} style={[T.rowMeta, styles.note, { color: c.muted }]}>{owner ? `· ${wish.note}` : wish.note}</Text> : null}
+        {wish.note ? (
+          <Text numberOfLines={1} style={[T.rowMeta, styles.note, { color: c.muted }]}>
+            {owner ? '· ' : ''}
+            {wish.status ? <Text style={[T.rowMeta, styles.status, { color: c.text }]}>{wish.status}</Text> : null}
+            {wish.status ? wish.note.slice(wish.status.length) : wish.note}
+          </Text>
+        ) : null}
       </View>
     ) : undefined,
     end: wish.own === false ? <View style={styles.end}><Icon name="chevronRight" size={20} color={c.muted} /></View> : undefined,
@@ -249,7 +260,9 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
     onNavigate,
     onRec,
   } = props;
-  const { c, person, personInk } = useTheme();
+  const theme = useTheme();
+  const { c, person } = theme;
+  const avatar = useMemo(() => feedAvatar(me.color, theme), [me.color, theme]);
 
   // «＋» на телефоне — в нижней навигации перед микрофоном; на компьютере нижней навигации нет, он остаётся в шапке
   const density = useDensity();
@@ -261,13 +274,13 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
       {
         key: 'me',
         letter: me.letter,
-        fill: person(me.color),
-        ink: personInk(me.color),
+        fill: avatar.color,
+        ink: avatar.ink,
         accessibilityLabel: 'Настройки',
         onPress: onOpenSettings,
       },
     ],
-    [desktop, onAdd, onOpenFeed, onOpenSettings, hasNews, me.letter, me.color, person, personInk],
+    [desktop, onAdd, onOpenFeed, onOpenSettings, hasNews, me.letter, avatar],
   );
 
   const tabs = useMemo<TabItem<ID>[]>(
@@ -432,6 +445,7 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   owner: { flexShrink: 0, maxWidth: '50%' },
   note: { flex: 1, minWidth: 0 },
+  status: { fontFamily: fonts.sans500 },
   link: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, minWidth: hit(S.rowAction), height: hit(S.row) },
   /** Та же зона, что у галочки */
   end: { width: hit(S.rowAction), marginRight: -3, alignItems: 'center', justifyContent: 'center' },

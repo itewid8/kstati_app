@@ -35,6 +35,8 @@ import {
   useDesktop,
   WIN,
 } from '@/ui';
+import { IconButton } from '@/ui/IconButton';
+import { feedAvatar } from '@/ui/useTheme';
 import { NOTE_TOOL, NoteLines, NoteTools, useNoteKeyboard, type NoteHandlers } from '../lists/components/NoteLines';
 import { TitleField } from '../lists/components/TitleField';
 import { SwipeDelete } from './components/SwipeDelete';
@@ -108,6 +110,12 @@ export type TopicScreenProps = {
   onOpenIdea?: (id: ID) => void;
   onHoldIdea?: (id: ID, lift: LiftTarget) => void;
   onDeleteIdea?: (id: ID) => void;
+  groupLabel?: string;
+  me?: { letter: string; color: PersonColor };
+  hasNews?: boolean;
+  onPickGroup?: () => void;
+  onOpenFeed?: () => void;
+  onOpenSettings?: () => void;
   onNavigate?: (tab: NavTab) => void;
   onRec?: () => void;
 };
@@ -253,6 +261,19 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
     return out;
   }, [desktop, onAdd, onMore, props.onCopy]);
 
+  // На телефоне — общая строка группы, поиска, уведомлений и профиля, под ней ссылка «Все темы»
+  const theme = useTheme();
+  const { me, hasNews, onOpenFeed, onOpenSettings } = props;
+  const common = useMemo<TopBarAction[] | null>(() => {
+    if (desktop || !me) return null;
+    const avatar = feedAvatar(me.color, theme);
+    return [
+      { key: 'feed', icon: 'bell', accessibilityLabel: 'Лента', onPress: onOpenFeed, badge: hasNews },
+      { key: 'me', letter: me.letter, fill: avatar.color, ink: avatar.ink, accessibilityLabel: 'Настройки', onPress: onOpenSettings },
+    ];
+  }, [desktop, me, hasNews, onOpenFeed, onOpenSettings, theme]);
+  const drop = common ? 34 : 0;
+
   // Пустой текст темы при заметках внутри не занимает места: писать — «Далее» в названии
   const hideBody = !!body && ideas.length > 0 && body.active === null && body.blocks.every((b) => !b.text.trim());
 
@@ -260,10 +281,19 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
 
   return (
     <View ref={root} style={[styles.screen, { backgroundColor: c.bg }]}>
-      <TopBar
-        lead={{ kind: 'back', label: 'Все темы', onBack }}
-        actions={actions} style={[styles.abs, { top: insets.top + S.topBarTop }]} />
-      <View style={[styles.abs, styles.title, { top: insets.top + density.titleTop }]}>
+      {common ? (
+        <>
+          <TopBar lead={{ kind: 'group', label: props.groupLabel || 'Личное', onPress: props.onPickGroup }} actions={common}
+            style={[styles.abs, { top: insets.top + 6 }]} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Все темы" onPress={onBack} style={[styles.abs, styles.up, { top: insets.top + 50 }]}>
+            <Icon name="back" size={18} color={c.accent} />
+            <Text style={[styles.upText, { color: c.accent }]}>Все темы</Text>
+          </Pressable>
+        </>
+      ) : (
+        <TopBar lead={{ kind: 'back', label: 'Все темы', onBack }} actions={actions} style={[styles.abs, { top: insets.top + S.topBarTop }]} />
+      )}
+      <View style={[styles.abs, styles.title, common && styles.titleWithMore, { top: insets.top + density.titleTop + drop }]}>
         <TitleField
           value={title}
           onChange={props.onChangeTitle}
@@ -273,10 +303,13 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
           maxLength={80}
           textStyle={styles.titleText}
         />
+        {common && onMore ? (
+          <View style={styles.more}><IconButton icon="dots" accessibilityLabel="Ещё" onPress={onMore} /></View>
+        ) : null}
       </View>
 
       <Scroll
-        style={[styles.scroll, { top: insets.top + density.tabsTop, bottom, backgroundColor: c.bg }]}
+        style={[styles.scroll, { top: insets.top + density.tabsTop + drop, bottom, backgroundColor: c.bg }]}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -368,6 +401,10 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   links: { marginTop: px(12) },
   screen: { flex: 1 },
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
+  up: { height: 44, alignSelf: 'flex-start', right: undefined, flexDirection: 'row', alignItems: 'center', gap: px(6), marginLeft: -5 },
+  upText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  titleWithMore: { paddingRight: 44 },
+  more: { position: 'absolute', right: -8, bottom: 0 },
   title: { height: px(S.titleHeight), justifyContent: 'flex-end' },
   titleText: { fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28 },
   box: { borderRadius: 9 },

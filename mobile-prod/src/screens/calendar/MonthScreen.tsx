@@ -163,7 +163,7 @@ const CellItem = memo(function CellItem({ item, byId, onPress, onLongPressEvent,
       <View style={styles.itemLine}>
         {item.done ? (
           <View style={[styles.itemDone, { backgroundColor: c.success }]}>
-            <Icon name="check" size={5} color={ON_FILL} />
+            <Icon name="check" size={5} color={c.bg} />
           </View>
         ) : null}
         <View style={styles.itemTitle}>
@@ -212,7 +212,7 @@ type CellProps = {
 const MonthCell = memo(function MonthCell({ cell, onOpenEvent, onOpenPhone, width, onAddAt, height, items, plan, today, selected, byId, onSelectDate, onLongPressEvent }: CellProps) {
   const styles = useStyles();
   const { c } = useTheme();
-  const cap = fitRows(height - CELL_ITEMS.top - CELL_ITEMS.border, useItemHeight(), CELL_ITEMS.gap, CELL_ITEMS.max);
+  const cap = fitRows(height - CELL_ITEMS.top - 2 * CELL_ITEMS.border, useItemHeight(), CELL_ITEMS.gap, CELL_ITEMS.max);
   // «+N» стоит в углу рядом с числом, поэтому все вмещающиеся строки отданы делам
   const shown = cap > 0 ? items.slice(0, cap) : NO_ITEMS;
   const more = cap > 0 ? items.length - shown.length : 0;
@@ -223,7 +223,7 @@ const MonthCell = memo(function MonthCell({ cell, onOpenEvent, onOpenPhone, widt
       style={[
         styles.cell,
         { height, borderColor: c.hair },
-        !cell.inMonth ? { backgroundColor: c.panel } : plan ? { backgroundColor: tint(plan, PLAN_ALPHA) } : null,
+        !cell.inMonth ? { backgroundColor: c.alt } : plan ? { backgroundColor: tint(plan, PLAN_ALPHA) } : null,
       ]}
     >
       {plan ? <View pointerEvents="none" style={[styles.planBar, { backgroundColor: plan }]} /> : null}
@@ -507,7 +507,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   phoneItem: { borderWidth: 0.5, borderStyle: 'dashed', paddingLeft: px(2) },
   /** Название обрезается краем ячейки без многоточия (как в макете), не влезает — бегущая строка */
   itemText: { fontFamily: fonts.sans600, fontSize: 6.5, lineHeight: 9, letterSpacing: -0.065 },
-  more: { position: 'absolute', top: 3, right: 1, fontFamily: fonts.mono400, fontSize: 6.5, lineHeight: 8, letterSpacing: -0.4 },
+  more: { position: 'absolute', top: 3, right: 3, fontFamily: fonts.mono400, fontSize: 6.5, lineHeight: 8, letterSpacing: -0.4 },
   panelCount: { flexDirection: 'row', alignItems: 'center', gap: px(4) },
   panelHead: { flexDirection: 'row', alignItems: 'center', height: 44, gap: px(8) },
   panelToggle: { flex: 1, minWidth: 0, height: 44, flexDirection: 'row', alignItems: 'center', gap: px(8) },

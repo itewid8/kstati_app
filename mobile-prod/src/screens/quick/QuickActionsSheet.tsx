@@ -140,7 +140,7 @@ function WishSheet({ wish, card, tiles, deletable, bottomInset = 0, onTile, onCl
           {links.length ? (
             <>
               <Text style={[styles.wishLabel, { color: c.muted }]}>{links.length > 1 ? `Ссылки · ${links.length}` : 'Ссылка'}</Text>
-              <LinkCards urls={links} outlined />
+              <LinkCards urls={links} outlined previews="load" />
             </>
           ) : null}
         </ScrollView>

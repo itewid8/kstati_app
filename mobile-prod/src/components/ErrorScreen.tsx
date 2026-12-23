@@ -36,7 +36,7 @@ export function ErrorScreen({ error, retry }: { error: Error; retry: () => void 
         <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>Экран не открылся</Text>
         <Text style={[styles.message, { color: c.muted }]}>Произошёл сбой. Если он повторится, сообщите нам об ошибке.</Text>
         <Pressable accessibilityRole="button" onPress={() => void retry()} style={[styles.button, { backgroundColor: c.text }]}>
-          <Icon name="undo" size={18} color={c.bg} />
+          <Icon name="refresh" size={18} color={c.bg} />
           <Text style={[styles.buttonText, { color: c.bg }]}>Попробовать снова</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={report} style={[styles.button, { backgroundColor: c.alt }]}>
@@ -50,12 +50,12 @@ export function ErrorScreen({ error, retry }: { error: Error; retry: () => void 
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: 20, paddingBottom: 60, justifyContent: 'center' },
+  screen: { flex: 1, paddingHorizontal: 20, paddingBottom: 24, justifyContent: 'center' },
   art: { marginHorizontal: -20, aspectRatio: 144 / 63, marginBottom: 18 },
   picture: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, width: '100%', height: '100%' },
   brand: { fontFamily: fonts.sans600, fontSize: 26, lineHeight: 32, marginLeft: 20 },
   title: { fontFamily: fonts.sans600, fontSize: 26, lineHeight: 32 },
-  message: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22, marginTop: 9, marginBottom: 22 },
+  message: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 20, marginTop: 9, marginBottom: 22 },
   button: { minHeight: 48, borderRadius: 7, marginBottom: 9, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
   buttonText: { fontFamily: fonts.sans500, fontSize: 16, lineHeight: 21 },
 });

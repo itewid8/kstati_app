@@ -1,16 +1,19 @@
 import { filmUrl } from '@/lib/film';
 import { createDensityStyles } from '@/ui/density';
 import { useState } from 'react';
+import { useLinkPreviews } from '@/lib/linkPreview';
 import { Image, Linking, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { fonts, Icon, useTheme } from '@/ui';
 import { GENRE_LABEL, ORIGIN_LABEL, type WatchItem } from '@/lib/types';
 
-export function LinkCards({ urls, poster, onRemove, outlined }: { outlined?: boolean; urls?: string[]; poster?: string; onRemove?: (url: string) => void }) {
+/** previews: load — запросить данные сайтов, known — показать только уже полученные */
+export function LinkCards({ urls, poster, onRemove, outlined, previews }: { outlined?: boolean; previews?: 'load' | 'known'; urls?: string[]; poster?: string; onRemove?: (url: string) => void }) {
   const styles = useStyles();
   const { c } = useTheme();
   const [failed, setFailed] = useState('');
   const [broken, setBroken] = useState('');
+  const sites = useLinkPreviews(previews && urls ? urls : [], previews === 'load');
   return urls?.length ? (
     <View style={styles.stack}>
       {urls.map((url) => {
@@ -18,17 +21,21 @@ export function LinkCards({ urls, poster, onRemove, outlined }: { outlined?: boo
         const host = parsed.hostname.replace(/^www\./, '');
         const film = host === 'kinopoisk.ru' && /^\/(film|series)\//.test(parsed.pathname);
         const search = host === 'kinopoisk.ru' && parsed.searchParams.has('kp_query');
+        const site = previews ? sites.get(url) : null;
+        const image = site?.image && site.image !== broken ? site.image : null;
         return (
           <View key={url} style={styles.item}>
           <Pressable accessibilityRole="link" accessibilityLabel={`Открыть ${url}`}
             onPress={() => { setFailed(''); void Linking.openURL(url).catch(() => setFailed(url)); }}
             style={({ pressed }) => [styles.row, outlined ? [styles.outlined, { backgroundColor: c.panel, borderColor: c.hair }] : { backgroundColor: c.alt }, { opacity: pressed ? 0.65 : 1 }]}>
             {poster && poster !== broken ? <Image source={{ uri: poster }} style={styles.poster} onError={() => setBroken(poster)} /> : null}
+            {image ? <Image source={{ uri: image }} style={styles.siteImage} accessibilityIgnoresInvertColors onError={() => setBroken(image)} /> : null}
             <View style={styles.info}>
               <Text numberOfLines={1} style={[styles.host, outlined ? [styles.hostMono, { color: c.accent }] : { color: c.text }]}>{film || search ? 'Кинопоиск' : host}</Text>
-              <Text numberOfLines={1} style={[styles.path, { color: failed === url ? c.red : c.muted }]}>
-                {failed === url ? 'Не удалось открыть' : film ? 'Открыть карточку' : search ? 'Найти по названию' : parsed.pathname + parsed.search}
-              </Text>
+              {site ? <Text numberOfLines={2} style={[styles.siteTitle, { color: c.text }]}>{site.title}</Text> : null}
+              {site && failed !== url && !site.description ? null : <Text numberOfLines={site ? 2 : 1} style={[styles.path, site && styles.siteText, { color: failed === url ? c.red : c.muted }]}>
+                {failed === url ? 'Не удалось открыть' : film ? 'Открыть карточку' : search ? 'Найти по названию' : site ? site.description : parsed.pathname + parsed.search}
+              </Text>}
             </View>
             <Icon name="link" size={18} color={c.accent} />
           </Pressable>
@@ -156,6 +163,9 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   remove: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   row: { flex: 1, minWidth: 0, borderRadius: 8, paddingHorizontal: px(10), paddingVertical: px(6), minHeight: hit(46), flexDirection: 'row', alignItems: 'center', gap: px(8) },
   poster: { width: hit(40), height: hit(56), borderRadius: 5 },
+  siteImage: { width: 72, height: 72, borderRadius: 5, backgroundColor: '#f1eee7' },
+  siteTitle: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 22 },
+  siteText: { fontSize: 14, lineHeight: 19 },
   info: { flex: 1, minWidth: 0 },
   outlined: { borderWidth: StyleSheet.hairlineWidth, minHeight: px(61), paddingHorizontal: px(12) },
   hostMono: { fontFamily: fonts.mono500, fontSize: 12, lineHeight: 16 },

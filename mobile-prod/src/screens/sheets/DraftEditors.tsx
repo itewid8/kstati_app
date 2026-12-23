@@ -153,7 +153,7 @@ export const WishDraftEditor = memo(function WishDraftEditor({ head, value, onCh
           </Pressable>
         </View>
       ) : null}
-      <LinkCards urls={wishLinks(value.link, value.note)} onRemove={remove} />
+      <LinkCards urls={wishLinks(value.link, value.note)} onRemove={remove} previews="known" />
     </>
   );
 });

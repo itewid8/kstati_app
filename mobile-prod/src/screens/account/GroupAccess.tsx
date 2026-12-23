@@ -303,6 +303,8 @@ export function GroupAccess(props: ReviewProps) {
   const [confirming, setConfirming] = useState(false);
   const [leaving, setLeaving] = useState<'back' | 'cancel' | null>(null);
   const isEditing = editing !== undefined;
+  /** Приглашение по коду выглядит как редактор доступа */
+  const rich = isEditing || !creating;
   const dirty = editing !== undefined
     && (choice.selectOnly !== editing.selectOnly || visibilityDiffers(rows, choice, editing));
 
@@ -383,7 +385,7 @@ export function GroupAccess(props: ReviewProps) {
     <GroupFrame
       key="access"
       fromGroup={isEditing}
-      title={isEditing ? 'Мои дела' : 'Доступ к делам'}
+      title={isEditing ? 'Мои дела' : creating ? 'Доступ к делам' : 'Приглашение'}
       insets={insets}
       onBack={isEditing ? () => requestLeave('back') : onBack}
       onCancel={isEditing ? () => requestLeave('cancel') : onCancel}
@@ -394,29 +396,29 @@ export function GroupAccess(props: ReviewProps) {
       revealError={!!error}
     >
       <View
-        style={isEditing
+        style={rich
           ? [styles.editGroup, narrow && styles.editGroupNarrow, { borderBottomColor: c.hair }]
           : [styles.group, narrow && styles.groupNarrow, { backgroundColor: c.alt }]}
       >
-        <View style={[styles.flag, isEditing && styles.editFlag, isEditing && narrow && styles.editFlagNarrow, { backgroundColor: c.accentSoft }]}>
-          <Icon d={ICON.group} color={c.accent} size={isEditing ? (narrow ? 25 : 29) : 21} />
+        <View style={[styles.flag, rich && styles.editFlag, rich && narrow && styles.editFlagNarrow, { backgroundColor: c.accentSoft }]}>
+          <Icon d={ICON.group} color={c.accent} size={rich ? (narrow ? 25 : 29) : 21} />
         </View>
         <View style={styles.grow}>
-          <Text style={[styles.groupName, isEditing && styles.editName, isEditing && narrow && styles.editNameNarrow, { color: c.text }]}>{name}</Text>
-          <Text style={[styles.meta, isEditing && styles.editMeta, isEditing && narrow && styles.editMetaNarrow, { color: c.muted }]}>{`${CATEGORY_LABEL[category]} · ${members}`}</Text>
+          <Text style={[styles.groupName, rich && styles.editName, rich && narrow && styles.editNameNarrow, { color: c.text }]}>{name}</Text>
+          <Text style={[styles.meta, rich && styles.editMeta, rich && narrow && styles.editMetaNarrow, { color: c.muted }]}>{`${CATEGORY_LABEL[category]} · ${members}`}</Text>
         </View>
       </View>
 
       <Text
         accessibilityRole="header"
-        style={[styles.question, narrow && styles.questionNarrow, isEditing && styles.editQuestion, isEditing && narrow && styles.editQuestionNarrow, { color: c.text }]}
+        style={[styles.question, narrow && styles.questionNarrow, rich && styles.editQuestion, rich && narrow && styles.editQuestionNarrow, { color: c.text }]}
       >
-        {isEditing ? 'Какие дела увидит группа' : creating ? 'Что увидят приглашённые?' : 'Что увидят участники?'}
+        {rich ? 'Какие дела увидит группа' : 'Что увидят приглашённые?'}
       </Text>
       <View accessibilityRole="radiogroup">
         {MODES.map((mode, index) => {
           const checked = choice.selectOnly === mode.selectOnly;
-          const hint = isEditing ? mode.editHint : mode.hint;
+          const hint = rich ? mode.editHint : mode.hint;
           return (
             <Pressable
               key={mode.title}
@@ -426,21 +428,21 @@ export function GroupAccess(props: ReviewProps) {
               aria-checked={checked}
               disabled={busy}
               onPress={() => setChoice({ ...choice, selectOnly: mode.selectOnly })}
-              style={[styles.row, narrow && styles.rowNarrow, isEditing && styles.editRow, isEditing && narrow && styles.editRowNarrow, index > 0 && { borderTopWidth: 1, borderTopColor: c.hair }]}
+              style={[styles.row, narrow && styles.rowNarrow, rich && styles.editRow, rich && narrow && styles.editRowNarrow, index > 0 && { borderTopWidth: 1, borderTopColor: c.hair }]}
             >
-              <View style={[styles.radio, isEditing && styles.editRadio, { borderColor: checked ? c.accent : c.muted, borderWidth: checked ? 2 : 1.5 }]}>
+              <View style={[styles.radio, rich && styles.editRadio, { borderColor: checked ? c.accent : c.muted, borderWidth: checked ? 2 : 1.5 }]}>
                 {checked && <View style={[styles.dot, { backgroundColor: c.accent }]} />}
               </View>
               <View style={styles.grow}>
-                <Text style={[styles.rowTitle, narrow && styles.rowTitleNarrow, isEditing && styles.editTitle, { color: c.text }]}>{mode.title}</Text>
-                <Text style={[styles.hint, narrow && styles.hintNarrow, isEditing && styles.editHint, isEditing && narrow && styles.editHintNarrow, { color: c.muted }]}>{hint}</Text>
+                <Text style={[styles.rowTitle, narrow && styles.rowTitleNarrow, rich && styles.editTitle, { color: c.text }]}>{mode.title}</Text>
+                <Text style={[styles.hint, narrow && styles.hintNarrow, rich && styles.editHint, rich && narrow && styles.editHintNarrow, { color: c.muted }]}>{hint}</Text>
               </View>
             </Pressable>
           );
         })}
       </View>
 
-      {isEditing ? (
+      {rich ? (
         <EditDetails rows={rows} selected={selected} done={done} busy={busy} onPick={() => setStep('picker')} />
       ) : (<>
       {rows.length > 0 && (

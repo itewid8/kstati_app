@@ -36,6 +36,10 @@ export type VoiceResultProps = {
   description?: string;
   onClose?: () => void;
   onRetry?: () => void;
+  /** Разобрать ту же фразу ещё раз */
+  onReparse?: () => void;
+  /** Подробный расход команд */
+  onUsage?: () => void;
   onConfirm?: () => void;
   confirmLabel: string;
   danger?: boolean;
@@ -66,6 +70,10 @@ export type VoiceCreateSheetProps = {
   quota?: VoiceQuota | null;
   /** Записать команду заново */
   onRetry?: () => void;
+  /** Разобрать ту же фразу ещё раз */
+  onReparse?: () => void;
+  /** Подробный расход команд */
+  onUsage?: () => void;
   /** Распознанная фраза (без кавычек) */
   phrase: string;
   fields: readonly RecognizedField[];
@@ -203,7 +211,7 @@ function ResultRow({ row, first, narrow }: { row: VoiceRow; first: boolean; narr
   );
 }
 
-function Usage({ note, quota }: { note?: string; quota?: VoiceQuota | null }) {
+function Usage({ note, quota, onOpen }: { note?: string; quota?: VoiceQuota | null; onOpen?: () => void }) {
   const { c } = useTheme();
   const narrow = useWindowDimensions().width <= NARROW_WIDTH;
   if (!note && !quota) return null;
@@ -224,10 +232,11 @@ function Usage({ note, quota }: { note?: string; quota?: VoiceQuota | null }) {
             ) : null}
           </Text>
         ) : null}
-        {quota ? (
-          <Text style={[styles.usageLeft, narrow && styles.usageNarrow, { color: c.accent }]}>
-            {exhausted ? 'Лимит исчерпан' : `Осталось ${quota.left} из ${quota.limit}`}
-          </Text>
+        {onOpen ? (
+          <Pressable style={styles.usageLink} onPress={onOpen} hitSlop={12} accessibilityRole='button' accessibilityLabel='Расход команд'>
+            <Text style={[styles.usageLeft, narrow && styles.usageNarrow, { color: c.accent }]}>Расход</Text>
+            <Icon name='chevronRight' size={14} color={c.accent} />
+          </Pressable>
         ) : null}
       </View>
       {quota ? (
@@ -239,6 +248,12 @@ function Usage({ note, quota }: { note?: string; quota?: VoiceQuota | null }) {
           accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }}
         >
           <View style={[styles.fill, { width: `${percent}%` }]} />
+        </View>
+      ) : null}
+      {quota ? (
+        <View style={styles.usageLine}>
+          <Text style={[styles.usageTokens, narrow && styles.usageNarrow, { color: c.muted }]}>{`Использовано ${quota.used} из ${quota.limit}`}</Text>
+          <Text style={[styles.usageLeft, narrow && styles.usageNarrow, { color: c.accent }]}>{exhausted ? 'Лимит исчерпан' : `Осталось ${quota.left}`}</Text>
         </View>
       ) : null}
       {exhausted ? (
@@ -260,6 +275,8 @@ export function VoiceResult({
   description,
   onClose,
   onRetry,
+  onReparse,
+  onUsage,
   onConfirm,
   confirmLabel,
   danger = false,
@@ -300,6 +317,13 @@ export function VoiceResult({
           ) : null}
         </View>
         <Text style={[styles.phrase, narrow && styles.phraseNarrow, { color: c.text }]}>{`«${phrase}»`}</Text>
+        {onReparse ? (
+          <Pressable style={({ pressed }) => [styles.reparse, (pressed || retryDisabled) && styles.pressed]} onPress={onReparse} disabled={retryDisabled}
+            accessibilityRole='button' accessibilityLabel='Разобрать заново' accessibilityState={{ disabled: retryDisabled }}>
+            <Icon name='refresh' size={16} color={c.accent} />
+            <Text style={[styles.reparseText, { color: c.accent }]}>Разобрать заново</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       {rows.length > 0 ? (
@@ -313,7 +337,7 @@ export function VoiceResult({
       {description ? <Text style={[styles.description, !rows.length && { marginTop: 11 }, { color: c.muted }]}>{description}</Text> : null}
       {children}
 
-      <Usage note={note} quota={quota} />
+      <Usage note={note} quota={quota} onOpen={onUsage} />
 
       <View style={styles.actions}>
         {onRetry ? (
@@ -380,6 +404,8 @@ export const VoiceCreateSheet = memo(function VoiceCreateSheet({
   onEdit,
   onSave,
   onRetry,
+  onReparse,
+  onUsage,
   onClose,
 }: VoiceCreateSheetProps) {
   if (!visible) return null;
@@ -408,6 +434,8 @@ export const VoiceCreateSheet = memo(function VoiceCreateSheet({
       bottomInset={bottomInset}
       onClose={onClose ?? onCancel}
       onRetry={onRetry}
+      onReparse={onReparse}
+      onUsage={onUsage}
       onConfirm={special ? (onEdit ?? onSave) : onSave}
       confirmLabel={special ? 'Открыть редактор' : 'Сохранить'}
     />
@@ -449,6 +477,9 @@ const styles = StyleSheet.create({
   usageLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 3 },
   usageLabel: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 12.5, lineHeight: 17 },
   usageTokens: { fontFamily: fonts.sans500, fontSize: 12.5, lineHeight: 17 },
+  usageLink: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 2 },
+  reparse: { alignSelf: 'flex-start', minHeight: 44, marginBottom: -12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  reparseText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
   usageLeft: { marginLeft: 'auto', fontFamily: fonts.sans600, fontSize: 12.5, lineHeight: 17 },
   usageNarrow: { fontSize: 11.5, lineHeight: 15.5 },
   track: { marginTop: 9, height: 4, borderRadius: 3, overflow: 'hidden' },

@@ -79,6 +79,15 @@ export function ideasProps(s: IdeasSnapshot, colors: ColorMap, clock: Pick<Clock
   const others = live.filter((r) => r.topic.ownerId !== meId).sort(fresh);
   const inbox = ideasIn(s.ideas, INBOX, meId);
 
+  /** Чья тема: у чужой — имя владельца, у своей общей — группа */
+  const ownerOf = (topic: Topic): Pick<IdeaTopic, 'owner'> => {
+    if (topic.ownerId !== meId) {
+      const name = userOf(s, topic.ownerId)?.name;
+      return name ? { owner: { name, color: colorOf(colors, topic.ownerId) } } : {};
+    }
+    const name = s.groups.find((g) => topic.groupIds.includes(g.id))?.name;
+    return name ? { owner: { name } } : {};
+  };
   const row = ({ topic, list, last }: Row): IdeaTopic => {
     const root = list.find(i => isTopicRoot(i, topic));
     const preview = root && notePreview(root.text);
@@ -90,6 +99,8 @@ export function ideasProps(s: IdeasSnapshot, colors: ColorMap, clock: Pick<Clock
       last: excerpt === topic.title ? '' : excerpt,
       count: pad2(list.length - (root ? 1 : 0)),
       ownerColor: colorOf(colors, topic.ownerId),
+      ...(notePreview((root ?? list[0])?.text ?? '').checks && { checks: notePreview((root ?? list[0])?.text ?? '').checks }),
+      ...ownerOf(topic),
       shared: topic.groupIds.length > 0 || topic.ownerId !== meId,
       ...(topic.ownerId !== meId && { readOnly: true }),
       ...(root && { rootId: root.id }),

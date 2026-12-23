@@ -6,7 +6,7 @@ import { phoneRoutes } from '@/containers/calendar/usePhone';
 import { NoteImportContainer } from '@/containers/notes/NoteImportContainer';
 import { PhoneImportContainer } from '@/containers/phone/PhoneImportContainer';
 import { useStore } from '@/lib/store';
-import { fonts, size as S, useTheme } from '@/ui';
+import { fonts, useTheme } from '@/ui';
 
 type ImportTab = 'events' | 'notes';
 const TABS: { key: ImportTab; label: string; hint: string }[] = [
@@ -40,7 +40,7 @@ export function ImportTabs({ initial = 'events' }: { initial?: ImportTab }) {
     else router.replace(phoneRoutes.calendars());
   };
   const tabs = (
-    <View accessibilityRole="tablist" style={[styles.tabs, { borderColor: c.border, backgroundColor: c.panel }]}>
+    <View accessibilityRole="tablist" style={[styles.tabs, { backgroundColor: c.alt }]}>
       {TABS.map((t) => {
         const on = t.key === tab;
         return (
@@ -78,7 +78,7 @@ export function ImportTabs({ initial = 'events' }: { initial?: ImportTab }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   hidden: { display: 'none' },
-  tabs: { marginTop: 12, flexDirection: 'row', borderWidth: S.hairline, borderRadius: 8, overflow: 'hidden' },
-  tab: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' },
-  label: { fontFamily: fonts.sans600, fontSize: 13 },
+  tabs: { marginTop: 12, flexDirection: 'row', padding: 3, borderRadius: 9 },
+  tab: { flex: 1, height: 40, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  label: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
 });

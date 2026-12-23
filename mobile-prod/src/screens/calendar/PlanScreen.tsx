@@ -14,7 +14,7 @@ import { FlatList, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEve
 import { Text } from '@/ui/ScaledText';
 import { dayNo, hourRange, layoutDayLanes, type DayMinute, type IsoDate, type LaneBlock } from '@/lib/calendarLayout';
 import type { ID, PersonColor } from '@/lib/types';
-import { BottomNav, Icon, IconButton, WIN, LONG_PRESS_MS, Marquee, fonts, size as S, space, tint, useLift, useTheme, type LiftTarget, type NavTab } from '@/ui';
+import { SagGarland, Snowfall, WINTER, useDesktop, BottomNav, Icon, IconButton, WIN, LONG_PRESS_MS, Marquee, fonts, size as S, space, tint, useLift, useTheme, type LiftTarget, type NavTab } from '@/ui';
 import { MONTH_SHORT } from '@/lib/recur';
 import { feedAvatar } from '@/ui/useTheme';
 import { NO_INSETS, useScreenSize } from './components/CalendarScaffold';
@@ -83,7 +83,7 @@ export type PlanScreenProps = {
 };
 
 const P = {
-  headerTop: 58,
+  headerTop: WINTER ? 66 : 58,
   /** Высота шапки до измерения */
   headerFallback: 160,
   gridSide: space.side,
@@ -267,6 +267,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
   const fill = person(color);
   const orange = theme.dark ? '#f0b27a' : '#a45111';
   const top = insets.top;
+  const desktop = useDesktop();
 
   const [mode, setMode] = useState<PlanMode>('grid');
   const [group, setGroup] = useState<GroupKey | null>(null);
@@ -389,6 +390,8 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
         />
       )}
 
+      {WINTER && !desktop ? <Snowfall /> : null}
+      {WINTER && !desktop ? <SagGarland width={screen.width} top={top + S.topBarTop + 40} /> : null}
       <View style={[styles.side, styles.bar, { top: top + S.topBarTop }]}>
         <IconButton icon="back" iconSize={S.iconSmall} accessibilityLabel="Назад" onPress={onBack} />
         <Marquee style={[styles.caption, styles.flex, { color: c.muted }]}>
@@ -406,7 +409,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
           </View>
           <View accessible accessibilityLabel={`Участники: ${ownerLabel}`} style={styles.owners}>
             {(owners ?? []).slice(0, 4).map((o, i) => {
-              const a = feedAvatar(o.color, theme);
+              const a = o.color === 'pink' ? { color: tint(person(o.color), theme.dark ? 0.32 : 0.2), ink: person(o.color) } : feedAvatar(o.color, theme);
               return (
                 <View key={i} style={[styles.owner, i > 0 && styles.ownerNext, { backgroundColor: a.color, borderColor: c.bg }]}>
                   <Text style={[styles.ownerText, { color: a.ink }]}>{o.letter}</Text>
@@ -429,7 +432,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
         </View>
         <View style={styles.modes}>
           <View accessibilityRole="tablist" style={styles.tabs}>
-            {([['list', 'Список', 'list'], ['grid', 'Сетка', 'plan']] as const).map(([key, label, icon], i) => {
+            {([['list', 'Список', 'bullets'], ['grid', 'Сетка', 'grid']] as const).map(([key, label, icon], i) => {
               const on = mode === key;
               return (
                 <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => show(key, null)} style={styles.mode}>

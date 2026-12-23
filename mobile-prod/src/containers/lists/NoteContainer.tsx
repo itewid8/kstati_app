@@ -7,7 +7,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Keyboard, Platform } from 'react-native';
+import { AppState, Keyboard, Platform, Share } from 'react-native';
 import { isTopicRoot, noteTopicBlock, revertNoteTopic } from '@/lib/noteTopic';
 import { NoteChildren } from './NoteChildren';
 import { uid } from '@/lib/ids';
@@ -391,6 +391,22 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
       .catch(() => useStore.getState().notice('Не скопировалось'));
   }, []);
 
+  const onShare = useCallback(() => {
+    const message = notePlain(current.current);
+    if (!message) return;
+    // В браузере без системного окна «Поделиться» текст просто копируем
+    if (Platform.OS === 'web' && typeof navigator.share !== 'function') { onCopy(); return; }
+    Share.share({ message }).catch((e: unknown) => {
+      if (!(e instanceof Error && e.name === 'AbortError')) onCopy();
+    });
+  }, [onCopy]);
+
+  // Сворачивание — личный вид, а не правка: дата заметки не меняется
+  const collapsed = useStore((st) => st.collapsedSections);
+  const foldPrefix = `note:${id}:`;
+  const folds = useMemo(() => collapsed.filter((k) => k.startsWith(foldPrefix)).map((k) => k.slice(foldPrefix.length)), [collapsed, foldPrefix]);
+  const onFold = useCallback((section: string) => useStore.getState().toggleSection(foldPrefix + section), [foldPrefix]);
+
   // Текст изменили снаружи: без своих правок показываем новый, со своими — обе версии сохранит put
   useEffect(() => {
     if (!idea || meId !== accountId) return;
@@ -505,7 +521,9 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
       onChange={onChange}
       onBack={onBack}
       onMore={idea || hasContent ? onMore : undefined}
-      onCopy={onCopy}
+      onShare={hasContent ? onShare : undefined}
+      folds={folds}
+      onFold={idea ? onFold : undefined}
       onDone={onDone}
       links={links}
       photos={photos}

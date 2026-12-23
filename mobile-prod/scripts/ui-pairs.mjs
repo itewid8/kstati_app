@@ -100,7 +100,7 @@ const activity = [
   ['13:52', 'k', 'watch.add', 'b', 'sher', 'Шерлок'], ['12:18', 'a', 'task.add', 'b', 'meet', 'Встреча в кофейне', { date: today, time: '15:30' }], ['11:24', 'me', 'wish.add', 'u:me', 'film', 'Плёночный фотоаппарат'],
   ['18:55', 'l', 'idea.edit', 'g', 'sled'], ['16:32', 'l', 'watch.delete', 'g', 'gone', 'Однажды в августе'], ['12:59', 'me', 'task.add', 'g', 'tickets', 'Купить билеты', { date: today, time: '20:30' }],
 ].map(([t, actor, kind, scope, itemId, title, more], i) => ({ id: String(99 - i), at: at(t, i < 5 ? today : day(19)), actor, kind, scope, itemId, title, groupId: /^[gb]$/.test(scope) ? scope : undefined, ...more }));
-const base = { session: { token: 'local-only' }, me, users, groups, currentGroupId: '@me', wishPersonId: 'all', tasks: homeTasks, wishes, watch, topics, ideas, links, activity, activitySeen: '97', activitySynced: true, compactLists: true, bugButton: false };
+const base = { session: { token: 'local-only' }, me, users, groups, currentGroupId: '@me', wishPersonId: 'all', tasks: homeTasks, wishes, watch, topics, ideas, links, activity, activitySeen: '97', activitySynced: true, compactLists: true, bugButton: true };
 const quota = { left: 18, limit: 30, used: 12 };
 const spend = { days: [11, 6, 24, 0, 14, 9, 12].map((charged, i) => ({ day: day(14 + i), n: charged + (i === 2 ? 3 : 0), charged, missed: i === 2 ? 3 : 0, tokens: charged * 1200, kop: charged * 8, sttSec: charged * 4, rules: 0, src: { voice: { n: charged, tokens: charged * 1200, kop: charged * 8 } } })),
   recent: [['14:02', 'Просмотр расписания', 1253, true], ['13:40', 'Перенести каток на 18:30', 1840, true], ['11:15', 'Команда не распознана', 0, false]].map(([t, text, tokens, charged], i) => ({ id: 'c' + i, ts: at(t), src: 'voice', path: 'compact', calls: 1, tokens, kop: 8, sttSec: 4, text, result: 'ok', charged })) };
@@ -114,16 +114,16 @@ const voicePair = { ...home, run: async h => { await h.btn('Голосовая �
 const everyone = async h => { await h.role('tab', 'Все').tap(); await h.wait(250); };
 const noteOpen = { path: '/note/karelia' };
 export const scenes = {
-  mobile: { same: 'winter-week' }, 'mobile-flow': home, style: { same: 'winter-week' }, unified: { same: 'icon-dock' },
+  mobile: { same: 'garland-live' }, 'mobile-flow': home, style: { same: 'garland-live' }, unified: { same: 'icon-dock' },
   auth: { state: null, path: '/login' }, welcome: { state: { groups: [], currentGroupId: '@me', tasks: [], wishes: [], watch: [], topics: [], ideas: [], links: [], activity: [], users: [me] }, path: '/home' },
   'first-group': { same: 'welcome' }, 'first-steps': { same: 'welcome' },
   panel: { same: 'home-activity' }, home: { same: 'home-activity' }, 'home-tab': { same: 'home-activity' }, 'home-activity': home, activity: { path: '/activity' },
   'add-actions': { same: 'icon-dock' }, 'even-dock': { same: 'icon-dock' }, 'icon-dock': { ...home, run: async h => { await h.btn(/^Добавить( вручную| запись|$)/).tap(); await h.txt('Что добавить?').waitFor(); } },
-  'winter-week': weekNext, garland: { same: 'winter-week' }, 'garland-live': { same: 'winter-week' },
+  'winter-week': { same: 'garland-live' }, garland: { same: 'garland-live' }, 'garland-live': weekNext,
   'calendar-compact': cal(month, 'Месяц'), 'calendar-flow': weekNext, 'day-month': cal(dayTasks, 'День', { now: at('17:52') }), 'agenda-year': cal(agenda, 'Список'),
   'week-direct': { same: 'week-type' }, 'week-check': { same: 'week-type' }, 'week-crossing': { same: 'week-type' }, 'week-compact-night': { same: 'week-type' }, 'week-type': weekNext,
-  'calendar-drag': { same: 'week-type' }, 'calendar-gestures': weekNext, 'calendar-touch': { same: 'week-type' },
-  editor: { path: '/edit/task/meet', run: h => h.btn(/^Когда/).tap() }, 'editor-return': { path: '/edit/task/meet' }, 'task-completion': { same: 'task-access' }, 'task-access': quick({ state: { groups: groups.map(g => g.id === 'b' ? { ...g, ownerId: 'a', adminIds: ['a'], selectOnly: [] } : g), tasks: homeTasks.map(t => t.id === 'meet' ? { ...t, createdBy: 'a' } : t),
+  'calendar-drag': { same: 'week-type' }, 'calendar-gestures': weekNext, 'calendar-touch': weekNext,
+  editor: { path: '/edit/task/meet', run: h => h.btn(/^Когда/).tap() }, 'editor-return': { path: '/edit/task/meet' }, 'task-completion': { same: 'links' }, 'task-access': quick({ state: { groups: groups.map(g => g.id === 'b' ? { ...g, ownerId: 'a', adminIds: ['a'], selectOnly: [] } : g), tasks: homeTasks.map(t => t.id === 'meet' ? { ...t, createdBy: 'a' } : t),
     quarantine: [{ op: { op: 'task.put', task: { ...homeTasks[1], createdBy: 'a', note: 'Покровка, 12. Встречаемся у входа, беру книгу.' } }, code: 'invalid', at: at('14:10'), state: 'done' }] } }),
   repeats: { state: { tasks: english }, now: at('14:15', day(17)), path: '/home', run: async h => { await h.tab('Дела'); await h.view('Список'); await h.btn(/^Английский/).tap(); await h.btn('+1 час').tap(); } },
   plans: { state: { tasks: plan }, path: '/tasks/plan/plan' },
@@ -131,22 +131,31 @@ export const scenes = {
   gifts: { path: '/wishes', run: async h => { await everyone(h); await h.btn(/^Наушники/).tap(); } }, 'watch-queue': { path: '/watch' }, 'watch-film': { path: '/watch', run: h => h.btn(/^Идеальные дни/).tap() },
   'notes-ios': { same: 'notes-paper' }, 'notes-paper': noteOpen, 'notes-compact': noteOpen, 'notes-selection': { path: '/ideas/travel' },
   'notes-photo': { ...noteOpen, state: { ideas: ideas.map(n => n.id === 'karelia' ? { ...n, photos: [photo], text: n.text } : n) } }, 'notes-topics': { path: '/ideas' }, 'scale-and-notes': { path: '/settings/options?section=scale' },
-  'group-neutral': { same: 'welcome' }, 'group-access': { path: '/group/share?id=b' }, 'group-return': { path: '/group/b' }, 'group-arrow': { path: '/group/b' }, personal: { path: '/settings/details' },
+  'group-neutral': { same: 'welcome' }, 'group-access': { state: { groups: [], currentGroupId: '@me', users: [me] }, path: '/home',
+    api: (p, r) => p.endsWith('/ops') && { results: r.postDataJSON().ops.map(o => o.op === 'group.preview' ? { ok: true, preview: { id: 'g', name: 'Выходные', category: 'friends', count: 3, member: false, selectOnly: true, marks: {} } } : { ok: true }) },
+    run: async h => { await h.txt('Вступить по коду').click(); await h.role('textbox', 'Код приглашения').fill('K7PM4X'); await h.btn('Проверить код').click(); await h.txt('Приглашение').waitFor(); } }, 'group-return': { path: '/group/b' }, 'group-arrow': { path: '/group/b' }, personal: { path: '/settings/details' },
   'profile-settings': { path: '/settings' }, 'settings-complete': { path: '/settings/app' }, 'settings-tokens': { path: '/settings/usage' }, 'reminders-widget': { path: '/settings/reminders' },
-  'voice-input': voicePair, press: home, wave: { path: '/settings/app', run: h => h.txt('О приложении').tap() }, 'voice-quota': { path: '/settings', quota: { limit: 3, used: 1, left: 2 } }, 'voice-usage': voicePair,
+  'voice-input': voicePair, press: home, wave: { path: '/settings/app', run: h => h.page.setContent('<body style="margin:0;display:grid;place-items:center;height:100vh;background:#f7f6f1"><img width=162 style="border-radius:22.5%" src="/icons/icon-512.png">') }, 'voice-quota': { path: '/settings', quota: { limit: 3, used: 1, left: 2 } }, 'voice-usage': voicePair,
   search: { path: '/search', state: { tasks: [...homeTasks, task('kazan', 'Поезд в Казань', day(23), '09:25', null), task('rail', 'Купить билеты на поезд', day(17), '15:10', null, done)] }, run: h => h.page.locator('input').last().fill('поезд') }, links: quick(), connection: quick({ state: { links: [] }, run: async h => { await h.btn('Связать с записью').tap(); await h.page.locator('input').last().fill('сон'); } }),
   'shared-edits': { path: '/edit/task/meet', state: { activity: [{ id: '100', at: at('14:12'), actor: 'l', kind: 'task.edit', scope: 'b', itemId: 'meet', title: 'Встреча в кофейне', groupId: 'b', date: today, time: '17:30', previousTime: '15:30', fields: ['time'] }, ...activity] },
     sync: n => n > 1 && { tasks: homeTasks.map(t => t.id === 'meet' ? { ...t, time: '17:30' } : t), revs: { b: 2 } },
     run: async h => { await h.btn('+1 час').tap(); await h.page.evaluate(() => window.dispatchEvent(new Event('online'))); await h.btn(/Сравнить/).tap(); await h.wait(300); } }, recovery: quick(), 'screen-recovery': { path: '/home', crash: true, run: async h => { await h.page.evaluate(() => { const old = Array.prototype.flatMap; Array.prototype.flatMap = function (...a) { if (this[0]?.createdBy) throw new Error('test'); return old.apply(this, a); }; }); await h.role('tab', 'Дела').tap(); await h.txt('Экран не открылся').waitFor(); } },
-  import: { path: '/settings/phone-import' }, feedback: { path: '/settings/feedback' },
+  import: { path: '/settings/phone-import' }, feedback: { ...home, run: async h => { await h.btn(/ошибк|Обратная связь/i).tap(); await h.wait(900); } },
 };
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 let bad = 0;
+// Данные сайтов для карточек «Хочу»: картинка нарисована здесь, сеть не нужна
+const previews = {
+  'https://ozon.ru/a': { title: 'Наушники Sony WH-1000XM5', description: 'Предложения на Ozon', image: 'https://img.test/a.svg' },
+  'https://sony.co.uk/b': { title: 'Характеристики WH-1000XM5', description: 'Официальный сайт Sony', image: null },
+  'https://ozon.ru/c': { title: 'Кофемолка Timemore C2', description: 'Предложения на Ozon', image: null },
+};
+const headphones = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" fill="#efede8"/><path d="M24 58V46a24 24 0 0 1 48 0v12" fill="none" stroke="#222" stroke-width="6"/><rect x="16" y="50" width="17" height="28" rx="8" fill="#222"/><rect x="63" y="50" width="17" height="28" rx="8" fill="#222"/></svg>';
 const jpeg = await (async () => { const p = await browser.newPage(); const data = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d');
   g.fillStyle = '#bcd3e6'; g.fillRect(0, 0, 320, 130); g.fillStyle = '#5f7f6e'; g.beginPath(); g.moveTo(0, 130); g.lineTo(90, 60); g.lineTo(180, 125); g.lineTo(250, 80); g.lineTo(320, 130); g.fill(); g.fillStyle = '#7fa3bd'; g.fillRect(0, 130, 320, 110); return c.toDataURL('image/jpeg', 0.8).split(',')[1]; }); await p.close(); return data; })();
 async function shoot(id, scene, width, theme) {
-  const page = await browser.newPage({ viewport: { width, height: width === 390 ? 740 : 640 }, isMobile: true, hasTouch: true, colorScheme: theme, timezoneId: 'Europe/Moscow', locale: 'ru-RU', serviceWorkers: 'block',
+  const page = await browser.newPage({ viewport: { width, height: width === 390 ? 740 : 640 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce', colorScheme: theme, timezoneId: 'Europe/Moscow', locale: 'ru-RU', serviceWorkers: 'block',
     userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/132.0.0.0 Mobile Safari/537.36' });
   page.setDefaultTimeout(3500);
   const errors = [];
@@ -160,6 +169,7 @@ async function shoot(id, scene, width, theme) {
     const json = json => route.fulfill({ headers, json });
     if (route.request().method() === 'OPTIONS') return route.fulfill({ headers, status: 204 });
     const p = url.pathname;
+    if (url.origin === 'https://img.test') return route.fulfill({ headers, contentType: 'image/svg+xml', body: headphones });
     if (url.origin !== origin) {
       if (scene.api) { const r = scene.api(p, route.request()); if (r) return json(r); }
       if (p.endsWith('/ops')) return json({ results: route.request().postDataJSON().ops.map(() => ({ ok: true })) });
@@ -167,6 +177,7 @@ async function shoot(id, scene, width, theme) {
       if (p.endsWith('/stats/spend')) return json(spend);
       if (p.endsWith('/voice')) return json({ cmdId: 'c', left: 17, transcript: 'Сегодня в час дня забрать книгу, а завтра в девять отнести куртку в химчистку', spend: { tokens: 2551, rub: 0, charged: true, limit: 30, left: 17 },
         result: { type: 'items', items: [{ key: 'a', type: 'task', data: { title: 'Забрать книгу', date: today, time: '13:00', people: ['me'] } }, { key: 'b', type: 'task', data: { title: 'Отнести куртку в химчистку', date: day(21), time: '09:00', people: ['me'] } }] } });
+      if (p.endsWith('/link/preview')) return json({ preview: previews[route.request().postDataJSON().url] ?? null });
       if (p.endsWith('/activity')) return json({ events: state?.activity ?? [] });
       if (p.endsWith('/sync') && state) { const more = scene.sync?.(++syncs) || {}; return json({ me, users: state.users, groups: state.groups, items: {}, ...(more.tasks && { tasks: more.tasks }), wishes: {}, prefs: { reminders: null, overrides: {} }, revs: { groups: { g: 1, b: 1, ...more.revs }, owners: { me: 1, l: 1, o: 1, k: 1, a: 1, m: 1 } } }); }
       return route.abort();

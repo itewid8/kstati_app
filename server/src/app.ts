@@ -18,6 +18,7 @@ import { sendMail, type MailFile } from './mail.js';
 import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
+import { linkPreview } from './linkPreview.js';
 import { costOf, writeLog } from './log.js';
 import { parseText } from './parse.js';
 import { normalizeTimes } from './spoken.js';
@@ -59,6 +60,8 @@ export const voiceSucceeded = (r: ParseResult): boolean => {
 
 /** Отзывы хранятся 12 месяцев (политика конфиденциальности) */
 const FEEDBACK_KEEP_SEC = 365 * 24 * 3600;
+/** Новых ссылок на человека в сутки (сохранённые в кэше не считаются) */
+const LINK_PREVIEW_DAILY = 200;
 /** Дневные счётчики лимитов удаляются через двое суток */
 const COUNTER_KEEP_SEC = 2 * 24 * 3600;
 
@@ -264,6 +267,14 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     const limit = voiceLimitOf(user);
     const used = Math.min((await store.getCounters([key]))[key] ?? 0, limit);
     return { limit, used, left: limit - used };
+  });
+
+  /** Карточка ссылки из «Хочу»: заголовок, подпись и картинка сайта; нет данных — preview: null. POST — чтобы адрес не попадал в журналы */
+  app.post('/link/preview', async (req) => {
+    const user = await requireUser(req, store);
+    const { url } = z.object({ url: z.string().min(4).max(2048) }).parse(req.body);
+    const allow = async () => (await store.incrUpTo(`link-preview#${user.id}#${mskDay()}`, LINK_PREVIEW_DAILY, COUNTER_KEEP_SEC)) !== null;
+    return { preview: await linkPreview(store, url, allow) };
   });
 
   /**

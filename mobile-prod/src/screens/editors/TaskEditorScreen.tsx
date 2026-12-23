@@ -192,7 +192,7 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
         <FieldRow
           label="Конец"
           expanded={expanded === 'end'}
-          trailing={props.end ? 'clear' : 'none'}
+          trailing={props.end ? 'clear' : 'chevron'}
           onClear={props.onClearEnd}
           onPress={tap('end')}
         >

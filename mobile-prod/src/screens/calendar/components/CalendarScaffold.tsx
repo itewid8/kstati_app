@@ -11,6 +11,7 @@ import { Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEven
 import { Text } from '@/ui/ScaledText';
 import { GRID, type ViewFrame } from '@/lib/calendarLayout';
 import { BottomNav, Icon, fonts, KnitWatermark, SagGarland, SnowCap, Snowfall, WIN, WINTER, size as S, type as T, space, useDesktop, useTheme } from '@/ui';
+import { feedAvatar } from '@/ui/useTheme';
 import type { CalendarChromeProps, CalendarView } from '../types';
 import { PeriodSlots, type PeriodSlot } from './PeriodBar';
 import { HEADER_SIDE, ViewSwitch, type TasksSwitchValue } from './ViewSwitch';
@@ -72,14 +73,17 @@ export function useScreenSize(): [ScreenSize, (e: LayoutChangeEvent) => void] {
 type TopProps = Pick<CalendarChromeProps, 'me' | 'groupLabel' | 'hasNews' | 'onOpenGroup' | 'onOpenFeed' | 'onOpenSettings' | 'onAdd'> & { top: number };
 
 export const CalendarTop = memo(function CalendarTop({ top, groupLabel, me, hasNews, onOpenGroup, onOpenFeed, onOpenSettings, onAdd }: TopProps) {
-  const { c, person, personInk } = useTheme();
+  const theme = useTheme();
+  const { c } = theme;
+  const avatar = feedAvatar(me.color, theme);
   const { width } = useWindowDimensions();
   const desktop = useDesktop();
-  const fromGroup = useContext(GroupReturn) !== null && !desktop;
-  const barTop = fromGroup ? top - WIN.calendar + groupHeaderTop(width) : top;
+  const fromGroup = useContext(GroupReturn) !== null;
+  // На телефоне шапка стоит на той же высоте, что на «Домой» и в списках: гирлянда под строкой группы
+  const barTop = !desktop && (WINTER || fromGroup) ? top - WIN.calendar + groupHeaderTop(width) : top;
   return (
     <>
-      {WINTER ? <SagGarland width={width} top={fromGroup ? barTop + 43 : top - WIN.calendar - 2} /> : null}
+      {WINTER ? <SagGarland width={width} top={desktop ? top - WIN.calendar - 2 : barTop + 43} /> : null}
       <View style={[styles.side, styles.top, { top: barTop }]}>
         <GroupBack fixedInset />
         <Pressable accessibilityRole="button" accessibilityLabel={`Группа: ${groupLabel}`} onPress={onOpenGroup} style={styles.group}>
@@ -103,9 +107,9 @@ export const CalendarTop = memo(function CalendarTop({ top, groupLabel, me, hasN
           {hasNews ? <View style={[styles.news, { backgroundColor: c.red, borderColor: c.bg }]} /> : null}
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Настройки" onPress={onOpenSettings} style={styles.target}>
-          <View style={[styles.profile, { backgroundColor: person(me.color) }]}>
-            <Text style={{ color: personInk(me.color), fontFamily: fonts.sans600, fontSize: 14 }}>{me.letter}</Text>
-            {WINTER ? <SnowCap seed={21} inset={0} /> : null}
+          <View style={[styles.profile, { backgroundColor: avatar.color }]}>
+            <Text style={{ color: avatar.ink, fontFamily: fonts.sans600, fontSize: 16 }}>{me.letter}</Text>
+            {WINTER ? <SnowCap seed={21} inset={0} low /> : null}
           </View>
         </Pressable>
       </View>
@@ -198,6 +202,6 @@ const styles = StyleSheet.create({
   groupLabel: { ...T.group, flexShrink: 1 },
   target: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   news: { position: 'absolute', top: 10, right: 10, width: 9, height: 9, borderRadius: 5, borderWidth: 1 },
-  profile: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  profile: { width: 34, height: 34, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
   period: { height: CAL.periodHeight, flexDirection: 'row', alignItems: 'center', gap: PERIOD_GAP },
 });

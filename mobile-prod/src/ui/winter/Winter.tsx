@@ -53,13 +53,16 @@ type CapProps = {
   inset?: number;
   /** Ширина кнопки, если известна заранее (иначе меряется) */
   width?: number;
+  /** Невысокий сугроб: у аватара в шапке над кнопкой мало места */
+  low?: boolean;
 };
 
 /**
  * Сугроб на верхней кромке кнопки или панели: шире её на 3 px с каждой стороны, края свисают на углы.
  * Ставится последним ребёнком элемента (рамка задаёт inset); касания проходят насквозь.
  */
-export const SnowCap = memo(function SnowCap({ seed, inset = 0, width }: CapProps) {
+export const SnowCap = memo(function SnowCap({ seed, inset = 0, width, low }: CapProps) {
+  const k = low ? 0.5 : 1;
   const w = useWinterColors();
   const [measured, setMeasured] = useState(0);
   const full = width != null ? width + 2 * CAP.over : measured;
@@ -70,10 +73,10 @@ export const SnowCap = memo(function SnowCap({ seed, inset = 0, width }: CapProp
     <View
       pointerEvents="none"
       onLayout={onLayout}
-      style={[styles.cap, { left: -CAP.over - inset, right: -CAP.over - inset, top: -CAP.line - inset }]}
+      style={[styles.cap, { left: -CAP.over - inset, right: -CAP.over - inset, top: -CAP.line * k - inset, height: CAP.height * k }]}
     >
       {paths ? (
-        <Svg width={full} height={CAP.height} viewBox={`0 0 ${paths.vw} ${CAP.height}`} preserveAspectRatio="none">
+        <Svg width={full} height={CAP.height * k} viewBox={`0 0 ${paths.vw} ${CAP.height}`} preserveAspectRatio="none">
           <Path d={paths.fill} fill={w.capFill} />
           {paths.shade ? <Path d={paths.shade} fill={w.capShade} /> : null}
           <Path d={paths.edge} fill={w.capEdge} />

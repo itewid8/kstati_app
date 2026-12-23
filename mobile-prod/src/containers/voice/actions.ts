@@ -19,7 +19,7 @@ import { useStore } from '@/lib/store';
 import { canEditTask, voiceGroup } from '@/lib/visibility';
 import type { VoiceTaskItem } from '@/adapters/voice/view';
 import { INBOX, type ChangeDraft, type DraftItem, type ID, type ItemType } from '@/lib/types';
-import { TAB_FOR, beginRecording, cancelVoice } from '@/lib/voice';
+import { TAB_FOR, beginRecording, cancelVoice, handleTranscript } from '@/lib/voice';
 import { toPlanGrid, toTabRoute, toTopic } from '../common/go';
 import { nav } from '../common/nav';
 import { accountRoutes } from '../account/routes';
@@ -33,6 +33,17 @@ export const closeCard = () => useStore.getState().setCard(null);
 export const closeVoice = () => cancelVoice();
 
 export const retryVoice = () => void beginRecording();
+
+/** Та же фраза ещё раз: без новой записи, считается отдельной командой */
+export function reparseVoice() {
+  const text = useStore.getState().card?.transcript?.trim();
+  if (text) void handleTranscript(text);
+}
+
+export function openUsage() {
+  closeCard();
+  router.push('/settings/usage');
+}
 
 export function saveVoiceTasks(items: VoiceTaskItem[], groupId: ID) {
   const s = useStore.getState();

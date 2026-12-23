@@ -52,7 +52,7 @@ export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, o
         onPress={press('list')}
         style={[styles.button, { width: listWidth }, listOn && { backgroundColor: c.text }]}
       >
-        <Icon name="list" size={18} color={listOn ? c.bg : c.muted} />
+        <Icon name="bullets" size={18} color={listOn ? c.bg : c.muted} />
       </Pressable>
       {VIEWS.map(({ key, label }) => {
         const on = key === value;
@@ -80,7 +80,7 @@ export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, o
           <Icon name="phone" size={18} color={phoneOn ? c.bg : c.muted} />
         </Pressable>
       ) : null}
-      {snow && !desktop && !listOn && manCell > 0 ? (
+      {snow && !desktop && manCell > 0 ? (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <SunkSprite kind="man" cell={manCell} frac={0.22} lip={3} seed={71} side="right" x={Math.round(width / 2) - HEADER_SIDE - (manCell === 1 ? 15 : 22)} />
         </View>

@@ -45,7 +45,11 @@ export type NoteScreenProps = {
   onBack?: () => void;
   onMore?: () => void;
   /** Скопировать текст заметки */
-  onCopy?: () => void;
+  /** Системное «Поделиться»; где его нет — копирование */
+  onShare?: () => void;
+  /** Свёрнутые разделы */
+  folds?: readonly string[];
+  onFold?: (section: string) => void;
   onDone?: () => void;
   /** Сохранить рисунок (JPEG, base64); true — сохранён, окно закрывается. Без него рисование недоступно */
   onSketchSave?: (jpeg: string) => boolean;
@@ -65,7 +69,7 @@ const KB_GAP = 4;
 export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
   const styles = useStyles();
   const { noteTool, notePanel } = useDensity();
-  const { caption, initial, editable, autoFocus, editor, insets = NO_INSETS, onChange, onBack, onMore, onCopy, onDone, links } = props;
+  const { caption, initial, editable, autoFocus, editor, insets = NO_INSETS, onChange, onBack, onMore, onDone, links } = props;
   // Высота блока связей внизу: на неё поднимается край текста
   const [linksH, setLinksH] = useState(0);
   const { c } = useTheme();
@@ -178,8 +182,7 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
 
   const [preview, setPreview] = useState<string | null>(null);
   const actions: TopBarAction[] = [];
-  if (editable && props.onAddPhoto) actions.push({ key: 'photo', icon: 'photo', accessibilityLabel: 'Добавить фото', onPress: props.onAddPhoto });
-  if (onCopy) actions.push({ key: 'copy', icon: 'copy', accessibilityLabel: 'Скопировать в буфер обмена', onPress: onCopy });
+  if (props.onShare) actions.push({ key: 'share', icon: 'share', accessibilityLabel: 'Поделиться', onPress: props.onShare });
   if (onMore) actions.push({ key: 'more', icon: 'dots', accessibilityLabel: 'Ещё', onPress: onMore });
 
   // Панель — только пока пишут (как на iPhone): над клавиатурой или над нижним краем
@@ -255,6 +258,8 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
           autoFocus={autoFocus}
           placeholder="Название"
           onChange={onChange}
+          folds={props.folds}
+          onFold={props.onFold}
           onFormat={setFormat}
           onFocus={onFocus}
           onBlur={onBlur}
@@ -262,7 +267,7 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
         />
       </View>
       {showLinks ? (
-        <View style={[styles.side, styles.links, { bottom: insets.bottom + BAR_PAD }]} onLayout={(e) => setLinksH(e.nativeEvent.layout.height)}>
+        <View style={[styles.side, styles.links, { borderTopColor: c.hair, bottom: insets.bottom + BAR_PAD }]} onLayout={(e) => setLinksH(e.nativeEvent.layout.height)}>
           <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled>{links}</ScrollView>
         </View>
       ) : null}
@@ -270,7 +275,7 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
         <>
           <View style={[styles.bar, { height: barBottom + barHeight + BAR_PAD + S.hairline, backgroundColor: c.bg, borderTopColor: c.hair }]} />
           <View {...barEvents} style={[styles.side, { bottom: barBottom }]}>
-            <NoteToolbar format={format} stylesOpen={stylesOpen} onToggleStyles={toggleStyles} onTool={onTool} onDone={done} onExtras={openExtras} />
+            <NoteToolbar format={format} stylesOpen={stylesOpen} onToggleStyles={toggleStyles} onTool={onTool} onDone={done} onExtras={openExtras} onPhoto={props.onAddPhoto} />
           </View>
         </>
       ) : null}
@@ -309,5 +314,5 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   side: { position: 'absolute', left: px(space.side), right: px(space.side) },
   body: { position: 'absolute', left: px(space.side), right: px(space.side) },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.hairline },
-  links: { maxHeight: 220 },
+  links: { maxHeight: 220, borderTopWidth: S.hairline },
 }));

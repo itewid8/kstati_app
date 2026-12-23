@@ -1,6 +1,6 @@
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { Marquee } from './Marquee';
 import { size as S, type as T } from './tokens';
 import { useTheme } from './useTheme';
@@ -37,6 +37,7 @@ function TabsInner<K extends string>({ items, value, onChange, variant = 'tabs',
   const styles = useStyles();
   const { c } = useTheme();
   const { tab } = useDensity();
+  const { width } = useWindowDimensions();
   const view = variant === 'view';
   return (
     <View style={[styles.row, { height: view ? S.viewSwitch : tab, backgroundColor: c.alt, borderRadius: 9, padding: 3 }, style]}>
@@ -44,7 +45,7 @@ function TabsInner<K extends string>({ items, value, onChange, variant = 'tabs',
         const on = item.key === value;
         const text = view ? (on ? T.viewActive : T.view) : on ? T.tabActive : T.tab;
         return (
-          <View key={item.key} style={view ? styles.fitCell : styles.cell}>
+          <View key={item.key} style={view ? styles.fitCell : items.length > 5 ? styles.tightCell : styles.cell}>
             <Pressable
               accessibilityRole="tab"
               accessibilityState={{ selected: on }} aria-selected={on}
@@ -58,7 +59,7 @@ function TabsInner<K extends string>({ items, value, onChange, variant = 'tabs',
               ]}
             >
               {item.dot ? <View style={[styles.dot, { backgroundColor: item.dot }]} /> : null}
-              <Marquee style={[text, styles.label, { color: on ? c.bg : c.text }]}>{item.label}</Marquee>
+              <Marquee style={[text, styles.label, items.length > 5 && width < 360 && styles.small, { color: on ? c.bg : c.text }]}>{item.label}</Marquee>
             </Pressable>
           </View>
         );
@@ -74,6 +75,8 @@ export const Tabs = memo(TabsInner) as typeof TabsInner;
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   row: { flexDirection: 'row' },
   cell: { flex: 1, minWidth: 0 },
+  /** Много людей: ширина по имени, свободное место поровну */
+  tightCell: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 },
   fitCell: {},
   button: {
     flex: 1,
@@ -81,7 +84,7 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: px(5),
+    gap: px(4),
   },
   fitButton: { paddingHorizontal: px(9) },
   overlap: { marginLeft: px(1) },
@@ -89,4 +92,5 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   dot: { borderRadius: 4, width: 7, height: 7 },
   /** Длинное имя сжимается до ширины колонки и едет */
   label: { flexShrink: 1 },
+  small: { fontSize: 11.5 },
 }));

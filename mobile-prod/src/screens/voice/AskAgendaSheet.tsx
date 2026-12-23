@@ -52,6 +52,8 @@ export type AskAgendaSheetProps = {
   visible?: boolean;
   quota?: { used: number; left: number; limit: number } | null;
   onRetry?: () => void;
+  onReparse?: () => void;
+  onUsage?: () => void;
   bottomInset?: number;
   onOpen?: () => void;
   onClose?: () => void;
@@ -71,6 +73,8 @@ export const AskAgendaSheet = memo(function AskAgendaSheet({
   visible = true,
   quota,
   onRetry,
+  onReparse,
+  onUsage,
   bottomInset,
   onOpen,
   onClose,
@@ -92,6 +96,8 @@ export const AskAgendaSheet = memo(function AskAgendaSheet({
       description={list.length === 0 ? emptyText : summary}
       onClose={onClose}
       onRetry={onRetry}
+      onReparse={onReparse}
+      onUsage={onUsage}
       onConfirm={onOpen}
       confirmLabel={openLabel}
     >

@@ -209,7 +209,7 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
           </Pressable>
         ) : null}
       </View>
-      <ViewSwitch value="list" onChange={props.onChangeView} style={[styles.edge, { top: top + CAL.viewTop }]} />
+      <ViewSwitch value="list" onChange={props.onChangeView} snow={WINTER && !selected} snowRoom={26} style={[styles.edge, { top: top + CAL.viewTop }]} />
       {filter ? (
         <View style={[styles.edge, styles.row, { left: side, right: side, top: top + CAL.viewTop + VIEW_HEIGHT, height: 44 }]}>
           <Text numberOfLines={1} style={[styles.filter, { color: c.muted }]}>{filter}</Text>
@@ -232,10 +232,10 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
             const day = today && (sec.id === 'today' || sec.id === 'tomorrow') ? addDays(today, sec.id === 'today' ? 0 : 1) : undefined;
             return (
               <View key={sec.id}>
-                <View style={styles.row}>
+                <View style={[styles.row, sec.id === 'past' && sec.collapsed && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.hair }]}>
                   <Pressable accessibilityRole="button" accessibilityLabel={meta ? `${title}, ${meta}` : title} accessibilityState={{ expanded: !sec.collapsed }} aria-expanded={!sec.collapsed}
                     onPress={() => props.onToggleSection?.(sec.id)} style={styles.section}>
-                    <Text numberOfLines={1} style={[styles.heading, { color: c.text }]}>{title}</Text>
+                    <Text numberOfLines={1} style={[styles.heading, { color: sec.id === 'past' ? c.muted : c.text }]}>{title}</Text>
                     {meta ? <Text numberOfLines={1} style={[styles.meta, { color: c.muted }]}>{meta}</Text> : null}
                     <Icon name={sec.collapsed ? 'forward' : 'chevronDown'} size={15} color={c.muted} />
                   </Pressable>

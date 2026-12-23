@@ -3,6 +3,7 @@
  * (top 150), «Архив» — к низу (bottom 98); обе секции сворачиваются по шапке.
  * Строка темы: когда и последняя запись, число записей; у общей темы — значок «люди».
  */
+import { feedAvatar } from '@/ui/useTheme';
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -44,6 +45,10 @@ export type IdeasPerson = {
 };
 
 export type IdeaTopic = {
+  /** Владелец чужой темы или группа своей общей — цветом перед последней записью */
+  owner?: { name: string; color?: PersonColor };
+  /** «2/5» — отмеченные пункты */
+  checks?: string | null;
   standalone?: boolean;
   readOnly?: boolean;
   rootId?: ID;
@@ -118,7 +123,6 @@ export type IdeasScreenProps = {
   onNewNote?: () => void;
   onOpenNote?: (id: ID) => void;
   onHoldNote?: (id: ID) => void;
-  onMore?: () => void;
   groupLabel?: string;
   onPickGroup?: () => void;
   onOpenFeed?: () => void;
@@ -135,7 +139,6 @@ type TopicRowProps = {
   selected?: boolean;
   onLongPress?: (id: ID) => void;
   onToggleSelect?: (id: ID) => void;
-  onToggleArchive?: (id: ID, archived: boolean) => void;
   onOpenTopic?: (id: ID) => void;
 };
 
@@ -145,6 +148,10 @@ const formatUpdated = (value: string) => value.charAt(0).toUpperCase() + value.s
 type NoteRowProps = {
   title: string;
   meta?: string;
+  owner?: { name: string; color?: PersonColor };
+  checks?: string | null;
+  /** Стрелка «открыть» справа; место остаётся и при выборе */
+  arrow?: boolean;
   /** Время или число справа; при выборе на его месте кружок */
   value?: string;
   titleIcon?: IconName;
@@ -164,7 +171,7 @@ type NoteRowProps = {
 /** Флажок архива — сосед нажимаемой строки, а не вложенная кнопка */
 function NoteRow(p: NoteRowProps) {
   const styles = useStyles();
-  const { c } = useTheme();
+  const { c, person } = useTheme();
   const compact = useStore((s) => s.compactLists);
   const height = useRowHeight(compact ? S.row : S.row + 12);
   const circle = p.picking && !p.hideCheck;
@@ -189,7 +196,18 @@ function NoteRow(p: NoteRowProps) {
             <Marquee style={[T.rowTitle, styles.rowTitle, { color: p.muted ? c.muted : c.text }]}>{p.title}</Marquee>
             {p.titleIcon ? <Icon name={p.titleIcon} size={11} color={c.muted} /> : null}
           </View>
-          {p.meta ? <Text numberOfLines={1} style={[T.secondary, { color: c.muted }]}>{p.meta}</Text> : null}
+          {p.owner || p.meta || p.checks ? (
+            <View style={styles.metaLine}>
+              {p.owner ? <Text numberOfLines={1} style={[T.secondary, styles.owner, { color: p.owner.color ? person(p.owner.color) : c.accent }]}>{p.owner.name}</Text> : null}
+              {p.meta ? <Text numberOfLines={1} style={[T.secondary, styles.meta, { color: c.muted }]}>{p.owner ? `· ${p.meta}` : p.meta}</Text> : null}
+              {p.checks ? (
+                <>
+                  <Icon name="check" size={13} strokeWidth={1.8} color={c.accent} />
+                  <Text style={[T.secondary, { color: c.accent }]}>{p.checks}</Text>
+                </>
+              ) : null}
+            </View>
+          ) : null}
         </View>
         <View style={styles.valueSlot}>
           {circle ? (
@@ -200,6 +218,7 @@ function NoteRow(p: NoteRowProps) {
             <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }, p.checkPlace && styles.beforeCheck]}>{p.value}</Text>
           ) : null}
         </View>
+        {p.arrow && !circle ? <View style={styles.arrow}><Icon name="chevronRight" size={16} color={c.muted} /></View> : null}
       </Pressable>
       {!p.picking && !p.hideCheck ? (
         <View style={styles.check}>
@@ -210,23 +229,22 @@ function NoteRow(p: NoteRowProps) {
   );
 }
 
-const TopicRow = memo(function TopicRow({ topic, selected, onLongPress, onToggleSelect, onToggleArchive, onOpenTopic }: TopicRowProps) {
+const TopicRow = memo(function TopicRow({ topic, selected, onLongPress, onToggleSelect, onOpenTopic }: TopicRowProps) {
   const picking = selected !== undefined;
   const toggle = !topic.readOnly && onToggleSelect ? () => onToggleSelect(topic.id) : undefined;
-  const archive = !topic.readOnly && !topic.standalone && !!onToggleArchive && !!topic.ownerColor;
-  const meta = [topic.standalone ? topic.count : formatUpdated(topic.updated), topic.last].filter(Boolean).join(' · ');
   return (
     <NoteRow
       title={topic.title}
-      meta={meta}
+      meta={topic.last}
+      owner={topic.owner}
+      checks={topic.standalone ? topic.count : topic.checks}
+      arrow
       picking={picking}
-      checkPlace={archive}
-      titleIcon={topic.shared ? 'people' : topic.standalone ? undefined : 'folder'}
-      titleIconLabel={topic.shared ? 'Общая тема' : 'Тема'}
+      checkPlace={false}
       checked={selected}
-      hideCheck={picking ? !toggle : !archive}
-      checkLabel={picking ? 'Выбрать' : 'В архив'}
-      onToggle={picking ? toggle : archive ? () => onToggleArchive?.(topic.id, true) : undefined}
+      hideCheck={!picking || !toggle}
+      checkLabel="Выбрать"
+      onToggle={toggle}
       onPress={picking ? toggle : onOpenTopic ? () => onOpenTopic(topic.rootId ?? topic.id) : undefined}
       onLongPress={!topic.readOnly && !picking && onLongPress ? () => onLongPress(topic.id) : undefined}
       value={topic.standalone ? formatUpdated(topic.updated) : topic.count.replace(/^0(?=\d)/, '')}
@@ -257,7 +275,9 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
     onNavigate,
     onRec,
   } = props;
-  const { c, person, personInk } = useTheme();
+  const theme = useTheme();
+  const { c, person } = theme;
+  const avatar = useMemo(() => feedAvatar(me.color, theme), [me.color, theme]);
   const selecting = !!props.selected;
   // Без других авторов «Все» и «Я» показывают одно и то же
   const hasTabs = people.length > 1;
@@ -275,13 +295,13 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
       {
         key: 'me',
         letter: me.letter,
-        fill: person(me.color),
-        ink: personInk(me.color),
+        fill: avatar.color,
+        ink: avatar.ink,
         accessibilityLabel: 'Настройки',
         onPress: onOpenSettings,
       },
     ],
-    [desktop, onNewNote, onOpenFeed, onOpenSettings, hasNews, me.letter, me.color, person, personInk],
+    [desktop, onNewNote, onOpenFeed, onOpenSettings, hasNews, me.letter, avatar],
   );
 
   const tabs = useMemo<TabItem<ID>[]>(
@@ -315,7 +335,7 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
           collapsed={!topicsOpen && topics.length > 0}
           onToggle={selecting || !topics.length ? undefined : toggleTopics}
           reserveToggle={selecting}
-          secondaryAction={props.onMore ? { label: '•••', accessibilityLabel: 'Меню заметок', onPress: props.onMore, hidden: selecting } : undefined}
+          secondaryAction={props.onNewTopic ? { label: '+ Тема', accessibilityLabel: 'Новая тема', onPress: props.onNewTopic, hidden: selecting } : undefined}
           action={selecting
             ? { label: 'Отмена', onPress: props.onCancelSelect ?? (() => {}) }
             : props.onStartSelect && ((topicsOpen && topics.some(t => !t.readOnly)) || (archiveOpen && archive.some(a => !a.readOnly))) ? { label: 'Выбрать', onPress: props.onStartSelect } : undefined}
@@ -341,7 +361,6 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
               selected={selecting ? picked.has(t.id) : undefined}
               onToggleSelect={props.selectingNotes === undefined || !!t.standalone === props.selectingNotes ? props.onToggleSelect : undefined}
               onLongPress={t.standalone ? props.onHoldNote : props.onLongPressTopic}
-              onToggleArchive={onToggleArchive}
               onOpenTopic={t.standalone || t.rootId ? props.onOpenNote : onOpenTopic}
             />
           ))}
@@ -396,10 +415,14 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
   row: { borderTopWidth: StyleSheet.hairlineWidth },
-  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: px(8), paddingLeft: px(12), paddingRight: px(8) },
+  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: px(8), paddingRight: 0 },
   rowText: { flex: 1, minWidth: 0 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: px(6) },
   rowTitle: { flexShrink: 1, minWidth: 0 },
+  metaLine: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  owner: { flexShrink: 0, maxWidth: '50%' },
+  meta: { flexShrink: 1, minWidth: 0 },
+  arrow: { width: 18, alignItems: 'flex-end' },
   valueSlot: { width: 84, alignItems: 'flex-end' },
   /** Вся зона нажатия флажка и зазор */
   beforeCheck: { marginRight: hit(S.checkTap) + px(4) },

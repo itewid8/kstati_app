@@ -22,6 +22,8 @@ export type AskDeleteSheetProps = {
   visible?: boolean;
   quota?: { used: number; left: number; limit: number } | null;
   onRetry?: () => void;
+  onReparse?: () => void;
+  onUsage?: () => void;
   bottomInset?: number;
   onScopeChange?: (scope: DeleteScope) => void;
   onCancel?: () => void;
@@ -39,6 +41,8 @@ export const AskDeleteSheet = memo(function AskDeleteSheet({
   visible = true,
   quota,
   onRetry,
+  onReparse,
+  onUsage,
   bottomInset,
   onScopeChange,
   onCancel,
@@ -71,6 +75,8 @@ export const AskDeleteSheet = memo(function AskDeleteSheet({
       description={isTask && !options ? 'Дело попадёт в «Недавно удалённые».' : undefined}
       onClose={onClose ?? onCancel}
       onRetry={onRetry}
+      onReparse={onReparse}
+      onUsage={onUsage}
       onConfirm={onDelete}
       confirmLabel={options ? seriesLabel : singleLabel}
       danger

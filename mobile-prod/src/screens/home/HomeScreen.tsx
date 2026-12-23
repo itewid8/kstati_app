@@ -353,7 +353,7 @@ export function HomeScreen(p: HomeProps) {
               <Pressable onPress={p.onOpenSettings} style={(st) => [s.btn, dim(st)]} accessibilityRole="button" accessibilityLabel="Профиль и настройки">
                 <View style={[s.me, { backgroundColor: feedAvatar(p.me.color, t).color }]}>
                   <Text style={[s.meT, { color: feedAvatar(p.me.color, t).ink }]}>{p.me.letter}</Text>
-                  {WINTER ? <SnowCap seed={21} inset={0} /> : null}
+                  {WINTER ? <SnowCap seed={21} inset={0} low /> : null}
                 </View>
               </Pressable>
             </>

@@ -143,7 +143,7 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
     : done ? 'Отменить выполнение' : 'Выполнить';
   const toggleCaption = combined
     ? done ? 'Сохранить и\nснять отметку' : 'Сохранить\nи выполнить'
-    : done ? 'Отменить\nвыполнение' : shortToggle ? 'Выполнить' : 'Отметить\nвыполненным';
+    : done ? 'Отменить\nвыполнение' : 'Отметить\nвыполненным';
   const [titleHeight, setTitleHeight] = useState(TITLE_ONE_LINE);
   const onTitleLayout = useCallback((e: LayoutChangeEvent) => setTitleHeight(e.nativeEvent.layout.height), []);
   const contentTop = insets.top + density.tabsTop + titleShift(titleHeight, density.px(TITLE_ONE_LINE));

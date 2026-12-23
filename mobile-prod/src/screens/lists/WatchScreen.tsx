@@ -2,6 +2,7 @@
  * «Смотреть» (C-Watch): очередь фильмов и сериалов. Открыта одна секция, она занимает
  * всё место; свёрнутая «Посмотрели» прижата к низу. Прокрутка у каждой секции своя. Галочка в строке — быстрая отметка «посмотрели».
  */
+import { feedAvatar } from '@/ui/useTheme';
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -233,7 +234,9 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
     onNavigate,
     onRec,
   } = props;
-  const { c, person, personInk } = useTheme();
+  const theme = useTheme();
+  const { c } = theme;
+  const avatar = useMemo(() => feedAvatar(me.color, theme), [me.color, theme]);
 
   const density = useDensity();
 
@@ -246,13 +249,13 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
       {
         key: 'me',
         letter: me.letter,
-        fill: person(me.color),
-        ink: personInk(me.color),
+        fill: avatar.color,
+        ink: avatar.ink,
         accessibilityLabel: 'Настройки',
         onPress: onOpenSettings,
       },
     ],
-    [desktop, onAdd, onOpenFeed, onOpenSettings, hasNews, me.letter, me.color, person, personInk],
+    [desktop, onAdd, onOpenFeed, onOpenSettings, hasNews, me.letter, avatar],
   );
 
   const tags = props.filterTags ?? [];

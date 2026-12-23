@@ -5,7 +5,6 @@ import { useShallow } from 'zustand/react/shallow';
 import { ALL_IDEAS, IDEAS_SECTIONS, ideasProps, type IdeasSnapshot } from '@/adapters/lists/ideas';
 import { plural } from '@/adapters/common/ru';
 import { openConfirm, openMenu } from '@/components/ActionMenu';
-import { noteImportRoute } from '@/components/ShareHost';
 import { deleteTopicsAsk } from '@/lib/ideas';
 import type { SelectAction } from '@/ui';
 import { holdIdea } from '../quick/quickStore';
@@ -27,15 +26,6 @@ const openNote = (id: ID) => router.push(nav.note(id));
 const openTopic = (id: ID) => router.push(nav.topic(id));
 /** Новая тема — сразу экран темы: пишется название и текст, тема появляется с первым словом */
 const newTopic = () => router.push(nav.topic(NEW_NOTE));
-/** Дополнительное меню: пустая тема или импорт */
-const more = () =>
-  openMenu({
-    title: 'Заметки',
-    actions: [
-      { label: 'Новая тема', onPress: newTopic },
-      { label: 'Перенести из других приложений', onPress: () => router.push(noteImportRoute) },
-    ],
-  });
 const toggleSection = (section: IdeasSection) => useStore.getState().toggleSection(IDEAS_SECTIONS[section]);
 
 /** Только то, что нужно блокноту (и цветам людей): дела, хотелки и «Смотреть» экран не перерисовывают */
@@ -191,7 +181,6 @@ export const IdeasContainer = signedInOnly(function Ideas() {
       selectActions={selectActions}
       onToggleSection={toggleSection}
       onNewNote={addNote}
-      onMore={more}
       onNewTopic={newTopic}
       onSelectMore={selectMore}
       onOpenNote={openNote}

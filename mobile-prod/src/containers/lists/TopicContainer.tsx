@@ -63,7 +63,7 @@ export const TopicContainer = signedInOnly(function TopicRoute({ id: routeId }: 
 function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () => void }) {
   const s = useStore(useShallow(pickTopic));
   const insets = useInsets();
-  const { onNavigate, onRec } = useChrome('ideas');
+  const { onNavigate, onRec, me, hasNews, groupLabel, onPickGroup, onOpenFeed, onOpenSettings } = useChrome('ideas');
   const colors = usePersonColors(s);
   const { today } = useClock();
   const data = useMemo(() => topicProps(s, colors, id, today), [s, colors, id, today]);
@@ -263,21 +263,6 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
     });
     return () => sub.remove();
   }, [selected]);
-  const more = useCallback(() => {
-    Keyboard.dismiss();
-    if (topic) {
-      const menu = () => topicMenu(topic, share, hasIdeas ? startSelect : undefined);
-      if (!canFormat) return menu();
-      openMenu({
-        title: topic.title,
-        actions: [
-          { label: 'Форматировать текст', onPress: openFormat },
-          { label: 'Другие действия', onPress: menu },
-        ],
-      });
-    } else if (inbox && hasIdeas) openMenu({ title: 'Без темы', actions: [{ label: 'Выбрать заметки', onPress: startSelect }] });
-  }, [topic, share, hasIdeas, startSelect, inbox, canFormat, openFormat]);
-  const open = useCallback((ideaId: ID) => router.push(nav.note(ideaId)), []);
   // Тема целиком: название, её текст и заметки внутри (в порядке списка), через пустую строку
   const copy = useCallback(() => {
     const body = ed.text();
@@ -295,6 +280,22 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
       .then(() => useStore.getState().notice('Скопировано'))
       .catch(() => useStore.getState().notice('Не скопировалось'));
   }, [ed, data.ideas]);
+  const more = useCallback(() => {
+    Keyboard.dismiss();
+    const copyItem = { label: 'Скопировать', onPress: copy };
+    if (topic && own) {
+      openMenu({
+        title: topic.title,
+        actions: [
+          ...(canFormat ? [{ label: 'Форматировать текст', onPress: openFormat }] : []),
+          copyItem,
+          { label: 'Другие действия', onPress: () => topicMenu(topic, share, hasIdeas ? startSelect : undefined) },
+        ],
+      });
+    } else if (topic) openMenu({ title: topic.title, actions: [copyItem] });
+    else if (inbox && hasIdeas) openMenu({ title: 'Без темы', actions: [{ label: 'Выбрать заметки', onPress: startSelect }] });
+  }, [topic, own, share, hasIdeas, startSelect, inbox, canFormat, openFormat, copy]);
+  const open = useCallback((ideaId: ID) => router.push(nav.note(ideaId)), []);
   // Связи — у сохранённой темы
   const linkSelf = useMemo(() => (topic ? noteRef(topic) : null), [topic]);
   const links = useMemo(() => (linkSelf ? <LinksContainer self={linkSelf} /> : null), [linkSelf]);
@@ -349,7 +350,7 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
           access={!topic ? undefined : !topic.groupIds.length ? 'Только я' : topic.groupIds.map((g) => s.groups.find((x) => x.id === g)?.name).filter(Boolean).join(', ')}
           onShare={own && topic ? share : undefined}
           onAdd={own && exists ? add : undefined}
-          onMore={(own && topic) || (inbox && hasIdeas) ? more : undefined}
+          onMore={topic || (inbox && hasIdeas) ? more : undefined}
           selected={selected}
           onToggleSelect={toggleSelect}
           onCancelSelect={cancelSelect}
@@ -365,6 +366,12 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
           onOpenIdea={open}
           onHoldIdea={hold}
           onDeleteIdea={own ? deleteIdea : undefined}
+          groupLabel={groupLabel}
+          me={me}
+          hasNews={hasNews}
+          onPickGroup={onPickGroup}
+          onOpenFeed={onOpenFeed}
+          onOpenSettings={onOpenSettings}
           onNavigate={onNavigate}
           onRec={onRec}
         />

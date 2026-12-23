@@ -53,6 +53,12 @@ const ICONS = {
   /** Панель заметки: чек-лист и маркированный список */
   checklist: { d: 'M4 4h16v16H4zM8 12l3 3 5-6', strokeWidth: 2 },
   bullets: { d: 'M10 6h11M10 12h11M10 18h11M4 6h2M4 12h2M4 18h2', strokeWidth: 2.4 },
+  info: { d: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.5v.1', strokeWidth: 2 },
+  clock: { d: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2', strokeWidth: 2 },
+  eye: { d: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6', strokeWidth: 2 },
+  refresh: { d: 'M20 12a8 8 0 1 1-2.4-5.7L20 8.5M20 3.5v5h-5', strokeWidth: 2 },
+  tasks: { d: 'M3.5 6.5 5 8l2.5-3M3.5 12.5 5 14l2.5-3M3.5 18.5 5 20l2.5-3M11 6.5h9.5M11 12.5h9.5M11 18.5h9.5', strokeWidth: 1.9 },
+  grid: { d: 'M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z', strokeWidth: 2 },
   chevronUp: { d: 'm6 15 6-6 6 6', strokeWidth: 3 },
   chevronDown: { d: 'm6 9 6 6 6-6', strokeWidth: 3 },
   chevronRight: { d: 'm9 18 6-6-6-6', strokeWidth: 2.2 },
@@ -66,6 +72,7 @@ const ICONS = {
   arrow: { d: 'M5 12h14M13 6l6 6-6 6', strokeWidth: 2 },
   /** Замок «Только я» (C-EditVisible, C-ShareMine) */
   lock: { d: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', strokeWidth: 2.4 },
+  share: { d: 'm8.6 10.6 6.8-4M8.6 13.4l6.8 4', rings: [[18, 5, 3], [6, 12, 3], [18, 19, 3]], strokeWidth: 2 },
   filter: {
     d: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0',
     rings: [

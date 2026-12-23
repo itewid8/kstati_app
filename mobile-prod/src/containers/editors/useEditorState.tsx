@@ -225,7 +225,7 @@ export function saveMerged(base: SaveBase, d: EditorDraft, commit: (r: EditorDra
     title: time ? 'Какое время оставить?' : 'Какой вариант оставить?',
     choice: {
       open: true,
-      text: time ? 'Пока вы правили, время этого дела изменили и в группе.' : `Пока вы правили, в группе изменили: ${conflicts.map((g) => GROUP_NAMES[g]).join(', ')}.`,
+      text: time ? `${who ? `Вы и ${who}` : 'Вы и участник группы'} изменили время этого дела.${base.draft.time ? ` Было ${base.draft.time}.` : ''}` : `Пока вы правили, в группе изменили: ${conflicts.map((g) => GROUP_NAMES[g]).join(', ')}.`,
       keep: note && note !== base.draft.note.trim() && !conflicts.some((g) => (GROUPS[g] as readonly string[]).includes('note')) ? note : undefined,
     },
     actions: [

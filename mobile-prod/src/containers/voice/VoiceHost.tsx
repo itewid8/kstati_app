@@ -20,7 +20,7 @@ import { useSignedIn } from '../common/signedIn';
 import { useClock } from '../common/useClock';
 import { useInsets } from '../common/useInsets';
 import { useSnapshot } from '../common/useSnapshot';
-import { closeVoice, retryVoice, saveVoiceTasks } from './actions';
+import { closeVoice, openUsage, reparseVoice, retryVoice, saveVoiceTasks } from './actions';
 import { useLevelHistory, useRecordedMs } from './useLevelHistory';
 import {
   AgendaSheet,
@@ -166,6 +166,8 @@ function TaskReview({ items, transcript, s, bottomInset, backRef }: TaskReviewPr
           reviews.set(items, { rows, picked, dirty, groupId });
           retryVoice();
         }}
+        onReparse={reparseVoice}
+        onUsage={openUsage}
         onConfirm={confirm}
         confirmLabel={saveLabel(selected.length)}
         disabled={selected.length === 0 || !!blocked}

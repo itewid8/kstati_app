@@ -8,7 +8,7 @@ import { createDensityStyles } from '@/ui/density';
 import { createContext, memo, useCallback, useContext, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { Keyboard, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
-import { Icon, PersonTag, fonts, size as S, type as T, useInputColors, useTheme } from '@/ui';
+import { Icon, fonts, size as S, type as T, useInputColors, useTheme } from '@/ui';
 import { useKeyboardTarget } from './keyboard';
 import { ET } from './text';
 import { useWebAutoHeight } from './webAutoHeight';
@@ -28,15 +28,15 @@ type IconName = ComponentProps<typeof Icon>['name'];
 /** Иконка строки по её системной подписи */
 const FIELD_ICONS: Record<string, IconName | undefined> = {
   Когда: 'calendar',
-  Конец: 'calendar',
+  Конец: 'clock',
   Повтор: 'repeat',
   Кто: 'people',
   Участники: 'people',
-  Видно: 'lock',
-  'Кто видит': 'lock',
+  Видно: 'eye',
+  'Кто видит': 'eye',
   Напомнить: 'bell',
   Описание: 'note',
-  Подзадачи: 'list',
+  Подзадачи: 'tasks',
 };
 
 /** Строки, где значение целиком собрано приложением. «КТО ВИДИТ» сюда не входит: там могут быть названия групп */
@@ -236,11 +236,13 @@ export type EditorPerson = {
 /** Выбранные люди в строке «КТО»: квадрат цвета + имя, только отображение */
 export const FieldPeople = memo(function FieldPeople({ people }: { people: readonly EditorPerson[] }) {
   const styles = useStyles();
+  const { c } = useTheme();
   return (
     <View style={styles.people}>
       {people.map((p) => (
         <View key={p.id} style={styles.person}>
-          <PersonTag color={p.color} name={p.name} size="md" />
+          <View style={[styles.personDot, { backgroundColor: p.color }]} />
+          <Text numberOfLines={1} style={[T.fieldValue, styles.valueText, styles.shrink, { color: c.text }]}>{p.name}</Text>
         </View>
       ))}
     </View>
@@ -262,6 +264,7 @@ export const PanelLabel = memo(function PanelLabel({ text }: { text: string }) {
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
+  personDot: { width: 9, height: 9, borderRadius: 2, flexShrink: 0 },
   icon: { width: 16, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   labelText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, letterSpacing: 0 },
   /** Подпись строки: обычное начертание берётся из ET.description */

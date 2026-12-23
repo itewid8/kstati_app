@@ -107,9 +107,9 @@ async function check(width, theme, create) {
       await field.fill('k7p-m 4x');
       await btn('Проверить код').click();
     }
-    await txt('Доступ к делам').waitFor();
+    await txt(create?'Доступ к делам':'Приглашение').waitFor();
     await capture('access-'+(create?'new':'join'));
-    await typography('Только выбранные',500,width===320?14:15,width===320?18.2:19.5,width===320?45:51);
+    await typography('Только выбранные',create?500:600,width===320?14:15,width===320?18.2:19.5,width===320?45:51);
     assert.equal(await role('radio',/^Только выбранные/).getAttribute('aria-checked'),'true');
     if (width===390 && theme==='light') {
       await btn('Отмена').click();
@@ -119,14 +119,14 @@ async function check(width, theme, create) {
       await field.fill(create?name:'K7PM4X');
       if (create) await txt('Друзья').click();
       await btn(create?'Далее':'Проверить код').click();
-      await txt('Доступ к делам').waitFor();
+      await txt(create?'Доступ к делам':'Приглашение').waitFor();
     }
     await btn('Назад').click();
     assert.equal(await field.inputValue(),create?name:'K7PM4X');
     await btn(create?'Далее':'Проверить код').click();
-    await txt('Доступ к делам').waitFor();
+    await txt(create?'Доступ к делам':'Приглашение').waitFor();
     if (!empty) {
-      await txt('Выбрано 0 из 3 дел').click();
+      await (create?txt('Выбрано 0 из 3 дел'):txt('Выбрать дела')).click();
       await txt('Выбор дел').waitFor();
       await capture('picker');
       await btn('Выбрать все доступные').click();
@@ -137,12 +137,12 @@ async function check(width, theme, create) {
       await btn('Снять все отметки').click();
       await txt('Забрать заказ').click();
       await btn('Применить').click();
-      await txt('Выбрано 1 из 3 дел').waitFor();
+      await txt(create?'Выбрано 1 из 3 дел':'1 из 3').waitFor();
       await btn('Назад').click();
       await btn(create?'Далее':'Проверить код').click();
-      await txt('Выбрано 1 из 3 дел').waitFor();
+      await txt(create?'Выбрано 1 из 3 дел':'1 из 3').waitFor();
     } else {
-      await txt('Дел пока нет. Пометка «Только я» всегда скроет дело от группы.').waitFor();
+      await txt(create?'Дел пока нет. Пометка «Только я» всегда скроет дело от группы.':'Дел пока нет. Это правило для будущих дел.').waitFor();
       await txt('Все, кроме скрытых').click();
       await btn(submit).click();
       await txt('Открыть доступ к делам?').waitFor();
@@ -162,7 +162,7 @@ async function check(width, theme, create) {
       const box = await alert.boundingBox();
       assert.ok(box && box.y+box.height < (await btn(submit).boundingBox()).y);
       assert.equal(ops.length,0);
-      await txt('Выбрано 1 из 3 дел').waitFor();
+      await txt(create?'Выбрано 1 из 3 дел':'1 из 3').waitFor();
       await btn(submit).click();
     }
     for (let i=0; i<40 && !ops.length; i++) await page.waitForTimeout(100);

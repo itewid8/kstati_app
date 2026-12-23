@@ -73,8 +73,12 @@ describe('ideasProps (C-Ideas)', () => {
     assert.deepEqual(got.me, fx.me);
     assert.deepEqual(got.people.map(({ id: _, ...p }) => p), fx.people.map(({ id: _, ...p }) => p));
     assert.equal(got.selectedPersonId, fx.selectedPersonId);
-    assert.deepEqual(got.topics.filter(t => !t.standalone).map(({ id: _, readOnly: _ro, ...t }) => t),
+    assert.deepEqual(got.topics.filter(t => !t.standalone).map(({ id: _, readOnly: _ro, owner: _own, ...t }) => t),
       fx.topics.filter(t => t.title !== 'Без темы').map(({ id: _, ...t }) => t));
+    assert.equal(got.topics.find(t => t.id === 'i5')?.owner?.name, 'Карина', 'чужая тема — имя владельца');
+    assert.equal(got.topics.find(t => t.id === 'i5')?.owner?.color, 'pink');
+    assert.equal(got.topics.find(t => t.id === 'i1')?.owner?.color, undefined, 'своя общая тема — название группы без цвета');
+    assert.equal(got.topics.find(t => t.id === 'i2')?.owner, undefined, 'личная тема без подписи');
     assert.equal(got.topics[0]?.id, 'inbox-0');
     assert.equal(got.topics.filter(t => t.standalone).length, 3);
     assert.equal(got.topics.find(t => t.id === 'i5')?.readOnly, true);

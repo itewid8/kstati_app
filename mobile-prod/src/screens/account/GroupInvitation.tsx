@@ -38,6 +38,7 @@ export function GroupInvitation({ onCreate, onJoin }: { onCreate: () => void; on
       <InvitationRow label="Вступить по коду" path={JOIN_PATH} onPress={onJoin} />
       <Pressable onPress={() => setPrivacy((v) => !v)} style={(st) => [s.question, dim(st)]} accessibilityRole="button"
         accessibilityState={{ expanded: privacy }} aria-expanded={privacy}>
+        <Icon name="info" size={18} color={c.accent} />
         <Text style={[s.questionT, { color: c.accent }]}>Кто увидит мои записи?</Text>
         <View style={privacy ? s.flipped : null}><Icon name="chevronDown" size={18} color={c.accent} /></View>
       </Pressable>
@@ -53,7 +54,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   inviteRow: { flexDirection: 'row', alignItems: 'center', gap: px(12), minHeight: hit(51) },
   inviteRowT: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20 },
   inviteLine: { height: 1 },
-  question: { flexDirection: 'row', alignItems: 'center', gap: px(4), minHeight: hit(44) },
+  question: { flexDirection: 'row', alignItems: 'center', gap: px(7), minHeight: hit(44) },
   questionT: { flexShrink: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19, letterSpacing: -0.16 },
   flipped: { transform: [{ rotate: '180deg' }] },
 }));

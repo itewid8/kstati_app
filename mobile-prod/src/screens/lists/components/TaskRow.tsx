@@ -137,7 +137,7 @@ export const TaskRow = memo(function TaskRow(props: Props) {
         <View pointerEvents="none" style={styles.target}>
           {done ? (
             <View style={[styles.doneMark, { backgroundColor: c.success }]}>
-              <Icon name="check" size={11} color="#FFFFFF" />
+              <Icon name="check" size={11} color={c.bg} />
             </View>
           ) : null}
           {props.locked ? null : (
@@ -155,7 +155,7 @@ export const TaskRow = memo(function TaskRow(props: Props) {
           style={styles.target}
         >
           <View style={[styles.check, { backgroundColor: done ? c.success : 'transparent', borderColor: done ? c.success : c.muted }]}>
-            {done ? <Icon name="check" size={13} color="#FFFFFF" /> : null}
+            {done ? <Icon name="check" size={13} color={c.bg} /> : null}
           </View>
         </Pressable>
       )}
