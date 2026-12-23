@@ -14,6 +14,8 @@ import type { IsoDate } from '@/lib/calendarLayout';
 import { occurrences } from '@/lib/recur';
 import { taskRef } from '@/lib/linked';
 import { PERSONAL } from '@/lib/visibility';
+import { timeSpan } from '@/adapters/common/when';
+import { longDate } from '@/lib/dates';
 import { periodText } from '@/adapters/voice/labels';
 import { isDone } from '@/adapters/calendar/events';
 import { colorOf } from '@/adapters/common/people';
@@ -62,6 +64,13 @@ const pickQuick = (s: StoreState): QuickSnapshot => ({
   ideas: s.ideas,
 });
 
+/** «Вс, 20 декабря · 15:30»; многодневное — обычная подпись периода */
+const cardWhen = (t: Task): string => {
+  if (!t.date || (t.endDate && t.endDate !== t.date)) return periodText(t);
+  const time = timeSpan(t.time, t.endTime);
+  return time ? `${longDate(t.date)} · ${time}` : longDate(t.date);
+};
+
 export const QuickActionsHost = () => {
   const target = useQuick((q) => q.target);
   const lift = useQuick((q) => q.lift);
@@ -85,7 +94,7 @@ export const QuickActionsHost = () => {
   const editTile = view?.kind === 'task' ? view.sheet.tiles.find((t) => t.key === 'edit') : undefined;
   const quarantine = useStore((st) => st.quarantine);
   const unsent = useMemo(() => {
-    const op = linkTask ? quarantine.find((q) => q.state === 'held' && q.op.op === 'task.put' && q.op.task.id === linkTask.id)?.op : undefined;
+    const op = linkTask ? quarantine.find((q) => q.state === 'done' && q.op.op === 'task.put' && q.op.task.id === linkTask.id)?.op : undefined;
     return op?.op === 'task.put' ? op.task.note?.trim() || op.task.title : null;
   }, [quarantine, linkTask]);
   const { person } = useTheme();
@@ -191,7 +200,7 @@ export const QuickActionsHost = () => {
             locked: editTile || view.task.createdBy === s.me.id ? undefined : 'Менять дело могут только автор и администраторы группы.',
             unsent: unsent ? { text: unsent, onPress: openSyncIssues } : undefined,
             note: view.shown.note,
-            period: periodText(view.shown),
+            period: cardWhen(view.shown),
             done: isDone(view.shown),
             group: view.shown.groupId === PERSONAL ? 'Личное' : s.groups.find((g) => g.id === view.shown.groupId)?.name ?? '',
             links: linkSelf && editTile ? <LinksContainer compact self={linkSelf} disabled={editTile.disabled} /> : undefined,

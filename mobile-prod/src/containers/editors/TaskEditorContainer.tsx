@@ -16,7 +16,7 @@ import { seriesOptions } from '@/adapters/common/series';
 import { colorOf } from '@/adapters/common/people';
 import { kidsOf } from '@/adapters/common/tasks';
 import { dayNo, isoOf, type IsoDate } from '@/lib/calendarLayout';
-import { shortDate } from '@/lib/dates';
+import { longDate, shortDate } from '@/lib/dates';
 import { nextOpen } from '@/lib/recur';
 import { useStore, type Menu, type MenuAction } from '@/lib/store';
 import type { ID, Task, TaskKind } from '@/lib/types';
@@ -235,7 +235,7 @@ function seriesQuestion(
   const from = draftFromTask(task, s, d.occ);
   const moved = (d.date ?? null) !== (from.date ?? null) || (d.time ?? null) !== (from.time ?? null);
   const { options, days, when } = seriesOptions(task, d.occ, scopes, moved ? 'move' : 'edit');
-  const change = moved ? [d.date !== from.date && d.date ? shortDate(d.date) : '', d.time ?? 'без времени'].filter(Boolean).join(' · ') : undefined;
+  const change = moved ? [d.date !== from.date && d.date ? longDate(d.date) : '', d.time ?? 'без времени'].filter(Boolean).join(' · ') : undefined;
   return {
     title: moved ? 'Перенос дела' : 'Изменение повторов',
     choice: { lead: { title: d.title.trim() || task.title, meta: when, change }, days, hint: 'Остальные даты не изменятся.' },

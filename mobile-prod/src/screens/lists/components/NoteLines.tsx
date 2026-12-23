@@ -193,6 +193,9 @@ const Line = memo(function Line(props: LineProps) {
   useLayoutEffect(() => {
     const f = webField(input.current);
     if (f) fitHeight(f);
+    // Шрифт мог загрузиться позже: текст стал шире и занял больше строк
+    const fontsReady = (globalThis as { document?: { fonts?: { ready: Promise<unknown> } } }).document?.fonts?.ready;
+    if (f) void fontsReady?.then(() => { if (webField(input.current) === f) fitHeight(f); });
   }, [editable, b.text, b.kind, b.bold, scale]);
   useEffect(() => {
     const f = webField(input.current);
@@ -446,7 +449,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   line: { paddingVertical: px(3) },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: px(8) },
   heading: { fontFamily: fonts.sans600, fontSize: 22, lineHeight: 26, letterSpacing: -0.4 },
-  text: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21 },
+  text: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
   bold: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 21 },
   done: { textDecorationLine: 'line-through' },
   input: { padding: 0, margin: 0, includeFontPadding: false, textAlignVertical: 'top' },

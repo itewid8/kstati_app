@@ -7,7 +7,8 @@ import { INBOX, type ID } from '@/lib/types';
 import type { TopicScreenProps } from '@/screens/sheets/TopicScreen';
 import type { DataOf, Snapshot } from '../snapshot';
 import { colorOf, userOf, type ColorMap } from '../common/people';
-import { dateOfStamp, dayMonthShort } from '../common/when';
+import { dayNo } from '@/lib/recur';
+import { dateOfStamp, dayMonthShort, timeOfStamp } from '../common/when';
 
 export type TopicData = Omit<DataOf<TopicScreenProps>, 'Scroll' | 'body' | 'focusTitle'> & {
   /** Текст самой темы (строки заметки); null — «Без темы», текста нет */
@@ -20,7 +21,14 @@ export type TopicData = Omit<DataOf<TopicScreenProps>, 'Scroll' | 'body' | 'focu
 
 export type TopicSnapshot = Pick<Snapshot, 'me' | 'users' | 'topics' | 'ideas'>;
 
-export function topicProps(s: TopicSnapshot, colors: ColorMap, id: ID): TopicData {
+/** Сегодня — время, вчера — «Вчера», раньше — «11 дек» */
+const stampOf = (stamp: string, today?: string): string => {
+  const day = dateOfStamp(stamp);
+  if (!today) return dayMonthShort(day);
+  return day === today ? timeOfStamp(stamp) : dayNo(today) - dayNo(day) === 1 ? 'Вчера' : dayMonthShort(day).toLowerCase();
+};
+
+export function topicProps(s: TopicSnapshot, colors: ColorMap, id: ID, today?: string): TopicData {
   const inbox = id === INBOX;
   const topic = inbox ? undefined : s.topics.find((t) => t.id === id);
   const exists = inbox || !!topic;
@@ -38,7 +46,7 @@ export function topicProps(s: TopicSnapshot, colors: ColorMap, id: ID): TopicDat
     bodyText: inbox ? null : (topic?.body ?? ''),
     ideas: list.map((i) => {
       const p = notePreview(i.text);
-      return { id: i.id, title: p.title, line: p.line, checks: p.checks, date: dayMonthShort(dateOfStamp(i.createdAt)) };
+      return { id: i.id, title: p.title, line: p.line, checks: p.checks, date: stampOf(i.createdAt, today) };
     }),
     own,
     exists,

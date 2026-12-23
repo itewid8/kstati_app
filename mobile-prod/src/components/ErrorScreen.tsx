@@ -3,16 +3,19 @@
  * (стек и журнал событий приложатся сами) и ПОПРОБОВАТЬ СНОВА. Окно отчёта — здесь же: корень приложения не отрисован.
  */
 import { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useBug } from '@/lib/bugReport';
 import { logError } from '@/lib/diag';
-import { fonts, size as S, useTheme } from '@/ui';
+import { Icon, fonts, useTheme } from '@/ui';
 import { BugReport } from './BugReport';
 
+const CRASH_LIGHT = require('../../assets/crash-light.png');
+const CRASH_DARK = require('../../assets/crash-dark.png');
+
 export function ErrorScreen({ error, retry }: { error: Error; retry: () => void | Promise<void> }) {
-  const { c } = useTheme();
+  const { c, dark } = useTheme();
   const info = useRef<ReturnType<typeof logError> | null>(null);
   useEffect(() => {
     info.current = logError(error, true);
@@ -26,15 +29,19 @@ export function ErrorScreen({ error, retry }: { error: Error; retry: () => void 
   return (
     <SafeAreaProvider>
       <View style={[styles.screen, { backgroundColor: c.bg }]}>
-        <Text style={[styles.title, { color: c.text }]}>Что-то сломалось</Text>
-        <Text style={[styles.message, { color: c.muted }]} numberOfLines={6}>
-          {error.message}
-        </Text>
-        <Pressable accessibilityRole="button" onPress={report} style={[styles.button, { backgroundColor: c.text, borderColor: c.text }]}>
-          <Text style={[styles.buttonText, { color: c.bg }]}>Отправить отчёт</Text>
+        <View style={styles.art}>
+          <Image source={dark ? CRASH_DARK : CRASH_LIGHT} accessible={false} style={styles.picture} />
+          <Text style={[styles.brand, { color: c.text }]}>Кстати<Text style={{ color: c.red }}>.</Text></Text>
+        </View>
+        <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>Экран не открылся</Text>
+        <Text style={[styles.message, { color: c.muted }]}>Произошёл сбой. Если он повторится, сообщите нам об ошибке.</Text>
+        <Pressable accessibilityRole="button" onPress={() => void retry()} style={[styles.button, { backgroundColor: c.text }]}>
+          <Icon name="undo" size={18} color={c.bg} />
+          <Text style={[styles.buttonText, { color: c.bg }]}>Попробовать снова</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => void retry()} style={[styles.button, { borderColor: c.border, backgroundColor: c.panel }]}>
-          <Text style={[styles.buttonText, { color: c.text }]}>Попробовать снова</Text>
+        <Pressable accessibilityRole="button" onPress={report} style={[styles.button, { backgroundColor: c.alt }]}>
+          <Icon name="bug" size={18} color={c.text} />
+          <Text style={[styles.buttonText, { color: c.text }]}>Сообщить об ошибке</Text>
         </Pressable>
         <BugReport />
       </View>
@@ -43,9 +50,12 @@ export function ErrorScreen({ error, retry }: { error: Error; retry: () => void 
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: 24, justifyContent: 'center', gap: 12 },
-  title: { fontFamily: fonts.sans700, fontSize: 28, letterSpacing: -1 },
-  message: { fontFamily: fonts.mono400, fontSize: 11, lineHeight: 16, marginBottom: 12 },
-  button: { height: 44, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { fontFamily: fonts.mono600, fontSize: 11, letterSpacing: 0.9 },
+  screen: { flex: 1, paddingHorizontal: 20, paddingBottom: 60, justifyContent: 'center' },
+  art: { marginHorizontal: -20, aspectRatio: 144 / 63, marginBottom: 18 },
+  picture: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, width: '100%', height: '100%' },
+  brand: { fontFamily: fonts.sans600, fontSize: 26, lineHeight: 32, marginLeft: 20 },
+  title: { fontFamily: fonts.sans600, fontSize: 26, lineHeight: 32 },
+  message: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22, marginTop: 9, marginBottom: 22 },
+  button: { minHeight: 48, borderRadius: 7, marginBottom: 9, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
+  buttonText: { fontFamily: fonts.sans500, fontSize: 16, lineHeight: 21 },
 });

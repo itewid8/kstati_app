@@ -76,6 +76,8 @@ export type TopicScreenProps = {
   ideas: readonly TopicIdea[];
   /** Тема открыта группам; null — кнопки нет (чужая тема или «Без темы») */
   shared: boolean | null;
+  /** «Только я» или группы, которым открыта тема; нет — строки нет */
+  access?: string;
   insets?: { top: number; bottom: number };
   /** Прокрутка списка (по умолчанию ScrollView) */
   Scroll?: ComponentType<ScrollViewProps>;
@@ -153,7 +155,7 @@ const IdeaRow = memo(function IdeaRow(props: RowProps) {
             {name}
           </Text>
           <View style={styles.dateSlot}>
-            <Text style={[styles.noteDate, { color: c.muted }, selected !== undefined && styles.hidden]}>{idea.date.toLowerCase()}</Text>
+            <Text style={[styles.noteDate, { color: c.muted }, selected !== undefined && styles.hidden]}>{idea.date}</Text>
             {selected !== undefined ? (
               <View style={[styles.selCircle, { borderColor: c.accent }, selected && { backgroundColor: c.accent }]}>
                 {selected ? <Icon name="check" size={13} color={c.bg} /> : null}
@@ -170,9 +172,7 @@ const IdeaRow = memo(function IdeaRow(props: RowProps) {
             {photos.length ? <Text style={[styles.noteDate, { color: c.muted }]}>{`${photos.length} фото`}</Text> : null}
             {idea.checks ? (
               <View style={styles.checks}>
-                <View style={[styles.checkBox, { borderColor: c.accent }]}>
-                  <Icon name="check" size={7} color={c.accent} />
-                </View>
+                <Icon name="check" size={13} strokeWidth={1.8} color={c.accent} />
                 <Text style={[styles.checksText, { color: c.accent }]}>{idea.checks}</Text>
               </View>
             ) : null}
@@ -247,20 +247,11 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
   const desktop = useDesktop();
   const actions = useMemo<TopBarAction[]>(() => {
     const out: TopBarAction[] = [];
-    if (shared !== null && onShare) {
-      out.push({
-        key: 'share',
-        icon: 'people',
-        accessibilityLabel: 'Открыть группам',
-        onPress: onShare,
-        ...(shared ? { fill: c.text, ink: c.bg } : null),
-      });
-    }
     if (props.onCopy) out.push({ key: 'copy', icon: 'copy', accessibilityLabel: 'Скопировать', onPress: props.onCopy });
     if (onAdd && desktop) out.push({ key: 'add', icon: 'plus', accessibilityLabel: 'Новая заметка', onPress: onAdd });
     if (onMore) out.push({ key: 'more', icon: 'dots', accessibilityLabel: 'Ещё', onPress: onMore });
     return out;
-  }, [desktop, shared, onShare, onAdd, onMore, props.onCopy, c.text, c.bg]);
+  }, [desktop, onAdd, onMore, props.onCopy]);
 
   // Пустой текст темы при заметках внутри не занимает места: писать — «Далее» в названии
   const hideBody = !!body && ideas.length > 0 && body.active === null && body.blocks.every((b) => !b.text.trim());
@@ -290,6 +281,13 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {props.access ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Кто видит: ${props.access}`} disabled={!onShare} onPress={onShare} style={styles.access}>
+            <Icon name={shared ? 'people' : 'lock'} size={16} color={onShare ? c.accent : c.muted} />
+            <Text numberOfLines={1} style={[styles.accessText, { color: onShare ? c.accent : c.muted }]}>{props.access}</Text>
+            {onShare ? <Icon name="chevronRight" size={14} color={c.accent} /> : null}
+          </Pressable>
+        ) : null}
         {body && !hideBody ? (
           <NoteLines
             blocks={body.blocks}
@@ -306,20 +304,18 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
         {ideas.length ? (
           <View style={[styles.box, { borderColor: c.hair }]}>
             <View style={[styles.header, { backgroundColor: c.bg }]}>
-              <Text style={[T.section, { color: c.text }]}>Заметки</Text>
-              <View style={styles.headRight}>
-                {(selecting ? props.onCancelSelect : props.onStartSelect) ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    hitSlop={{ top: 10, bottom: 10, left: 8, right: 4 }}
-                    onPress={selecting ? props.onCancelSelect : props.onStartSelect}
-                    style={[styles.headAction, { borderColor: c.bg }]}
-                  >
-                    <Text style={[T.section, { color: c.text }]}>{selecting ? 'Отмена' : 'Выбрать'}</Text>
-                  </Pressable>
-                ) : null}
-                <Text style={[T.section, styles.headCount, { color: c.text }]}>{ideas.length}</Text>
-              </View>
+              <Text style={[T.section, styles.headTitle, { color: c.text }]}>Заметки</Text>
+              <Text style={[styles.headCount, { color: c.muted }]}>{ideas.length}</Text>
+              {(selecting ? props.onCancelSelect : props.onStartSelect) ? (
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={{ top: 6, bottom: 6, left: 8, right: 4 }}
+                  onPress={selecting ? props.onCancelSelect : props.onStartSelect}
+                  style={styles.headAction}
+                >
+                  <Text style={[styles.headActionText, { color: c.accent }]}>{selecting ? 'Отмена' : 'Выбрать'}</Text>
+                </Pressable>
+              ) : null}
             </View>
             <ListMotion>
               {ideas.map((idea) => (
@@ -373,24 +369,26 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
   title: { height: px(S.titleHeight), justifyContent: 'flex-end' },
-  titleText: { fontFamily: fonts.sans600, fontSize: 23, lineHeight: 27 },
+  titleText: { fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28 },
   box: { borderRadius: 9 },
-  headRight: { flexDirection: 'row', alignItems: 'center', gap: px(6) },
-  headAction: { paddingHorizontal: px(6), height: hit(38), justifyContent: 'center', marginRight: px(2) },
+  headTitle: { fontSize: 17, lineHeight: 22 },
+  headAction: { marginLeft: 'auto', height: hit(44), justifyContent: 'center' },
+  headActionText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  access: { alignSelf: 'flex-start', minHeight: hit(36), flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  accessText: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
   // Место под две цифры: «Выбрать» не сдвигается, когда меняется счёт
-  headCount: { minWidth: 16, textAlign: 'right' },
+  headCount: { marginLeft: px(7), fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
   scroll: { position: 'absolute', left: 0, right: 0 },
   content: { paddingHorizontal: px(space.side), paddingBottom: px(16), flexGrow: 1 },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.hairline },
   header: {
-    height: hit(S.sectionHeader),
-    paddingHorizontal: px(8),
+    minHeight: hit(44),
+    marginTop: px(8),
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
   },
   // При выборе круг встаёт на место даты (она держит ширину): текст не сдвигается
-  row: { borderTopWidth: S.hairline, paddingVertical: px(9), paddingLeft: px(8), paddingRight: px(8) },
+  row: { borderTopWidth: S.hairline, paddingVertical: px(9), },
   dateSlot: { flexShrink: 0, minWidth: 20, alignItems: 'flex-end', justifyContent: 'center' },
   hidden: { opacity: 0 },
   selCircle: { position: 'absolute', right: 0, width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
@@ -401,6 +399,5 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   noteDate: { flexShrink: 0, fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
   noteLine: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
   checks: { flexDirection: 'row', alignItems: 'center', gap: px(4) },
-  checkBox: { width: 10, height: 10, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  checksText: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.18, lineHeight: 11 },
+  checksText: { fontFamily: fonts.mono400, fontSize: 13, lineHeight: 19 },
 }));

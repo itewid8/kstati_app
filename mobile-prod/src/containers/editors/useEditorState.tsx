@@ -219,7 +219,7 @@ export function saveMerged(base: SaveBase, d: EditorDraft, commit: (r: EditorDra
   };
   const onlyWhen = when && conflicts.length === 1;
   const time = onlyWhen && mine.date === theirs.date && !!mine.time && !!theirs.time && mine.time !== theirs.time;
-  const who = lastEditor(d.id);
+  const who = lastEditor(d.id)?.name;
   const note = d.note.trim();
   useStore.getState().setMenu({
     title: time ? 'Какое время оставить?' : 'Какой вариант оставить?',
@@ -236,19 +236,22 @@ export function saveMerged(base: SaveBase, d: EditorDraft, commit: (r: EditorDra
 }
 
 /** Кто последним менял дело, по ленте; неизвестно — undefined */
-function lastEditor(id: ID | null | undefined): string | undefined {
+function lastEditor(id: ID | null | undefined) {
   const st = useStore.getState();
   const e = st.activity.find((x) => x.itemId === id && x.kind === 'task.edit');
-  return e && e.actor !== st.me?.id ? st.users.find((u) => u.id === e.actor)?.name : undefined;
+  return e && e.actor !== st.me?.id ? st.users.find((u) => u.id === e.actor) : undefined;
 }
 
-/** Дату или время поменяли и вы, и группа: «Лена: 17:30». Пока выбора нет, поле остаётся вашим */
+/** Дату или время поменяли и вы, и группа: «Лена выбрала 17:30». Пока выбора нет, поле остаётся вашим */
 export function whenClash(base: SaveBase, d: EditorDraft, s: Snapshot): string | null {
   const task = s.tasks.find((t) => t.id === d.id);
   if (!task || base.draft.occ) return null;
   const { theirs, conflicts } = mergeDrafts(base.draft, d, draftFromTask(task, s, null));
   if (!conflicts.includes('when')) return null;
-  return `${lastEditor(d.id) ?? 'В группе'}: ${theirs.date === d.date && theirs.time ? theirs.time : whenText(theirs)}`;
+  const value = theirs.date === d.date && theirs.time ? theirs.time : whenText(theirs);
+  const who = lastEditor(d.id);
+  if (!who) return `В группе: ${value}`;
+  return `${who.name} ${who.gender === 'f' ? 'выбрала' : who.gender === 'm' ? 'выбрал' : '·'} ${value}`;
 }
 
 type Picker = Pick<DatePickerProps, 'onSelectDay' | 'onShift' | 'onToggleView' | 'onSelectMonth' | 'onChangeTime' | 'onToggleNoTime'>;

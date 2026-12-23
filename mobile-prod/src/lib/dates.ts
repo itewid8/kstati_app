@@ -32,6 +32,22 @@ export function shortDate(iso: string): string {
   return `${WD[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`;
 }
 
+const MONTH_OF = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+/** «Ср, 16 декабря» */
+export function longDate(iso: string): string {
+  const d = fromISODate(iso);
+  const w = WD[d.getDay()];
+  return `${w.charAt(0).toUpperCase()}${w.slice(1).toLowerCase()}, ${d.getDate()} ${MONTH_OF[d.getMonth()]}`;
+}
+
+/** «16–18 декабря», «30 декабря – 2 января» */
+export function longRange(a: string, b: string): string {
+  const [x, y] = [fromISODate(a), fromISODate(b)];
+  const end = `${y.getDate()} ${MONTH_OF[y.getMonth()]}`;
+  if (a === b) return end;
+  return x.getMonth() === y.getMonth() && x.getFullYear() === y.getFullYear() ? `${x.getDate()}–${end}` : `${x.getDate()} ${MONTH_OF[x.getMonth()]} – ${end}`;
+}
+
 /** «сб 3 окт · 19:00» */
 export function taskWhen(date: string | null, time: string | null): string {
   if (!date) return time ?? '';

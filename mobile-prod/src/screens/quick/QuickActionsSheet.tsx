@@ -188,6 +188,8 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
   const hasMore = moreTiles.length + moreSegments.length > 0;
 
   const meta = [task.period, task.group, card.tag].filter(Boolean).join(' · ');
+  // Менять дело нельзя: напоминание своё, поэтому отдельной строкой, а не главной кнопкой
+  const remindRow = !!task.locked && !!second && second.key !== 'edit';
   const note = task.note?.trim();
 
   return (
@@ -265,7 +267,14 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
               <Icon name="chevronRight" size={16} color={c.accent} />
             </Pressable>
           ) : null}
-          {done || second ? (
+          {remindRow && second ? (
+            <Pressable accessibilityRole="button" onPress={() => onTile?.(second.key)} style={[styles.taskRemind, { borderColor: c.hair }]}>
+              <Icon name="bell" size={18} strokeWidth={1.7} color={c.text} />
+              <Text style={[styles.taskRemindT, { color: c.text }]}>Напомнить мне</Text>
+              <Icon name="chevronRight" size={16} color={c.muted} />
+            </Pressable>
+          ) : null}
+          {done || (second && !remindRow) ? (
             <View style={styles.taskActions}>
               {done ? (
                 <Pressable
@@ -279,7 +288,7 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
                   <Text style={[styles.filmButtonLabel, { color: c.success }]}>{isDone ? 'Отменить выполнение' : 'Отметить выполненным'}</Text>
                 </Pressable>
               ) : null}
-              {second ? (
+              {second && !remindRow ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ disabled: Boolean(second.disabled) }}
@@ -472,12 +481,14 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   taskMore: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: px(12) },
   taskMoreButton: { flexGrow: 1, minHeight: 44, borderRadius: 7, paddingHorizontal: 12, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
   taskTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
-  taskMeta: { marginTop: px(4), fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16 },
+  taskMeta: { marginTop: px(4), fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
   taskNote: { marginTop: px(10), fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
   taskLocked: { marginTop: px(14), paddingTop: px(12), borderTopWidth: S.hairline, flexDirection: 'row', gap: px(8) },
   taskLockedT: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
   taskUnsent: { marginTop: px(12), borderRadius: 8, paddingHorizontal: px(12), paddingVertical: px(9), flexDirection: 'row', alignItems: 'center', gap: px(8) },
   taskUnsentText: { flex: 1, minWidth: 0, gap: px(2) },
+  taskRemind: { marginTop: px(12), minHeight: hit(48), borderTopWidth: S.hairline, borderBottomWidth: S.hairline, flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  taskRemindT: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
   taskActions: { flexDirection: 'row', gap: 8, marginTop: px(16) },
   taskButton: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', gap: 5, minHeight: 54, borderRadius: 7, paddingHorizontal: 6, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
   taskDone: { flexGrow: 1.35 },

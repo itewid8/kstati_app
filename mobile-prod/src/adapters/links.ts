@@ -5,9 +5,9 @@
 import { taskWhen } from '@/lib/dates';
 import { canLink, linksOf, noteRef, refKey, taskRef, watchRef, wishRef, LINK_TYPE_LABEL, type LinkWorld } from '@/lib/linked';
 import { notePreview } from '@/lib/note';
-import type { ID, Link, LinkRef, User } from '@/lib/types';
+import { KIND_LABEL, type Group, type ID, type Link, type LinkRef, type User } from '@/lib/types';
 
-export type LinkData = LinkWorld & { links: readonly Link[]; users: readonly User[]; meId: ID };
+export type LinkData = LinkWorld & { links: readonly Link[]; users: readonly User[]; meId: ID; groups?: readonly Group[] };
 
 /**
  * Строка связанной записи: что это, название, пояснение. linkId — у уже связанной (для «убрать»).
@@ -34,7 +34,7 @@ export function describeRef(r: LinkRef, d: LinkData): { title: string; meta: str
   if (r.type === 'watch') {
     const w = d.watch.find((x) => x.id === r.id);
     if (!w) return null;
-    return { title: w.title, meta: [w.year ? String(w.year) : '', w.watchedAt ? 'посмотрели' : ''].filter(Boolean).join(' · ') };
+    return { title: w.title, meta: [w.year ? String(w.year) : '', d.groups?.find((g) => g.id === w.groupId)?.name ?? '', w.watchedAt ? 'посмотрели' : ''].filter(Boolean).join(' · ') };
   }
   if (r.type === 'wish') {
     const w = d.wishes.find((x) => x.id === r.id && x.ownerId === r.owner);
@@ -55,7 +55,9 @@ export function describeRef(r: LinkRef, d: LinkData): { title: string; meta: str
 
 const row = (r: LinkRef, d: LinkData, linkId?: ID): LinkRow | null => {
   const x = describeRef(r, d);
-  return x ? { key: refKey(r), ref: r, kind: LINK_TYPE_LABEL[r.type], ...x, ...(linkId && { linkId }) } : null;
+  const film = r.type === 'watch' ? d.watch.find((w) => w.id === r.id) : undefined;
+  const kind = film?.kind ? KIND_LABEL[film.kind] : LINK_TYPE_LABEL[r.type];
+  return x ? { key: refKey(r), ref: r, kind: kind.charAt(0).toUpperCase() + kind.slice(1).toLowerCase(), ...x, ...(linkId && { linkId }) } : null;
 };
 
 /** Что связано с записью: дела по дате, остальное — в порядке связывания */

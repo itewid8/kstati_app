@@ -4,6 +4,7 @@ import { FeedbackShortcut } from '@/ui/FeedbackShortcut';
 import { memo, useContext, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon, type IconName } from './Icon';
+import { Text } from './ScaledText';
 import { GroupBack, GroupReturn, groupHeaderTop } from './GroupReturn';
 import { IconButton } from './IconButton';
 import { Marquee } from './Marquee';
@@ -30,7 +31,7 @@ type Lead =
   /** Выбор группы со стрелкой вниз */
   | { kind: 'group'; label: string; onPress?: () => void }
   /** Назад, тип записи и название группы */
-  | { kind: 'back'; label: string; onBack?: () => void }
+  | { kind: 'back'; label: string; onBack?: () => void; /** Подпись нажимается: выбор темы */ onLabel?: () => void; labelHint?: string }
   /** Название экрана крупно — вместо отдельной строки заголовка (Заметки, Хочу) */
   | { kind: 'title'; text: string };
 
@@ -92,6 +93,11 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
         <Marquee style={[T.barTitle, styles.flex, styles.titleTail, { color: c.text }]}>
           {lead.text}
         </Marquee>
+      ) : lead.kind === 'back' && lead.onLabel ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${lead.labelHint ?? ''} ${lead.label}`.trim()} onPress={lead.onLabel} style={styles.group}>
+          <Text numberOfLines={1} style={[T.group, { flexShrink: 1 }, { color: c.text }]}>{lead.label}</Text>
+          <Icon name="chevronDown" size={14} color={c.muted} />
+        </Pressable>
       ) : (
         <Marquee style={[lead.kind === 'back' ? T.backLabel : T.caption, styles.flex, { color: c.muted }]}>
           {lead.kind === 'caption' ? lead.text : lead.label}

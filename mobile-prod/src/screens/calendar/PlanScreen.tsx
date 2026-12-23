@@ -9,16 +9,17 @@
  * Сделанная подзадача — заливка вдвое бледнее, приглушённое название и галочка (место под неё есть всегда).
  */
 import { useDensity } from '@/ui/density';
-import { memo, useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { dayNo, hourRange, layoutDayLanes, type DayMinute, type IsoDate, type LaneBlock } from '@/lib/calendarLayout';
 import type { ID, PersonColor } from '@/lib/types';
 import { BottomNav, Icon, IconButton, WIN, LONG_PRESS_MS, Marquee, fonts, size as S, space, tint, useLift, useTheme, type LiftTarget, type NavTab } from '@/ui';
+import { MONTH_SHORT } from '@/lib/recur';
+import { feedAvatar } from '@/ui/useTheme';
 import { NO_INSETS, useScreenSize } from './components/CalendarScaffold';
-import { HourLines } from './components/HourLines';
 import { useLongPressId } from './components/longPress';
-import { WEEKDAYS, addDays, pad2, parts, timeRange, weekday } from './format';
+import { WEEKDAYS, addDays, parts, timeRange, weekday } from './format';
 
 export type PlanStepEvent = {
   id: ID;
@@ -29,6 +30,8 @@ export type PlanStepEvent = {
   start: DayMinute;
   end: DayMinute;
   done?: boolean;
+  /** Чья подзадача; нет — цвет плана */
+  color?: PersonColor;
 };
 
 /** Любая подзадача плана, в том числе без даты, без времени и вне периода */
@@ -38,6 +41,7 @@ export type PlanItem = {
   date?: IsoDate;
   time?: string;
   done: boolean;
+  color?: PersonColor;
 };
 
 export type PlanMode = 'grid' | 'list';
@@ -52,6 +56,7 @@ export type PlanScreenProps = {
   rangeLabel: string;
   /** «КАРИНА» */
   ownerLabel: string;
+  owners?: readonly { letter: string; color: PersonColor }[];
   /** Период плана — колонки сетки */
   startDate: IsoDate;
   endDate: IsoDate;
@@ -64,6 +69,7 @@ export type PlanScreenProps = {
   onAddStep?: () => void;
   /** «＋» в нижней навигации — новое дело (как в календаре) */
   onAdd?: () => void;
+  onEdit?: () => void;
   onMore?: () => void;
   /** Уведомление о смене вида; сам вид переключается внутри экрана */
   onChangeMode?: (mode: PlanMode) => void;
@@ -78,40 +84,25 @@ export type PlanScreenProps = {
 
 const P = {
   headerTop: 58,
-  /** Высота шапки до измерения (одна строка названия) и зазор до колонок */
-  headerFallback: 120,
-  headerGap: 2,
-  gridLeft: 40,
-  gridRight: space.side,
-  hourLabelLeft: space.side,
-  /** От верха колонок: подписи дней, первая линия часов (она же разделитель) */
-  labelTop: 4,
-  gridTop: 24,
-  segment: 4,
-  /** Видимая плашка переключателя и её зона нажатия */
-  toggle: 32,
+  /** Высота шапки до измерения */
+  headerFallback: 160,
+  gridSide: space.side,
+  colGap: 4,
+  dayHead: 34,
+  /** Час и наименьшая карточка: в ней помещаются название, две строки времени и отметка */
+  hourPx: 36,
+  minStep: 88,
+  tabIcon: 15,
+  toggle: 34,
   toggleHit: 44,
-  /** Галочка видна, если блок не уже */
+  /** Галочка и две строки времени — если карточка не уже */
   checkMinW: 64,
-  /** Прямой чекбокс в карточке: зона нажатия (она же минимальная высота блока) */
-  checkHit: 32,
-  /** Ниже этой высоты карточка с чекбоксом набрана плотнее */
-  roomyH: 40,
-  /** Описание под временем в две строки помещается, если блок не ниже */
-  roomyNoteMinH: 52,
-  /** Иконки в табах рядом с «+ Подзадача» — на экране не уже */
-  tabIconsMinW: 360,
-  tabIcon: 14,
-  /** Описание видно, если блок не ниже */
-  noteMinH: 40,
+  checkHit: 40,
   /** Дней на странице сетки — не больше, колонка — не уже */
   maxDays: 3,
-  minCol: 44,
-  /** Сегментов в полосе прогресса — не больше */
-  maxSegments: 20,
+  minCol: 80,
 } as const;
 const DONE_FACTOR = 0.5;
-const TIP = 1.5;
 
 type GroupKey = 'noDate' | 'noTime' | 'outside';
 const GROUPS: readonly { key: GroupKey; label: string }[] = [
@@ -149,10 +140,18 @@ type PlanRowProps = {
 };
 
 const PlanRow = memo(function PlanRow({ item, onOpenStep, onToggleStep }: PlanRowProps) {
-  const { c } = useTheme();
+  const { c, person } = useTheme();
   const meta = itemMeta(item);
   return (
     <View style={[styles.row, { borderBottomColor: c.hair }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${item.title}, ${meta}`} disabled={!onOpenStep} onPress={() => onOpenStep?.(item.id)} style={styles.rowBody}>
+        <View style={styles.rowWhen}>
+          <Text style={[styles.rowDay, { color: c.muted }]}>{item.date ? `${Number(item.date.slice(8))} ${MONTH_SHORT[Number(item.date.slice(5, 7)) - 1]}` : '—'}</Text>
+          {item.time ? <Text style={[styles.rowMeta, { color: c.muted }]}>{item.time}</Text> : null}
+        </View>
+        <View style={[styles.rowStripe, { backgroundColor: item.color ? person(item.color) : c.hairStrong }]} />
+        <Text style={[styles.rowTitle, { color: item.done ? c.muted : c.text }]}>{item.title}</Text>
+      </Pressable>
       <Pressable
         accessibilityRole="checkbox"
         accessibilityLabel={`Выполнено: ${item.title}`}
@@ -161,23 +160,21 @@ const PlanRow = memo(function PlanRow({ item, onOpenStep, onToggleStep }: PlanRo
         onPress={() => onToggleStep?.(item.id)}
         style={styles.rowCheck}
       >
-        <View style={[styles.box, { borderColor: item.done ? c.text : c.muted }, item.done && { backgroundColor: c.text }]}>
-          {item.done ? <Text style={[styles.boxMark, { color: c.bg }]}>✓</Text> : null}
-        </View>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${item.title}, ${meta}`}
-        disabled={!onOpenStep}
-        onPress={() => onOpenStep?.(item.id)}
-        style={styles.rowBody}
-      >
-        <Text style={[styles.rowTitle, { color: item.done ? c.muted : c.text }]}>{item.title}</Text>
-        <Text style={[styles.rowMeta, { color: c.muted }]}>{meta}</Text>
+        <PlanBox done={item.done} />
       </Pressable>
     </View>
   );
 });
+
+/** Квадрат отметки: в карточке сетки и в строке */
+function PlanBox({ done }: { done: boolean }) {
+  const { c } = useTheme();
+  return (
+    <View style={[styles.box, { borderColor: done ? c.text : c.muted, backgroundColor: done ? c.text : c.panel }]}>
+      {done ? <Icon name="check" size={13} strokeWidth={2.2} color={c.bg} /> : null}
+    </View>
+  );
+}
 
 type StepProps = {
   step: PlanStepEvent;
@@ -200,13 +197,9 @@ const PlanStepBlock = memo(function PlanStepBlock(props: StepProps) {
   // Копия — в начале координат рамки
   const lift = useLift(hold, 'block', () => <PlanStepBlock {...props} preview x={-lane.x} y={-lane.y} onOpenStep={undefined} onLongPressStep={undefined} />);
   const time = timeRange(step);
-  const hasCheckSlot = lane.w >= P.checkMinW;
-  // Прямой чекбокс: есть право отмечать и в блок целиком помещается зона нажатия
-  const hasCheckbox = !!onToggleStep && hasCheckSlot && lane.h >= P.checkHit;
-  const dense = hasCheckbox && lane.h < P.roomyH;
-  const showNote = !!step.note && lane.h >= (hasCheckbox ? P.roomyNoteMinH : P.noteMinH);
-  // Под названием остаётся место на две строки времени (и описание)
-  const titleLines = hasCheckbox ? Math.max(1, Math.floor((lane.h - 27 - (showNote ? 12 : 0)) / 13)) : undefined;
+  const hasCheckbox = !!onToggleStep && lane.w >= P.checkMinW;
+  // Название — всё, что выше двух строк времени
+  const titleLines = Math.max(1, Math.floor((lane.h - 46) / 16));
   return (
     <>
       <Pressable
@@ -218,41 +211,13 @@ const PlanStepBlock = memo(function PlanStepBlock(props: StepProps) {
         onLongPress={lift.onLongPress}
         {...lift.menu}
         delayLongPress={LONG_PRESS_MS}
-        style={[
-          styles.step,
-          dense && styles.stepDense,
-          {
-            left: x + lane.x,
-            top: y + lane.y,
-            width: lane.w,
-            height: lane.h,
-            paddingRight: hasCheckSlot && !hasCheckbox ? 18 : 4,
-            backgroundColor: tint(color, step.done ? c.tintAlpha * DONE_FACTOR : c.tintAlpha),
-          },
-        ]}
+        style={[styles.step, { left: x + lane.x, top: y + lane.y, width: lane.w, height: lane.h, backgroundColor: c.bg }]}
       >
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: tint(color, step.done ? c.tintAlpha * DONE_FACTOR : c.tintAlpha) }]} />
         <View style={[styles.tip, { backgroundColor: color }]} />
-        {step.done && hasCheckSlot && !hasCheckbox ? <Text style={[styles.check, { color: c.text }]}>✓</Text> : null}
-        <Text
-          numberOfLines={titleLines}
-          style={[styles.stepTitle, dense && styles.stepTitleDense, { color: step.done ? c.muted : c.text }]}
-        >
-          {step.title}
-        </Text>
-        <Text style={[styles.stepTime, hasCheckbox && styles.besideBox, dense && styles.stepTimeDense, { color: c.text }]}>
-          {hasCheckbox ? time.replace(/\s*([–—-])\s*/, '$1\n') : time}
-        </Text>
-        {showNote ? (
-          <Text style={[styles.stepNote, hasCheckbox && styles.besideBox, { color: c.muted }]}>{step.note}</Text>
-        ) : null}
-        {hasCheckbox ? (
-          <View
-            pointerEvents="none"
-            style={[styles.stepBox, { borderColor: step.done ? c.text : c.muted }, step.done && { backgroundColor: c.text }]}
-          >
-            {step.done ? <Text style={[styles.stepBoxMark, { color: c.bg }]}>✓</Text> : null}
-          </View>
-        ) : null}
+        <Text numberOfLines={titleLines} style={[styles.stepTitle, { color: step.done ? c.muted : c.text }]}>{step.title}</Text>
+        <Text style={[styles.stepTime, { color: c.muted }]}>{lane.w >= P.checkMinW ? time.replace(/\s*[–—-]\s*/, '\n') : time.split(/\s*[–—-]\s*/)[0]}</Text>
+        {hasCheckbox ? <View pointerEvents="none" style={styles.stepBox}><PlanBox done={!!step.done} /></View> : null}
       </Pressable>
       {/* Зона нажатия — сосед карточки, а не вложенная кнопка; сам чекбокс нарисован в карточке */}
       {hasCheckbox && !preview ? (
@@ -261,10 +226,7 @@ const PlanStepBlock = memo(function PlanStepBlock(props: StepProps) {
           accessibilityLabel={`Выполнено: ${step.title}`}
           accessibilityState={{ checked: !!step.done }} aria-checked={!!step.done}
           onPress={() => onToggleStep?.(step.id)}
-          style={[
-            styles.stepCheckHit,
-            { left: x + lane.x + lane.w - P.checkHit, top: y + lane.y + lane.h - P.checkHit },
-          ]}
+          style={[styles.stepCheckHit, { left: x + lane.x + lane.w - P.checkHit, top: y + lane.y + lane.h - P.checkHit }]}
         />
       ) : null}
     </>
@@ -278,6 +240,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
     color,
     rangeLabel,
     ownerLabel,
+    owners,
     startDate,
     endDate,
     steps,
@@ -286,6 +249,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
     onBack,
     onAddStep,
     onAdd,
+    onEdit,
     onMore,
     onChangeMode,
     onToggleStep,
@@ -294,19 +258,20 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
     onNavigate,
     onRec,
   } = props;
-  const { c, person } = useTheme();
+  const theme = useTheme();
+  const { c, person } = theme;
   const density = useDensity();
   const [screen, onLayout] = useScreenSize();
   const [headerH, setHeaderH] = useState<number>(P.headerFallback);
   const onHeaderLayout = useCallback((e: LayoutChangeEvent) => setHeaderH(e.nativeEvent.layout.height), []);
   const fill = person(color);
+  const orange = theme.dark ? '#f0b27a' : '#a45111';
   const top = insets.top;
 
   const [mode, setMode] = useState<PlanMode>('grid');
   const [group, setGroup] = useState<GroupKey | null>(null);
   const [firstDay, setFirstDay] = useState(0);
   const grid = mode === 'grid';
-  const tabIcons = !onAddStep || screen.width >= P.tabIconsMinW;
   const show = (next: PlanMode, nextGroup: GroupKey | null) => {
     setMode(next);
     setGroup(nextGroup);
@@ -314,7 +279,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
   };
 
   // Длинный период: в сетке только страница дней, последняя страница прижата к концу периода
-  const gridW = screen.width - P.gridLeft - P.gridRight;
+  const gridW = screen.width - 2 * P.gridSide;
   const totalDays = Math.max(1, dayNo(endDate) - dayNo(startDate) + 1);
   const pageDays = Math.min(totalDays, P.maxDays, Math.max(1, Math.floor(gridW / P.minCol)));
   const lastFirst = totalDays - pageDays;
@@ -329,8 +294,6 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
     [items, steps],
   );
   const done = all.filter((s) => s.done).length;
-  const segments = Math.min(all.length, P.maxSegments);
-  const filled = all.length ? Math.floor((done * segments) / all.length) : 0;
   const groups = useMemo(
     () =>
       GROUPS.map((g) => ({ ...g, count: all.filter((s) => groupOf(s, startDate, endDate) === g.key).length })).filter(
@@ -345,83 +308,84 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
     [all, activeGroup, startDate, endDate],
   );
 
-  const gx = P.gridLeft;
-  const col = gridW / days.length;
-  const colTop = top + P.headerTop + headerH + P.headerGap;
-  const gridY = colTop + P.gridTop;
-  const gridBottom = screen.height - insets.bottom - density.bottom - WIN.bottom;
+  const col = (gridW - P.colGap * (days.length - 1)) / days.length;
+  const listTop = top + P.headerTop + headerH;
+  const listBottom = insets.bottom + density.bottom + WIN.bottom;
 
   const range = useMemo(() => hourRange(steps), [steps]);
-  const hourPx = Math.max(1, gridBottom - gridY) / (range.hEnd - range.h0);
   const lanes = useMemo(
     () =>
       days.map((d) => {
         const list = steps.filter((s) => s.date === d).sort((a, b) => a.start - b.start);
-        return { list, blocks: layoutDayLanes(list, { width: col, hourPx, h0: range.h0, hEnd: range.hEnd }) };
+        return { list, blocks: layoutDayLanes(list, { width: col, hourPx: P.hourPx, h0: range.h0, hEnd: range.hEnd, minHeight: P.minStep }) };
       }),
-    [days, steps, col, hourPx, range],
+    [days, steps, col, range],
   );
+  // Высота — по карточкам: пустых часов снизу нет
+  const gridH = Math.max(P.minStep, ...lanes.flatMap((l) => l.blocks.map((x) => x.y + x.h))) + 6;
+  const first = Math.min(...lanes.flatMap((l) => l.blocks.map((x) => x.y)), gridH);
+  const lift = Number.isFinite(first) ? Math.max(0, first - 4) : 0;
+
+  const scroll = useRef<ScrollView>(null);
+  const rows = useRef<Partial<Record<GroupKey, number>>>({});
+  const jump = (key: GroupKey) => {
+    if (!grid) return show('list', activeGroup === key ? null : key);
+    scroll.current?.scrollTo({ y: rows.current[key] ?? 0, animated: true });
+  };
 
   return (
     <View style={[styles.screen, { backgroundColor: c.bg }]} onLayout={onLayout}>
-      {grid && days.map((d, i) => (
-        <View key={d} pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <View
-            style={[
-              styles.abs,
-              { left: gx + i * col, width: col, top: colTop, height: gridBottom - colTop },
-              i % 2 === 1 && { backgroundColor: c.alt },
-            ]}
-          />
-          <Text
-            numberOfLines={1}
-            style={[styles.abs, styles.dayLabel, { left: gx + i * col, width: col, top: colTop + P.labelTop, color: c.text }]}
-          >
-            <Text style={[styles.weekday, { color: c.muted }]}>{`${weekdayLabel(d)} `}</Text>
-            {pad2(parts(d).d)}
-          </Text>
-        </View>
-      ))}
-
       {grid ? (
-        <HourLines
-          top={gridY}
-          hourPx={hourPx}
-          h0={range.h0}
-          hEnd={range.hEnd}
-          lineLeft={P.gridLeft}
-          lineRight={P.gridRight}
-          labelLeft={P.hourLabelLeft}
-          labelStyle={styles.hourLabel}
-        />
-      ) : null}
-
-      {grid && lanes.map(({ list, blocks }, i) =>
-        blocks.map((lane) => {
-          const step = list.find((s) => s.id === lane.id);
-          return step ? (
-            <PlanStepBlock
-              key={lane.id}
-              step={step}
-              lane={lane}
-              x={gx + i * col}
-              y={gridY}
-              color={fill}
-              onOpenStep={onOpenStep}
-              onLongPressStep={onLongPressStep}
-              onToggleStep={onToggleStep}
-            />
-          ) : null;
-        }),
-      )}
-
-      {grid ? null : (
+        <ScrollView ref={scroll} stickyHeaderIndices={[0]} style={[styles.scroll, { top: listTop, bottom: listBottom }]} contentContainerStyle={styles.scrollBody}>
+          <View style={[styles.dayHead, { backgroundColor: c.alt, borderColor: c.hair }]}>
+            {days.map((d) => (
+              <Text key={d} numberOfLines={1} style={[styles.dayLabel, { width: col, color: c.text }]}>{`${weekdayLabel(d)} ${parts(d).d}`}</Text>
+            ))}
+          </View>
+          <View style={{ height: gridH - lift }}>
+            {days.map((d, i) => (
+              <View key={d} pointerEvents="none" style={[styles.track, { left: P.gridSide + i * (col + P.colGap), width: col, backgroundColor: c.alt }]} />
+            ))}
+            {lanes.map(({ list, blocks }, i) =>
+              blocks.map((lane) => {
+                const step = list.find((s) => s.id === lane.id);
+                return step ? (
+                  <PlanStepBlock
+                    key={lane.id}
+                    step={step}
+                    lane={lane}
+                    x={P.gridSide + i * (col + P.colGap)}
+                    y={-lift}
+                    color={person(step.color ?? color)}
+                    onOpenStep={onOpenStep}
+                    onLongPressStep={onLongPressStep}
+                    onToggleStep={onToggleStep}
+                  />
+                ) : null;
+              }),
+            )}
+          </View>
+          {groups.map((g) => {
+            const list = all.filter((s) => groupOf(s, startDate, endDate) === g.key);
+            const warn = g.key === 'outside';
+            return (
+              <View key={g.key} onLayout={(e) => { rows.current[g.key] = e.nativeEvent.layout.y - P.dayHead; }}>
+                <View style={[styles.sectionHead, { borderColor: c.hair, backgroundColor: warn ? tint(theme.dark ? '#d58a3a' : '#e5b13a', 0.14) : c.alt }]}>
+                  <Text style={[styles.sectionText, { color: warn ? orange : c.text }]}>{g.label}</Text>
+                  <Text style={[styles.rowMeta, { color: warn ? orange : c.muted }]}>{`${list.filter((x) => x.done).length} / ${list.length}`}</Text>
+                </View>
+                <View style={styles.sectionRows}>{list.map((item) => <PlanRow key={item.id} item={item} onOpenStep={onOpenStep} onToggleStep={onToggleStep} />)}</View>
+              </View>
+            );
+          })}
+        </ScrollView>
+      ) : (
         <FlatList
           data={shown}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => <PlanRow item={item} onOpenStep={onOpenStep} onToggleStep={onToggleStep} />}
           ListEmptyComponent={<Text style={[styles.empty, { color: c.muted }]}>Подзадач пока нет</Text>}
-          style={[styles.side, { top: colTop, height: Math.max(0, gridBottom - colTop) }]}
+          style={[styles.side, { top: listTop, bottom: listBottom }]}
         />
       )}
 
@@ -430,17 +394,26 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
         <Marquee style={[styles.caption, styles.flex, { color: c.muted }]}>
           {caption}
         </Marquee>
+        {onEdit ? <IconButton icon="edit" iconSize={S.iconSmall} accessibilityLabel="Изменить план" onPress={onEdit} /> : null}
         <IconButton icon="dots" iconSize={S.iconSmall} accessibilityLabel="Ещё" onPress={onMore} />
       </View>
 
       <View style={[styles.side, { top: top + P.headerTop }]} onLayout={onHeaderLayout}>
         <View style={styles.head}>
-          <View style={[styles.headStrip, { backgroundColor: fill }]} />
-          <Text style={[styles.title, { color: c.text }]}>{title}</Text>
-          <Text style={[styles.meta, { color: c.text }]}>
-            {`${rangeLabel} · `}
-            <Text style={{ color: c.muted }}>{ownerLabel}</Text>
-          </Text>
+          <View style={styles.flex}>
+            <Text style={[styles.title, { color: c.text }]}>{title}</Text>
+            <Text style={[styles.meta, { color: c.muted }]}>{rangeLabel}</Text>
+          </View>
+          <View accessible accessibilityLabel={`Участники: ${ownerLabel}`} style={styles.owners}>
+            {(owners ?? []).slice(0, 4).map((o, i) => {
+              const a = feedAvatar(o.color, theme);
+              return (
+                <View key={i} style={[styles.owner, i > 0 && styles.ownerNext, { backgroundColor: a.color, borderColor: c.bg }]}>
+                  <Text style={[styles.ownerText, { color: a.ink }]}>{o.letter}</Text>
+                </View>
+              );
+            })}
+          </View>
         </View>
         <View
           accessible
@@ -449,70 +422,47 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
           accessibilityValue={{ min: 0, max: all.length, now: done }}
           style={styles.progress}
         >
-          {Array.from({ length: segments }, (_, i) => (
-            <View key={i} style={[styles.segment, { backgroundColor: i < filled ? fill : c.hair }]} />
-          ))}
-          <Text style={[styles.progressText, { color: c.text }]}>{`${done} из ${all.length}`}</Text>
+          <View style={[styles.progressTrack, { backgroundColor: c.alt }]}>
+            <View style={[styles.progressFill, { width: `${all.length ? (done / all.length) * 100 : 0}%`, backgroundColor: fill }]} />
+          </View>
+          <Text style={[styles.progressText, { color: c.muted }]}>{`${done} из ${all.length}`}</Text>
         </View>
         <View style={styles.modes}>
           <View accessibilityRole="tablist" style={styles.tabs}>
-            <Pressable
-              accessibilityRole="tab"
-              accessibilityState={{ selected: !grid }}
-              onPress={() => show('list', null)}
-              style={styles.mode}
-            >
-              <View style={[styles.modePill, !grid && { backgroundColor: c.text }]}>
-                {tabIcons ? <Icon name="list" size={P.tabIcon} color={grid ? c.muted : c.bg} /> : null}
-                <Text style={[styles.modeText, { color: grid ? c.muted : c.bg }]}>Список</Text>
-              </View>
-            </Pressable>
-            <Pressable
-              accessibilityRole="tab"
-              accessibilityState={{ selected: grid }}
-              onPress={() => show('grid', null)}
-              style={styles.mode}
-            >
-              <View style={[styles.modePill, grid && { backgroundColor: c.text }]}>
-                {tabIcons ? <Icon name="plan" size={P.tabIcon} color={grid ? c.bg : c.muted} /> : null}
-                <Text style={[styles.modeText, { color: grid ? c.bg : c.muted }]}>Сетка</Text>
-              </View>
-            </Pressable>
+            {([['list', 'Список', 'list'], ['grid', 'Сетка', 'plan']] as const).map(([key, label, icon], i) => {
+              const on = mode === key;
+              return (
+                <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => show(key, null)} style={styles.mode}>
+                  <View style={[styles.modePill, i ? styles.pillRight : styles.pillLeft, { backgroundColor: on ? c.text : c.alt }]}>
+                    <Icon name={icon} size={P.tabIcon} color={on ? c.bg : c.text} />
+                    <Text style={[styles.modeText, { color: on ? c.bg : c.text }]}>{label}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
           </View>
           {onAddStep ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Добавить подзадачу" onPress={onAddStep} style={styles.mode}>
-              <View style={[styles.modePill, { backgroundColor: c.alt }]}>
-                <Text style={[styles.modeText, { color: c.text }]}>+ Подзадача</Text>
-              </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Добавить подзадачу" onPress={onAddStep} style={[styles.mode, styles.add]}>
+              <Icon name="plus" size={17} strokeWidth={1.8} color={c.accent} />
+              <Text style={[styles.addText, { color: c.accent }]}>Подзадача</Text>
             </Pressable>
           ) : null}
         </View>
         {groups.length > 0 ? (
           <View style={styles.chips}>
-            {grid ? null : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: activeGroup === null }}
-                hitSlop={4}
-                onPress={() => show('list', null)}
-                style={[styles.chip, { backgroundColor: activeGroup === null ? c.text : c.alt }]}
-              >
-                <Text style={[styles.chipText, { color: activeGroup === null ? c.bg : c.text }]}>{`Все ${all.length}`}</Text>
-              </Pressable>
-            )}
             {groups.map((g) => {
-              const selected = !grid && activeGroup === g.key;
+              const ink = g.key === 'outside' ? orange : c.text;
               return (
                 <Pressable
                   key={g.key}
                   accessibilityRole="button"
                   accessibilityLabel={`${g.label}: ${g.count}`}
-                  accessibilityState={{ selected }}
-                  hitSlop={4}
-                  onPress={() => show('list', g.key)}
-                  style={[styles.chip, { backgroundColor: selected ? c.text : c.alt }]}
+                  accessibilityState={{ selected: !grid && activeGroup === g.key }}
+                  onPress={() => jump(g.key)}
+                  style={styles.chip}
                 >
-                  <Text style={[styles.chipText, { color: selected ? c.bg : c.text }]}>{`${g.label} ${g.count}`}</Text>
+                  <Text style={[styles.chipText, !grid && activeGroup === g.key && { fontFamily: fonts.sans600 }, { color: ink }]}>{`${g.label} · ${g.count}`}</Text>
+                  <Icon name="chevronDown" size={14} color={ink} />
                 </Pressable>
               );
             })}
@@ -554,54 +504,60 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, overflow: 'hidden' },
-  abs: { position: 'absolute' },
   side: { position: 'absolute', left: space.side, right: space.side },
   flex: { flex: 1 },
   bar: { height: S.topBarHeight, flexDirection: 'row', alignItems: 'center', gap: space.barGap },
-  head: { paddingLeft: 10 },
-  caption: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
-  headStrip: { position: 'absolute', left: 0, top: 2, bottom: 1, width: S.strip, borderRadius: 2 },
-  title: { fontFamily: fonts.sans600, fontSize: 22, lineHeight: 26, letterSpacing: -0.4 },
-  meta: { marginTop: 2, fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
-  progress: { marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  segment: { flex: 1, height: P.segment, borderRadius: P.segment / 2 },
-  progressText: { marginLeft: 6, fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16, fontVariant: ['tabular-nums'] },
-  modes: { marginTop: 4, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 4 },
-  tabs: { flexDirection: 'row', gap: 4 },
-  chips: { marginTop: 2, marginBottom: 4, flexDirection: 'row', flexWrap: 'wrap', columnGap: 4, rowGap: 8 },
-  chip: { minHeight: 32, paddingHorizontal: 8, borderRadius: 8, justifyContent: 'center' },
-  chipText: { fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  caption: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  title: { fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
+  meta: { marginTop: 2, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
+  owners: { flexDirection: 'row' },
+  owner: { width: 30, height: 30, borderRadius: 7, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  ownerNext: { marginLeft: -6 },
+  ownerText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
+  progress: { marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  progressTrack: { flex: 1, height: 5, borderRadius: 3, overflow: 'hidden' },
+  progressFill: { height: 5, borderRadius: 3 },
+  progressText: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'] },
+  modes: { marginTop: 6, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 4 },
+  tabs: { flexDirection: 'row' },
+  mode: { height: P.toggleHit, justifyContent: 'center' },
+  modePill: { height: P.toggle, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  pillLeft: { borderTopLeftRadius: 7, borderBottomLeftRadius: 7 },
+  pillRight: { borderTopRightRadius: 7, borderBottomRightRadius: 7 },
+  modeText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
+  add: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  addText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 },
+  chip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  chipText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
   pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   pagerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   pagerArrow: { fontFamily: fonts.sans500, fontSize: 24, lineHeight: 28 },
   pagerText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
   dim: { opacity: 0.3 },
-  row: { flexDirection: 'row', alignItems: 'flex-start', borderBottomWidth: StyleSheet.hairlineWidth },
-  rowCheck: { width: 44, height: 48, alignItems: 'flex-start', justifyContent: 'center' },
-  box: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  boxMark: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18 },
-  rowBody: { flex: 1, minHeight: 48, paddingVertical: 6, justifyContent: 'center' },
-  rowTitle: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20 },
-  rowMeta: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
-  empty: { paddingVertical: 16, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
-  mode: { height: P.toggleHit, justifyContent: 'center' },
-  modePill: { height: P.toggle, paddingHorizontal: 12, borderRadius: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
-  modeText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
-  dayLabel: { paddingLeft: 4, fontFamily: fonts.sans600, fontSize: 12, lineHeight: 15 },
-  weekday: { fontFamily: fonts.sans500, fontSize: 9.5 },
-  hourLabel: { fontFamily: fonts.sans500, fontSize: 9.5, lineHeight: 11, letterSpacing: 0 },
-  step: { position: 'absolute', overflow: 'hidden', borderRadius: 8, paddingTop: 3, paddingLeft: 7, gap: 1 },
-  tip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: TIP },
-  check: { position: 'absolute', top: 3, right: 5, fontFamily: fonts.sans600, fontSize: 11, lineHeight: 13 },
-  stepTitle: { fontFamily: fonts.sans600, fontSize: 11, lineHeight: 13 },
-  stepTime: { fontFamily: fonts.sans500, fontSize: 9.5, lineHeight: 11 },
-  stepNote: { fontFamily: fonts.sans400, fontSize: 9.5, lineHeight: 11 },
-  stepDense: { paddingTop: 0, gap: 0 },
-  stepTitleDense: { lineHeight: 12 },
-  stepTimeDense: { lineHeight: 10 },
-  /** Место под чекбокс справа от времени и описания */
-  besideBox: { marginRight: 19 },
-  stepBox: { position: 'absolute', right: 3, bottom: 2, width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  stepBoxMark: { fontFamily: fonts.sans600, fontSize: 11, lineHeight: 13 },
+  scroll: { position: 'absolute', left: 0, right: 0 },
+  scrollBody: { paddingBottom: 12 },
+  dayHead: { height: P.dayHead, flexDirection: 'row', alignItems: 'center', gap: P.colGap, paddingHorizontal: P.gridSide, borderTopWidth: S.hairline, borderBottomWidth: S.hairline },
+  dayLabel: { textAlign: 'center', fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
+  track: { position: 'absolute', top: 4, bottom: 0, borderRadius: 5 },
+  step: { position: 'absolute', overflow: 'hidden', borderRadius: 5, paddingTop: 7, paddingLeft: 9, paddingRight: 6 },
+  tip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 2 },
+  stepTitle: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },
+  stepTime: { position: 'absolute', left: 9, bottom: 7, fontFamily: fonts.mono400, fontSize: 12, lineHeight: 15 },
+  stepBox: { position: 'absolute', right: 7, bottom: 8 },
   stepCheckHit: { position: 'absolute', width: P.checkHit, height: P.checkHit },
+  box: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  sectionHead: { minHeight: 30, paddingHorizontal: P.gridSide, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline, borderBottomWidth: S.hairline },
+  sectionText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
+  sectionRows: { paddingHorizontal: P.gridSide },
+  row: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: S.hairline },
+  rowBody: { flex: 1, minHeight: 50, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rowWhen: { width: 50 },
+  rowDay: { fontFamily: fonts.mono400, fontSize: 12, lineHeight: 16 },
+  rowStripe: { width: 3, alignSelf: 'stretch', borderRadius: 2 },
+  rowTitle: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
+  rowMeta: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
+  rowCheck: { width: 44, height: 48, alignItems: 'flex-end', justifyContent: 'center' },
+  empty: { paddingVertical: 16, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
 });

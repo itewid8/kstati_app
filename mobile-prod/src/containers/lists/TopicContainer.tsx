@@ -23,7 +23,7 @@ import { useStore } from '@/lib/store';
 import { INBOX, type ID } from '@/lib/types';
 import { TopicScreen } from '@/screens/sheets';
 import type { LiftTarget } from '@/ui';
-import { NEW_NOTE, NO_ME, nav, signedInOnly, useChrome, useInsets, usePersonColors, type StoreState } from '../common';
+import { NEW_NOTE, NO_ME, nav, signedInOnly, useChrome, useClock, useInsets, usePersonColors, type StoreState } from '../common';
 import { holdIdea } from '../quick/quickStore';
 import { preloadNote } from './noteLoader';
 import { useNoteEditor } from './useNoteEditor';
@@ -65,7 +65,8 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
   const insets = useInsets();
   const { onNavigate, onRec } = useChrome('ideas');
   const colors = usePersonColors(s);
-  const data = useMemo(() => topicProps(s, colors, id), [s, colors, id]);
+  const { today } = useClock();
+  const data = useMemo(() => topicProps(s, colors, id, today), [s, colors, id, today]);
   const topic = useMemo(() => s.topics.find((t) => t.id === id), [s.topics, id]);
   const [sharing, setSharing] = useState(false);
   const inbox = id === INBOX;
@@ -345,6 +346,7 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
           insets={insets}
           Scroll={PullScrollView}
           onBack={back}
+          access={!topic ? undefined : !topic.groupIds.length ? 'Только я' : topic.groupIds.map((g) => s.groups.find((x) => x.id === g)?.name).filter(Boolean).join(', ')}
           onShare={own && topic ? share : undefined}
           onAdd={own && exists ? add : undefined}
           onMore={(own && topic) || (inbox && hasIdeas) ? more : undefined}

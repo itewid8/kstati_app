@@ -20,6 +20,8 @@ export type ChoiceInfo = {
   open?: boolean;
 };
 
+const capital = (x: string) => x.charAt(0).toUpperCase() + x.slice(1).toLowerCase();
+
 export const ChoiceSheet = memo(function ChoiceSheet({ title, info, items, onPick, onClose }: { title: string; info: ChoiceInfo; items: readonly ChoiceItem[]; onPick: (i: number) => void; onClose: () => void }) {
   const s = useStyles();
   const { c } = useTheme();
@@ -56,7 +58,7 @@ export const ChoiceSheet = memo(function ChoiceSheet({ title, info, items, onPic
             return (
               <View key={d.date} style={[s.day, on && { backgroundColor: c.accentSoft }]}>
                 <View style={s.wd}>
-                  <Text style={[s.wdT, { color: on ? c.accent : c.muted }]}>{WEEKDAY_SHORT[weekdayOf(d.date) - 1]}</Text>
+                  <Text style={[s.wdT, { color: on ? c.accent : c.muted }]}>{capital(WEEKDAY_SHORT[weekdayOf(d.date) - 1] ?? '')}</Text>
                   {d.done ? <Icon name="check" size={11} strokeWidth={2} color={c.muted} /> : null}
                 </View>
                 <Text style={[s.num, { color: on ? c.accent : c.muted }]}>{Number(d.date.slice(8))}</Text>

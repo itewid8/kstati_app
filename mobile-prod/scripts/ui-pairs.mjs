@@ -64,9 +64,9 @@ const plan = [
 const english = [task('eng', 'Английский', day(16), '18:00', '19:00', { repeat: { freq: 'day', every: 1, count: 5 }, doneDates: [day(16)] })];
 const wish = (id, ownerId, title, note, extra = {}) => ({ id, ownerId, title, note, link: '', receivedAt: null, createdAt, ...extra });
 const wishes = [
-  wish('phones', 'me', 'Наушники с шумоподавлением', 'Sony WH-1000XM5, чёрные. Важно, чтобы чехол был в комплекте.', { link: 'https://ozon.ru/a\nhttps://sony.co.uk/b' }),
+  wish('phones', 'me', 'Наушники с шумоподавлением', 'Sony WH-1000XM5, чёрные. Важно, чтобы чехол был в комплекте. https://sony.co.uk/b', { link: 'https://ozon.ru/a' }),
   wish('plaid', 'l', 'Шерстяной плед', 'Серый, 140 × 200 см, без бахромы.'),
-  wish('grinder', 'o', 'Ручная кофемолка', 'Timemore C2, графит. Лучше с чехлом.', { link: 'https://ozon.ru/c\nhttps://timemore.com/d' }),
+  wish('grinder', 'o', 'Ручная кофемолка', 'Timemore C2, графит. Лучше с чехлом. https://timemore.com/d', { link: 'https://ozon.ru/c' }),
   wish('nut', 'l', 'Билеты на «Щелкунчика»', 'Декабрь · на двоих', { giftedBy: 'o', giftedAt: createdAt }),
   wish('book', 'o', 'Книга о кофе', 'Джеймс Хоффман, в твёрдом переплёте.'),
   wish('film', 'me', 'Плёночный фотоаппарат', 'Компактный, на плёнку 35 мм.'), wish('vinyl', 'me', 'Виниловая пластинка', 'Для проигрывателя'),
@@ -84,6 +84,7 @@ const watch = [
   film('italy', 'Поездка в Италию', 'movie', ['comedy'], 2014, { groupId: 'g' }), film('col', 'Коломбо', 'series', ['detective'], 1971), film('ari', 'Ариэтти', 'cartoon', ['adventure'], 2010), film('luna', 'Луна', 'movie', ['scifi'], 2009),
   film('s1', 'Амели', 'movie', ['comedy'], 2001, { watchedAt: createdAt }), film('s2', 'Дюна', 'movie', ['scifi'], 2021, { watchedAt: createdAt }),
 ].map((w, i) => ({ ...w, createdAt: at('07:' + (59 - i)) }));
+const photo = 'PHOTO';
 const topic = (id, title, extra = {}) => ({ id, ownerId: 'me', title, groupIds: [], createdAt, ...extra });
 const topics = [topic('travel', 'Путешествия', { body: 'Карелия, 3–6 января. Едем на машине через Сортавалу.' }), topic('bookt', 'Книги', { groupIds: ['b'] }), topic('house', 'Для дома'),
   topic('wk', 'Выходные', { ownerId: 'l', groupIds: ['g'] }), topic('rec', 'Рецепты', { ownerId: 'o', groupIds: ['g'] }), topic('old', 'Ремонт', { archivedAt: createdAt })];
@@ -100,8 +101,9 @@ const activity = [
   ['18:55', 'l', 'idea.edit', 'g', 'sled'], ['16:32', 'l', 'watch.delete', 'g', 'gone', 'Однажды в августе'], ['12:59', 'me', 'task.add', 'g', 'tickets', 'Купить билеты', { date: today, time: '20:30' }],
 ].map(([t, actor, kind, scope, itemId, title, more], i) => ({ id: String(99 - i), at: at(t, i < 5 ? today : day(19)), actor, kind, scope, itemId, title, groupId: /^[gb]$/.test(scope) ? scope : undefined, ...more }));
 const base = { session: { token: 'local-only' }, me, users, groups, currentGroupId: '@me', wishPersonId: 'all', tasks: homeTasks, wishes, watch, topics, ideas, links, activity, activitySeen: '97', activitySynced: true, compactLists: true, bugButton: false };
-const quota = { left: 18, limit: 30 };
-const usage = { limit: 30, used: 12, left: 18, resetAt: at('00:00', day(21)) };
+const quota = { left: 18, limit: 30, used: 12 };
+const spend = { days: [11, 6, 24, 0, 14, 9, 12].map((charged, i) => ({ day: day(14 + i), n: charged + (i === 2 ? 3 : 0), charged, missed: i === 2 ? 3 : 0, tokens: charged * 1200, kop: charged * 8, sttSec: charged * 4, rules: 0, src: { voice: { n: charged, tokens: charged * 1200, kop: charged * 8 } } })),
+  recent: [['14:02', 'Просмотр расписания', 1253, true], ['13:40', 'Перенести каток на 18:30', 1840, true], ['11:15', 'Команда не распознана', 0, false]].map(([t, text, tokens, charged], i) => ({ id: 'c' + i, ts: at(t), src: 'voice', path: 'compact', calls: 1, tokens, kop: 8, sttSec: 4, text, result: 'ok', charged })) };
 
 // Сцена: состояние, адрес, шаги. same — последнее решение по макету, который потом заменили.
 const home = { path: '/home' };
@@ -122,25 +124,27 @@ export const scenes = {
   'week-direct': { same: 'week-type' }, 'week-check': { same: 'week-type' }, 'week-crossing': { same: 'week-type' }, 'week-compact-night': { same: 'week-type' }, 'week-type': weekNext,
   'calendar-drag': { same: 'week-type' }, 'calendar-gestures': weekNext, 'calendar-touch': { same: 'week-type' },
   editor: { path: '/edit/task/meet', run: h => h.btn(/^Когда/).tap() }, 'editor-return': { path: '/edit/task/meet' }, 'task-completion': { same: 'task-access' }, 'task-access': quick({ state: { groups: groups.map(g => g.id === 'b' ? { ...g, ownerId: 'a', adminIds: ['a'], selectOnly: [] } : g), tasks: homeTasks.map(t => t.id === 'meet' ? { ...t, createdBy: 'a' } : t),
-    quarantine: [{ op: { op: 'task.put', task: { ...homeTasks[1], createdBy: 'a', note: 'Покровка, 12. Встречаемся у входа, беру книгу.' } }, code: 'forbidden', at: at('14:10'), state: 'held' }] } }),
+    quarantine: [{ op: { op: 'task.put', task: { ...homeTasks[1], createdBy: 'a', note: 'Покровка, 12. Встречаемся у входа, беру книгу.' } }, code: 'invalid', at: at('14:10'), state: 'done' }] } }),
   repeats: { state: { tasks: english }, now: at('14:15', day(17)), path: '/home', run: async h => { await h.tab('Дела'); await h.view('Список'); await h.btn(/^Английский/).tap(); await h.btn('+1 час').tap(); } },
   plans: { state: { tasks: plan }, path: '/tasks/plan/plan' },
   lists: { path: '/wishes', run: everyone }, 'wish-watch': { path: '/wishes', run: everyone }, 'wishes-shared': { path: '/wishes', run: everyone }, 'steady-lists': { path: '/wishes', run: everyone },
   gifts: { path: '/wishes', run: async h => { await everyone(h); await h.btn(/^Наушники/).tap(); } }, 'watch-queue': { path: '/watch' }, 'watch-film': { path: '/watch', run: h => h.btn(/^Идеальные дни/).tap() },
   'notes-ios': { same: 'notes-paper' }, 'notes-paper': noteOpen, 'notes-compact': noteOpen, 'notes-selection': { path: '/ideas/travel' },
-  'notes-photo': { ...noteOpen, state: { ideas: ideas.map(n => n.id === 'karelia' ? { ...n, photos: ['ph'], text: n.text } : n) } }, 'notes-topics': { path: '/ideas' }, 'scale-and-notes': { path: '/settings/options?section=scale' },
+  'notes-photo': { ...noteOpen, state: { ideas: ideas.map(n => n.id === 'karelia' ? { ...n, photos: [photo], text: n.text } : n) } }, 'notes-topics': { path: '/ideas' }, 'scale-and-notes': { path: '/settings/options?section=scale' },
   'group-neutral': { same: 'welcome' }, 'group-access': { path: '/group/share?id=b' }, 'group-return': { path: '/group/b' }, 'group-arrow': { path: '/group/b' }, personal: { path: '/settings/details' },
   'profile-settings': { path: '/settings' }, 'settings-complete': { path: '/settings/app' }, 'settings-tokens': { path: '/settings/usage' }, 'reminders-widget': { path: '/settings/reminders' },
-  'voice-input': voicePair, press: home, wave: { path: '/settings/app', run: h => h.txt('О приложении').tap() }, 'voice-quota': { path: '/settings' }, 'voice-usage': voicePair,
-  search: { path: '/search', run: h => h.page.locator('input').last().fill('поезд') }, links: quick(), connection: quick({ run: async h => { await h.btn('Связать с записью').tap(); await h.page.locator('input').last().fill('сон'); } }),
+  'voice-input': voicePair, press: home, wave: { path: '/settings/app', run: h => h.txt('О приложении').tap() }, 'voice-quota': { path: '/settings', quota: { limit: 3, used: 1, left: 2 } }, 'voice-usage': voicePair,
+  search: { path: '/search', state: { tasks: [...homeTasks, task('kazan', 'Поезд в Казань', day(23), '09:25', null), task('rail', 'Купить билеты на поезд', day(17), '15:10', null, done)] }, run: h => h.page.locator('input').last().fill('поезд') }, links: quick(), connection: quick({ state: { links: [] }, run: async h => { await h.btn('Связать с записью').tap(); await h.page.locator('input').last().fill('сон'); } }),
   'shared-edits': { path: '/edit/task/meet', state: { activity: [{ id: '100', at: at('14:12'), actor: 'l', kind: 'task.edit', scope: 'b', itemId: 'meet', title: 'Встреча в кофейне', groupId: 'b', date: today, time: '17:30', previousTime: '15:30', fields: ['time'] }, ...activity] },
-    sync: n => n > 1 && { items: { b: { tasks: homeTasks.filter(t => t.id === 'meet').map(t => ({ ...t, time: '17:30' })), watch: watch.filter(w => w.groupId === 'b') } }, revs: { b: 2 } },
-    run: async h => { await h.btn('+1 час').tap(); await h.page.evaluate(() => window.dispatchEvent(new Event('online'))); await h.btn(/Сравнить/).tap(); await h.wait(300); } }, recovery: quick(), 'screen-recovery': { path: '/home', crash: true },
+    sync: n => n > 1 && { tasks: homeTasks.map(t => t.id === 'meet' ? { ...t, time: '17:30' } : t), revs: { b: 2 } },
+    run: async h => { await h.btn('+1 час').tap(); await h.page.evaluate(() => window.dispatchEvent(new Event('online'))); await h.btn(/Сравнить/).tap(); await h.wait(300); } }, recovery: quick(), 'screen-recovery': { path: '/home', crash: true, run: async h => { await h.page.evaluate(() => { const old = Array.prototype.flatMap; Array.prototype.flatMap = function (...a) { if (this[0]?.createdBy) throw new Error('test'); return old.apply(this, a); }; }); await h.role('tab', 'Дела').tap(); await h.txt('Экран не открылся').waitFor(); } },
   import: { path: '/settings/phone-import' }, feedback: { path: '/settings/feedback' },
 };
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 let bad = 0;
+const jpeg = await (async () => { const p = await browser.newPage(); const data = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d');
+  g.fillStyle = '#bcd3e6'; g.fillRect(0, 0, 320, 130); g.fillStyle = '#5f7f6e'; g.beginPath(); g.moveTo(0, 130); g.lineTo(90, 60); g.lineTo(180, 125); g.lineTo(250, 80); g.lineTo(320, 130); g.fill(); g.fillStyle = '#7fa3bd'; g.fillRect(0, 130, 320, 110); return c.toDataURL('image/jpeg', 0.8).split(',')[1]; }); await p.close(); return data; })();
 async function shoot(id, scene, width, theme) {
   const page = await browser.newPage({ viewport: { width, height: width === 390 ? 740 : 640 }, isMobile: true, hasTouch: true, colorScheme: theme, timezoneId: 'Europe/Moscow', locale: 'ru-RU', serviceWorkers: 'block',
     userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/132.0.0.0 Mobile Safari/537.36' });
@@ -149,7 +153,7 @@ async function shoot(id, scene, width, theme) {
   let syncs = 0;
   page.on('pageerror', e => errors.push(e.message));
   await page.clock.setSystemTime(new Date(scene.now ?? at('14:15')));
-  const state = scene.state === null ? null : { ...base, ...scene.state };
+  const state = scene.state === null ? null : JSON.parse(JSON.stringify({ ...base, ...scene.state }).replaceAll('"PHOTO"', JSON.stringify(jpeg)));
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': '*, Authorization' };
@@ -159,11 +163,12 @@ async function shoot(id, scene, width, theme) {
     if (url.origin !== origin) {
       if (scene.api) { const r = scene.api(p, route.request()); if (r) return json(r); }
       if (p.endsWith('/ops')) return json({ results: route.request().postDataJSON().ops.map(() => ({ ok: true })) });
-      if (p.endsWith('/voice/quota')) return json(quota);
+      if (p.endsWith('/voice/quota')) return json(scene.quota ?? quota);
+      if (p.endsWith('/stats/spend')) return json(spend);
       if (p.endsWith('/voice')) return json({ cmdId: 'c', left: 17, transcript: 'Сегодня в час дня забрать книгу, а завтра в девять отнести куртку в химчистку', spend: { tokens: 2551, rub: 0, charged: true, limit: 30, left: 17 },
         result: { type: 'items', items: [{ key: 'a', type: 'task', data: { title: 'Забрать книгу', date: today, time: '13:00', people: ['me'] } }, { key: 'b', type: 'task', data: { title: 'Отнести куртку в химчистку', date: day(21), time: '09:00', people: ['me'] } }] } });
       if (p.endsWith('/activity')) return json({ events: state?.activity ?? [] });
-      if (p.endsWith('/sync') && state) { const more = scene.sync?.(++syncs) || {}; return json({ me, users: state.users, groups: state.groups, items: more.items ?? {}, wishes: {}, prefs: { reminders: null, overrides: {} }, revs: { groups: { g: 1, b: 1, ...more.revs }, owners: { me: 1, l: 1, o: 1, k: 1, a: 1, m: 1 } } }); }
+      if (p.endsWith('/sync') && state) { const more = scene.sync?.(++syncs) || {}; return json({ me, users: state.users, groups: state.groups, items: {}, ...(more.tasks && { tasks: more.tasks }), wishes: {}, prefs: { reminders: null, overrides: {} }, revs: { groups: { g: 1, b: 1, ...more.revs }, owners: { me: 1, l: 1, o: 1, k: 1, a: 1, m: 1 } } }); }
       return route.abort();
     }
     const file = path.resolve(dir, '.' + (route.request().isNavigationRequest() ? '/index.html' : decodeURIComponent(p)));
@@ -184,7 +189,7 @@ async function shoot(id, scene, width, theme) {
   } catch (e) { note = e.message.split('\n')[0].slice(0, 160); }
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
   if (sw !== width) note += ' ширина ' + sw;
-  if (errors.length) note += ' ошибка ' + errors.join('|').slice(0, 160);
+  if (errors.length && !scene.crash) note += ' ошибка ' + errors.join('|').slice(0, 160);
   if (note) { bad++; console.log('!', id, width, theme, note); }
   if (out) await page.screenshot({ path: path.join(out, `${id}-${width}-${theme}.png`) });
   await page.close();

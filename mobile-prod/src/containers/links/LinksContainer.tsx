@@ -17,7 +17,7 @@ const KIND_NAME: Record<LinkRef['type'], string> = { task: 'Дело', watch: '�
 /** Что нужно блоку из хранилища — те же ссылки на списки, лишних перерисовок нет */
 export function useLinkData(): LinkData {
   return useStore(
-    useShallow((s) => ({ tasks: s.tasks, watch: s.watch, wishes: s.wishes, topics: s.topics, ideas: s.ideas, links: s.links, users: s.users, meId: s.me?.id ?? '' })),
+    useShallow((s) => ({ tasks: s.tasks, watch: s.watch, wishes: s.wishes, topics: s.topics, ideas: s.ideas, links: s.links, users: s.users, groups: s.groups, meId: s.me?.id ?? '' })),
   );
 }
 

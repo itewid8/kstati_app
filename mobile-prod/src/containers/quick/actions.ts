@@ -7,7 +7,7 @@ import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { Linking } from 'react-native';
 import { shiftDay } from '@/adapters/calendar/events';
-import { seriesOptions } from '@/adapters/common/series';
+import { seriesOptions, type SeriesScopeKey } from '@/adapters/common/series';
 import { wishKey } from '@/adapters/lists/wishes';
 import {
   NO_TOPIC,
@@ -26,11 +26,11 @@ import {
   type QuickWishView,
 } from '@/adapters/quick';
 import type { IsoDate } from '@/lib/calendarLayout';
-import { taskWhen } from '@/lib/dates';
+import { longDate, taskWhen } from '@/lib/dates';
 import { uid } from '@/lib/ids';
 import { same } from '@/lib/merge';
 import { notePlain } from '@/lib/note';
-import { instance, occurrences } from '@/lib/recur';
+import { dayNo, instance, occurrences } from '@/lib/recur';
 import { useStore } from '@/lib/store';
 import type { ChangePatch, ID, Task, TaskDraft } from '@/lib/types';
 import { captureList, isEmptyUndo, revertList, type ListUndo } from '@/lib/undo';
@@ -38,6 +38,7 @@ import { canEditTask } from '@/lib/visibility';
 import type { QuickTileKey } from '@/screens/quick';
 import { toPlanGrid } from '../common/go';
 import { nav } from '../common/nav';
+import { applySeriesMove } from '../lists/bulk';
 import { openItem } from '../lists/WatchContainer';
 import { openWish } from '../lists/WishesContainer';
 import { closeQuickActions, useQuick } from './quickStore';
@@ -258,6 +259,29 @@ const taskTile = (v: QuickTaskView, key: QuickTileKey): void => {
   }
 };
 
+/** Раз серии — сначала спросить, какие повторы перенести; обычное дело переносится сразу */
+const moveAsk = (open: { task: Task; from: TaskTarget }, occ: IsoDate | null, patch: ChangePatch): void => {
+  const { task } = open;
+  if (!occ || !task.repeat) return moveOpen(open, occ, patch);
+  const shown = instance(task, occ);
+  const date = patch.date ?? occ;
+  const time = patch.time ?? shown.time;
+  const mins = (t: string | null | undefined) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : 0);
+  const days = dayNo(date) - dayNo(occ);
+  const minutes = shown.time ? mins(time) - mins(shown.time) : 0;
+  const run = (scope: SeriesScopeKey) => () => {
+    if (scope === 'one') return moveOpen(open, occ, patch);
+    const at = useStore.getState().calendarDate;
+    applySeriesMove(`${task.id}@${occ}`, days, minutes, at, at, scope, task);
+  };
+  const { options, days: strip, when } = seriesOptions(task, occ, occ === task.date ? ['one', 'all'] : ['one', 'following', 'all'], 'move');
+  useStore.getState().setMenu({
+    title: 'Перенос дела',
+    choice: { lead: { title: task.title, meta: when, change: [date !== occ ? longDate(date) : '', time && time !== shown.time ? time : ''].filter(Boolean).join(' · ') || undefined }, days: strip, hint: 'Остальные даты не изменятся.' },
+    actions: options.map(({ scope, ...o }) => ({ ...o, onPress: run(scope) })),
+  });
+};
+
 /** ПЕРЕНЕСТИ открытого дела без закрытия окна; ДАТА… — вернёт дело для окна даты (любое, и план, и раз серии) */
 const taskSegment = (v: QuickTaskView, key: string): DatePick | null => {
   if (!isMoveKey(key)) return null;
@@ -265,7 +289,7 @@ const taskSegment = (v: QuickTaskView, key: string): DatePick | null => {
   if (!open) return null;
   if (key === 'date') return { id: v.task.id, occ: v.occ, date: v.shown.date ?? null };
   const patch = v.moves[key];
-  if (patch) moveOpen(open, v.occ, patch);
+  if (patch) moveAsk(open, v.occ, patch);
   return null;
 };
 
@@ -274,7 +298,7 @@ export const moveOccurrence = (pick: DatePick, date: IsoDate): void => {
   const open = openTask(pick.id, pick.occ);
   if (!open) return;
   const patch = moveToDate(pick.occ ? instance(open.task, pick.occ) : open.task, date);
-  if (patch) moveOpen(open, pick.occ, patch);
+  if (patch) moveAsk(open, pick.occ, patch);
 };
 
 /** Серия — спросить, как в окне дела: только этот раз / этот и все следующие / все повторы */

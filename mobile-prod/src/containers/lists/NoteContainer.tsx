@@ -19,8 +19,10 @@ import type { NoteEditorHandle } from '@/screens/lists/components/NoteEditor';
 import { noteRef } from '@/lib/linked';
 import { LinksContainer } from '../links';
 import { NEW_NOTE, nav, signedInOnly, useInsets } from '../common';
-import { openMenu } from '@/components/ActionMenu';
+import { openConfirm, openMenu } from '@/components/ActionMenu';
 import { holdIdea } from '../quick/quickStore';
+import { dateOfStamp, dayMonthShort, timeOfStamp } from '@/adapters/common/when';
+import { moveIdeasMany } from './bulk';
 import { pickNotePhoto } from './pickNotePhoto';
 
 const back = (topicId: ID | null) => (router.canGoBack() ? router.back() : router.navigate(topicId ? nav.topic(topicId) : nav.tab('ideas')));
@@ -44,6 +46,12 @@ const bothTexts = (live: string, mine: string) => {
   if (blank(mine) || live.includes(mine.trim())) return live;
   if (blank(live) || mine.includes(live.trim())) return mine;
   return `${live}\n\n${mine}`;
+};
+
+/** «20 дек 2026 · 10:24» */
+const stampText = (stamp: string) => {
+  const day = dateOfStamp(stamp);
+  return `${dayMonthShort(day).toLowerCase()} ${day.slice(0, 4)} · ${timeOfStamp(stamp)}`;
 };
 
 export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: routeTopic }: { id: ID; topicId: ID | null }) {
@@ -455,9 +463,40 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
     </>
   ) : null, [linkSelf, root, topicId, id, editable]);
 
+  const groups = useStore((s) => s.groups);
+  const onTopic = useCallback(() => {
+    Keyboard.dismiss();
+    commit();
+    const st = useStore.getState();
+    const live = st.ideas.find((x) => x.id === id);
+    if (!live || !writable()) return;
+    const targets = [
+      ...(live.topicId ? [{ id: null as ID | null, title: 'Без темы', open: false }] : []),
+      ...st.topics.filter((t) => t.ownerId === st.me?.id && !t.archivedAt && t.id !== live.topicId).map((t) => ({ id: t.id as ID | null, title: t.title, open: t.groupIds.length > 0 })),
+    ];
+    if (!targets.length) return st.notice('Других тем пока нет');
+    openMenu({
+      title: 'Перенести в тему',
+      actions: [...targets.map((t) => ({
+        label: t.title,
+        onPress: () => {
+          const move = () => moveIdeasMany([id], t.id);
+          // Тема открыта группам: заметку увидят новые люди
+          if (t.open) openConfirm({ title: `Тема «${t.title}» открыта группам: их участники увидят заметку. Перенести?`, action: 'Перенести', danger: false, onConfirm: move });
+          else move();
+        },
+      })), ...(targets.length === 1 ? [{ label: 'Оставить как есть', onPress: () => {} }] : [])],
+    });
+  }, [commit, id, writable]);
+  const shownIn = topic?.groupIds.map((g) => groups.find((x) => x.id === g)?.name).filter(Boolean).join(', ');
+  const stamp = idea ? stampText(idea.updatedAt ?? idea.createdAt) : undefined;
+
   return (
     <NoteScreen
       caption={caption}
+      onTopic={editable && idea && !root ? onTopic : undefined}
+      stamp={stamp}
+      access={idea ? { label: shownIn || (idea.ownerId === meId ? 'Только я' : 'Общая тема'), shared: !!shownIn || idea.ownerId !== meId } : undefined}
       initial={initial}
       editable={editable}
       revision={revision}

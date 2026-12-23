@@ -275,7 +275,7 @@ export const NoteEditor = memo(
         a: { color: person('blue'), textDecorationLine: 'underline' },
         ol: { gapWidth: scaleSpace(10, scale), marginLeft: scaleSpace(6, scale), markerColor: c.text },
         ul: { bulletColor: c.text, bulletSize: 5, marginLeft: scaleSpace(8, scale), gapWidth: scaleSpace(12, scale) },
-        ulCheckbox: { boxSize: Math.max(16, scaleSpace(20, scale)), gapWidth: scaleSpace(10, scale), marginLeft: 0, boxColor: c.accent },
+        ulCheckbox: { boxSize: Math.max(16, scaleSpace(20, scale)), gapWidth: scaleSpace(10, scale), marginLeft: 0, boxColor: c.success },
       }),
       [c, person, scale],
     );
@@ -342,15 +342,21 @@ export const NoteEditor = memo(
       const line = Math.round(scaleFont(NOTE_TYPE.line, scale));
       const box = Math.max(16, scaleSpace(20, scale));
       return [
-        `${root} h1{line-height:${Math.round(scaleFont(NOTE_TYPE.titleLine, scale))}px}`,
+        `${root} h1{line-height:${Math.round(scaleFont(NOTE_TYPE.titleLine, scale))}px;margin:0 0 ${scaleSpace(8, scale)}px}`,
+        // Раздел отделяют воздух и линия справа от названия
+        `${root} h2{display:flex;align-items:center;gap:10px;margin:${scaleSpace(16, scale)}px 0 ${scaleSpace(5, scale)}px}`,
+        `${root} h2::after{content:"";flex:1;min-width:16px;height:1px;background:${c.hair}}`,
+        `${root} h3{margin:${scaleSpace(14, scale)}px 0 ${scaleSpace(3, scale)}px}`,
+        `${each('')}{padding:${scaleSpace(3, scale)}px 0}`,
+        `${items.map((i) => `${i}[data-checked=true]>div`).join(',')}{color:${c.muted}}`,
         `${root} h2{line-height:${Math.round(scaleFont(NOTE_TYPE.headingLine, scale))}px}`,
         `${root} :not(pre):not(codeblock)>code{color:${c.text};background-color:${MARKER_BG};font-family:inherit;font-size:inherit;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}`,
         `${each('')}{display:flex;align-items:flex-start;text-decoration:none}`,
         `${each('>div p')}{text-decoration:none}`,
         `${each('>label')}{display:flex;align-items:center;flex:none;height:${line}px}`,
         `${each('>div')}{flex:1;min-width:0;text-decoration:none}`,
-        `${each(' input[type=checkbox]')}{appearance:none;-webkit-appearance:none;box-sizing:border-box;flex:none;width:${box}px;height:${box}px;margin:0;border:1.5px solid ${c.accent};border-radius:4px;background:transparent center/100% no-repeat;background-origin:border-box;cursor:pointer}`,
-        `${each(' input[type=checkbox]:checked')}{border-color:${c.accent};background-color:${c.accent};background-image:${CHECK_MARK}}`,
+        `${each(' input[type=checkbox]')}{appearance:none;-webkit-appearance:none;box-sizing:border-box;flex:none;width:${box}px;height:${box}px;margin:0;border:1.5px solid ${c.muted};border-radius:5px;background:transparent center/100% no-repeat;background-origin:border-box;cursor:pointer}`,
+        `${each(' input[type=checkbox]:checked')}{border-color:${c.success};background-color:${c.success};background-image:${CHECK_MARK}}`,
       ].join('\n');
     }, [c, scale, scope]);
 

@@ -22,7 +22,8 @@ describe('planGridProps (C-Plan)', () => {
     assert.equal(p.endDate, f.endDate);
     // В макете у подзадач явное done: false
     assert.deepEqual(
-      p.steps,
+      // Цвет подзадачи — по её человеку, в данных макета его нет
+      p.steps.map(({ color: _color, ...st }) => st),
       f.steps.map(({ done, ...st }) => (done ? { ...st, done } : st)),
     );
   });

@@ -29,7 +29,7 @@ export const reopenQuickActions = (target: QuickTarget): void => useQuick.setSta
 /* Обработчики удержания для экранов: ключ строки → запись */
 
 /** Дело по ключу «id@occ» (список, день, неделя, месяц, план) */
-export const holdTask = (key: string, lift: LiftTarget) => openQuickActions({ kind: 'task', ...parseKey(key) }, lift);
+export const holdTask = (key: string, lift?: LiftTarget) => openQuickActions({ kind: 'task', ...parseKey(key) }, lift);
 
 /** Хотелка по ключу «ownerId/id» */
 export const holdWish = (key: string, lift?: LiftTarget): void => {

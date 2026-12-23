@@ -19,6 +19,11 @@ import { noteBarBottom } from '../editors/components/revealMath';
 export type NoteScreenProps = {
   /** «ЗАМЕТКА · ПОЕЗДКИ» */
   caption: string;
+  /** Сменить тему по нажатию на подпись */
+  onTopic?: () => void;
+  /** «20 дек 2026 · 10:24» и кто видит */
+  stamp?: string;
+  access?: { label: string; shared: boolean };
   /** Текст заметки при открытии: первая строка «# …» — название */
   initial: string;
   photos?: string[];
@@ -186,12 +191,23 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
 
   return (
     <View ref={root} style={[styles.screen, { backgroundColor: c.bg }]}>
-      <TopBar lead={{ kind: 'back', label: caption, onBack }} actions={actions} style={[styles.side, { top: insets.top + S.topBarTop }]} />
+      <TopBar lead={{ kind: 'back', label: caption, onBack, onLabel: props.onTopic, labelHint: 'Тема:' }} actions={actions} style={[styles.side, { top: insets.top + S.topBarTop }]} />
       <View style={[styles.body, { top: insets.top + TOP, bottom }]}>
+        {props.stamp || props.access ? (
+          <View style={styles.metaRow}>
+            <Text style={[styles.stamp, { color: c.muted }]}>{props.stamp}</Text>
+            {props.access ? (
+              <View style={styles.metaAccess}>
+                <Icon name={props.access.shared ? 'people' : 'lock'} size={14} color={c.muted} />
+                <Text numberOfLines={1} style={[styles.metaText, { color: c.muted }]}>{props.access.label}</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
         {props.photos?.length ? (
           <View {...keepFocus} style={styles.photos}>
             {props.photos.map((photo, index) => (
-              <View key={index} style={styles.thumbnail}>
+              <View key={index} style={props.photos?.length === 1 ? styles.single : styles.thumbnail}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Открыть фото ${index + 1}`} onPress={() => setPreview(photo)} style={StyleSheet.absoluteFill}>
                   <Image source={{ uri: 'data:image/jpeg;base64,' + photo }} style={styles.photo} />
                 </Pressable>
@@ -274,7 +290,13 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
 });
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
+  metaRow: { minHeight: px(24), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(12), marginBottom: px(2) },
+  stamp: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: 12, lineHeight: 16 },
+  metaAccess: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: px(5) },
+  metaText: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
   photos: { flexDirection: 'row', gap: px(8), paddingBottom: px(10) },
+  // Одно фото — во всю ширину
+  single: { flex: 1, aspectRatio: 16 / 9 },
   thumbnail: { width: '30%', maxWidth: px(100), aspectRatio: 1 },
   photo: { width: '100%', height: '100%', borderRadius: 10 },
   photoSteps: { flexDirection: 'row', flexWrap: 'wrap', columnGap: px(20) },

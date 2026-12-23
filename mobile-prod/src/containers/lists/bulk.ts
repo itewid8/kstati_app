@@ -10,7 +10,7 @@ import { parseWishKey } from '@/adapters/lists/wishes';
 import { draftFromTask, draftToItem } from '@/adapters/editors/draft';
 import { moveChange } from '@/adapters/quick/convert';
 import { moveBy, moveToDate, nextSaturday } from '@/adapters/quick/task';
-import { shortDate, toISODate } from '@/lib/dates';
+import { longDate, toISODate } from '@/lib/dates';
 import { syncParent, toggleOcc } from '@/lib/edits';
 import { notePlain } from '@/lib/note';
 import { dayNo, instance, isoOf, occurrences, shiftRepeat } from '@/lib/recur';
@@ -135,7 +135,7 @@ const rotateWeek = (r: Repeat | null, was: Repeat | null | undefined, delta: num
 };
 
 /** Выбор в меню серии: всё проверяется заново, календарь — на landing */
-function applySeriesMove(key: string, days: number, minutes: number, origin: string, landing: string, scope: SeriesScope, seen: Task) {
+export function applySeriesMove(key: string, days: number, minutes: number, origin: string, landing: string, scope: SeriesScope, seen: Task) {
   const m = dragTarget(key, days, minutes);
   // Серия изменилась, пока было открыто меню, — ничего не затираем
   if (!m?.occ || m.t !== seen) {
@@ -231,7 +231,7 @@ export function moveCalendarTask(key: string, days: number, minutes: number, ori
 
 /** Куда переносим: только время, если день прежний */
 const movedText = (occ: string, time: string | null, to: { date?: string | null; time?: string | null }): string =>
-  [to.date && to.date !== occ ? shortDate(to.date) : '', to.time && (to.time !== time || to.date === occ) ? to.time : ''].filter(Boolean).join(' · ');
+  [to.date && to.date !== occ ? longDate(to.date) : '', to.time && (to.time !== time || to.date === occ) ? to.time : ''].filter(Boolean).join(' · ');
 
 /* ---------- Смотреть ---------- */
 
