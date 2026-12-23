@@ -588,6 +588,8 @@ export class Data {
   async groupItems(user: User, groupId: string): Promise<Item[]> {
     const mine = await this.groupsOf(user.id);
     await this.ensureMigrated(mine);
+    // @me — указатель на личный календарь, а не общий раздел хранилища.
+    if (groupId === PERSONAL) return this.ownerTasks(user.id);
     const [watch, tasks] = await Promise.all([this.store.listItems(groupId), this.visibleTasks(user, mine)]);
     return [
       ...watch.filter((w): w is WatchItem => w.type === 'watch').map(watchView),

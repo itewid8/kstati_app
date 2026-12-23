@@ -524,6 +524,15 @@ async function scenario(name: string, store: Store) {
   assert.equal((await ok('POST', '/sync', {}, T1)).me.color, undefined);
 
   /* ---------- голос ---------- */
+  const solo = { groupId: '@me', today: '2026-09-26', now: '12:00', text: 'непонятно что' };
+  assert.equal((await ops(vk.token, { op: 'task.put', task: { id: 'solo', groupId: '@me', title: 'Личное', date: null, time: null, only: true, doneAt: null } }))[0].ok, true);
+  await ok('POST', '/voice/text', solo, vk.token);
+  assert.deepEqual(lastCtx!.groupMembers, [vk.me.id]);
+  assert.deepEqual(lastCtx!.existing.tasks.map((t) => t.id), ['solo']);
+  assert.deepEqual(lastCtx!.existing.watch, []);
+  assert.equal((await call('POST', '/voice/text', { ...solo, groupId: 'g1' }, vk.token)).status, 403);
+  await ok('POST', '/voice/text', solo, T2);
+  assert.ok(!lastCtx!.existing.tasks.some((t) => t.id === 'solo'), 'личные команды разных аккаунтов изолированы');
   const v = await ok('POST', '/voice', { groupId: 'g1', today: '2026-09-26', now: '12:00', audio: Buffer.from('m4a').toString('base64') }, T2);
   assert.equal(v.transcript, 'хочу наушники');
   assert.deepEqual([v.spend.charged, v.spend.left, v.spend.limit], [false, 3, 3]);

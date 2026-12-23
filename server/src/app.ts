@@ -4,6 +4,7 @@
 import Fastify, { LogController, type FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { Data, registerData } from './api.js';
+import { PERSONAL } from './visibility.js';
 import { toOggOpus } from './audio.js';
 import { HttpError, registerAuth, requireUser } from './auth.js';
 import { registerPages } from './pages.js';
@@ -172,7 +173,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   async function buildContext(user: User, meta: z.infer<typeof VoiceMeta>): Promise<Context> {
     const { groups, people } = await data.circle(user);
     const group = groups.find((g) => g.id === meta.groupId);
-    if (!group) throw new HttpError(403, 'not_member', 'Нет доступа к группе');
+    if (!group && meta.groupId !== PERSONAL) throw new HttpError(403, 'not_member', 'Нет доступа к группе');
     const nameOf = (id: string) => (id === user.id ? user.name : (people.find((p) => p.id === id)?.name ?? ''));
     const [items, wishes, notes] = await Promise.all([
       data.groupItems(user, meta.groupId),
@@ -222,7 +223,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       },
       topics,
       currentTopicId: meta.topicId && topics.some((t) => t.id === meta.topicId) ? meta.topicId : null,
-      groupMembers: group.memberIds,
+      groupMembers: group?.memberIds ?? [user.id],
       currentParentId: meta.parentId && items.some((t) => t.id === meta.parentId && t.type === 'task' && !t.parentId) ? meta.parentId : null,
     };
   }
