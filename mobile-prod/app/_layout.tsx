@@ -32,6 +32,7 @@ import { startSync } from '@/lib/sync';
 import { watchWidget } from '@/widget/sync';
 import type { ThemePref } from '@/lib/types';
 import { holdEnd, holdStart } from '@/lib/voice';
+import { RecordingContext } from '@/ui/BottomNav';
 import { RecButtonContext, useDesktop, useTheme, type RecButtonHandlers } from '@/ui';
 import { uiFonts } from '@/ui/fonts';
 import { DesktopShell } from '@/components/DesktopShell';
@@ -64,6 +65,7 @@ export default function RootLayout() {
   const { c } = useTheme();
   const uiScale = useStore((s) => s.uiScale);
   const theme = useStore((s) => s.theme);
+  const recording = useStore((s) => s.voice === 'recording');
   const hold = useStore((s) => s.micMode === 'hold');
   const signedIn = useSignedIn();
   const editor = useDesktop() ? EDITOR_PANEL : EDITOR;
@@ -94,6 +96,7 @@ export default function RootLayout() {
       <ScaleProvider value={uiScale}>
       <SafeAreaProvider>
         <StatusBar style="auto" />
+        <RecordingContext.Provider value={recording}>
         <RecButtonContext.Provider value={hold ? HOLD : null}>
           <View style={{ flex: 1 }}>
             <DesktopShell>
@@ -157,6 +160,7 @@ export default function RootLayout() {
           <ShareHost />
           <BugHost />
         </RecButtonContext.Provider>
+        </RecordingContext.Provider>
       </SafeAreaProvider>
       </ScaleProvider>
     </GestureHandlerRootView>

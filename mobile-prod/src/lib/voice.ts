@@ -163,10 +163,11 @@ export const recordedMs = () => (useStore.getState().voice === 'recording' ? Dat
  */
 export async function refreshVoiceQuota(): Promise<VoiceQuota | null> {
   if (!API_URL) return null;
+  const today = voiceDay();
   const { session, voiceQuota } = useStore.getState();
   const q = await fetchVoiceQuota();
   if (session !== useStore.getState().session) return null;
-  if (q && voiceQuota === useStore.getState().voiceQuota) useStore.getState().setVoiceQuota(q);
+  if (q && voiceQuota === useStore.getState().voiceQuota && today === voiceDay()) useStore.getState().setVoiceQuota(q);
   return q;
 }
 
@@ -175,7 +176,7 @@ function noteLeft(left: number | undefined) {
   if (typeof left !== 'number') return;
   const s = useStore.getState();
   const q = s.voiceQuota;
-  if (!q) {
+  if (!q || s.voiceQuotaDay !== voiceDay()) {
     void refreshVoiceQuota();
     return;
   }
@@ -256,9 +257,11 @@ async function begin(mode: RecMode) {
   s.setCard(null);
   noteSpend(undefined);
   noteCmd(undefined);
+  if (API_URL && s.net === 'offline') return s.setCard({ source: 'voice', transcript: '', problem: 'offline' });
   const spent = quotaSpent();
   if (spent) return showLimit('', spent);
   if (speechNoticeDue()) return;
+  if (s.session && (!s.voiceQuota || s.voiceQuotaDay !== voiceDay())) void refreshVoiceQuota();
   useVoiceUi.setState({ held: mode === 'hold' });
   if (API_URL && deviceSpeechAvailable()) {
     const id = run;

@@ -6,7 +6,6 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Linking } from 'react-native';
 import { emptyDraft } from '@/components/CardSheet';
-import { openMenu } from '@/components/ActionMenu';
 import { deleteChange, editItem, editSeed, occOfChange } from '@/adapters/voice/change';
 import type { AgendaSheetData } from '@/adapters/voice/agenda';
 import type { Snapshot } from '@/adapters/snapshot';
@@ -129,16 +128,8 @@ export function openAgenda(answer: PlansAnswer, data: Pick<AgendaSheetData, 'gro
   toTabRoute(nav.tab('tasks'));
 }
 
-/** Что можно добавить вручную из окна ошибки: дело, хотелку, фильм, идею (как «Не понял → добавить как…» в старом окне) */
-const ADD_AS: ReadonlyArray<{ type: ItemType; label: string }> = [
-  { type: 'task', label: 'Дело' },
-  { type: 'wish', label: 'Хотелку' },
-  { type: 'watch', label: 'Фильм или сериал' },
-  { type: 'idea', label: 'Заметку' },
-];
-
 /** Новая запись с готовым названием: дело — полный редактор (черновик через editorSeed), остальное — старое окно правки */
-function addManually(type: ItemType, title: string) {
+export function addManually(type: ItemType, title: string) {
   const s = useStore.getState();
   s.setCard(null);
   if (type === 'task') {
@@ -147,9 +138,4 @@ function addManually(type: ItemType, title: string) {
     return;
   }
   s.setCard({ source: 'manual', items: [emptyDraft(type, title)], editing: true });
-}
-
-/** Окно ошибки «ДОБАВИТЬ»: выбор типа записи; title — сказанное (или то, что не нашлось) */
-export function openAddMenu(menuTitle: string, title: string) {
-  openMenu({ title: menuTitle, actions: ADD_AS.map(({ type, label }) => ({ label, onPress: () => addManually(type, title) })) });
 }

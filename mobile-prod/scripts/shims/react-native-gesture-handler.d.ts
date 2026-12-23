@@ -27,6 +27,7 @@ declare module 'react-native-gesture-handler' {
     failOffsetX(offset: number | readonly number[]): GestureChain<E>;
     failOffsetY(offset: number | readonly number[]): GestureChain<E>;
     maxDuration(ms: number): GestureChain<E>;
+    onTouchesUp(callback: () => void): GestureChain<E>;
     onBegin(callback: (event: E) => void): GestureChain<E>;
     onStart(callback: (event: E) => void): GestureChain<E>;
     onUpdate(callback: (event: E) => void): GestureChain<E>;

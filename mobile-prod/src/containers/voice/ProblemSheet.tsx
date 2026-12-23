@@ -1,54 +1,133 @@
 /**
- * Окно ошибки голоса (макета нет — из VoiceSheet и токенов, как предупреждение C-AskMove):
- * сказанная фраза и причина в красной рамке; не расслышали — причина вместо фразы. ЗАКРЫТЬ / ЕЩЁ РАЗ / ОТКРЫТЬ НАСТРОЙКИ;
- * если сказанное можно записать вручную — ещё ДОБАВИТЬ (меню типов записи).
+ * Окно ошибки голосовой команды (макет voice-input): сказанная фраза, причина, остаток команд и действия.
+ * Нет сети или закончились команды — только «Добавить вручную».
+ * Под кнопками — фактический расход и оценка разбора, если они есть.
  */
-import { memo, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { memo } from 'react';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import type { ProblemSheetData } from '@/adapters/voice/problem';
-import { VoiceSheet, type SheetAction, type VoiceSheetHeader } from '@/screens/voice';
-import { fonts, size as S, useTheme } from '@/ui';
+import { QUOTA_DETAIL, type ProblemCard, type ProblemSheetData } from '@/adapters/voice/problem';
+import type { VoiceSheetHeader } from '@/screens/voice';
+import { VoiceAction, VoiceMeter, VoicePanel } from '@/screens/voice/RecordingSheet';
+import { fonts, useTheme } from '@/ui';
 
 type Props = {
   header: VoiceSheetHeader;
   data: ProblemSheetData;
+  card: ProblemCard;
+  quota?: { used: number; left: number; limit: number } | null;
   bottomInset?: number;
   onClose: () => void;
   onRetry: () => void;
   onOpenSettings: () => void;
-  /** «ДОБАВИТЬ» (есть data.add) */
-  onAdd?: () => void;
+  /** «Добавить вручную» */
+  onAdd: () => void;
 };
 
-export const ProblemSheet = memo(function ProblemSheet({ header, data, bottomInset, onClose, onRetry, onOpenSettings, onAdd }: Props) {
-  const { c } = useTheme();
-  const actions = useMemo<SheetAction[]>(() => {
-    const close: SheetAction = { key: 'close', label: 'Закрыть', onPress: onClose };
-    const add: SheetAction[] = data.add && onAdd ? [{ key: 'add', label: 'Добавить', onPress: onAdd }] : [];
-    if (data.action === 'retry') return [close, ...add, { key: 'retry', label: 'Ещё раз', tone: 'primary', flex: add.length ? 1.3 : 1.6, onPress: onRetry }];
-    if (data.action === 'settings') {
-      return [close, { key: 'settings', label: 'Открыть настройки', tone: 'primary', onPress: onOpenSettings }];
-    }
-    return add.length ? [close, ...add] : [{ ...close, tone: 'primary' }];
-  }, [data.action, data.add, onClose, onRetry, onOpenSettings, onAdd]);
+const IS_WEB = Platform.OS === 'web';
 
-  const said = data.phrase.length > 0;
+function describe(card: ProblemCard, text: string): { title: string; body: string } {
+  switch (card.problem) {
+    case 'offline':
+      return { title: 'Нет сети', body: 'Для голосового ввода нужен интернет. Запись можно добавить вручную.' };
+    case 'micDenied':
+      return {
+        title: 'Микрофон недоступен',
+        body: IS_WEB
+          ? 'Разрешите доступ к микрофону в настройках сайта.'
+          : 'Разрешите приложению доступ к микрофону в настройках телефона.',
+      };
+    case 'silence':
+      return { title: 'Не слышно речи', body: 'Попробуйте сказать фразу ближе к микрофону. Команда не списана.' };
+    case 'notUnderstood':
+      return {
+        title: 'Не понял фразу',
+        body: 'Назовите дело и время. Например, «Завтра в девять забрать книгу». Команда не списана.',
+      };
+    case 'server':
+      return { title: 'Не удалось разобрать', body: 'Можно записать заново или перенести текст в редактор.' };
+    case 'notFound':
+      return { title: 'Дело не найдено', body: 'Проверьте название и группу. Команда не списана.' };
+    case 'unknownPerson':
+      return { title: 'Участник не найден', body: text };
+    default:
+      return card.detail === QUOTA_DETAIL
+        ? { title: 'Команды закончились', body: 'Лимит обновится в 00:00 по Москве. Запись можно добавить вручную.' }
+        : { title: 'Голосовая команда', body: text };
+  }
+}
+
+export const ProblemSheet = memo(function ProblemSheet({ header, data, card, quota, bottomInset, onClose, onRetry, onOpenSettings, onAdd }: Props) {
+  const { c } = useTheme();
+  const { width } = useWindowDimensions();
+
+  const { title, body } = describe(card, data.text);
+  const note = header.note?.split('\n')[0]?.trim() ?? '';
+  // Команда фактически списана — не утверждаем обратное
+  const description = note.startsWith('1 команда') ? body.replace(/\s*Команда не списана\.?/g, '').trim() : body;
+
+  const phrase = card.problem === 'silence' || card.problem === 'micDenied' ? '' : data.phrase.trim();
+  const spent = card.problem === 'info' && card.detail === QUOTA_DETAIL;
+  const manualOnly = card.problem === 'offline' || spent;
+  const toSettings = card.problem === 'micDenied' && !IS_WEB;
+  const rate = header.rate;
+
   return (
-    <VoiceSheet header={header} phrase={said ? data.phrase : data.text} quoted={said} actions={actions} onClose={onClose} bottomInset={bottomInset}>
-      {said ? (
-        <View style={[styles.box, { borderColor: c.red, backgroundColor: c.panel }]}>
-          <View style={[styles.strip, { backgroundColor: c.red }]} />
-          <Text style={[styles.text, { color: c.text }]}>{data.text}</Text>
+    <VoicePanel title={title} onClose={onClose} bottomInset={bottomInset}>
+      {phrase ? <Text style={[styles.phrase, { color: c.text, fontSize: width <= 365 ? 15 : 16 }]}>{`«${phrase}»`}</Text> : null}
+      {description ? <Text style={[styles.description, { color: c.muted }]}>{description}</Text> : null}
+      <VoiceMeter quota={quota} top={24} />
+      {manualOnly ? (
+        <VoiceAction label="Добавить вручную" onPress={onAdd} tone="primary" />
+      ) : (
+        <>
+          {toSettings ? (
+            <VoiceAction label="Открыть настройки" onPress={onOpenSettings} tone="primary" />
+          ) : (
+            <VoiceAction label="Записать снова" onPress={onRetry} tone="primary" />
+          )}
+          <VoiceAction label="Добавить вручную" onPress={onAdd} tone="subtle" />
+        </>
+      )}
+      {note || rate ? (
+        <View style={styles.footer}>
+          <Text style={[styles.note, { color: c.muted }]}>{note || 'Оценка разбора'}</Text>
+          {rate ? (
+            <View style={styles.rates}>
+              <RateButton label="Верно" hint="Разбор верный" selected={rate.value === 'up'} onPress={rate.onUp} />
+              <RateButton label="Неверно" hint="Разбор неверный" selected={rate.value === 'down'} onPress={rate.onDown} />
+            </View>
+          ) : null}
         </View>
       ) : null}
-    </VoiceSheet>
+    </VoicePanel>
   );
 });
 
+function RateButton({ label, hint, selected, onPress }: { label: string; hint: string; selected: boolean; onPress: () => void }) {
+  const { c } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={hint} accessibilityState={{ selected }} onPress={onPress} style={styles.rate}>
+      <Text
+        style={[
+          styles.rateText,
+          selected ? styles.rateSelected : null,
+          { color: selected ? c.text : c.muted },
+        ]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  /** Как предупреждение о занятости в C-AskMove: высота 34 без рамки, полоса слева */
-  box: { borderWidth: S.border, minHeight: 34 + 2 * S.border, justifyContent: 'center', paddingLeft: 11, paddingRight: 8, paddingVertical: 6 },
-  strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
-  text: { fontFamily: fonts.sans500, fontSize: 13 },
+  phrase: { fontFamily: fonts.sans400, lineHeight: 22, letterSpacing: -0.2, marginTop: 2 },
+  description: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21, marginTop: 9 },
+  footer: { flexDirection: 'row', alignItems: 'center', minHeight: 44, marginTop: 4 },
+  note: { flex: 1, fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
+  rates: { flexDirection: 'row', marginLeft: 8 },
+  rate: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  rateText: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
+  rateSelected: { fontFamily: fonts.sans500, textDecorationLine: 'underline' },
 });

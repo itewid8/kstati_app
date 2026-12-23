@@ -2,7 +2,7 @@
  * Голосовые окна по видам (VoiceHost выбирает одно): запись и разбор, ожидание нажатия по ссылке,
  * C-Voice, C-AskDelete, C-AskMove, C-AskWeek / C-AskWeekend, ошибка.
  */
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { dayNo } from '@/lib/calendarLayout';
 import type { Clock, Snapshot } from '@/adapters/snapshot';
@@ -11,10 +11,13 @@ import { deleteSheetProps, moveSheetProps } from '@/adapters/voice/change';
 import { createFields } from '@/adapters/voice/create';
 import { sheetHeader } from '@/adapters/voice/header';
 import { problemSheet, type ProblemCard } from '@/adapters/voice/problem';
-import { recButtons, type RecButton, type RecMode } from '@/adapters/voice/recording';
+import { voiceDay } from '@/lib/dates';
+import { useStore } from '@/lib/store';
+import { AddSheet } from '@/screens/home/HomeScreen';
+import { MIN_HOLD_MS, recButtons, type RecButton, type RecMode } from '@/adapters/voice/recording';
 import type { PlansAnswer } from '@/lib/plans';
 import type { ChangeDraft, DraftItem } from '@/lib/types';
-import { beginRecording, cancelVoice, disarmRecording, finishRecording, rateDown, rateUp, useVoiceRate, useVoiceSpend } from '@/lib/voice';
+import { beginRecording, cancelVoice, recordedMs, disarmRecording, finishRecording, rateDown, rateUp, useVoiceRate, useVoiceSpend } from '@/lib/voice';
 import { recDrag } from '@/ui/BottomNav';
 import {
   AskAgendaSheet,
@@ -35,7 +38,7 @@ import {
   closeVoice,
   editChange,
   editVoiceItem,
-  openAddMenu,
+  addManually,
   openAgenda,
   openMicSettings,
   retryVoice,
@@ -71,25 +74,33 @@ export type SheetBase = { levels: readonly number[]; ms: number; bottomInset: nu
 
 const BUTTON: Record<RecButton, SheetAction> = {
   cancel: { key: 'cancel', label: 'Отмена', onPress: cancelVoice },
-  done: { key: 'done', label: 'Готово', tone: 'primary', onPress: finishRecording },
+  done: { key: 'done', label: 'Разобрать', tone: 'primary', onPress: finishRecording },
 };
 
 type LiveProps = SheetBase & { live: boolean; mode: RecMode };
 
-/**
- * Окно над нижней навигацией (REC видна): пальцем — шапка и «‹ ОТМЕНА» за пальцем, нажатием — ОТМЕНА / ГОТОВО,
- * разбор — только ОТМЕНА (ответ потом не покажется). ИЗМЕНИТЬ / СОХРАНИТЬ — только в окне ответа
- */
+function useTodayQuota() {
+  const today = voiceDay();
+  return useStore((s) => s.voiceQuotaDay === today ? s.voiceQuota : null);
+}
+
 export const LiveSheet = memo(function LiveSheet({ levels, ms, bottomInset, live, mode }: LiveProps) {
+  const quota = useTodayQuota();
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!live || mode !== 'hold') return;
+    const timer = setTimeout(() => setReady(true), Math.max(0, MIN_HOLD_MS - recordedMs()));
+    return () => clearTimeout(timer);
+  }, [live, mode]);
   const header = useMemo(() => sheetHeader(levels, ms, undefined, live), [levels, ms, live]);
   const actions = useMemo(
-    () => recButtons({ phase: live ? 'recording' : 'processing', mode }).map((b) => BUTTON[b]),
+    () => recButtons({ phase: live ? 'recording' : 'processing', mode }).map((b) => live ? BUTTON[b] : { ...BUTTON[b], label: 'Отменить' }),
     [live, mode],
   );
   // Удержание начинается до записи: к первому кадру окна кнопка, которую держат, уже известна
   const drag = live && mode === 'hold' ? recDrag() : null;
   return (
-    <RecordingSheet header={header} mode={mode} actions={actions} drag={drag} bottomInset={bottomInset} onClose={cancelVoice} />
+    <RecordingSheet header={header} quota={quota} ready={ready} mode={mode} actions={actions} drag={drag} bottomInset={bottomInset} onClose={cancelVoice} />
   );
 });
 
@@ -237,17 +248,26 @@ export const AgendaSheet = memo(function AgendaSheet({ answer, transcript, s, cl
 export const ErrorSheet = memo(function ErrorSheet({ card, levels, ms, bottomInset }: SheetBase & { card: ProblemCard }) {
   const data = useMemo(() => problemSheet(card), [card]);
   const header = useAnswerHeader(levels, ms);
-  const add = data.add;
-  const onAdd = useMemo(() => (add ? () => openAddMenu(add.prompt, add.title) : undefined), [add]);
+  const [adding, setAdding] = useState(false);
+  const quota = useTodayQuota();
   return (
+    <>
     <ProblemSheet
       header={header}
       data={data}
+      card={card}
+      quota={quota}
       bottomInset={bottomInset}
       onClose={closeVoice}
       onRetry={retryVoice}
       onOpenSettings={openMicSettings}
-      onAdd={onAdd}
+      onAdd={() => setAdding(true)}
     />
+    <AddSheet
+      visible={adding}
+      onClose={() => setAdding(false)}
+      onCreate={(kind) => addManually(kind === 'note' ? 'idea' : kind, data.add?.title ?? '')}
+    />
+    </>
   );
 });

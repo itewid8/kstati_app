@@ -1,13 +1,47 @@
 /**
- * C-Voice — голосовая запись нового: таймер REC, живая волна, распознанная фраза
- * и поля только для просмотра. «Изменить» открывает полный редактор, «Сохранить» создаёт.
+ * C-Voice — разбор голосовой команды: цитата с оценкой, распознанные записи,
+ * расход лимита и кнопки. VoiceResult — общий макет, VoiceCreateSheet — одна новая запись.
  */
-import { memo, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { memo, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { Text } from '@/ui/ScaledText';
-import { PersonTag, fonts, size as S, useTheme } from '@/ui';
-import { VoiceSheet } from './components/VoiceSheet';
-import type { SheetAction, VoicePerson, VoiceRate } from './types';
+import { Icon, fonts, useTheme } from '@/ui';
+import { VoicePanel } from './RecordingSheet';
+import type { VoicePerson, VoiceRate } from './types';
+
+export type VoiceRow = {
+  key: string;
+  title: string;
+  meta: string;
+  checked?: boolean;
+  duplicate?: boolean;
+  onEdit?: () => void;
+  onToggle?: () => void;
+  from?: string;
+  to?: string;
+};
+
+type VoiceQuota = { used: number; left: number; limit: number };
+
+export type VoiceResultProps = {
+  title: string;
+  phrase: string;
+  rows: readonly VoiceRow[];
+  /** «1 команда · 2 551 ток.» */
+  note?: string;
+  rate?: VoiceRate;
+  quota?: VoiceQuota | null;
+  bottomInset?: number;
+  description?: string;
+  onClose?: () => void;
+  onRetry?: () => void;
+  onConfirm?: () => void;
+  confirmLabel: string;
+  danger?: boolean;
+  disabled?: boolean;
+  children?: ReactNode;
+};
 
 /**
  * Распознанное поле: подпись слева («КОГДА») и значение.
@@ -28,6 +62,10 @@ export type VoiceCreateSheetProps = {
   note?: string;
   /** Оценка разбора в шапке */
   rate?: VoiceRate;
+  /** Дневной лимит голосовых команд */
+  quota?: VoiceQuota | null;
+  /** Записать команду заново */
+  onRetry?: () => void;
   /** Распознанная фраза (без кавычек) */
   phrase: string;
   fields: readonly RecognizedField[];
@@ -39,83 +77,390 @@ export type VoiceCreateSheetProps = {
   onClose?: () => void;
 };
 
-const FieldValue = memo(function FieldValue({ field }: { field: RecognizedField }) {
-  const { c, person } = useTheme();
-  if (field.kind === 'people') {
-    return (
-      <>
-        {field.people.map((p) => (
-          <PersonTag key={p.id} name={p.name} color={person(p.color)} />
-        ))}
-      </>
-    );
-  }
-  return <Text style={[valueStyles[field.kind], { color: c.text }]}>{field.value}</Text>;
-});
+const BLUE = '#3c76e4';
+const NARROW_WIDTH = 365;
 
-export const VoiceCreateSheet = memo(function VoiceCreateSheet({
-  duration,
-  levels,
-  recording,
+type RateMark = 'up' | 'down';
+
+/** Доступ к VoiceRate собран здесь: форма типа задаётся в ./types */
+const rateValue = (rate: VoiceRate): RateMark | null => rate.value ?? null;
+const sendRate = (rate: VoiceRate, mark: RateMark) => mark === 'up' ? rate.onUp() : rate.onDown();
+
+const RATE_BUTTONS = [
+  { mark: 'up', icon: 'thumbUp', label: 'Верный разбор' },
+  { mark: 'down', icon: 'thumbDown', label: 'Неверный разбор' },
+] as const;
+
+function tokensWord(n: number): string {
+  const tens = n % 100;
+  const ones = n % 10;
+  if (tens >= 11 && tens <= 14) return 'токенов';
+  if (ones === 1) return 'токен';
+  if (ones >= 2 && ones <= 4) return 'токена';
+  return 'токенов';
+}
+
+/** «1 команда · 2 551 ток.» → подпись и число токенов; остальное показываем как есть */
+function parseNote(note: string): { label: string; tokens: string } {
+  const labels: string[] = [];
+  let tokens = '';
+  for (const raw of note.split('\n')[0]!.split('·')) {
+    const part = raw.trim();
+    const match = /^(\d[\d\s]*?)\s*ток\.?$/i.exec(part);
+    if (match?.[1]) {
+      tokens = `${match[1]} ${tokensWord(Number(match[1].replace(/\D/g, '')))}`;
+    } else if (part) {
+      labels.push(part);
+    }
+  }
+  return { label: labels.join(' · '), tokens };
+}
+
+function Pencil({ color }: { color: string }) {
+  return (
+    <Svg width={17} height={17} viewBox='0 0 24 24' fill='none'>
+      <Path
+        d='M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19 4 20zM14.5 6l3.5 3.5'
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap='round'
+        strokeLinejoin='round'
+      />
+    </Svg>
+  );
+}
+
+function ResultRow({ row, first, narrow }: { row: VoiceRow; first: boolean; narrow: boolean }) {
+  const { c } = useTheme();
+  const off = row.onToggle ? !row.checked : row.checked === false;
+  const content = (
+    <>
+      <View style={styles.rowBody}>
+        <View style={[styles.bar, { backgroundColor: off ? c.hair : BLUE }]} />
+        <View style={styles.rowText}>
+          <Text style={[styles.rowTitle, narrow && styles.rowTitleNarrow, { color: off ? c.muted : c.text }]}>
+            {row.title}
+          </Text>
+          {row.from || row.to ? (
+            <Text style={[styles.meta, { color: c.muted }]}>
+              {row.from ?? ''}
+              {row.from && row.to ? ' → ' : ''}
+              {row.to ? <Text style={[styles.changeTo, { color: off ? c.muted : c.text }]}>{row.to}</Text> : null}
+            </Text>
+          ) : null}
+          {row.meta ? <Text style={[styles.meta, { color: c.muted }]}>{row.meta}</Text> : null}
+        </View>
+      </View>
+      {row.onEdit ? (
+        <View style={styles.pencil}>
+          <Pencil color={c.muted} />
+        </View>
+      ) : null}
+    </>
+  );
+  return (
+    <View style={[styles.rowWrap, !first && { borderTopWidth: 1, borderTopColor: c.hair }]}>
+      <View style={styles.row}>
+        {row.onEdit ? (
+          <Pressable
+            style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}
+            onPress={row.onEdit}
+            accessibilityRole='button'
+            accessibilityLabel={`Изменить · ${row.title}`}
+            accessibilityHint={[row.from, row.to, row.meta].filter(Boolean).join(', ') || undefined}
+          >
+            {content}
+          </Pressable>
+        ) : (
+          <View style={styles.rowMain}>{content}</View>
+        )}
+        {row.onToggle ? (
+          <Pressable
+            style={styles.checkHit}
+            onPress={row.onToggle}
+            accessibilityRole='checkbox'
+            accessibilityLabel={row.title}
+            accessibilityState={{ checked: !off }}
+          >
+            <View
+              style={[
+                styles.check,
+                { borderColor: off ? c.muted : c.text, backgroundColor: off ? 'transparent' : c.text },
+              ]}
+            >
+              {off ? null : <Icon name='check' size={17} color={c.bg} />}
+            </View>
+          </Pressable>
+        ) : null}
+      </View>
+      {row.duplicate ? (
+        <Text style={[styles.duplicate, { color: c.accent }]}>
+          Такое дело уже есть. Поставьте галочку, чтобы добавить ещё одно.
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function Usage({ note, quota }: { note?: string; quota?: VoiceQuota | null }) {
+  const { c } = useTheme();
+  if (!note && !quota) return null;
+  const parsed = note ? parseNote(note) : null;
+  const exhausted = !!quota && quota.left <= 0;
+  const percent = quota && quota.limit > 0 ? Math.min(100, Math.max(0, (quota.used / quota.limit) * 100)) : 0;
+  return (
+    <View style={[styles.usage, { borderTopColor: c.hair }]}>
+      <View style={styles.usageLine}>
+        {parsed ? (
+          <Text style={[styles.usageLabel, { color: c.text }]}>
+            {parsed.label}
+            {parsed.tokens ? (
+              <Text style={[styles.usageTokens, { color: c.muted }]}>
+                {parsed.label ? ' · ' : ''}
+                {parsed.tokens}
+              </Text>
+            ) : null}
+          </Text>
+        ) : null}
+        {quota ? (
+          <Text style={[styles.usageLeft, { color: c.accent }]}>
+            {exhausted ? 'Лимит исчерпан' : `Осталось ${quota.left} из ${quota.limit}`}
+          </Text>
+        ) : null}
+      </View>
+      {quota ? (
+        <View
+          style={[styles.track, { backgroundColor: c.alt }]}
+          accessible
+          accessibilityRole='progressbar'
+          accessibilityLabel='Использовано голосовых команд'
+          accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }}
+        >
+          <View style={[styles.fill, { width: `${percent}%` }]} />
+        </View>
+      ) : null}
+      {exhausted ? (
+        <Text style={[styles.limitHint, { color: c.muted }]}>Лимит обновится в 00:00 по Москве.</Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** Общий макет разбора голосовой команды */
+export function VoiceResult({
+  title,
+  phrase,
+  rows,
   note,
   rate,
+  quota,
+  bottomInset,
+  description,
+  onClose,
+  onRetry,
+  onConfirm,
+  confirmLabel,
+  danger = false,
+  disabled = false,
+  children,
+}: VoiceResultProps) {
+  const { c, dark } = useTheme();
+  const { width } = useWindowDimensions();
+  const narrow = width <= NARROW_WIDTH;
+  const mark = rate ? rateValue(rate) : null;
+  const retryDisabled = !!quota && quota.left <= 0;
+  const buttonHeight = narrow ? 44 : 47;
+  return (
+    <VoicePanel title={title} onClose={onClose} bottomInset={bottomInset}>
+      <View style={[styles.quote, { backgroundColor: c.panel, borderColor: c.hair }]}>
+        <View style={styles.quoteHead}>
+          <Text style={[styles.quoteLabel, { color: c.muted }]} accessibilityLiveRegion='polite'>
+            {mark ? 'Оценка принята' : 'Голосовая команда'}
+          </Text>
+          {rate ? (
+            <View style={styles.rates}>
+              {RATE_BUTTONS.map((b) => {
+                const selected = mark === b.mark;
+                return (
+                  <Pressable
+                    key={b.mark}
+                    style={[styles.rate, selected && { backgroundColor: c.alt }]}
+                    onPress={() => sendRate(rate, b.mark)}
+                    accessibilityRole='button'
+                    accessibilityLabel={b.label}
+                    accessibilityState={{ selected }}
+                  >
+                    <Icon name={b.icon} size={18} color={selected ? c.accent : c.muted} />
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+        </View>
+        <Text style={[styles.phrase, narrow && styles.phraseNarrow, { color: c.text }]}>{`«${phrase}»`}</Text>
+      </View>
+
+      {rows.length > 0 ? (
+        <View style={styles.rows}>
+          {rows.map((row, i) => (
+            <ResultRow key={row.key} row={row} first={i === 0} narrow={narrow} />
+          ))}
+        </View>
+      ) : null}
+
+      {description ? <Text style={[styles.description, { color: c.muted }]}>{description}</Text> : null}
+      {children}
+
+      <Usage note={note} quota={quota} />
+
+      <View style={styles.actions}>
+        {onRetry ? (
+          <Pressable
+            style={({ pressed }) => [
+              styles.retry,
+              { height: buttonHeight, backgroundColor: dark ? '#512f29' : '#fbe4db' },
+              pressed && styles.pressed,
+              retryDisabled && styles.disabled,
+            ]}
+            onPress={onRetry}
+            disabled={retryDisabled}
+            accessibilityRole='button'
+            accessibilityLabel='Записать заново'
+            accessibilityState={{ disabled: retryDisabled }}
+          >
+            <Icon name='mic' size={22} color={dark ? '#ffb7a7' : '#aa3623'} />
+          </Pressable>
+        ) : null}
+        <Pressable
+          style={({ pressed }) => [
+            styles.confirm,
+            { minHeight: buttonHeight, backgroundColor: danger ? c.red : c.text },
+            pressed && styles.pressed,
+            disabled && styles.disabled,
+          ]}
+          onPress={onConfirm}
+          disabled={disabled}
+          accessibilityRole='button'
+          accessibilityLabel={confirmLabel}
+          accessibilityState={{ disabled }}
+        >
+          <Text style={[styles.confirmText, narrow && styles.confirmTextNarrow, { color: danger ? '#ffffff' : c.bg }]}>
+            {confirmLabel}
+          </Text>
+        </Pressable>
+      </View>
+    </VoicePanel>
+  );
+}
+
+const TITLES: Readonly<Record<string, string>> = {
+  смотреть: 'Новый фильм',
+  хочу: 'Новое желание',
+  заметка: 'Новая заметка',
+  тема: 'Новая тема',
+};
+
+function fieldText(field: RecognizedField): string {
+  return field.kind === 'people' ? field.people.map((p) => p.name).join(', ') : field.value.trim();
+}
+
+export const VoiceCreateSheet = memo(function VoiceCreateSheet({
+  note,
+  rate,
+  quota,
   phrase,
   fields,
-  visible,
+  visible = true,
   bottomInset,
   onCancel,
   onEdit,
   onSave,
+  onRetry,
   onClose,
 }: VoiceCreateSheetProps) {
-  const { c } = useTheme();
-  const header = useMemo(() => ({ duration, levels, live: recording, ...(note && { note }), ...(rate && { rate }) }), [duration, levels, recording, note, rate]);
-  const actions = useMemo<SheetAction[]>(
-    () => [
-      { key: 'cancel', label: 'Отмена', onPress: onCancel },
-      { key: 'edit', label: 'Изменить', onPress: onEdit },
-      { key: 'save', label: 'Сохранить', tone: 'primary', onPress: onSave },
-    ],
-    [onCancel, onEdit, onSave],
-  );
+  if (!visible) return null;
+  const typeField = fields.find((f) => f.kind === 'tag');
+  const titleField = fields.find((f) => f.kind === 'title');
+  const special = typeField ? TITLES[fieldText(typeField).toLowerCase()] : undefined;
+  const meta = fields
+    .filter((f) => f !== typeField && f !== titleField)
+    .map(fieldText)
+    .filter(Boolean)
+    .join(' · ');
+  const row: VoiceRow = {
+    key: 'record',
+    title: (titleField && fieldText(titleField)) || phrase,
+    meta,
+    ...(onEdit && { onEdit }),
+  };
   return (
-    <VoiceSheet
-      header={header}
+    <VoiceResult
+      title={special ?? 'Новое дело'}
       phrase={phrase}
-      quoted={false}
-      actions={actions}
-      visible={visible}
-      onClose={onClose}
+      rows={[row]}
+      note={note}
+      rate={rate}
+      quota={quota}
       bottomInset={bottomInset}
-    >
-      <View style={[styles.table, { borderColor: c.border, backgroundColor: c.panel }]}>
-        {fields.map((f, i) => (
-          <View key={f.key} style={[styles.row, i > 0 && [styles.rowSep, { borderTopColor: c.hair }]]}>
-            <View style={[styles.labelCell, { borderRightColor: c.hair }]}>
-              <Text style={[styles.label, { color: c.muted }]}>{f.label}</Text>
-            </View>
-            <View style={styles.valueCell}>
-              <FieldValue field={f} />
-            </View>
-          </View>
-        ))}
-      </View>
-    </VoiceSheet>
+      onClose={onClose ?? onCancel}
+      onRetry={onRetry}
+      onConfirm={special ? (onEdit ?? onSave) : onSave}
+      confirmLabel={special ? 'Открыть редактор' : 'Сохранить'}
+    />
   );
-});
-
-const valueStyles = StyleSheet.create({
-  tag: { fontFamily: fonts.mono600, fontSize: 11 },
-  title: { fontFamily: fonts.sans600, fontSize: 13 },
-  text: { fontFamily: fonts.mono500, fontSize: 11 },
 });
 
 const styles = StyleSheet.create({
-  table: { borderWidth: S.border },
-  row: { flexDirection: 'row', alignItems: 'stretch', minHeight: 34 },
-  /** 34 + разделитель 1 */
-  rowSep: { minHeight: 35, borderTopWidth: S.hairline },
-  labelCell: { width: 84, flexShrink: 0, justifyContent: 'center', paddingLeft: 8, borderRightWidth: S.hairline },
-  label: { fontFamily: fonts.mono400, fontSize: 8.5, letterSpacing: 0.68 },
-  valueCell: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10 },
+  quote: { marginTop: 7, paddingTop: 2, paddingHorizontal: 14, paddingBottom: 13, borderWidth: 1, borderRadius: 9 },
+  quoteHead: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  quoteLabel: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17 },
+  rates: { flexDirection: 'row', marginRight: -10 },
+  rate: { width: 44, height: 44, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  phrase: { fontFamily: fonts.sans500, fontSize: 16, lineHeight: 22, letterSpacing: -0.2 },
+  phraseNarrow: { fontSize: 15, lineHeight: 21 },
+  rows: { marginVertical: 11 },
+  rowWrap: { marginRight: -7 },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 68 },
+  rowMain: { flex: 1, minHeight: 68, flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
+  rowBody: { flex: 1, flexDirection: 'row', alignItems: 'stretch' },
+  bar: { width: 3, borderRadius: 2 },
+  rowText: { flex: 1, marginLeft: 9 },
+  rowTitle: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 20, letterSpacing: -0.3 },
+  rowTitleNarrow: { fontSize: 15 },
+  meta: { marginTop: 5, fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
+  changeTo: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 17 },
+  pencil: { width: 31, alignItems: 'center', justifyContent: 'center' },
+  checkHit: { width: 44, height: 52, alignItems: 'center', justifyContent: 'center' },
+  check: { width: 22, height: 22, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  duplicate: {
+    marginLeft: 12,
+    marginRight: 7,
+    paddingBottom: 12,
+    fontFamily: fonts.sans400,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  description: { marginBottom: 11, fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
+  usage: { marginBottom: 14, borderTopWidth: 1, paddingTop: 12, paddingBottom: 4 },
+  usageLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 3 },
+  usageLabel: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 12.5, lineHeight: 17 },
+  usageTokens: { fontFamily: fonts.sans400, fontSize: 12.5, lineHeight: 17 },
+  usageLeft: { marginLeft: 'auto', fontFamily: fonts.sans500, fontSize: 12.5, lineHeight: 17 },
+  track: { marginTop: 9, height: 4, borderRadius: 3, overflow: 'hidden' },
+  fill: { height: 4, borderRadius: 3, backgroundColor: BLUE },
+  limitHint: { marginTop: 7, fontFamily: fonts.sans400, fontSize: 12.5, lineHeight: 17 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  retry: { width: 48, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  confirm: {
+    flex: 1,
+    borderRadius: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmText: { fontFamily: fonts.sans500, fontSize: 15, textAlign: 'center' },
+  confirmTextNarrow: { fontSize: 14 },
+  pressed: { opacity: 0.7 },
+  disabled: { opacity: 0.45 },
 });

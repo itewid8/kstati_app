@@ -5,7 +5,7 @@
  * Android «назад» закрывает окно (запись — отменяет).
  */
 import { useEffect, useMemo, type ReactNode } from 'react';
-import { BackHandler, StyleSheet } from 'react-native';
+import { BackHandler, Platform, StyleSheet } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
 import { voiceView } from '@/adapters/voice/view';
@@ -21,7 +21,7 @@ import { useLevelHistory, useRecordedMs } from './useLevelHistory';
 import { AgendaSheet, ArmSheet, CreateSheet, DeleteSheet, ErrorSheet, LiveSheet, MoveSheet } from './VoiceSheets';
 
 /** Столбиков в волне шапки (VoiceSheet) */
-const BARS = 40;
+const BARS = 54;
 
 export function VoiceHost() {
   const phase = useStore((s) => s.voice);
@@ -43,11 +43,20 @@ export function VoiceHost() {
 
   useEffect(() => {
     if (!visible) return;
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || useVoiceRate.getState().asking) return;
+      e.preventDefault();
+      closeVoice();
+    };
+    if (Platform.OS === 'web') document.addEventListener('keydown', escape);
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       closeVoice();
       return true;
     });
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      if (Platform.OS === 'web') document.removeEventListener('keydown', escape);
+    };
   }, [visible]);
 
   if (!visible) return null;

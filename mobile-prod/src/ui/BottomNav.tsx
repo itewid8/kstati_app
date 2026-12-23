@@ -37,6 +37,10 @@ const TABS: ReadonlyArray<{ key: NavTab; label: string; icon: GlyphName }> = [
 const DOCK_LIGHT = { add: '#1b1d1b', addIcon: '#fffefa', mic: '#fbe4db', micIcon: '#a53221' };
 const DOCK_DARK = { add: '#f2f2ec', addIcon: '#141515', mic: '#512f29', micIcon: '#ffb7a7' };
 
+/** Кнопка «Закончить запись»: подложка и наружное кольцо (тот же цвет, 20%) */
+const STOP_LIGHT = { plate: '#ba3725', ring: '#ba372533' };
+const STOP_DARK = { plate: '#ff8f7a', ring: '#ff8f7a33' };
+
 /** Пиктограмма панели; filled — заливка тем же цветом на 14% */
 const Glyph = ({ name, color, strokeWidth = 1.85, filled = false }: { name: GlyphName; color: string; strokeWidth?: number; filled?: boolean }) => {
   const { px } = useDensity();
@@ -66,6 +70,9 @@ const ICON = 22;
  */
 export type RecButtonHandlers = { onPressIn?: () => void; onPressOut?: (cancelled: boolean) => void };
 export const RecButtonContext = createContext<RecButtonHandlers | null>(null);
+
+/** Идёт реальная запись (провайдер — app/_layout.tsx): разделы и «＋» заблокированы, REC в панели — «Закончить запись» */
+export const RecordingContext = createContext(false);
 
 /** Сдвиг пальца на REC от точки касания, только влево / вверх (UI-поток): окно записи ведёт за ним «‹ ОТМЕНА» */
 export type RecDrag = { x: SharedValue<number>; y: SharedValue<number> };
@@ -123,11 +130,17 @@ const VoiceFace = ({ on, pressed, plateStyle, iconSize = ICON, dock = false }: {
   const styles = useStyles();
   const { c, dark } = useTheme();
   const plate = usePlate();
+  const { px } = useDensity();
+  const recording = useContext(RecordingContext) && dock;
   const rest = dark ? DOCK_DARK : DOCK_LIGHT;
+  const stop = dark ? STOP_DARK : STOP_LIGHT;
   return (
-    <View style={[styles.plate, plate, plateStyle, { backgroundColor: on ? c.voice : dock ? rest.mic : c.voiceSoft }]}>
-      <PressIcon pressed={pressed}>
-        {dock ? (
+    <View style={[styles.plate, plate, plateStyle, { backgroundColor: recording ? stop.plate : on ? c.voice : dock ? rest.mic : c.voiceSoft }]}>
+      {recording ? <View pointerEvents="none" style={[styles.stopRing, { borderColor: stop.ring }]} /> : null}
+      <PressIcon pressed={pressed && !recording}>
+        {recording ? (
+          <View style={{ width: px(14), height: px(14), borderRadius: 2, backgroundColor: c.bg }} />
+        ) : dock ? (
           <Glyph name="mic" color={on ? c.panel : rest.micIcon} />
         ) : (
           <Icon name="mic" size={iconSize} color={on ? c.panel : c.voice} />
@@ -147,8 +160,15 @@ const RecHold = memo(function RecHold({ hold, style, contentStyle, children, ...
   const y = useSharedValue(0);
   /** Удержание уже закончено (отменой) — отпускание не заканчивает его второй раз */
   const ended = useSharedValue(true);
+  /** Палец поднят: отличает отпускание неподвижного пальца (на iOS тоже success=false) от системного прерывания */
+  const lifted = useSharedValue(false);
+  const recording = useContext(RecordingContext) && !!look.dock;
   const [held, setHeld] = useState(false);
-  const { onPressIn, onPressOut } = hold;
+  /** Свежие обработчики через ref: жест не пересоздаётся посреди удержания, когда провайдер обновился */
+  const handlers = useRef(hold);
+  useEffect(() => {
+    handlers.current = hold;
+  }, [hold]);
   /** Ячейка микрофона: на web гасит мышиную эмуляцию после touchend, чтобы click не попал в появившееся затемнение «Отмена» */
   const face = useRef<View>(null);
   useEffect(() => {
@@ -170,11 +190,11 @@ const RecHold = memo(function RecHold({ hold, style, contentStyle, children, ...
     const begin = () => {
       activeDrag = drag;
       setHeld(true);
-      onPressIn?.();
+      handlers.current.onPressIn?.();
     };
     const end = (cancelled: boolean) => {
       setHeld(false);
-      onPressOut?.(cancelled);
+      handlers.current.onPressOut?.(cancelled);
     };
     return Gesture.Pan()
       .minDistance(0)
@@ -183,6 +203,7 @@ const RecHold = memo(function RecHold({ hold, style, contentStyle, children, ...
         x.value = 0;
         y.value = 0;
         ended.value = false;
+        lifted.value = false;
         scheduleOnRN(begin);
       })
       .onUpdate((e) => {
@@ -194,19 +215,23 @@ const RecHold = memo(function RecHold({ hold, style, contentStyle, children, ...
           scheduleOnRN(end, true);
         }
       })
-      .onFinalize(() => {
+      .onTouchesUp(() => {
+        lifted.value = true;
+      })
+      .onFinalize((_e, success) => {
         if (!ended.value) {
           ended.value = true;
-          scheduleOnRN(end, false);
+          // Система прервала жест, палец не поднимали — запись отменить
+          scheduleOnRN(end, !success && !lifted.value);
         }
         x.value = withTiming(0, RESET);
         y.value = withTiming(0, RESET);
       });
-  }, [onPressIn, onPressOut, x, y, ended]);
+  }, [x, y, ended, lifted]);
 
   return (
     <GestureDetector gesture={gesture}>
-      <View accessible accessibilityRole="button" accessibilityLabel="Голосовая команда" accessibilityHint="Удерживайте и говорите" style={style ?? styles.btn}>
+      <View accessible accessibilityRole="button" accessibilityLabel={recording ? 'Закончить запись' : 'Голосовая команда'} accessibilityHint={recording ? undefined : 'Удерживайте и говорите'} style={style ?? styles.btn}>
         <View ref={face} style={contentStyle ?? styles.face}>
           <VoiceFace on={held} pressed={held} {...look} />
           {children}
@@ -220,10 +245,11 @@ const RecHold = memo(function RecHold({ hold, style, contentStyle, children, ...
 export function RecButton({ onRec, recHeld, ...rest }: { onRec?: () => void; recHeld?: boolean } & RecLook) {
   const styles = useStyles();
   const hold = useContext(RecButtonContext);
+  const recording = useContext(RecordingContext) && !!rest.dock;
   if (hold) return <RecHold hold={hold} {...rest} />;
   const { style, contentStyle, children, ...look } = rest;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Голосовая команда" onPress={onRec} style={style ?? styles.btn}>
+    <Pressable accessibilityRole="button" accessibilityLabel={recording ? 'Закончить запись' : 'Голосовая команда'} onPress={onRec} style={style ?? styles.btn}>
       {({ pressed }) => (
         <View style={contentStyle}>
           <VoiceFace on={pressed || !!recHeld} pressed={pressed} {...look} />
@@ -245,6 +271,7 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
   const { c, dark } = useTheme();
   const plate = usePlate();
   const dock = dark ? DOCK_DARK : DOCK_LIGHT;
+  const recording = useContext(RecordingContext);
   const activeIndex = TABS.findIndex(({ key }) => key === active);
   return (
     <View style={[styles.bar, { backgroundColor: c.panel, borderTopColor: c.hair }, style, styles.edge]}>
@@ -255,11 +282,11 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
             key={key}
             accessibilityRole="tab"
             accessibilityLabel={label}
-            accessibilityState={{ selected: on, disabled: !onSelect }}
+            accessibilityState={{ selected: on, disabled: !onSelect || recording }}
             aria-selected={on}
-            disabled={!onSelect}
+            disabled={!onSelect || recording}
             onPress={onSelect ? () => onSelect(key) : undefined}
-            style={({ pressed }) => [styles.btn, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.btn, pressed && styles.pressed, recording && styles.locked]}
           >
             {({ pressed }) => (
               <PressIcon pressed={pressed}>
@@ -272,10 +299,10 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={addLabel}
-        accessibilityState={{ disabled: !onAdd }}
-        disabled={!onAdd}
+        accessibilityState={{ disabled: !onAdd || recording }}
+        disabled={!onAdd || recording}
         onPress={onAdd}
-        style={({ pressed }) => [styles.btn, !onAdd && styles.off, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.btn, !onAdd && styles.off, pressed && styles.pressed, recording && styles.locked]}
       >
         {({ pressed }) => (
           <View style={[styles.plate, plate, { backgroundColor: dock.add }]}>
@@ -287,7 +314,7 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
       </Pressable>
       <RecButton onRec={onRec} recHeld={recHeld} dock />
       {activeIndex >= 0 ? (
-        <View pointerEvents="none" style={styles.stripRow}>
+        <View pointerEvents="none" style={[styles.stripRow, recording && styles.locked]}>
           <View style={[styles.stripCell, { left: `${(activeIndex * 100) / 7}%` as const }]}>
             <View style={[styles.strip, { backgroundColor: c.accent }]} />
           </View>
@@ -311,6 +338,10 @@ const useStyles = createDensityStyles(({ nav, navButton, px }) => StyleSheet.cre
   plate: { borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.55 },
   off: { opacity: 0.4 },
+  /** Разделы, «＋» и активная линия во время записи */
+  locked: { opacity: 0.42 },
+  /** Кольцо вокруг подложки «Закончить запись»: вне потока, раскладку не сдвигает */
+  stopRing: { position: 'absolute', left: -3, right: -3, top: -3, bottom: -3, borderWidth: 3, borderRadius: 13 },
   /** Вся ячейка REC (для нативного touchend на web) */
   face: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
 }));

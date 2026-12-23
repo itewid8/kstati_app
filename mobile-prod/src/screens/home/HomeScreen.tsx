@@ -193,12 +193,15 @@ function InviteSheet({ visible, reason, side, narrow, onClose, onCreateGroup, on
 }
 
 /** Плюс внизу: выбор вида. Редактор открывается, только когда шторка снята */
-function AddSheet({ visible, side, narrow, onClose, onCreate }: {
-  visible: boolean; side: number; narrow: boolean; onClose: () => void; onCreate: HomeProps['onCreate'];
+export function AddSheet({ visible, onClose, onCreate }: {
+  visible: boolean; onClose: () => void; onCreate: HomeProps['onCreate'];
 }) {
   const s = useStyles();
   const c = useTheme().c;
   const { px } = useDensity();
+  const { width } = useWindowDimensions();
+  const side = px(Math.round(Math.min(17, Math.max(13, 13 + ((width - 320) * 4) / 70))));
+  const narrow = width < 346;
   const picked = useRef<HomeKind | null>(null);
   useEffect(() => {
     if (visible) picked.current = null;
@@ -460,7 +463,7 @@ export function HomeScreen(p: HomeProps) {
         if (tab !== 'home') p.onNavigate(tab);
       }} onAdd={() => setAdding(true)} onRec={p.onRec}
         style={{ position: 'absolute', left: 0, right: 0, bottom: p.insets.bottom }} />}
-      <AddSheet visible={adding} side={side} narrow={narrow} onClose={closeAdd} onCreate={createItem} />
+      <AddSheet visible={adding} onClose={closeAdd} onCreate={createItem} />
       <InviteSheet visible={inviting} reason={inviteReason} side={side} narrow={narrow} onClose={closeInvite}
         onCreateGroup={p.onCreateGroup} onJoinGroup={p.onJoinGroup} />
     </View>
