@@ -1,7 +1,7 @@
 /**
  * Быстрые действия по удержанию (C-QuickTask, C-QuickWish, C-QuickWatch, C-QuickIdea). Презентационный экран поверх
  * всего: затемнение, нижнее окно (ручка, карточка записи, плитки, необязательный ряд «Перенести» / «В тему»,
- * «Закрыть» / «Удалить») и нажатый элемент, поднятый над затемнением (lift). Окно: тонкая линия и скругление сверху,
+ * «Закрыть» / «Удалить») и нажатый элемент, поднятый над затемнением (lift). Окно: линия 1.5 сверху,
  * поля 8 / 16 / 18 + safe area, между блоками 10.
  */
 import { createDensityStyles } from '@/ui/density';
@@ -9,7 +9,7 @@ import { memo, useCallback, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
-import { Icon, LIFT_GAP, MENU_WIDTH, fonts, liftFrame, liftShift, size as S, space, useDesktop, useEscape, useTheme } from '@/ui';
+import { Icon, LIFT_GAP, MENU_WIDTH, fonts, liftFrame, liftShift, size as S, space, type as T, useDesktop, useEscape, useTheme } from '@/ui';
 import { QuickCard } from './components/QuickCard';
 import { QuickLift } from './components/QuickLift';
 import { QuickSegments, QuickTiles } from './components/QuickTiles';
@@ -47,7 +47,7 @@ const SHEET_MS = 220;
 /** Карточка фильма на телефоне: шапка и кнопки закреплены, середина прокручивается. */
 function FilmSheet({ film, deletable, bottomInset = 0, onTile, onClose, onDelete }: QuickActionsSheetProps & { film: FilmDetails }) {
   const styles = useStyles();
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   const win = useWindowDimensions();
   useEscape(onClose, true);
   const { item, group, author } = film;
@@ -67,38 +67,38 @@ function FilmSheet({ film, deletable, bottomInset = 0, onTile, onClose, onDelete
       <Animated.View
         entering={SlideInDown.duration(SHEET_MS)}
         accessibilityViewIsModal
-        style={[styles.filmSheet, narrow && styles.filmNarrow, { maxHeight: Math.round(win.height * 0.9), backgroundColor: c.bg, paddingBottom: (narrow ? 14 : 17) + bottomInset }]}
+        style={[styles.filmSheet, narrow && styles.filmNarrow, { maxHeight: Math.round(win.height * 0.9), borderTopColor: c.border, backgroundColor: c.bg, paddingBottom: (narrow ? 14 : 17) + bottomInset }]}
       >
-        <View style={[styles.filmGrabber, { backgroundColor: c.border }]} />
+        <View style={[styles.filmGrabber, { backgroundColor: c.hairStrong }]} />
         <View style={[styles.filmHeader, narrow && { marginBottom: 6 }]}>
-          <Text style={[styles.filmKind, { color: c.muted }]}>{item.kind ? capitalize(KIND_LABEL[item.kind]) : 'Фильм'}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={styles.filmClose}>
-            <Icon name="close" size={22} strokeWidth={1.7} color={c.text} />
+          <Text style={[T.caption, styles.filmKind, { color: c.muted }]}>{item.kind ? capitalize(KIND_LABEL[item.kind]) : 'Фильм'}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={[styles.filmClose, { borderColor: c.border, backgroundColor: c.panel }]}>
+            <Icon name="close" size={S.iconSmall} color={c.text} />
           </Pressable>
         </View>
         <ScrollView style={styles.filmScroll}>
           <FilmPreview item={item} />
-          <View style={[styles.filmFacts, narrow && styles.filmFactsNarrow, { borderColor: c.hair }]}>
-            {rows.map(([label, value]) => (
-              <View key={label} style={[styles.filmFact, narrow && styles.filmFactNarrow]}>
-                <Text style={[styles.filmFactText, { color: c.muted }]}>{label}</Text>
-                <Text style={[styles.filmFactText, styles.filmFactValue, { color: c.text }]}>{value}</Text>
+          <View style={[styles.filmFacts, narrow && styles.filmFactsNarrow, { borderColor: c.border, backgroundColor: c.panel }]}>
+            {rows.map(([label, value], i) => (
+              <View key={label} style={[styles.filmFact, i > 0 && { borderTopWidth: S.hairline, borderTopColor: c.hair }]}>
+                <Text style={[T.fieldLabel, { color: c.muted }]}>{label}</Text>
+                <Text style={[T.rowTitle, styles.filmFactValue, { color: c.text }]}>{value}</Text>
               </View>
             ))}
           </View>
         </ScrollView>
         <View style={styles.filmActions}>
-          <Pressable accessibilityRole="button" accessibilityLabel={watched ? 'В очередь' : 'Посмотрели'} onPress={() => onTile?.('watched')} style={[styles.filmButton, { backgroundColor: dark ? '#213f30' : '#dcefe5' }]}>
-            {!watched && <Icon name="check" size={20} strokeWidth={1.9} color={c.success} />}
-            <Text style={[styles.filmButtonLabel, { color: c.success }]}>{watched ? 'В очередь' : 'Посмотрели'}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={watched ? 'В очередь' : 'Посмотрели'} onPress={() => onTile?.('watched')} style={[styles.filmButton, { borderColor: c.border, backgroundColor: c.panel }]}>
+            {!watched && <Icon name="check" size={16} color={c.success} />}
+            <Text style={[T.action, styles.label, { color: c.text }]}>{watched ? 'В очередь' : 'Посмотрели'}</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => onTile?.('edit')} style={[styles.filmButton, { backgroundColor: c.text }]}>
-            <Text style={[styles.filmButtonLabel, { color: c.bg }]}>Изменить</Text>
+          <Pressable accessibilityRole="button" onPress={() => onTile?.('edit')} style={[styles.filmButton, { borderColor: c.border, backgroundColor: c.text }]}>
+            <Text style={[T.action, styles.label, { color: c.bg }]}>Изменить</Text>
           </Pressable>
         </View>
         {deletable ? (
-          <Pressable accessibilityRole="button" onPress={onDelete} style={styles.filmDelete}>
-            <Text style={[styles.filmButtonLabel, { color: c.red }]}>Удалить</Text>
+          <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.filmDelete, { borderColor: c.red, backgroundColor: c.panel }]}>
+            <Text style={[T.action, styles.label, { color: c.red }]}>Удалить</Text>
           </Pressable>
         ) : null}
       </Animated.View>
@@ -109,7 +109,7 @@ function FilmSheet({ film, deletable, bottomInset = 0, onTile, onClose, onDelete
 /** Желание на телефоне: описание целиком, все ссылки, получение или подарок */
 function WishSheet({ wish, card, tiles, deletable, bottomInset = 0, onTile, onClose, onDelete }: QuickActionsSheetProps & { wish: WishDetails }) {
   const styles = useStyles();
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   const win = useWindowDimensions();
   useEscape(onClose, true);
   const narrow = win.width < 350;
@@ -122,54 +122,54 @@ function WishSheet({ wish, card, tiles, deletable, bottomInset = 0, onTile, onCl
         <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={StyleSheet.absoluteFill} />
       </Animated.View>
       <Animated.View entering={SlideInDown.duration(SHEET_MS)} accessibilityViewIsModal
-        style={[styles.filmSheet, narrow && styles.filmNarrow, { maxHeight: Math.round(win.height * 0.9), backgroundColor: c.bg, paddingBottom: (narrow ? 12 : 15) + bottomInset }]}>
-        <View style={[styles.filmGrabber, { backgroundColor: c.border }]} />
+        style={[styles.filmSheet, narrow && styles.filmNarrow, { maxHeight: Math.round(win.height * 0.9), borderTopColor: c.border, backgroundColor: c.bg, paddingBottom: (narrow ? 12 : 15) + bottomInset }]}>
+        <View style={[styles.filmGrabber, { backgroundColor: c.hairStrong }]} />
         <View style={[styles.filmHeader, { marginBottom: 0 }]}>
           <View style={[styles.wishMark, { backgroundColor: wish.color }]} />
-          <Text style={[styles.filmKind, { color: c.muted }]}>{wish.own ? 'Моё желание' : `Желание ${wish.ownerOf}`}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={styles.filmClose}>
-            <Icon name="close" size={22} strokeWidth={1.7} color={c.text} />
+          <Text style={[T.caption, styles.filmKind, { color: c.muted }]}>{wish.own ? 'Моё желание' : `Желание ${wish.ownerOf}`}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={[styles.filmClose, { borderColor: c.border, backgroundColor: c.panel }]}>
+            <Icon name="close" size={S.iconSmall} color={c.text} />
           </Pressable>
         </View>
         <ScrollView style={styles.filmScroll}>
           <Text accessibilityRole="header" style={[styles.taskKind, { color: c.text }]}>{card.title}</Text>
-          {wish.own && card.meta ? <Text style={[styles.taskMeta, { color: c.muted }]}>{card.meta}</Text> : null}
+          {wish.own && card.meta ? <Text style={[T.rowMeta, styles.taskMeta, { color: c.muted }]}>{card.meta}</Text> : null}
           {card.description ? (
             <>
-              <Text style={[styles.wishLabel, { color: c.muted }]}>Описание</Text>
+              <Text style={[T.section, styles.wishLabel, { color: c.muted }]}>Описание</Text>
               <Text style={[styles.wishText, { color: c.text }]}>{card.description}</Text>
             </>
           ) : null}
           {links.length ? (
             <>
-              <Text style={[styles.wishLabel, { color: c.muted }]}>{links.length > 1 ? `Ссылки · ${links.length}` : 'Ссылка'}</Text>
+              <Text style={[T.section, styles.wishLabel, { color: c.muted }]}>{links.length > 1 ? `Ссылки · ${links.length}` : 'Ссылка'}</Text>
               <LinkCards urls={links} outlined previews="load" />
             </>
           ) : null}
-          {!wish.own && main && !main.disabled ? <Text style={[styles.wishLabel, { color: c.muted }]}>{`Ваш выбор увидят все участники группы, кроме ${wish.ownerOf}.`}</Text> : null}
+          {!wish.own && main && !main.disabled ? <Text style={[T.rowMeta, styles.wishHint, { color: c.muted }]}>{`Ваш выбор увидят все участники группы, кроме ${wish.ownerOf}.`}</Text> : null}
         </ScrollView>
         <View style={styles.filmActions}>
           {main ? (
             <Pressable accessibilityRole="button" disabled={main.disabled} accessibilityState={{ disabled: !!main.disabled }} onPress={() => onTile?.(main.key)}
-              style={[styles.filmButton, { backgroundColor: !wish.own ? c.text : dark ? '#213f30' : '#dcefe5' }, main.disabled && styles.taskDisabled]}>
-              {!wish.own || wish.received || main.disabled ? null : <Icon name="check" size={20} strokeWidth={1.9} color={c.success} />}
-              <Text style={[styles.filmButtonLabel, { color: wish.own ? c.success : c.bg }]}>{main.label}</Text>
+              style={[styles.filmButton, { borderColor: c.border, backgroundColor: wish.own ? c.panel : c.text }, main.disabled && styles.taskDisabled]}>
+              {!wish.own || wish.received || main.disabled ? null : <Icon name="check" size={16} color={c.success} />}
+              <Text style={[T.action, styles.label, { color: wish.own ? c.text : c.bg }]}>{main.label}</Text>
             </Pressable>
           ) : null}
           {second && (wish.own || !main) ? (
-            <Pressable accessibilityRole="button" onPress={() => onTile?.(second.key)} style={[styles.filmButton, { backgroundColor: c.text }]}>
-              <Text style={[styles.filmButtonLabel, { color: c.bg }]}>{second.label}</Text>
+            <Pressable accessibilityRole="button" onPress={() => onTile?.(second.key)} style={[styles.filmButton, { borderColor: c.border, backgroundColor: c.text }]}>
+              <Text style={[T.action, styles.label, { color: c.bg }]}>{second.label}</Text>
             </Pressable>
           ) : null}
         </View>
         {second && !wish.own && main ? (
-          <Pressable accessibilityRole="button" onPress={() => onTile?.(second.key)} style={styles.filmDelete}>
-            <Text style={[styles.filmButtonLabel, { color: c.accent }]}>{second.label}</Text>
+          <Pressable accessibilityRole="button" onPress={() => onTile?.(second.key)} style={[styles.filmDelete, { borderColor: c.border, backgroundColor: c.panel }]}>
+            <Text style={[T.action, styles.label, { color: c.text }]}>{second.label}</Text>
           </Pressable>
         ) : null}
         {deletable ? (
-          <Pressable accessibilityRole="button" onPress={onDelete} style={styles.filmDelete}>
-            <Text style={[styles.filmButtonLabel, { color: c.red }]}>Удалить</Text>
+          <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.filmDelete, { borderColor: c.red, backgroundColor: c.panel }]}>
+            <Text style={[T.action, styles.label, { color: c.red }]}>Удалить</Text>
           </Pressable>
         ) : null}
       </Animated.View>
@@ -180,7 +180,7 @@ function WishSheet({ wish, card, tiles, deletable, bottomInset = 0, onTile, onCl
 /** Дело на телефоне: шапка и «Ещё» закреплены, остальное прокручивается. Набор действий — строго из tiles и section. */
 function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onTile, onSegment, onClose, onDelete, onUndo }: QuickActionsSheetProps & { task: TaskDetails }) {
   const styles = useStyles();
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   const win = useWindowDimensions();
   const [expanded, setExpanded] = useState(false);
   useEscape(onClose, true);
@@ -209,18 +209,18 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
       <Animated.View
         entering={SlideInDown.duration(SHEET_MS)}
         accessibilityViewIsModal
-        style={[styles.filmSheet, narrow && styles.filmNarrow, { maxHeight: Math.round(win.height * 0.9), backgroundColor: c.bg, paddingBottom: (narrow ? 10 : 13) + bottomInset }]}
+        style={[styles.filmSheet, narrow && styles.filmNarrow, { maxHeight: Math.round(win.height * 0.9), borderTopColor: c.border, backgroundColor: c.bg, paddingBottom: (narrow ? 10 : 13) + bottomInset }]}
       >
-        <View style={[styles.filmGrabber, { backgroundColor: c.border }]} />
+        <View style={[styles.filmGrabber, { backgroundColor: c.hairStrong }]} />
         <View style={styles.filmHeader}>
           <Text accessibilityRole="header" style={[styles.taskKind, { color: c.text }]}>Дело</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={styles.filmClose}>
-            <Icon name="close" size={22} strokeWidth={1.7} color={c.text} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={[styles.filmClose, { borderColor: c.border, backgroundColor: c.panel }]}>
+            <Icon name="close" size={S.iconSmall} color={c.text} />
           </Pressable>
         </View>
         <ScrollView style={styles.filmScroll}>
           <Text style={[styles.taskTitle, { color: c.text }]}>{card.title}</Text>
-          {meta ? <Text style={[styles.taskMeta, { color: c.muted }]}>{meta}</Text> : null}
+          {meta ? <Text style={[T.rowMeta, styles.taskMeta, { color: c.muted }]}>{meta}</Text> : null}
           {note ? <Text style={[styles.taskNote, { color: c.text }]}>{note}</Text> : null}
           {task.locked ? (
             <View style={[styles.taskLocked, { borderTopColor: c.hair }]}>
@@ -229,19 +229,19 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
             </View>
           ) : null}
           {task.unsent ? (
-            <Pressable accessibilityRole="button" onPress={task.unsent.onPress} style={[styles.taskUnsent, { backgroundColor: c.accentSoft }]}>
+            <Pressable accessibilityRole="button" onPress={task.unsent.onPress} style={[styles.taskUnsent, { borderColor: c.border, backgroundColor: c.panel }]}>
               <View style={styles.taskUnsentText}>
-                <Text style={[styles.taskMeta, { color: c.accent, marginTop: 0 }]}>Мой текст · Не отправлен</Text>
+                <Text style={[T.rowMeta, styles.taskMeta, { color: c.text, marginTop: 0 }]}>Мой текст · Не отправлен</Text>
                 <Text numberOfLines={3} style={[styles.taskLockedT, { color: c.text }]}>{task.unsent.text}</Text>
               </View>
-              <Icon name="chevronRight" size={16} color={c.accent} />
+              <Icon name="chevronRight" size={16} color={c.text} />
             </Pressable>
           ) : null}
           {remindRow && second ? (
-            <Pressable accessibilityRole="button" onPress={() => onTile?.(second.key)} style={[styles.taskRemind, { borderColor: c.hair }]}>
+            <Pressable accessibilityRole="button" onPress={() => onTile?.(second.key)} style={[styles.taskRemind, { borderColor: c.border, backgroundColor: c.panel }]}>
               <Icon name="bell" size={18} strokeWidth={1.7} color={c.text} />
-              <Text style={[styles.taskRemindT, { color: c.text }]}>Напомнить мне</Text>
-              {task.remind ? <Text numberOfLines={1} style={[styles.taskMeta, styles.taskRemindV, { color: c.muted }]}>{task.remind}</Text> : null}
+              <Text style={[T.rowTitle, styles.taskRemindT, { color: c.text }]}>Напомнить мне</Text>
+              {task.remind ? <Text numberOfLines={1} style={[T.rowMeta, styles.taskRemindV, { color: c.muted }]}>{task.remind}</Text> : null}
               <Icon name="chevronRight" size={16} color={c.muted} />
             </Pressable>
           ) : null}
@@ -253,10 +253,10 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
                   accessibilityState={{ disabled: Boolean(done.disabled) }}
                   disabled={done.disabled}
                   onPress={() => onTile?.(done.key)}
-                  style={[styles.taskButton, styles.taskDone, { backgroundColor: dark ? '#213f30' : '#dcefe5' }, done.disabled && styles.taskDisabled]}
+                  style={[styles.taskButton, styles.taskDone, { borderColor: c.border, backgroundColor: c.panel }, done.disabled && styles.taskDisabled]}
                 >
-                  <Icon name={isDone ? 'undo' : 'check'} size={20} strokeWidth={1.9} color={c.success} />
-                  <Text style={[styles.filmButtonLabel, { color: c.success }]}>{isDone ? 'Отменить выполнение' : 'Отметить выполненным'}</Text>
+                  <Icon name={isDone ? 'undo' : 'check'} size={16} color={c.success} />
+                  <Text style={[T.action, styles.label, { color: c.text }]}>{isDone ? 'Отменить выполнение' : 'Отметить выполненным'}</Text>
                 </Pressable>
               ) : null}
               {second && !remindRow ? (
@@ -265,19 +265,19 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
                   accessibilityState={{ disabled: Boolean(second.disabled) }}
                   disabled={second.disabled}
                   onPress={() => onTile?.(second.key)}
-                  style={[styles.taskButton, { backgroundColor: c.text }, second.disabled && styles.taskDisabled]}
+                  style={[styles.taskButton, { borderColor: c.border, backgroundColor: c.text }, second.disabled && styles.taskDisabled]}
                 >
-                  <Text style={[styles.filmButtonLabel, { color: c.bg }]}>{second.key === 'edit' ? 'Изменить' : second.label}</Text>
+                  <Text style={[T.action, styles.label, { color: c.bg }]}>{second.key === 'edit' ? 'Изменить' : second.label}</Text>
                 </Pressable>
               ) : null}
             </View>
           ) : null}
           {moves.length || onUndo ? (
             <View style={styles.taskMoveHeader}>
-              <Text style={[styles.taskMoveTitle, { color: c.text }]}>Перенести</Text>
+              <Text style={[T.section, { color: c.text }]}>Перенести</Text>
               {onUndo ? (
                 <Pressable accessibilityRole="button" onPress={onUndo} style={styles.taskUndo}>
-                  <Text style={[styles.taskSmallLabel, { color: c.accent }]}>Отменить</Text>
+                  <Text style={[T.small, styles.label, { color: c.text }]}>Отменить</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -291,9 +291,9 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
                   accessibilityState={{ disabled: Boolean(x.disabled) }}
                   disabled={x.disabled}
                   onPress={() => onSegment?.(x.key)}
-                  style={[styles.taskMove, x.key === 'date' && styles.taskMoveWide, { backgroundColor: c.alt }, x.disabled && styles.taskDisabled]}
+                  style={[styles.taskMove, x.key === 'date' && styles.taskMoveWide, { borderColor: c.border, backgroundColor: c.panel }, x.disabled && styles.taskDisabled]}
                 >
-                  <Text style={[styles.taskSmallLabel, { color: c.text }]}>{TASK_LABEL[x.key] ?? x.label}</Text>
+                  <Text style={[T.small, styles.label, { color: c.text }]}>{TASK_LABEL[x.key] ?? x.label}</Text>
                 </Pressable>
               ))}
             </View>
@@ -308,9 +308,9 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
                 accessibilityState={{ disabled: Boolean(t.disabled) }}
                 disabled={t.disabled}
                 onPress={() => onTile?.(t.key)}
-                style={[styles.taskMoreButton, { backgroundColor: c.alt }, t.disabled && styles.taskDisabled]}
+                style={[styles.taskMoreButton, { borderColor: c.border, backgroundColor: c.panel }, t.disabled && styles.taskDisabled]}
               >
-                <Text style={[styles.taskSmallLabel, { color: c.text }]}>{TASK_LABEL[t.key] ?? t.label}</Text>
+                <Text style={[T.small, styles.label, { color: c.text }]}>{TASK_LABEL[t.key] ?? t.label}</Text>
               </Pressable>
             ))}
             {moreSegments.map((x) => (
@@ -320,22 +320,22 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
                 accessibilityState={{ disabled: Boolean(x.disabled) }}
                 disabled={x.disabled}
                 onPress={() => onSegment?.(x.key)}
-                style={[styles.taskMoreButton, { backgroundColor: c.alt }, x.disabled && styles.taskDisabled]}
+                style={[styles.taskMoreButton, { borderColor: c.border, backgroundColor: c.panel }, x.disabled && styles.taskDisabled]}
               >
-                <Text style={[styles.taskSmallLabel, { color: c.text }]}>{TASK_LABEL[x.key] ?? x.label}</Text>
+                <Text style={[T.small, styles.label, { color: c.text }]}>{TASK_LABEL[x.key] ?? x.label}</Text>
               </Pressable>
             ))}
           </View>
         ) : null}
           <View style={styles.taskFoot}>
             {hasMore ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Ещё" accessibilityState={{ expanded }} onPress={() => setExpanded((v) => !v)} style={styles.taskFootButton}>
-                <Text style={[styles.filmButtonLabel, { color: c.accent }]}>{expanded ? 'Свернуть' : 'Ещё'}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Ещё" accessibilityState={{ expanded }} onPress={() => setExpanded((v) => !v)} style={[styles.taskFootButton, { borderColor: c.border, backgroundColor: c.panel }]}>
+                <Text style={[T.action, styles.label, { color: c.text }]}>{expanded ? 'Свернуть' : 'Ещё'}</Text>
               </Pressable>
             ) : null}
             {deletable ? (
-              <Pressable accessibilityRole="button" onPress={onDelete} style={styles.taskFootButton}>
-                <Text style={[styles.filmButtonLabel, { color: c.red }]}>Удалить</Text>
+              <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.taskFootButton, { borderColor: c.red, backgroundColor: c.panel }]}>
+                <Text style={[T.action, styles.label, { color: c.red }]}>Удалить</Text>
               </Pressable>
             ) : null}
           </View>
@@ -359,8 +359,8 @@ export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickAct
 
   const promote = props.onPromoteNote ? (
     <Pressable accessibilityRole="button" onPress={props.onPromoteNote}
-      style={[styles.button, styles.menuDelete, { borderColor: c.hair, backgroundColor: c.panel }]}>
-      <Text style={[styles.buttonLabel, { color: c.accent }]}>Сделать темой</Text>
+      style={[styles.button, styles.menuDelete, { borderColor: c.border, backgroundColor: c.panel }]}>
+      <Text style={[T.action, { color: c.text }]}>Сделать темой</Text>
     </Pressable>
   ) : null;
 
@@ -379,14 +379,14 @@ export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickAct
           entering={FadeIn.duration(SCRIM_MS)}
           accessibilityViewIsModal
           onLayout={(e) => setMenuH(e.nativeEvent.layout.height)}
-          style={[styles.menu, { top, left, borderColor: c.hair, backgroundColor: c.bg, opacity: menuH ? 1 : 0 }]}
+          style={[styles.menu, { top, left, borderColor: c.border, backgroundColor: c.bg, opacity: menuH ? 1 : 0 }]}
         >
           <QuickTiles tiles={tiles} onTile={onTile} />
         {promote}
           {section ? <QuickSegments section={section} onSegment={onSegment} onUndo={props.onUndo} /> : null}
           {deletable ? (
-            <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.button, styles.menuDelete, { borderColor: c.hair, backgroundColor: c.panel }]}>
-              <Text style={[styles.buttonLabel, { color: c.red }]}>Удалить</Text>
+            <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.button, styles.menuDelete, { borderColor: c.border, backgroundColor: c.panel }]}>
+              <Text style={[T.action, { color: c.red }]}>Удалить</Text>
             </Pressable>
           ) : null}
         </Animated.View>
@@ -407,9 +407,9 @@ export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickAct
         entering={SlideInDown.duration(SHEET_MS)}
         accessibilityViewIsModal
         onLayout={onSheetLayout}
-        style={[styles.sheet, { borderTopColor: c.hair, backgroundColor: c.bg, paddingBottom: 18 + bottomInset }]}
+        style={[styles.sheet, { borderTopColor: c.border, backgroundColor: c.bg, paddingBottom: 18 + bottomInset }]}
       >
-        <View style={[styles.grabber, { backgroundColor: c.hair }]} />
+        <View style={[styles.grabber, { backgroundColor: c.hairStrong }]} />
         <QuickCard card={card} />
         <QuickTiles tiles={tiles} onTile={onTile} />
         {promote}
@@ -418,13 +418,13 @@ export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickAct
           <Pressable
             accessibilityRole="button"
             onPress={onClose}
-            style={[styles.button, { borderColor: c.hair, backgroundColor: c.panel }]}
+            style={[styles.button, { borderColor: c.border, backgroundColor: c.panel }]}
           >
-            <Text style={[styles.buttonLabel, { color: c.text }]}>Закрыть</Text>
+            <Text style={[T.action, { color: c.text }]}>Закрыть</Text>
           </Pressable>
           {deletable ? (
-            <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.button, { borderColor: c.hair, backgroundColor: c.panel }]}>
-              <Text style={[styles.buttonLabel, { color: c.red }]}>Удалить</Text>
+            <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.button, { borderColor: c.red, backgroundColor: c.panel }]}>
+              <Text style={[T.action, { color: c.red }]}>Удалить</Text>
             </Pressable>
           ) : null}
         </View>
@@ -440,71 +440,66 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderTopWidth: S.hairline,
-
+    borderTopWidth: S.border,
     paddingTop: px(8),
     paddingHorizontal: px(space.side),
     gap: px(10),
   },
-  menu: { position: 'absolute', width: MENU_WIDTH, borderWidth: S.hairline, padding: px(10), gap: px(10) },
+  menu: { position: 'absolute', width: MENU_WIDTH, borderWidth: S.border, padding: px(10), gap: px(10) },
   menuDelete: { flexGrow: 0, flexBasis: 'auto', height: hit(44) },
   grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight,},
   actions: { flexDirection: 'row', gap: px(8), height: hit(44) },
-  button: { flex: 1, borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
-  buttonLabel: { fontFamily: fonts.sans500, fontSize: 14 },
+  button: { flex: 1, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   filmSheet: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-
-    paddingTop: px(10),
-    paddingHorizontal: px(17),
+    borderTopWidth: S.border,
+    paddingTop: px(8),
+    paddingHorizontal: px(space.side),
   },
-  filmNarrow: { paddingHorizontal: px(13) },
-  filmFactsNarrow: { marginTop: px(12), paddingVertical: px(5) },
-  filmFactNarrow: { minHeight: px(27), paddingVertical: px(4) },
-  filmGrabber: { alignSelf: 'center', width: 38, height: 4, marginBottom: 3 },
-  filmHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: px(8) },
-  filmKind: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
-  filmClose: { width: 44, height: 44, marginRight: -9, alignItems: 'center', justifyContent: 'center' },
+  filmNarrow: { paddingHorizontal: px(12) },
+  filmFactsNarrow: { marginTop: px(12) },
+  filmGrabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: px(8) },
+  filmHeader: { minHeight: S.iconButton, gap: px(8), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: px(8) },
+  filmKind: { flex: 1, minWidth: 0 },
+  filmClose: { width: S.iconButton, height: S.iconButton, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   filmScroll: { flexGrow: 0, flexShrink: 1 },
-  filmFacts: { marginTop: px(15), paddingVertical: px(6), borderTopWidth: S.hairline, borderBottomWidth: S.hairline },
-  filmFact: { minHeight: px(29), paddingVertical: px(5), flexDirection: 'row', alignItems: 'flex-start', gap: px(12) },
-  filmFactText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  filmFacts: { marginTop: px(14), borderWidth: S.border },
+  filmFact: { minHeight: px(34), paddingVertical: px(6), paddingHorizontal: px(8), flexDirection: 'row', alignItems: 'center', gap: px(12) },
   filmFactValue: { flex: 1, minWidth: 0, textAlign: 'right' },
-  filmActions: { flexDirection: 'row', gap: px(8), marginTop: px(16) },
-  filmButton: { flex: 1, flexDirection: 'row', gap: px(5), minHeight: hit(46), paddingHorizontal: px(6), alignItems: 'center', justifyContent: 'center' },
-  filmButtonLabel: { flexShrink: 1, textAlign: 'center', fontFamily: fonts.sans500, fontSize: 15, lineHeight: 19 },
-  filmDelete: { marginTop: px(5), minHeight: 46, alignItems: 'center', justifyContent: 'center' },
+  filmActions: { flexDirection: 'row', gap: px(8), marginTop: px(12) },
+  filmButton: { flex: 1, borderWidth: S.border, flexDirection: 'row', gap: px(5), minHeight: hit(46), paddingHorizontal: px(6), alignItems: 'center', justifyContent: 'center' },
+  label: { flexShrink: 1, textAlign: 'center' },
+  filmDelete: { marginTop: px(8), minHeight: 46, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   wishMark: { width: 8, height: 8, marginRight: 8 },
-  wishLabel: { marginTop: px(16), marginBottom: px(4), fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
-  wishText: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
-  taskKind: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28 },
-  taskFoot: { flexDirection: 'row', marginTop: px(5) },
-  taskFootButton: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
-  taskMore: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: px(12) },
-  taskMoreButton: { flexGrow: 1, minHeight: 44, paddingHorizontal: 12, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
+  wishLabel: { marginTop: px(16), marginBottom: px(4) },
+  wishHint: { marginTop: px(12) },
+  wishText: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21 },
+  taskKind: { flex: 1, minWidth: 0, fontFamily: fonts.sans700, fontSize: 24, lineHeight: 28, letterSpacing: -0.96 },
+  taskFoot: { flexDirection: 'row', gap: px(8), marginTop: px(12) },
+  taskFootButton: { flex: 1, minHeight: 46, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  taskMore: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: px(12) },
+  taskMoreButton: { flexGrow: 1, minHeight: 40, borderWidth: S.border, paddingHorizontal: 12, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
   taskTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
-  taskMeta: { marginTop: px(4), fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
-  taskNote: { marginTop: px(10), fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  taskMeta: { marginTop: px(4) },
+  taskNote: { marginTop: px(10), fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
   taskLocked: { marginTop: px(14), paddingTop: px(12), borderTopWidth: S.hairline, flexDirection: 'row', gap: px(8) },
   taskLockedT: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
-  taskUnsent: { marginTop: px(12), paddingHorizontal: px(12), paddingVertical: px(9), flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  taskUnsent: { marginTop: px(12), borderWidth: S.border, paddingHorizontal: px(12), paddingVertical: px(9), flexDirection: 'row', alignItems: 'center', gap: px(8) },
   taskUnsentText: { flex: 1, minWidth: 0, gap: px(2) },
-  taskRemind: { marginTop: px(12), minHeight: hit(48), borderTopWidth: S.hairline, borderBottomWidth: S.hairline, flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  taskRemind: { marginTop: px(12), minHeight: hit(46), paddingHorizontal: px(10), borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(10) },
   taskRemindV: { marginTop: 0, flexShrink: 1 },
-  taskRemindT: { flexGrow: 1, flexShrink: 0, fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
+  taskRemindT: { flexGrow: 1, flexShrink: 0 },
   taskActions: { flexDirection: 'row', gap: 8, marginTop: px(16) },
-  taskButton: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', gap: 5, minHeight: 54, paddingHorizontal: 6, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
+  taskButton: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', gap: 6, minHeight: 46, borderWidth: S.border, paddingHorizontal: 6, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
   taskDone: { flexGrow: 1.35 },
   taskDisabled: { opacity: 0.4 },
-  taskMoveHeader: { minHeight: 44, marginTop: px(8), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  taskMoveTitle: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
+  taskMoveHeader: { minHeight: 28, marginTop: px(10), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   taskUndo: { minHeight: 44, paddingLeft: 12, justifyContent: 'center' },
-  taskMoves: { flexDirection: 'row', gap: 8 },
-  taskMove: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 44, paddingHorizontal: 4, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
+  taskMoves: { flexDirection: 'row', gap: 5 },
+  taskMove: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 40, borderWidth: S.border, paddingHorizontal: 4, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
   taskMoveWide: { flexGrow: 1.7 },
-  taskSmallLabel: { textAlign: 'center', fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
   taskLinks: { marginTop: px(16), paddingTop: px(4), borderTopWidth: S.hairline },
 }));

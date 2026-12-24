@@ -59,7 +59,7 @@ export const AskDeleteSheet = memo(function AskDeleteSheet({
         : null,
     [onceLabel],
   );
-  const rows = useMemo<VoiceRow[]>(() => [{ key: task.id, title: task.title, meta: task.meta }], [task]);
+  const rows = useMemo<VoiceRow[]>(() => [{ key: task.id, title: task.title, meta: task.meta, colors: task.colors }], [task]);
   if (!visible) return null;
   const singleLabel = isTask ? 'Удалить дело' : 'Удалить запись';
   const seriesLabel = scope === 'all' ? 'Удалить всю серию' : 'Удалить один раз';
@@ -68,6 +68,7 @@ export const AskDeleteSheet = memo(function AskDeleteSheet({
       title={isTask ? 'Удалить дело?' : 'Удалить запись?'}
       phrase={phrase}
       rows={rows}
+      rowsTitle={isTask ? 'Дело' : 'Запись'}
       note={header.note}
       rate={header.rate}
       quota={quota}

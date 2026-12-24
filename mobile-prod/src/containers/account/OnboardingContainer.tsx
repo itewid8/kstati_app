@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { Text } from '@/ui/ScaledText';
 import { router } from 'expo-router';
 import { syncNow } from '@/lib/sync';
 import { DEMO, useStore } from '@/lib/store';
-import { BottomNav, fonts, useTheme } from '@/ui';
-import { OfflineSky } from '@/screens/account/components/OfflineSky';
+import { BottomNav, PushButton, fonts, size as S, space, type as T, useTheme } from '@/ui';
 import { GroupInvitation } from '@/screens/account/GroupInvitation';
 import { resetTo, signedInOnly, useChrome, useInsets } from '../common';
 import { accountRoutes } from './routes';
@@ -14,27 +12,13 @@ import { accountRoutes } from './routes';
 const create = () => router.push(accountRoutes.createGroup('onboarding'));
 const join = () => router.push(accountRoutes.joinGroup('onboarding'));
 
-type S = ReturnType<typeof useStore.getState>;
-const pendingEdits = (s: S) => s.outbox.length > 0 || s.quarantine.length > 0;
-const noData = (s: S) =>
+type State = ReturnType<typeof useStore.getState>;
+const pendingEdits = (s: State) => s.outbox.length > 0 || s.quarantine.length > 0;
+const noData = (s: State) =>
   !Object.keys(s.revs.groups).length && !Object.keys(s.revs.owners).length &&
   [s.tasks, s.groups, s.wishes, s.watch, s.ideas, s.topics, s.outbox].every((items) => items.length === 0);
 
-export const offlineFirstLoad = (s: S) => !DEMO && s.net === 'offline' && noData(s);
-
-function RetryIcon({ color }: { color: string }) {
-  return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8M21 3v5h-5"
-        stroke={color}
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
+export const offlineFirstLoad = (s: State) => !DEMO && s.net === 'offline' && noData(s);
 
 /** Заглушка на время повторной загрузки: плитки, строки и подпись */
 function LoadingSkeleton() {
@@ -111,12 +95,12 @@ export const OnboardingContainer = signedInOnly(function Onboarding() {
     return (
       <ScrollView
         style={{ flex: 1, backgroundColor: c.bg }}
-        contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 17, paddingTop: insets.top + 14, paddingBottom: insets.bottom + 14 }}
+        contentContainerStyle={{ flexGrow: 1, paddingHorizontal: space.side, paddingTop: insets.top + 14, paddingBottom: insets.bottom + 14 }}
       >
         <View style={{ minHeight: 48, justifyContent: 'center' }}>
           <Text
             accessibilityRole="header"
-            style={{ fontFamily: fonts.sans600, fontSize: 27, lineHeight: 31, letterSpacing: -1, color: c.text }}
+            style={{ ...T.innerTitle, color: c.text }}
           >
             Домой
           </Text>
@@ -126,7 +110,6 @@ export const OnboardingContainer = signedInOnly(function Onboarding() {
             <LoadingSkeleton />
           ) : (
             <>
-              <OfflineSky />
               <Text
                 accessibilityRole="header"
                 style={{
@@ -156,25 +139,7 @@ export const OnboardingContainer = signedInOnly(function Onboarding() {
               >
                 На этом устройстве ещё нет копии данных. Проверьте подключение и попробуйте снова.
               </Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={retry}
-                style={({ pressed }) => ({
-                  marginTop: 24,
-                  width: '100%',
-                  maxWidth: 217,
-                  minHeight: 47,
-                  backgroundColor: c.text,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 8,
-                  opacity: pressed ? 0.7 : 1,
-                })}
-              >
-                <RetryIcon color={c.bg} />
-                <Text style={{ fontFamily: fonts.sans600, fontSize: 15, color: c.bg }}>Повторить</Text>
-              </Pressable>
+              <PushButton kind="primary" icon="refresh" label="Повторить" onPress={() => void retry()} style={{ marginTop: 24, width: '100%', maxWidth: 240 }} />
             </>
           )}
         </View>
@@ -191,7 +156,7 @@ export const OnboardingContainer = signedInOnly(function Onboarding() {
               opacity: pressed ? 0.7 : 1,
             })}
           >
-            <Text style={{ fontFamily: fonts.sans400, fontSize: 14, color: c.accent }}>Выйти</Text>
+            <Text style={[T.action, { color: c.text }]}>Выйти</Text>
           </Pressable>
         )}
       </ScrollView>
@@ -202,16 +167,7 @@ export const OnboardingContainer = signedInOnly(function Onboarding() {
 
 type GateTab = 'tasks' | 'watch';
 
-const GATE_TEXT: Record<GateTab, { title: string; text: string }> = {
-  tasks: {
-    title: 'Дела',
-    text: 'Для календаря нужна группа. Участников можно пригласить позже.',
-  },
-  watch: {
-    title: 'Смотреть',
-    text: 'Чтобы вести общий список фильмов, создайте группу или введите код приглашения.',
-  },
-};
+const GATE_TITLE: Record<GateTab, string> = { tasks: 'Дела', watch: 'Смотреть' };
 
 /** «+» без группы: добавлять некуда — сначала группа */
 const openGroupMenu = () =>
@@ -226,24 +182,21 @@ const openGroupMenu = () =>
 const GroupGateView = signedInOnly(function GroupGateView({ tab }: { tab: GateTab }) {
   const insets = useInsets();
   const { c } = useTheme();
-  const { width } = useWindowDimensions();
   const { onNavigate, onRec } = useChrome(tab);
-  const t = GATE_TEXT[tab];
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{
           paddingTop: insets.top + 17,
-          paddingHorizontal: width <= 350 ? 13 : 17,
+          paddingHorizontal: space.side,
           paddingBottom: 86 + insets.bottom,
         }}
       >
-        <Text accessibilityRole="header" style={{ fontFamily: fonts.sans600, fontSize: 26, lineHeight: 32, color: c.text }}>
-          {t.title}
+        <Text accessibilityRole="header" style={{ ...T.innerTitle, color: c.text }}>
+          {GATE_TITLE[tab]}
         </Text>
-        <Text style={{ marginTop: 8, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19, color: c.muted }}>{t.text}</Text>
-        <View style={{ marginTop: 9 }}>
+        <View style={{ marginTop: 12 }}>
           <GroupInvitation onCreate={create} onJoin={join} />
         </View>
       </ScrollView>
@@ -252,13 +205,13 @@ const GroupGateView = signedInOnly(function GroupGateView({ tab }: { tab: GateTa
         onSelect={onNavigate}
         onRec={onRec}
         onAdd={openGroupMenu}
-        style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom }}
+        style={{ position: 'absolute', left: space.side, right: space.side, bottom: insets.bottom + S.navBottom }}
       />
     </View>
   );
 });
 
-/** «Дела» / «Смотреть» без группы: объяснение, создать / вступить и рабочая нижняя панель */
+/** «Дела» / «Смотреть» без группы: создать / вступить и рабочая нижняя панель */
 export function GroupGate({ tab }: { tab: GateTab }) {
   return <GroupGateView tab={tab} />;
 }

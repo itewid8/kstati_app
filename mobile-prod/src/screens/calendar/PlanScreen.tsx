@@ -14,7 +14,7 @@ import { FlatList, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEve
 import { Text } from '@/ui/ScaledText';
 import { dayNo, hourRange, layoutDayLanes, type DayMinute, type IsoDate, type LaneBlock } from '@/lib/calendarLayout';
 import type { ID, PersonColor } from '@/lib/types';
-import { SagGarland, Snowfall, WINTER, useDesktop, BottomNav, Icon, IconButton, WIN, LONG_PRESS_MS, Marquee, fonts, size as S, space, tint, useLift, useTheme, type LiftTarget, type NavTab } from '@/ui';
+import { SagGarland, Snowfall, WINTER, useDesktop, BottomNav, Icon, IconButton, WIN, LONG_PRESS_MS, Marquee, fonts, size as S, space, tint, type as T, useLift, useTheme, type LiftTarget, type NavTab } from '@/ui';
 import { MONTH_SHORT } from '@/lib/recur';
 import { personTile } from '@/ui/useTheme';
 import { NO_INSETS, useScreenSize } from './components/CalendarScaffold';
@@ -92,7 +92,9 @@ const P = {
   /** Час и наименьшая карточка: в ней помещаются название, две строки времени и отметка */
   hourPx: 36,
   minStep: 88,
-  tabIcon: 15,
+  tabIcon: 14,
+  /** Больше подзадач — шкала сплошная */
+  maxSegments: 24,
   toggle: 34,
   toggleHit: 44,
   /** Галочка и две строки времени — если карточка не уже */
@@ -147,10 +149,10 @@ const PlanRow = memo(function PlanRow({ item, onOpenStep, onToggleStep }: PlanRo
       <Pressable accessibilityRole="button" accessibilityLabel={`${item.title}, ${meta}`} disabled={!onOpenStep} onPress={() => onOpenStep?.(item.id)} style={styles.rowBody}>
         <View style={styles.rowWhen}>
           <Text style={[styles.rowDay, { color: c.muted }]}>{item.date ? `${Number(item.date.slice(8))} ${MONTH_SHORT[Number(item.date.slice(5, 7)) - 1]}` : '—'}</Text>
-          {item.time ? <Text style={[styles.rowMeta, { color: c.muted }]}>{item.time}</Text> : null}
+          {item.time ? <Text style={[T.rowMeta, { color: c.muted }]}>{item.time}</Text> : null}
         </View>
         <View style={[styles.rowStripe, { backgroundColor: item.color ? person(item.color) : c.hairStrong }]} />
-        <Text style={[styles.rowTitle, { color: item.done ? c.muted : c.text }]}>{item.title}</Text>
+        <Text style={[T.rowTitle, styles.rowTitle, { color: item.done ? c.muted : c.text }]}>{item.title}</Text>
       </Pressable>
       <Pressable
         accessibilityRole="checkbox"
@@ -170,7 +172,7 @@ const PlanRow = memo(function PlanRow({ item, onOpenStep, onToggleStep }: PlanRo
 function PlanBox({ done }: { done: boolean }) {
   const { c } = useTheme();
   return (
-    <View style={[styles.box, { borderColor: done ? c.text : c.muted, backgroundColor: done ? c.text : c.panel }]}>
+    <View style={[styles.box, { borderColor: c.text, backgroundColor: done ? c.text : 'transparent' }]}>
       {done ? <Icon name="check" size={13} strokeWidth={2.2} color={c.bg} /> : null}
     </View>
   );
@@ -265,7 +267,6 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
   const [headerH, setHeaderH] = useState<number>(P.headerFallback);
   const onHeaderLayout = useCallback((e: LayoutChangeEvent) => setHeaderH(e.nativeEvent.layout.height), []);
   const fill = person(color);
-  const orange = theme.dark ? '#f0b27a' : '#a45111';
   const top = insets.top;
   const desktop = useDesktop();
 
@@ -338,14 +339,14 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
     <View style={[styles.screen, { backgroundColor: c.bg }]} onLayout={onLayout}>
       {grid ? (
         <ScrollView ref={scroll} stickyHeaderIndices={[0]} style={[styles.scroll, { top: listTop, bottom: listBottom }]} contentContainerStyle={styles.scrollBody}>
-          <View style={[styles.dayHead, { backgroundColor: c.alt, borderColor: c.hair }]}>
+          <View style={[styles.dayHead, { backgroundColor: c.bg, borderColor: c.border }]}>
             {days.map((d) => (
               <Text key={d} numberOfLines={1} style={[styles.dayLabel, { width: col, color: c.text }]}>{`${weekdayLabel(d)} ${parts(d).d}`}</Text>
             ))}
           </View>
           <View style={{ height: gridH - lift }}>
             {days.map((d, i) => (
-              <View key={d} pointerEvents="none" style={[styles.track, { left: P.gridSide + i * (col + P.colGap), width: col, backgroundColor: c.alt }]} />
+              <View key={d} pointerEvents="none" style={[styles.track, { left: P.gridSide + i * (col + P.colGap), width: col, backgroundColor: i % 2 ? c.alt : 'transparent' }]} />
             ))}
             {lanes.map(({ list, blocks }, i) =>
               blocks.map((lane) => {
@@ -368,12 +369,11 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
           </View>
           {groups.map((g) => {
             const list = all.filter((s) => groupOf(s, startDate, endDate) === g.key);
-            const warn = g.key === 'outside';
             return (
               <View key={g.key} onLayout={(e) => { rows.current[g.key] = e.nativeEvent.layout.y - P.dayHead; }}>
-                <View style={[styles.sectionHead, { borderColor: c.hair, backgroundColor: warn ? tint(theme.dark ? '#d58a3a' : '#e5b13a', 0.14) : c.alt }]}>
-                  <Text style={[styles.sectionText, { color: warn ? orange : c.text }]}>{g.label}</Text>
-                  <Text style={[styles.rowMeta, { color: warn ? orange : c.muted }]}>{`${list.filter((x) => x.done).length} / ${list.length}`}</Text>
+                <View style={[styles.sectionHead, { backgroundColor: c.text }]}>
+                  <Text style={[T.sectionTitle, { color: c.bg }]}>{g.label}</Text>
+                  <Text style={[T.sectionTitle, { color: c.bg }]}>{`${list.filter((x) => x.done).length} / ${list.length}`}</Text>
                 </View>
                 <View style={styles.sectionRows}>{list.map((item) => <PlanRow key={item.id} item={item} onOpenStep={onOpenStep} onToggleStep={onToggleStep} />)}</View>
               </View>
@@ -385,7 +385,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
           data={shown}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => <PlanRow item={item} onOpenStep={onOpenStep} onToggleStep={onToggleStep} />}
-          ListEmptyComponent={<Text style={[styles.empty, { color: c.muted }]}>Подзадач пока нет</Text>}
+          ListEmptyComponent={<Text style={[T.rowMeta, styles.empty, { color: c.muted }]}>подзадач нет</Text>}
           style={[styles.side, { top: listTop, bottom: listBottom }]}
         />
       )}
@@ -394,7 +394,7 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
       {WINTER && !desktop ? <SagGarland width={screen.width} top={top + S.topBarTop + 40} /> : null}
       <View style={[styles.side, styles.bar, { top: top + S.topBarTop }]}>
         <IconButton icon="back" iconSize={S.iconSmall} accessibilityLabel="Назад" onPress={onBack} />
-        <Marquee style={[styles.caption, styles.flex, { color: c.muted }]}>
+        <Marquee style={[T.caption, styles.flex, { color: c.muted }]}>
           {caption}
         </Marquee>
         {onEdit ? <IconButton icon="edit" iconSize={S.iconSmall} accessibilityLabel="Изменить план" onPress={onEdit} /> : null}
@@ -403,13 +403,14 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
 
       <View style={[styles.side, { top: top + P.headerTop }]} onLayout={onHeaderLayout}>
         <View style={styles.head}>
+          <View style={[styles.headStrip, { backgroundColor: fill }]} />
           <View style={styles.flex}>
-            <Text style={[styles.title, { color: c.text }]}>{title}</Text>
-            <Text style={[styles.meta, { color: c.muted }]}>{rangeLabel}</Text>
+            <Text style={[T.innerTitle, { color: c.text }]}>{title}</Text>
+            <Text style={[T.rowMeta, styles.meta, { color: c.muted }]}>{rangeLabel}</Text>
           </View>
           <View accessible accessibilityLabel={`Участники: ${ownerLabel}`} style={styles.owners}>
             {(owners ?? []).slice(0, 4).map((o, i) => {
-              const a = o.color === 'pink' ? { color: tint(person(o.color), theme.dark ? 0.32 : 0.2), ink: person(o.color) } : personTile(o.color, theme);
+              const a = personTile(o.color, theme);
               return (
                 <View key={i} style={[styles.owner, i > 0 && styles.ownerNext, { backgroundColor: c.bg, borderColor: c.bg }]}>
                   <View style={[StyleSheet.absoluteFill, { backgroundColor: a.color }]} />
@@ -426,10 +427,14 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
           accessibilityValue={{ min: 0, max: all.length, now: done }}
           style={styles.progress}
         >
-          <View style={[styles.progressTrack, { backgroundColor: c.alt }]}>
-            <View style={[styles.progressFill, { width: `${all.length ? (done / all.length) * 100 : 0}%`, backgroundColor: fill }]} />
-          </View>
-          <Text style={[styles.progressText, { color: c.muted }]}>{`${done} из ${all.length}`}</Text>
+          {all.length <= P.maxSegments ? (
+            all.map((item, i) => <View key={item.id} style={[styles.segment, { borderColor: c.border, backgroundColor: i < done ? fill : 'transparent' }]} />)
+          ) : (
+            <View style={[styles.segment, { borderColor: c.border }]}>
+              <View style={[styles.progressFill, { width: `${(done / all.length) * 100}%`, backgroundColor: fill }]} />
+            </View>
+          )}
+          <Text style={[styles.progressText, { color: c.text }]}>{`${done}/${all.length}`}</Text>
         </View>
         <View style={styles.modes}>
           <View accessibilityRole="tablist" style={styles.tabs}>
@@ -437,36 +442,37 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
               const on = mode === key;
               return (
                 <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => show(key, null)} style={styles.mode}>
-                  <View style={[styles.modePill, i ? styles.pillRight : styles.pillLeft, { backgroundColor: on ? c.text : c.alt }]}>
+                  <View style={[styles.modePill, i > 0 && styles.modeNext, { borderColor: c.border, backgroundColor: on ? c.text : c.panel }]}>
                     <Icon name={icon} size={P.tabIcon} color={on ? c.bg : c.text} />
-                    <Text style={[styles.modeText, { color: on ? c.bg : c.text }]}>{label}</Text>
+                    <Text style={[on ? T.tabActive : T.tab, { color: on ? c.bg : c.text }]}>{label}</Text>
                   </View>
                 </Pressable>
               );
             })}
           </View>
           {onAddStep ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Добавить подзадачу" onPress={onAddStep} style={[styles.mode, styles.add]}>
-              <Icon name="plus" size={17} strokeWidth={1.8} color={c.accent} />
-              <Text style={[styles.addText, { color: c.accent }]}>Подзадача</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Добавить подзадачу" onPress={onAddStep} style={[styles.add, { borderColor: c.border, backgroundColor: c.panel }]}>
+              <Icon name="plus" size={14} strokeWidth={2} color={c.text} />
+              <Text style={[T.small, { color: c.text }]}>Подзадача</Text>
             </Pressable>
           ) : null}
         </View>
         {groups.length > 0 ? (
           <View style={styles.chips}>
             {groups.map((g) => {
-              const ink = g.key === 'outside' ? orange : c.text;
+              const on = !grid && activeGroup === g.key;
+              const ink = on ? c.bg : c.text;
               return (
                 <Pressable
                   key={g.key}
                   accessibilityRole="button"
                   accessibilityLabel={`${g.label}: ${g.count}`}
-                  accessibilityState={{ selected: !grid && activeGroup === g.key }}
+                  accessibilityState={{ selected: on }}
                   onPress={() => jump(g.key)}
-                  style={styles.chip}
+                  style={[styles.chip, { borderColor: c.border, backgroundColor: on ? c.text : c.panel }]}
                 >
-                  <Text style={[styles.chipText, !grid && activeGroup === g.key && { fontFamily: fonts.sans600 }, { color: ink }]}>{`${g.label} · ${g.count}`}</Text>
-                  <Icon name="chevronDown" size={14} color={ink} />
+                  <Text style={[T.small, { color: ink }]}>{`${g.label} · ${g.count}`}</Text>
+                  <Icon name="chevronDown" size={11} color={ink} />
                 </Pressable>
               );
             })}
@@ -480,9 +486,9 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
               accessibilityState={{ disabled: from === 0 }}
               disabled={from === 0}
               onPress={() => setFirstDay(Math.max(0, from - pageDays))}
-              style={[styles.pagerButton, from === 0 && styles.dim]}
+              style={[styles.pagerButton, { borderColor: c.border, backgroundColor: c.panel }, from === 0 && styles.dim]}
             >
-              <Text style={[styles.pagerArrow, { color: c.text }]}>‹</Text>
+              <Icon name="back" size={16} color={c.text} />
             </Pressable>
             <Text style={[styles.pagerText, { color: c.text }]}>
               {`${shortDate(addDays(startDate, from))} – ${shortDate(addDays(startDate, from + pageDays - 1))}`}
@@ -493,9 +499,9 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
               accessibilityState={{ disabled: from === lastFirst }}
               disabled={from === lastFirst}
               onPress={() => setFirstDay(Math.min(lastFirst, from + pageDays))}
-              style={[styles.pagerButton, from === lastFirst && styles.dim]}
+              style={[styles.pagerButton, { borderColor: c.border, backgroundColor: c.panel }, from === lastFirst && styles.dim]}
             >
-              <Text style={[styles.pagerArrow, { color: c.text }]}>›</Text>
+              <Icon name="chevronRight" size={16} color={c.text} />
             </Pressable>
           </View>
         ) : null}
@@ -511,57 +517,49 @@ const styles = StyleSheet.create({
   side: { position: 'absolute', left: space.side, right: space.side },
   flex: { flex: 1 },
   bar: { height: S.topBarHeight, flexDirection: 'row', alignItems: 'center', gap: space.barGap },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  caption: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
-  title: { fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
-  meta: { marginTop: 2, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
+  head: { paddingLeft: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headStrip: { position: 'absolute', left: 0, top: 2, bottom: 1, width: S.strip },
+  meta: { marginTop: 4 },
   owners: { flexDirection: 'row' },
   owner: { width: 30, height: 30, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   ownerNext: { marginLeft: -6 },
-  ownerText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
-  progress: { marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  progressTrack: { flex: 1, height: 5, overflow: 'hidden' },
-  progressFill: { height: 5,},
-  progressText: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'] },
-  modes: { marginTop: 6, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 4 },
+  ownerText: { fontFamily: fonts.mono600, fontSize: 12, lineHeight: 16 },
+  progress: { marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  segment: { flex: 1, height: 8, borderWidth: S.border },
+  progressFill: { height: '100%' },
+  progressText: { marginLeft: 6, fontFamily: fonts.mono600, fontSize: 11, lineHeight: 14 },
+  modes: { marginTop: 6, alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 4 },
   tabs: { flexDirection: 'row' },
   mode: { height: P.toggleHit, justifyContent: 'center' },
-  modePill: { height: P.toggle, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  pillLeft: {},
-  pillRight: {},
-  modeText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
-  add: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  addText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 },
-  chip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  chipText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
-  pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  pagerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  pagerArrow: { fontFamily: fonts.sans500, fontSize: 24, lineHeight: 28 },
-  pagerText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, fontVariant: ['tabular-nums'] },
+  modePill: { height: P.toggle, borderWidth: S.border, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  modeNext: { borderLeftWidth: 0 },
+  add: { height: P.toggle, borderWidth: S.border, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  chips: { marginTop: 4, marginBottom: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { minHeight: 34, borderWidth: S.border, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pager: { marginBottom: 8,  flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pagerButton: { width: 36, height: 36, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  pagerText: { fontFamily: fonts.mono600, fontSize: 12, lineHeight: 16 },
   dim: { opacity: 0.3 },
   scroll: { position: 'absolute', left: 0, right: 0 },
   scrollBody: { paddingBottom: 12 },
-  dayHead: { height: P.dayHead, flexDirection: 'row', alignItems: 'center', gap: P.colGap, paddingHorizontal: P.gridSide, borderTopWidth: S.hairline, borderBottomWidth: S.hairline },
-  dayLabel: { textAlign: 'center', fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
+  dayHead: { height: P.dayHead, flexDirection: 'row', alignItems: 'center', gap: P.colGap, paddingHorizontal: P.gridSide, borderBottomWidth: S.border },
+  dayLabel: { textAlign: 'center', textTransform: 'uppercase', fontFamily: fonts.mono600, fontSize: 11, lineHeight: 14 },
   track: { position: 'absolute', top: 4, bottom: 0,},
   step: { position: 'absolute', overflow: 'hidden', paddingTop: 7, paddingLeft: 9, paddingRight: 6 },
-  tip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 2 },
-  stepTitle: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },
-  stepTime: { position: 'absolute', left: 9, bottom: 7, fontFamily: fonts.mono400, fontSize: 12, lineHeight: 15 },
+  tip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
+  stepTitle: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 16 },
+  stepTime: { position: 'absolute', left: 9, bottom: 7, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13 },
   stepBox: { position: 'absolute', right: 7, bottom: 8 },
   stepCheckHit: { position: 'absolute', width: P.checkHit, height: P.checkHit },
   box: { width: 20, height: 20, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  sectionHead: { minHeight: 30, paddingHorizontal: P.gridSide, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline, borderBottomWidth: S.hairline },
-  sectionText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
+  sectionHead: { minHeight: S.sectionHeader, paddingHorizontal: P.gridSide, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionRows: { paddingHorizontal: P.gridSide },
   row: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: S.hairline },
   rowBody: { flex: 1, minHeight: 50, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 10 },
   rowWhen: { width: 50 },
-  rowDay: { fontFamily: fonts.mono400, fontSize: 12, lineHeight: 16 },
+  rowDay: { fontFamily: fonts.mono600, fontSize: 11, lineHeight: 14 },
   rowStripe: { width: 3, alignSelf: 'stretch',},
-  rowTitle: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
-  rowMeta: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
+  rowTitle: { flex: 1, minWidth: 0 },
   rowCheck: { width: 44, height: 48, alignItems: 'flex-end', justifyContent: 'center' },
-  empty: { paddingVertical: 16, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
+  empty: { paddingVertical: 16 },
 });

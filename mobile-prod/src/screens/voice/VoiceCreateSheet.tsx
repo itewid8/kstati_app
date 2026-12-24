@@ -3,10 +3,13 @@
  * расход лимита и кнопки. VoiceResult — общий макет, VoiceCreateSheet — одна новая запись.
  */
 import { memo, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { createDensityStyles } from '@/ui/density';
 import { Text } from '@/ui/ScaledText';
-import { Icon, fonts, useTheme } from '@/ui';
+import { Icon, PushButton, SectionBox, fonts, pad2, size as S, type as T, useTheme } from '@/ui';
+import { Meter } from '../account/components/AccountMenu';
+import type { PersonColor } from '@/lib/types';
+import { PersonStrip } from './components/PersonStrip';
 import { VoicePanel } from './RecordingSheet';
 import type { VoicePerson, VoiceRate } from './types';
 
@@ -14,6 +17,8 @@ export type VoiceRow = {
   key: string;
   title: string;
   meta: string;
+  /** Цвета участников: полоса слева */
+  colors?: readonly PersonColor[];
   checked?: boolean;
   duplicate?: boolean;
   onEdit?: () => void;
@@ -44,6 +49,8 @@ export type VoiceResultProps = {
   confirmLabel: string;
   danger?: boolean;
   disabled?: boolean;
+  /** Заголовок раздела с записями */
+  rowsTitle?: string;
   children?: ReactNode;
 };
 
@@ -85,8 +92,6 @@ export type VoiceCreateSheetProps = {
   onClose?: () => void;
 };
 
-const BLUE = '#3c76e4';
-const NARROW_WIDTH = 365;
 
 type RateMark = 'up' | 'down';
 
@@ -124,54 +129,35 @@ function parseNote(note: string): { label: string; tokens: string } {
   return { label: labels.join(' · '), tokens };
 }
 
-function Pencil({ color }: { color: string }) {
-  return (
-    <Svg width={17} height={17} viewBox='0 0 24 24' fill='none'>
-      <Path
-        d='M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19 4 20zM14.5 6l3.5 3.5'
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinecap='round'
-        strokeLinejoin='round'
-      />
-    </Svg>
-  );
-}
+const NO_COLORS: readonly PersonColor[] = [];
 
-function ResultRow({ row, first, narrow }: { row: VoiceRow; first: boolean; narrow: boolean }) {
+function ResultRow({ row, first }: { row: VoiceRow; first: boolean }) {
+  const s = useStyles();
   const { c } = useTheme();
   const off = row.onToggle ? !row.checked : row.checked === false;
   const content = (
     <>
-      <View style={styles.rowBody}>
-        <View style={[styles.bar, { backgroundColor: off ? c.hair : BLUE }]} />
-        <View style={styles.rowText}>
-          <Text style={[styles.rowTitle, narrow && styles.rowTitleNarrow, { color: off ? c.muted : c.text }]}>
-            {row.title}
+      <View style={s.rowText}>
+        <Text style={[T.rowTitle, { color: off ? c.muted : c.text }]}>{row.title}</Text>
+        {row.from || row.to ? (
+          <Text style={[T.rowMeta, { color: c.muted }]}>
+            {row.from ?? ''}
+            {row.from && row.to ? ' → ' : ''}
+            {row.to ? <Text style={[s.now, { color: off ? c.muted : c.text }]}>{row.to}</Text> : null}
           </Text>
-          {row.from || row.to ? (
-            <Text style={[styles.move, narrow && styles.metaNarrow, { color: c.muted }]}>
-              {row.from ?? ''}
-              {row.from && row.to ? '  →  ' : ''}
-              {row.to ? <Text style={{ fontFamily: fonts.sans600, color: off ? c.muted : c.accent }}>{row.to}</Text> : null}
-            </Text>
-          ) : null}
-          {row.meta ? <Text style={[styles.meta, narrow && styles.metaNarrow, { color: c.muted }]}>{row.meta}</Text> : null}
-        </View>
+        ) : null}
+        {row.meta ? <Text style={[T.rowMeta, { color: c.muted }]}>{row.meta}</Text> : null}
       </View>
-      {row.onEdit ? (
-        <View style={styles.pencil}>
-          <Pencil color={c.muted} />
-        </View>
-      ) : null}
+      {row.onEdit ? <Icon name="edit" size={16} color={c.text} /> : null}
     </>
   );
   return (
-    <View style={[styles.rowWrap, !first && { borderTopWidth: 1, borderTopColor: c.hair }]}>
-      <View style={[styles.row, !first && { minHeight: 67 }]}>
+    <View style={!first && { borderTopWidth: S.hairline, borderTopColor: c.hair }}>
+      <View style={s.row}>
+        <PersonStrip colors={off ? NO_COLORS : (row.colors ?? NO_COLORS)} />
         {row.onEdit ? (
           <Pressable
-            style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}
+            style={({ pressed }) => [s.rowMain, pressed && s.pressed]}
             onPress={row.onEdit}
             accessibilityRole='button'
             accessibilityLabel={`Изменить · ${row.title}`}
@@ -180,84 +166,63 @@ function ResultRow({ row, first, narrow }: { row: VoiceRow; first: boolean; narr
             {content}
           </Pressable>
         ) : (
-          <View style={styles.rowMain}>{content}</View>
+          <View style={s.rowMain}>{content}</View>
         )}
         {row.onToggle ? (
           <Pressable
-            style={styles.checkHit}
+            style={s.checkHit}
             onPress={row.onToggle}
             accessibilityRole='checkbox'
             accessibilityLabel={`${row.duplicate ? 'Добавить ещё раз' : 'Сохранить'} · ${row.title}`}
             accessibilityState={{ checked: !off }}
             aria-checked={!off}
           >
-            <View
-              style={[
-                styles.check,
-                { borderColor: off ? c.muted : c.text, backgroundColor: off ? 'transparent' : c.text },
-              ]}
-            >
-              {off ? null : <Icon name='check' size={17} color={c.bg} />}
+            <View style={[s.check, { borderColor: c.text, backgroundColor: off ? 'transparent' : c.text }]}>
+              {off ? null : <Icon name='check' size={13} color={c.bg} strokeWidth={3} />}
             </View>
           </Pressable>
         ) : null}
       </View>
-      {row.duplicate ? (
-        <Text style={[styles.duplicate, { color: c.accent }]}>
-          Такое дело уже есть. Поставьте галочку, чтобы добавить ещё одно.
-        </Text>
-      ) : null}
+      {row.duplicate ? <Text style={[T.rowMeta, s.duplicate, { color: c.red }]}>такое дело уже есть</Text> : null}
     </View>
   );
 }
 
 function Usage({ note, quota, onOpen }: { note?: string; quota?: VoiceQuota | null; onOpen?: () => void }) {
-  const { c, dark } = useTheme();
-  const narrow = useWindowDimensions().width <= NARROW_WIDTH;
+  const s = useStyles();
+  const { c } = useTheme();
   if (!note && !quota) return null;
   const parsed = note ? parseNote(note) : null;
   const exhausted = !!quota && quota.left <= 0;
   const percent = quota && quota.limit > 0 ? Math.min(100, Math.max(0, (quota.used / quota.limit) * 100)) : 0;
   return (
-    <View style={[styles.usage, { borderTopColor: c.hair }]}>
-      <View style={[styles.usageLine, narrow && { columnGap: 5 }]}>
-        {parsed ? (
-          <Text style={[styles.usageLabel, narrow && styles.usageNarrow, { color: c.text }]}>
-            {parsed.label}
-            {parsed.tokens ? (
-              <Text style={[styles.usageTokens, narrow && styles.usageNarrow, { color: c.muted }]}>
-                {parsed.label ? ' · ' : ''}
-                {parsed.tokens}
-              </Text>
-            ) : null}
-          </Text>
-        ) : null}
-        {onOpen ? (
-          <Pressable style={styles.usageLink} onPress={onOpen} hitSlop={12} accessibilityRole='button' accessibilityLabel='Расход команд'>
-            <Text style={[styles.usageLeft, narrow && styles.usageNarrow, { color: c.accent }]}>Расход</Text>
-            <Icon name='chevronRight' size={14} color={c.accent} />
-          </Pressable>
-        ) : null}
-      </View>
+    <View style={s.usage}>
       {quota ? (
-        <View
-          style={[styles.track, { backgroundColor: dark ? '#4b514d' : c.alt }]}
-          accessible
-          accessibilityRole='progressbar'
-          accessibilityLabel='Использовано голосовых команд'
-          accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }}
-        >
-          <View style={[styles.fill, { width: `${percent}%` }, dark && { backgroundColor: c.accent }]} />
-        </View>
+        <>
+          <View
+            accessible
+            accessibilityRole='progressbar'
+            accessibilityLabel='Использовано голосовых команд'
+            accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }}
+          >
+            <Meter used={quota.used} limit={quota.limit} />
+          </View>
+          <View style={s.usageLine}>
+            <Text style={[T.caption, { color: c.muted }]}>{exhausted ? 'Лимит исчерпан · до 00:00 мск' : 'Команды сегодня'}</Text>
+            <Text style={[T.caption, s.count, { color: exhausted ? c.red : c.text }]}>{`${quota.used} / ${quota.limit}`}</Text>
+          </View>
+        </>
       ) : null}
-      {quota ? (
-        <View style={styles.usageLine}>
-          <Text style={[styles.usageTokens, narrow && styles.usageNarrow, { color: c.muted }]}>{`Использовано ${quota.used} из ${quota.limit}`}</Text>
-          <Text style={[styles.usageLeft, narrow && styles.usageNarrow, { color: c.accent }]}>{exhausted ? 'Лимит исчерпан' : `Осталось ${quota.left}`}</Text>
+      {parsed || onOpen ? (
+        <View style={s.usageLine}>
+          <Text style={[T.rowMeta, s.grow, { color: c.muted }]}>{parsed ? [parsed.label, parsed.tokens].filter(Boolean).join(' · ') : ''}</Text>
+          {onOpen ? (
+            <Pressable style={s.usageLink} onPress={onOpen} hitSlop={14} accessibilityRole='button' accessibilityLabel='Расход команд'>
+              <Text style={[T.small, { color: c.text }]}>Расход</Text>
+              <Icon name='chevronRight' size={11} color={c.text} />
+            </Pressable>
+          ) : null}
         </View>
-      ) : null}
-      {exhausted ? (
-        <Text style={[styles.limitHint, { color: c.muted }]}>Лимит обновится в 00:00 по Москве.</Text>
       ) : null}
     </View>
   );
@@ -281,73 +246,70 @@ export function VoiceResult({
   confirmLabel,
   danger = false,
   disabled = false,
+  rowsTitle = 'Дела',
   children,
 }: VoiceResultProps) {
-  const { c, dark } = useTheme();
-  const { width } = useWindowDimensions();
-  const narrow = width <= NARROW_WIDTH;
+  const s = useStyles();
+  const { c } = useTheme();
   const mark = rate ? rateValue(rate) : null;
   const retryDisabled = !!quota && quota.left <= 0;
-  const buttonHeight = narrow ? 44 : 47;
   return (
     <VoicePanel title={title} onClose={onClose} bottomInset={bottomInset}>
-      <View style={[styles.quote, narrow && { paddingHorizontal: 11 }, { backgroundColor: c.panel, borderColor: c.hair }]}>
-        <View style={styles.quoteHead}>
-          <Text style={[styles.quoteLabel, narrow && styles.metaNarrow, { color: c.muted }]} accessibilityLiveRegion='polite'>
-            {mark ? 'Оценка принята' : 'Голосовая команда'}
+      <View style={[s.box, { backgroundColor: c.panel, borderColor: c.border }]}>
+        <View style={[s.quoteHead, { backgroundColor: c.text }]}>
+          <Text style={[T.section, s.grow, { color: c.bg }]} accessibilityLiveRegion='polite'>
+            {mark ? 'Оценка принята' : 'Вы сказали'}
           </Text>
           {rate ? (
-            <View style={styles.rates}>
+            <View style={s.rates}>
               {RATE_BUTTONS.map((b) => {
                 const selected = mark === b.mark;
                 return (
                   <Pressable
                     key={b.mark}
-                    style={[styles.rate, selected && { backgroundColor: c.alt }]}
+                    style={[s.rate, selected && { backgroundColor: c.bg }]}
+                    hitSlop={{ top: 12, bottom: 12 }}
                     onPress={() => sendRate(rate, b.mark)}
                     accessibilityRole='button'
                     accessibilityLabel={b.label}
                     accessibilityState={{ selected }}
                   >
-                    <Icon name={b.icon} size={18} color={selected ? c.accent : c.muted} />
+                    <Icon name={b.icon} size={14} color={selected ? c.text : c.bg} />
                   </Pressable>
                 );
               })}
             </View>
           ) : null}
         </View>
-        <Text style={[styles.phrase, narrow && styles.phraseNarrow, { color: c.text }]}>{`«${phrase}»`}</Text>
+        <Text style={[s.phrase, { color: c.text }]}>{phrase}</Text>
         {onReparse ? (
-          <Pressable style={({ pressed }) => [styles.reparse, (pressed || retryDisabled) && styles.pressed]} onPress={onReparse} disabled={retryDisabled}
+          <Pressable style={({ pressed }) => [s.reparse, { borderTopColor: c.hair }, (pressed || retryDisabled) && s.pressed]} onPress={onReparse} disabled={retryDisabled}
             accessibilityRole='button' accessibilityLabel='Разобрать заново' accessibilityState={{ disabled: retryDisabled }}>
-            <Icon name='refresh' size={16} color={c.accent} />
-            <Text style={[styles.reparseText, { color: c.accent }]}>Разобрать заново</Text>
+            <Text style={[s.reparseText, { color: c.text }]}>Разобрать заново</Text>
+            <Icon name='refresh' size={15} color={c.text} />
           </Pressable>
         ) : null}
       </View>
 
       {rows.length > 0 ? (
-        <View style={[styles.rows, rows[rows.length - 1]?.duplicate && { marginBottom: 0 }]}>
-          {rows.map((row, i) => (
-            <ResultRow key={row.key} row={row} first={i === 0} narrow={narrow} />
-          ))}
-        </View>
+        <SectionBox title={rowsTitle} count={pad2(rows.length)} style={s.fit}>
+          <View style={{ backgroundColor: c.panel }}>
+            {rows.map((row, i) => (
+              <ResultRow key={row.key} row={row} first={i === 0} />
+            ))}
+          </View>
+        </SectionBox>
       ) : null}
 
-      {description ? <Text style={[styles.description, !rows.length && { marginTop: 11 }, { color: c.muted }]}>{description}</Text> : null}
+      {description ? <Text style={[s.description, { color: c.text }]}>{description}</Text> : null}
       {children}
 
       <Usage note={note} quota={quota} onOpen={onUsage} />
 
-      <View style={styles.actions}>
+      <View style={s.actions}>
         {onRetry ? (
           <Pressable
-            style={({ pressed }) => [
-              styles.retry,
-              { height: 47, backgroundColor: dark ? '#512f29' : '#fbe4db' },
-              pressed && styles.pressed,
-              retryDisabled && styles.disabled,
-            ]}
+            style={({ pressed }) => [s.retry, { borderColor: c.border, backgroundColor: c.red }, pressed && s.pressed, retryDisabled && s.disabled]}
             onPress={onRetry}
             disabled={retryDisabled}
             accessibilityRole='button'
@@ -355,27 +317,10 @@ export function VoiceResult({
             accessibilityState={{ disabled: retryDisabled }}
             aria-disabled={retryDisabled}
           >
-            <Icon name='mic' size={22} color={dark ? '#ffb7a7' : '#aa3623'} />
+            <Icon name='mic' size={22} color='#FFFFFF' />
           </Pressable>
         ) : null}
-        <Pressable
-          style={({ pressed }) => [
-            styles.confirm,
-            { minHeight: buttonHeight, backgroundColor: danger ? (dark ? '#ff9384' : '#b32c22') : c.text },
-            pressed && styles.pressed,
-            disabled && styles.disabled,
-          ]}
-          onPress={onConfirm}
-          disabled={disabled}
-          accessibilityRole='button'
-          accessibilityLabel={confirmLabel}
-          accessibilityState={{ disabled }}
-          aria-disabled={disabled}
-        >
-          <Text style={[styles.confirmText, narrow && styles.confirmTextNarrow, { color: c.bg }]}>
-            {confirmLabel}
-          </Text>
-        </Pressable>
+        <PushButton kind={danger ? 'danger' : 'primary'} label={confirmLabel} disabled={disabled} onPress={onConfirm} style={s.grow} />
       </View>
     </VoicePanel>
   );
@@ -428,6 +373,7 @@ export const VoiceCreateSheet = memo(function VoiceCreateSheet({
       title={special ?? 'Новое дело'}
       phrase={phrase}
       rows={[row]}
+      rowsTitle={special ? 'Запись' : 'Дело'}
       note={note}
       rate={rate}
       quota={quota}
@@ -442,60 +388,30 @@ export const VoiceCreateSheet = memo(function VoiceCreateSheet({
   );
 });
 
-const styles = StyleSheet.create({
-  quote: { marginTop: 6, marginHorizontal: -1, paddingTop: 2, paddingHorizontal: 14, paddingBottom: 13, borderWidth: 1,},
-  quoteHead: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  quoteLabel: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
-  rates: { flexDirection: 'row', marginRight: -7 },
-  rate: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  phrase: { marginTop: 2, fontFamily: fonts.sans500, fontSize: 16, lineHeight: 22.4, letterSpacing: -0.2, ...(Platform.OS === 'web' && { textWrap: 'pretty' }) },
-  phraseNarrow: { fontSize: 15, lineHeight: 21 },
-  rows: { marginTop: 10, marginBottom: 11 },
-  rowWrap: { marginRight: -7 },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 68 },
-  rowMain: { flex: 1, minHeight: 67, flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
-  rowBody: { flex: 1, flexDirection: 'row', alignItems: 'stretch' },
-  bar: { width: 3, marginVertical: 1,},
-  rowText: { flex: 1, marginLeft: 9 },
-  rowTitle: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 20, letterSpacing: -0.3 },
-  rowTitleNarrow: { fontSize: 15, lineHeight: 19 },
-  metaNarrow: { fontSize: 12, lineHeight: 15.5 },
-  meta: { marginTop: 5, fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
-  move: { marginTop: 5, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
-  pencil: { width: 17, marginLeft: 10, marginRight: 9, alignItems: 'center', justifyContent: 'center' },
-  checkHit: { width: 44, height: 52, alignItems: 'center', justifyContent: 'center' },
-  check: { width: 22, height: 22, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  duplicate: {
-    marginRight: 7,
-    paddingBottom: 12,
-    fontFamily: fonts.sans500,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  description: { marginBottom: 9, fontFamily: fonts.sans500, fontSize: 15, lineHeight: 21 },
-  usage: { marginBottom: 14, borderTopWidth: 1, paddingTop: 12, paddingBottom: 4 },
-  usageLine: { marginTop: 5, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 3 },
-  usageLabel: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 12.5, lineHeight: 17 },
-  usageTokens: { fontFamily: fonts.sans500, fontSize: 12.5, lineHeight: 17 },
-  usageLink: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 2 },
-  reparse: { alignSelf: 'flex-start', minHeight: 44, marginBottom: -12, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  reparseText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
-  usageLeft: { marginLeft: 'auto', fontFamily: fonts.sans600, fontSize: 12.5, lineHeight: 17 },
-  usageNarrow: { fontSize: 11.5, lineHeight: 15.5 },
-  track: { marginTop: 9, height: 4, overflow: 'hidden' },
-  fill: { height: 4, backgroundColor: BLUE },
-  limitHint: { marginTop: 7, fontFamily: fonts.sans400, fontSize: 12.5, lineHeight: 17 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  retry: { width: 48, alignItems: 'center', justifyContent: 'center' },
-  confirm: {
-    flex: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  confirmText: { fontFamily: fonts.sans600, fontSize: 15, textAlign: 'center' },
-  confirmTextNarrow: { fontSize: 14 },
+const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  fit: { flexShrink: 0 },
+  grow: { flex: 1, minWidth: 0 },
+  box: { borderWidth: S.border },
+  quoteHead: { minHeight: px(S.sectionHeader), paddingLeft: px(8), flexDirection: 'row', alignItems: 'center' },
+  rates: { flexDirection: 'row', alignSelf: 'stretch' },
+  rate: { width: hit(40), minHeight: px(S.sectionHeader), alignItems: 'center', justifyContent: 'center' },
+  phrase: { paddingHorizontal: px(10), paddingVertical: px(12), fontFamily: fonts.sans500, fontSize: 16, lineHeight: 23, ...(Platform.OS === 'web' && { textWrap: 'pretty' }) },
+  reparse: { minHeight: hit(S.row), borderTopWidth: S.hairline, paddingLeft: px(8), paddingRight: px(10), flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  reparseText: { flex: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 17 },
+  row: { minHeight: hit(52), paddingLeft: px(14), flexDirection: 'row', alignItems: 'stretch' },
+  rowMain: { flex: 1, minWidth: 0, paddingVertical: px(8), paddingRight: px(12), flexDirection: 'row', alignItems: 'center', gap: px(12) },
+  rowText: { flex: 1, minWidth: 0, gap: px(2) },
+  now: { fontFamily: fonts.mono600 },
+  checkHit: { width: hit(44), alignItems: 'center', justifyContent: 'center' },
+  check: { width: 20, height: 20, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  duplicate: { paddingLeft: px(14), paddingBottom: px(8) },
+  description: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21 },
+  usage: { gap: px(6) },
+  usageLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8) },
+  count: { fontFamily: fonts.mono600 },
+  usageLink: { flexDirection: 'row', alignItems: 'center', gap: px(4) },
+  actions: { flexDirection: 'row', gap: px(8) },
+  retry: { width: 56, minHeight: hit(46), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.45 },
-});
+}));

@@ -50,14 +50,14 @@ describe('zoomTarget', () => {
   });
 
   test('год → месяц: карточка под пальцами; текущий месяц — сегодня, другой — первое число', () => {
-    // Строки карточек 138 + 6 с 174, колонки по (358 − 12) / 3
+    // Строки карточек 134 + 6 с 190, колонки по (358 − 12) / 3
     assert.deepEqual(at({ view: 'year', date: '2026-03-14', dir: -1, x: 300, y: 174 + 3 * 144 + 50 }), { view: 'month', date: '2026-12-01' });
     assert.deepEqual(at({ view: 'year', date: '2026-03-14', dir: -1, x: 30, y: 174 + 3 * 144 + 50 }), { view: 'month', date: TODAY });
     assert.deepEqual(at({ view: 'year', date: '2027-03-14', dir: -1, x: 30, y: 180 }), { view: 'month', date: '2027-01-01' });
   });
 
   test('год → месяц с прокруткой сетки', () => {
-    assert.deepEqual(at({ view: 'year', date: '2026-01-01', dir: -1, x: 200, y: 180, yearScroll: 144 }), { view: 'month', date: '2026-05-01' });
+    assert.deepEqual(at({ view: 'year', date: '2026-01-01', dir: -1, x: 200, y: 190, yearScroll: 144 }), { view: 'month', date: '2026-05-01' });
   });
 
   test('год → месяц: низкий экран 320 × 568, сетка прокручена', () => {

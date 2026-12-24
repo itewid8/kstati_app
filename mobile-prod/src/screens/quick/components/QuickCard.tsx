@@ -3,7 +3,7 @@ import { memo } from 'react';
 import { LinkCards } from './LinkCards';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { Marquee, fonts, size as S, useTheme } from '@/ui';
+import { Marquee, fonts, size as S, type as T, useTheme } from '@/ui';
 import { PersonStrip } from '../../voice/components/PersonStrip';
 import type { QuickCard as Card } from '../types';
 import { sentence } from './QuickTiles';
@@ -14,7 +14,7 @@ export const QuickCard = memo(function QuickCard({ card }: { card: Card }) {
   const { c } = useTheme();
   const { height } = useWindowDimensions();
   return (
-    <View style={[styles.card, { borderColor: c.hair, backgroundColor: c.panel }]}>
+    <View style={[styles.card, { borderColor: c.border, backgroundColor: c.panel }]}>
       <PersonStrip colors={card.colors} />
       <View style={styles.top}>
         <Marquee style={[styles.title, { color: c.text }]}>{card.title}</Marquee>
@@ -32,9 +32,9 @@ export const QuickCard = memo(function QuickCard({ card }: { card: Card }) {
 });
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
-  card: { borderWidth: S.hairline, overflow: 'hidden', paddingTop: px(9), paddingBottom: px(9), paddingLeft: px(12), paddingRight: px(10), gap: px(3) },
+  card: { borderWidth: S.border, overflow: 'hidden', paddingTop: px(9), paddingBottom: px(9), paddingLeft: px(12), paddingRight: px(10), gap: px(3) },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8) },
   title: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 15 },
-  tag: { flexShrink: 1, maxWidth: '50%', fontFamily: fonts.sans500, fontSize: 13 },
-  meta: { fontFamily: fonts.sans500, fontSize: 13 },
+  tag: { flexShrink: 1, maxWidth: '50%', ...T.rowMeta },
+  meta: T.rowMeta,
 }));

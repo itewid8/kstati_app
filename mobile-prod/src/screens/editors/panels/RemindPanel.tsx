@@ -115,12 +115,12 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   box: { borderWidth: S.border },
   /** Строка 40 + разделитель 1px сверху (content-box в макете) */
   reminder: { height: hit(40), flexDirection: 'row', alignItems: 'center', gap: px(8), paddingLeft: px(10) },
-  divided: { height: 40 + S.hairline, borderTopWidth: S.hairline },
+  divided: { height: hit(40) + S.hairline, borderTopWidth: S.hairline },
   reminderText: { flex: 1, minWidth: 0, gap: px(1) },
   remove: { width: 36, height: hit(38), alignItems: 'center', justifyContent: 'center' },
-  /** Кнопка 36 вместе с разделителем (border-box) */
+  /** Кнопка 40 вместе с разделителем (border-box) */
   menuItem: {
-    height: 36,
+    height: hit(40),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

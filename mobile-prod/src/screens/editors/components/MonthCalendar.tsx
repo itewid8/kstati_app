@@ -58,7 +58,7 @@ const monthName = (month: number) => {
   return name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
 };
 
-/** Шапка месяца: без рамок, зоны нажатия 44×44. Годовой вид использует CalendarHeader. */
+/** Шапка месяца: стрелки в рамке, зоны нажатия 44×44. Годовой вид использует CalendarHeader. */
 const MonthHeader = memo(function MonthHeader(p: Omit<HeaderProps, 'chevron'>) {
   const { c } = useTheme();
   const { px } = useDensity();
@@ -76,11 +76,11 @@ const MonthHeader = memo(function MonthHeader(p: Omit<HeaderProps, 'chevron'>) {
         <Icon name="chevronDown" size={12} color={c.text} strokeWidth={2.2} />
       </Pressable>
       <View style={styles.monthNavs}>
-        <Pressable accessibilityRole="button" accessibilityLabel={p.prevA11y} onPress={p.onPrev} style={styles.monthNav}>
-          <Icon name="back" size={18} color={c.text} strokeWidth={2} />
+        <Pressable accessibilityRole="button" accessibilityLabel={p.prevA11y} onPress={p.onPrev} hitSlop={4} style={[styles.monthNav, { borderColor: c.border }]}>
+          <Icon name="back" size={14} color={c.text} strokeWidth={2.2} />
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={p.nextA11y} onPress={p.onNext} style={styles.monthNav}>
-          <Icon name="forward" size={18} color={c.text} strokeWidth={2} />
+        <Pressable accessibilityRole="button" accessibilityLabel={p.nextA11y} onPress={p.onNext} hitSlop={4} style={[styles.monthNav, { borderColor: c.border }]}>
+          <Icon name="forward" size={14} color={c.text} strokeWidth={2.2} />
         </Pressable>
       </View>
     </View>
@@ -170,14 +170,14 @@ const styles = StyleSheet.create({
   nav: { width: 28, height: 28, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   week: { flexDirection: 'row' },
   monthLabel: { height: 44, flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  monthText: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 16, lineHeight: 20 },
-  monthNavs: { flexDirection: 'row' },
-  monthNav: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  weekday: { flex: 1, minWidth: 0, textAlign: 'center', fontFamily: fonts.mono500, fontSize: 11, lineHeight: 16 },
+  monthText: { flexShrink: 1, ...ET.monthLabel, textTransform: 'uppercase' },
+  monthNavs: { flexDirection: 'row', gap: 4 },
+  monthNav: { width: 36, height: 36, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  weekday: { flex: 1, minWidth: 0, textAlign: 'center', ...ET.weekday, lineHeight: 16, textTransform: 'uppercase' },
   day: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center' },
   /** Квадрат выбранной даты по центру ячейки */
   mark: { alignItems: 'center', justifyContent: 'center' },
-  dayText: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20 },
-  dayStrong: { fontFamily: fonts.sans600 },
+  dayText: { fontFamily: fonts.mono400, fontSize: 13, lineHeight: 18 },
+  dayStrong: { fontFamily: fonts.mono600 },
   dot: { position: 'absolute', alignSelf: 'center', width: 4, height: 4, borderRadius: 2 },
 });

@@ -109,5 +109,5 @@ export const AskAgendaSheet = memo(function AskAgendaSheet({
 });
 
 const styles = StyleSheet.create({
-  free: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19, marginBottom: 11 },
+  free: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
 });

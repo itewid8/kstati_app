@@ -6,7 +6,7 @@ import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { fonts, Icon, useTheme } from '@/ui';
+import { fonts, Icon, size as S, type as T, useTheme } from '@/ui';
 import type { VoiceRate, VoiceSheetHeader } from '../types';
 import { sentenceCase } from './SheetActions';
 import { Waveform } from './Waveform';
@@ -37,7 +37,7 @@ export const VoiceHeader = memo(function VoiceHeader({ header }: { header: Voice
           {sentenceCase(header.note)}
         </Text>
       ) : header.badge ? (
-        <View style={[styles.badge, { backgroundColor: c.alt }]}>
+        <View style={[styles.badge, { borderColor: c.border }]}>
           <Text numberOfLines={1} style={[styles.badgeText, { color: c.text }]}>
             {sentenceCase(header.badge)}
           </Text>
@@ -79,10 +79,10 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: px(10) },
   timer: { flexDirection: 'row', alignItems: 'center', gap: px(7) },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  time: { fontFamily: fonts.sans500, fontSize: 13, fontVariant: ['tabular-nums'] },
-  badge: { minHeight: 28, flexShrink: 1, paddingHorizontal: px(8), justifyContent: 'center' },
-  badgeText: { fontFamily: fonts.sans500, fontSize: 13 },
-  note: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 13 },
+  time: { fontFamily: fonts.mono600, fontSize: 12 },
+  badge: { minHeight: 26, borderWidth: S.border, flexShrink: 1, paddingHorizontal: px(8), justifyContent: 'center' },
+  badgeText: T.small,
+  note: { flexShrink: 1, ...T.rowMeta },
   rate: { flexDirection: 'row', marginRight: -8 },
   rateBtn: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
 }));

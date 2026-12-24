@@ -4,7 +4,7 @@
  * Под кнопками — фактический расход и оценка разбора, если они есть.
  */
 import { memo } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { QUOTA_DETAIL, type ProblemCard, type ProblemSheetData } from '@/adapters/voice/problem';
 import type { VoiceSheetHeader } from '@/screens/voice';
@@ -60,7 +60,6 @@ function describe(card: ProblemCard, text: string): { title: string; body: strin
 
 export const ProblemSheet = memo(function ProblemSheet({ header, data, card, quota, bottomInset, onClose, onRetry, onOpenSettings, onAdd }: Props) {
   const { c } = useTheme();
-  const { width } = useWindowDimensions();
 
   const { title, body } = describe(card, data.text);
   const note = header.note?.split('\n')[0]?.trim() ?? '';
@@ -75,9 +74,9 @@ export const ProblemSheet = memo(function ProblemSheet({ header, data, card, quo
 
   return (
     <VoicePanel title={title} onClose={onClose} bottomInset={bottomInset}>
-      {phrase ? <Text style={[styles.phrase, { color: c.text, fontSize: width <= 365 ? 15 : 16 }]}>{`«${phrase}»`}</Text> : null}
+      {phrase ? <Text style={[styles.phrase, { color: c.text, fontSize: 16 }]}>{phrase}</Text> : null}
       {description ? <Text style={[styles.description, { color: c.muted }]}>{description}</Text> : null}
-      <VoiceMeter quota={quota} top={24} />
+      <VoiceMeter quota={quota} />
       {canRestoreReview() ? <VoiceAction label="К результату" onPress={onClose} /> : null}
       {manualOnly ? (
         <VoiceAction label="Добавить вручную" onPress={onAdd} tone="primary" />
@@ -124,9 +123,9 @@ function RateButton({ label, hint, selected, onPress }: { label: string; hint: s
 }
 
 const styles = StyleSheet.create({
-  phrase: { fontFamily: fonts.sans400, lineHeight: 22, letterSpacing: -0.2, marginTop: 2 },
-  description: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21, marginTop: 9 },
-  footer: { flexDirection: 'row', alignItems: 'center', minHeight: 44, marginTop: 4 },
+  phrase: { fontFamily: fonts.sans500, lineHeight: 23 },
+  description: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21 },
+  footer: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
   note: { flex: 1, fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
   rates: { flexDirection: 'row', marginLeft: 8 },
   rate: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },

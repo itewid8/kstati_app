@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useLinkPreviews } from '@/lib/linkPreview';
 import { Image, Linking, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { fonts, Icon, useTheme } from '@/ui';
+import { fonts, Icon, size as S, useTheme } from '@/ui';
 import { GENRE_LABEL, ORIGIN_LABEL, type WatchItem } from '@/lib/types';
 
 /** previews: load — запросить данные сайтов, known — показать только уже полученные */
@@ -27,17 +27,17 @@ export function LinkCards({ urls, poster, onRemove, outlined, previews }: { outl
           <View key={url} style={styles.item}>
           <Pressable accessibilityRole="link" accessibilityLabel={`Открыть ${url}`}
             onPress={() => { setFailed(''); void Linking.openURL(url).catch(() => setFailed(url)); }}
-            style={({ pressed }) => [styles.row, outlined ? [styles.outlined, { backgroundColor: c.panel, borderColor: c.hair }] : { backgroundColor: c.alt }, { opacity: pressed ? 0.65 : 1 }]}>
+            style={({ pressed }) => [styles.row, { backgroundColor: c.panel, borderColor: c.border }, outlined && styles.outlined, { opacity: pressed ? 0.65 : 1 }]}>
             {poster && poster !== broken ? <Image source={{ uri: poster }} style={styles.poster} onError={() => setBroken(poster)} /> : null}
-            {image ? <Image source={{ uri: image }} style={styles.siteImage} accessibilityIgnoresInvertColors onError={() => setBroken(image)} /> : null}
+            {image ? <Image source={{ uri: image }} style={[styles.siteImage, { backgroundColor: c.alt }]} accessibilityIgnoresInvertColors onError={() => setBroken(image)} /> : null}
             <View style={styles.info}>
-              <Text numberOfLines={1} style={[styles.host, outlined ? [styles.hostMono, { color: c.accent }] : { color: c.text }]}>{film || search ? 'Кинопоиск' : host}</Text>
+              <Text numberOfLines={1} style={[styles.host, outlined ? [styles.hostMono, { color: c.muted }] : { color: c.text }]}>{film || search ? 'Кинопоиск' : host}</Text>
               {site ? <Text numberOfLines={2} style={[styles.siteTitle, { color: c.text }]}>{site.title}</Text> : null}
               {site && failed !== url && !site.description ? null : <Text numberOfLines={site ? 2 : 1} style={[styles.path, site && styles.siteText, { color: failed === url ? c.red : c.muted }]}>
                 {failed === url ? 'Не удалось открыть' : film ? 'Открыть карточку' : search ? 'Найти по названию' : site ? site.description : previews === 'load' ? 'Открыть сайт' : parsed.pathname + parsed.search}
               </Text>}
             </View>
-            <Icon name="link" size={18} color={c.accent} />
+            <Icon name="link" size={18} color={c.text} />
           </Pressable>
           {onRemove ? (
             <Pressable accessibilityRole="button" accessibilityLabel={`Убрать ссылку ${host}`} onPress={() => onRemove(url)} style={styles.remove}>
@@ -62,7 +62,7 @@ function shorten(text: string, max: number) {
 /** Фильм в подробностях и в редакторе (editing: без названия и метаданных, постер меньше). */
 export function FilmPreview({ item, editing = false }: { item: WatchItem; editing?: boolean }) {
   const styles = useStyles();
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   const { width } = useWindowDimensions();
   const [failed, setFailed] = useState('');
   const [broken, setBroken] = useState('');
@@ -103,14 +103,14 @@ export function FilmPreview({ item, editing = false }: { item: WatchItem; editin
         {rating || url ? (
           <View style={[styles.filmSource, !editing && styles.filmSourceGap]}>
             {rating ? (
-              <View style={[styles.filmRating, { backgroundColor: dark ? '#44331f' : '#f8e9ce' }]}>
-                <Text style={[styles.filmRatingText, { color: dark ? '#ffcf8c' : '#814a09' }]}>{rating}</Text>
+              <View style={[styles.filmRating, { borderColor: c.border }]}>
+                <Text style={[styles.filmRatingText, { color: c.text }]}>{rating}</Text>
               </View>
             ) : null}
             {url ? (
               <View style={styles.filmLink}>
-                <Text style={[styles.filmLinkText, { color: c.accent }]}>Кинопоиск</Text>
-                <Icon name="link" size={20} strokeWidth={1.9} color={c.accent} />
+                <Text style={[styles.filmLinkText, { color: c.text }]}>Кинопоиск</Text>
+                <Icon name="link" size={20} strokeWidth={1.9} color={c.text} />
               </View>
             ) : <Text style={[styles.filmLinkText, { color: c.muted }]}>Кинопоиск</Text>}
           </View>
@@ -148,7 +148,7 @@ export function FilmPreview({ item, editing = false }: { item: WatchItem; editin
               onPress={() => setExpanded(open ? '' : description)}
               style={styles.filmMore}
             >
-              <Text style={[styles.filmLinkText, { color: c.accent }]}>{open ? 'Свернуть' : 'Читать полностью'}</Text>
+              <Text style={[styles.filmLinkText, { color: c.text }]}>{open ? 'Свернуть' : 'Читать полностью'}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -161,14 +161,14 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   stack: { gap: px(5), marginTop: px(6) },
   item: { flexDirection: 'row', alignItems: 'center' },
   remove: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  row: { flex: 1, minWidth: 0, paddingHorizontal: px(10), paddingVertical: px(6), minHeight: hit(46), flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  row: { flex: 1, minWidth: 0, borderWidth: S.border, paddingHorizontal: px(10), paddingVertical: px(6), minHeight: hit(46), flexDirection: 'row', alignItems: 'center', gap: px(8) },
   poster: { width: hit(40), height: hit(56),},
-  siteImage: { width: 72, height: 72, backgroundColor: '#f1eee7' },
+  siteImage: { width: 72, height: 72 },
   siteTitle: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 22 },
   siteText: { fontSize: 14, lineHeight: 19 },
   info: { flex: 1, minWidth: 0 },
-  outlined: { borderWidth: StyleSheet.hairlineWidth, minHeight: px(61), paddingHorizontal: px(12) },
-  hostMono: { fontFamily: fonts.mono500, fontSize: 12, lineHeight: 16 },
+  outlined: { minHeight: px(61), paddingHorizontal: px(12) },
+  hostMono: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 14 },
   host: { fontFamily: fonts.sans600, fontSize: 13 },
   path: { fontFamily: fonts.sans400, fontSize: 12 },
   filmHead: { flexDirection: 'row', alignItems: 'center', gap: px(15) },
@@ -180,16 +180,16 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   filmPosterSmall: { width: px(80), height: px(120),},
   filmPosterEdit: { width: px(48), height: px(72),},
   filmInfo: { flex: 1, minWidth: 0, justifyContent: 'center' },
-  filmTitle: { fontFamily: fonts.sans600, fontSize: 22, lineHeight: 26, letterSpacing: -0.45, marginBottom: px(5) },
-  filmMeta: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20 },
+  filmTitle: { fontFamily: fonts.sans700, fontSize: 22, lineHeight: 26, letterSpacing: -0.88, marginBottom: px(5) },
+  filmMeta: { fontFamily: fonts.mono400, fontSize: 11, lineHeight: 16 },
   filmSource: { minHeight: hit(44), flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', alignItems: 'center', columnGap: px(8) },
-  filmRating: { paddingVertical: px(3), paddingHorizontal: px(7) },
-  filmRatingText: { fontVariant: ['tabular-nums'], fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18 },
+  filmRating: { borderWidth: S.border, paddingVertical: px(2), paddingHorizontal: px(6) },
+  filmRatingText: { fontFamily: fonts.mono600, fontSize: 12, lineHeight: 16 },
   filmLink: { flexDirection: 'row', alignItems: 'center' },
   filmLinkText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
   filmAbout: { marginTop: px(15) },
   filmAboutSmall: { marginTop: px(12) },
   filmAboutEdit: { marginTop: px(10) },
-  filmDescription: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 21, letterSpacing: -0.1, ...(Platform.OS === 'web' && { textWrap: 'pretty' }) },
+  filmDescription: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21, letterSpacing: -0.1, ...(Platform.OS === 'web' && { textWrap: 'pretty' }) },
   filmMore: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
 }));

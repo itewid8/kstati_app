@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { Animated, PanResponder, Platform, Pressable, StyleSheet, useWindowDimensions, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { useTheme } from '@/ui';
+import { size as S, space, useTheme } from '@/ui';
 import { createDensityStyles } from '@/ui/density';
 import { FeedRow } from './FeedRow';
 
@@ -114,7 +114,7 @@ export function ActivityBanner({ row, bottom, onDismiss }: { row: Props; bottom:
     <Animated.View
       {...swipe.handlers}
       accessibilityLiveRegion="polite"
-      style={[styles.banner, webSwipe, { bottom, backgroundColor: c.panel, borderColor: c.hair }, swipe.style]}
+      style={[styles.banner, webSwipe, { bottom, backgroundColor: c.panel, borderColor: c.border }, swipe.style]}
     >
       <FeedRow
         {...row}
@@ -149,13 +149,11 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   banner: {
     position: 'absolute',
     zIndex: 6,
-    left: 10,
-    right: 10,
+    left: space.side,
+    right: space.side,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    borderWidth: 1,
-
-    boxShadow: '0 7px 25px rgba(0,0,0,0.22)',
+    borderWidth: S.border,
   },
   bannerRow: { flex: 1, minWidth: 0, paddingVertical: px(13), paddingLeft: 12 },
   bannerRowNarrow: { paddingLeft: 10 },

@@ -12,7 +12,7 @@ import { Text } from '@/ui/ScaledText';
 import { createDensityStyles } from '@/ui/density';
 import type { PersonColor, TaskKind } from '@/lib/types';
 import { useStore } from '@/lib/store';
-import { Icon, KIND_LABEL, fonts, size as S, useTheme } from '@/ui';
+import { Icon, KIND_LABEL, fonts, size as S, type as T, useTheme } from '@/ui';
 import { EditorScaffold, Notice, type EditorInsets, type EditorNotice } from './components/EditorScaffold';
 import {
   ExpandedPanel,
@@ -177,10 +177,10 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
           <FieldValue text={props.when} />
         </FieldRow>
         {props.whenNotice ? (
-          <Pressable accessibilityRole="button" onPress={props.whenNotice.onPress} style={[styles.notice, { backgroundColor: c.accentSoft }]}>
-            <Text numberOfLines={2} style={[styles.noticeT, { color: c.accent }]}>{props.whenNotice.text}</Text>
-            <Text style={[styles.label, { color: c.accent }]}>{props.whenNotice.action}</Text>
-            <Icon name="chevronRight" size={14} color={c.accent} />
+          <Pressable accessibilityRole="button" onPress={props.whenNotice.onPress} style={[styles.notice, { borderTopColor: c.hair, backgroundColor: c.alt }]}>
+            <Text numberOfLines={2} style={[styles.noticeT, { color: c.text }]}>{props.whenNotice.text}</Text>
+            <Text style={[T.small, { color: c.text }]}>{props.whenNotice.action}</Text>
+            <Icon name="chevronRight" size={14} color={c.text} />
           </Pressable>
         ) : null}
         {expanded === 'when' && props.whenPanel ? (
@@ -200,14 +200,14 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
         </FieldRow>
 
         {props.onQuickMove ? (
-          <View style={styles.moves}>
+          <View style={[styles.moves, { borderTopColor: c.hair }]}>
             {MOVES.map(([target, label]) => {
               const disabled = target === 'hour' && !props.canMoveHour;
               return (
                 <Pressable key={target} accessibilityRole="button" disabled={disabled}
                   accessibilityState={{ disabled }} onPress={() => props.onQuickMove?.(target)}
-                  style={({ pressed }) => [styles.move, { borderColor: c.hair, opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}>
-                  <Text style={[styles.label, { color: disabled ? c.muted : c.text }]}>{label}</Text>
+                  style={({ pressed }) => [styles.move, { borderColor: disabled ? c.hair : c.border, opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}>
+                  <Text style={[T.small, { color: disabled ? c.muted : c.text }]}>{label}</Text>
                 </Pressable>
               );
             })}
@@ -281,9 +281,8 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
 
 const MOVES = [['today', 'Сегодня'], ['tomorrow', 'Завтра'], ['hour', '+1 час']] as const;
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  notice: { minHeight: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(6), paddingHorizontal: px(10), marginVertical: px(6) },
-  noticeT: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
-  moves: { flexDirection: 'row', gap: px(6), paddingBottom: px(8) },
-  move: { flex: 1, minHeight: hit(44), alignItems: 'center', justifyContent: 'center', borderWidth: S.hairline },
-  label: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
+  notice: { minHeight: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(6), paddingHorizontal: px(8), borderTopWidth: S.hairline },
+  noticeT: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17 },
+  moves: { flexDirection: 'row', gap: px(6), padding: px(8), borderTopWidth: S.hairline },
+  move: { flex: 1, minHeight: hit(40), alignItems: 'center', justifyContent: 'center', borderWidth: S.border },
 }));

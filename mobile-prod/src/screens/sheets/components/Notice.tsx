@@ -41,8 +41,8 @@ export const Notice = memo(function Notice({ label, text, tone = 'red', action }
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   box: { borderWidth: S.border, minHeight: 37, paddingLeft: px(11), paddingRight: px(4), flexDirection: 'row', alignItems: 'center', gap: px(8) },
   strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
-  label: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.54 },
+  label: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.54, textTransform: 'uppercase' },
   text: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 12 },
   button: { height: 26, borderWidth: S.border, paddingHorizontal: px(8), alignItems: 'center', justifyContent: 'center' },
-  buttonLabel: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.72 },
+  buttonLabel: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.72, textTransform: 'uppercase' },
 }));

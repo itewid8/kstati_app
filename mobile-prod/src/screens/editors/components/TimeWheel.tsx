@@ -345,7 +345,7 @@ type WheelProps = TimeValue & {
   onChange?: (value: TimeValue) => void;
   /** «Без времени» включено — колесо приглушено (прокрутка его выключит) */
   dimmed?: boolean;
-  /** В окне напоминаний выделяем текущую строку заливкой. */
+  /** В окне напоминаний выделяем текущую строку линиями сверху и снизу. */
   sheet?: boolean;
 };
 
@@ -370,7 +370,7 @@ export const TimeWheel = memo(function TimeWheel({ hour, minute, step = 5, onCha
 
   return (
     <View style={[sheet ? styles.sheetWheel : [styles.wheel, { borderColor: c.border, backgroundColor: c.panel }], dimmed && styles.dimmed]}>
-      <View pointerEvents="none" style={sheet ? [styles.sheetBand, { backgroundColor: c.panel }] : [styles.band, { borderColor: c.hair }]} />
+      <View pointerEvents="none" style={sheet ? [styles.sheetBand, { borderColor: c.border }] : [styles.band, { borderColor: c.hair }]} />
       <View style={[styles.columns, sheet && styles.sheetColumns]}>
         <WheelColumn
           count={24}
@@ -421,7 +421,7 @@ const styles = StyleSheet.create({
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   wheel: { flex: 1, borderWidth: S.border },
   sheetWheel: { height: 86, alignItems: 'center', justifyContent: 'center' },
-  sheetBand: { position: 'absolute', top: 27, height: 32, left: 0, right: 0,},
+  sheetBand: { position: 'absolute', top: 27, height: 32, left: 0, right: 0, borderTopWidth: S.border, borderBottomWidth: S.border },
   sheetColumns: { width: 160, transform: [{ scale: 20 / SIZE_MID }] },
   dimmed: { opacity: 0.4 },
   band: {

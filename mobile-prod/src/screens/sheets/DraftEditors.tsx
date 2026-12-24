@@ -6,7 +6,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { addWishLink, editWishNote, isSeparateLink, LINK_EXISTS, removeWishLink, safeLink, wishLinks } from '@/adapters/lists/wishes';
 import { FilmPreview, LinkCards } from '../quick/components/LinkCards';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { fonts, Icon, useTheme } from '@/ui';
+import { fonts, Icon, size as S, type as T, useTheme } from '@/ui';
 import { Text, TextInput } from '@/ui/ScaledText';
 import { GENRE_LABEL, KIND_LABEL, ORIGIN_LABEL, type Genre, type IdeaDraft, type Kind, type Origin, type PersonColor, type TopicDraft, type WatchDraft, type WatchItem, type WishDraft } from '@/lib/types';
 import type { ChipItem } from '../editors/components/ChipGrid';
@@ -46,7 +46,7 @@ function WishAction({ label, onPress }: { label: string; onPress: () => void }) 
   const { c } = useTheme();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={wishStyles.action}>
-      <Text style={[wishStyles.actionText, { color: c.accent }]}>{label}</Text>
+      <Text style={[T.action, { color: c.text }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -113,7 +113,7 @@ export const WishDraftEditor = memo(function WishDraftEditor({ head, value, onCh
             value={value.note}
             onChangeText={(note) => { setNoteError(setNote(note)); setLinkError(''); }}
             accessibilityLabel="Описание"
-            placeholder="Цвет, размер, пожелания. Сюда же можно вставить ссылки."
+            placeholder="Описание"
             multiline
           />
         </FieldBlock>
@@ -161,11 +161,10 @@ export const WishDraftEditor = memo(function WishDraftEditor({ head, value, onCh
 const wishStyles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap' },
   action: { minHeight: 44, minWidth: 44, paddingHorizontal: 12, justifyContent: 'center' },
-  actionText: { fontFamily: fonts.sans600, fontSize: 13 },
-  message: { fontFamily: fonts.sans400, fontSize: 12, paddingHorizontal: 12, paddingVertical: 4 },
+  message: { ...T.rowMeta, paddingHorizontal: 12, paddingVertical: 4 },
   count: { textAlign: 'right' },
   invalid: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
-  invalidText: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 12, paddingLeft: 12 },
+  invalidText: { flex: 1, minWidth: 0, ...T.rowMeta, paddingLeft: 12 },
   close: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });
 
@@ -189,7 +188,7 @@ type WatchChoice<K extends string> = { key: K; label: string; selected: boolean;
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Секция мобильной правки: тонкая линия, заголовок, кнопки рядами. stretch — неполный ряд тянется на всю ширину */
+/** Секция мобильной правки: подпись и кнопки рядами. stretch — неполный ряд тянется на всю ширину */
 function WatchSection<K extends string>({ label, items, columns, stretch, fluidPadding, onPress }: {
   label: string;
   items: readonly WatchChoice<K>[];
@@ -209,8 +208,8 @@ function WatchSection<K extends string>({ label, items, columns, stretch, fluidP
     i += size;
   }
   return (
-    <View style={[watchStyles.section, { borderTopColor: c.hair }]}>
-      <Text style={[watchStyles.label, { color: c.muted }]}>{label}</Text>
+    <View style={watchStyles.section}>
+      <Text style={[T.fieldLabel, { color: c.muted }]}>{label}</Text>
       <View style={watchStyles.rows}>
         {rows.map((row) => (
           <View key={row[0]!.key} style={watchStyles.row}>
@@ -228,11 +227,11 @@ function WatchSection<K extends string>({ label, items, columns, stretch, fluidP
                   style={[
                     watchStyles.button,
                     fluidPadding === undefined ? watchStyles.equal : [watchStyles.fluid, { paddingHorizontal: fluidPadding }],
-                    { backgroundColor: item.selected ? c.text : c.panel },
+                    { borderColor: c.border, backgroundColor: item.selected ? c.text : c.panel },
                     item.disabled ? watchStyles.dimmed : null,
                   ]}
                 >
-                  <Text style={[watchStyles.buttonText, { color: item.selected ? c.bg : c.text }]}>{item.label}</Text>
+                  <Text style={[T.small, watchStyles.buttonText, { color: item.selected ? c.bg : c.text }]}>{item.label}</Text>
                 </Pressable>
               );
             })}
@@ -245,24 +244,23 @@ function WatchSection<K extends string>({ label, items, columns, stretch, fluidP
 }
 
 const watchStyles = StyleSheet.create({
-  title: { minHeight: 44, paddingHorizontal: 0, paddingTop: 5, paddingBottom: 11, fontFamily: fonts.sans500, fontSize: 21, lineHeight: 25, letterSpacing: -0.45 },
+  title: { minHeight: 46, borderWidth: S.border, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 10, fontFamily: fonts.sans600, fontSize: 16, lineHeight: 21 },
   suggestion: { minHeight: 44, justifyContent: 'center' },
-  suggestionText: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
+  suggestionText: { fontFamily: fonts.mono500, fontSize: 12, lineHeight: 16 },
   preview: { paddingTop: 5, paddingBottom: 4 },
-  section: { borderTopWidth: 1, paddingTop: 10, paddingBottom: 11, gap: 8 },
-  label: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
+  section: { paddingBottom: 12, gap: 6 },
   rows: { gap: 5 },
   row: { flexDirection: 'row', gap: 5 },
-  button: { minWidth: 0, minHeight: 44, paddingHorizontal: 4, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
+  button: { minWidth: 0, minHeight: 40, borderWidth: S.border, paddingHorizontal: 4, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
   equal: { flex: 1 },
   fluid: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
-  buttonText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16, letterSpacing: -0.08, textAlign: 'center' },
+  buttonText: { textAlign: 'center' },
   dimmed: { opacity: 0.4 },
   spacer: { flex: 1, minWidth: 0 },
   yearSection: { paddingTop: 1, paddingBottom: 11, gap: 4 },
   yearRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  year: { width: 96, height: 47, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 0, textAlign: 'center', fontFamily: fonts.sans400, fontSize: 16, lineHeight: 21 },
-  yearError: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16, textAlign: 'right' },
+  year: { width: 96, height: 40, borderWidth: S.border, paddingHorizontal: 8, paddingVertical: 0, textAlign: 'center', fontFamily: fonts.mono600, fontSize: 14, lineHeight: 21 },
+  yearError: { ...T.rowMeta, textAlign: 'right' },
 });
 
 type WatchProps = EditorProps<WatchDraft> & { film?: WatchFilm; watchOptions?: WatchOptions };
@@ -310,7 +308,7 @@ export const WatchDraftEditor = memo(function WatchDraftEditor({ head, value, fi
     const { groups, groupId, onGroup } = watchOptions;
     const shownGroups = onGroup ? groups : groups.filter((g) => g.id === groupId);
     return (
-      <View style={{ marginHorizontal: 3 }}>
+      <View>
         <TextInput
           value={value.title}
           onChangeText={(title) => set({ title })}
@@ -319,7 +317,7 @@ export const WatchDraftEditor = memo(function WatchDraftEditor({ head, value, fi
           placeholderTextColor={c.muted}
           autoFocus={head.autoFocus}
           maxLength={TITLE_MAX}
-          style={[watchStyles.title, { color: c.text }]}
+          style={[watchStyles.title, { color: c.text, borderColor: c.border, backgroundColor: c.panel }]}
         />
         {suggestion ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`Исправить на «${suggestion.title}»`} onPress={applySuggestion} style={watchStyles.suggestion}>
@@ -350,7 +348,7 @@ export const WatchDraftEditor = memo(function WatchDraftEditor({ head, value, fi
         ) : null}
         <View style={watchStyles.yearSection}>
           <View style={watchStyles.yearRow}>
-            <Text style={[watchStyles.label, { color: c.muted }]}>Год</Text>
+            <Text style={[T.fieldLabel, { color: c.muted }]}>Год</Text>
             <TextInput
               ref={yearRef}
               value={value.year ? String(value.year) : ''}

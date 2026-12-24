@@ -11,10 +11,9 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { graphemes, previewSymbol } from '@/adapters/account/avatar';
 import { hexHue, hueHex } from '@/lib/personColors';
 import { PERSON_COLORS, type Gender, type PaletteKey, type PersonColor } from '@/lib/types';
-import { Icon, fonts, useTheme } from '@/ui';
+import { Icon, fonts, size as S, type as T, useTheme } from '@/ui';
 import { AccountPage, type PageInsets } from './components/AccountPage';
 import { AccountDialog } from './components/AccountDialog';
-import { avatarTone, profileColor } from './components/avatarTone';
 import { ErrorLine } from './components/ErrorLine';
 import { Field } from './components/Field';
 import { OptionGrid, type Option } from './components/OptionGrid';
@@ -123,9 +122,9 @@ function Group({ title, hint, hintColor, last = false, footer, children }: Group
   return (
     <View style={[styles.group, narrow && styles.groupNarrow, last && styles.groupLast]}>
       <View style={[styles.groupHead, narrow && styles.groupHeadNarrow]}>
-        <Text style={[styles.groupTitle, { color: c.text }]}>{title}</Text>
+        <Text style={[T.sectionTitle, { color: c.text }]}>{title}</Text>
         {hint ? (
-          <Text numberOfLines={1} style={[styles.groupHint, { color: hintColor ?? c.muted }]}>
+          <Text numberOfLines={1} style={[T.rowMeta, styles.groupHint, { color: hintColor ?? c.muted }]}>
             {hint}
           </Text>
         ) : null}
@@ -194,7 +193,7 @@ const Spectrum = memo(function Spectrum({ hue, onDrag, onPick }: SpectrumProps) 
               {
                 left: Math.max(0, Math.min(width - THUMB, ((hue ?? 0) / 360) * width - THUMB / 2)),
                 backgroundColor: hueHex(hue ?? 0),
-                borderColor: c.bg,
+                borderColor: c.text,
               },
             ]}
           />
@@ -226,7 +225,7 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
     symbolInvalid = false,
     leave,
   } = props;
-  const { c } = useTheme();
+  const { c, person, personInk } = useTheme();
   const narrow = useNarrow();
   const [dragHue, setDragHue] = useState<number | null>(null);
   const custom = color?.startsWith('#') ? color : null;
@@ -234,7 +233,7 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
   const letter = previewSymbol(symbol, name);
   const noName = !name.trim();
   const nickBad = personal?.nickState === 'taken' || personal?.nickState === 'invalid';
-  const shownTone = avatarTone(profileColor(shown), c);
+  const shownTone = { fill: person(shown), ink: personInk(shown) };
   const multi = graphemes(letter).length > 1;
   const pick = busy ? undefined : onPickColor;
   const colorLabel =
@@ -248,7 +247,7 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
         styles.preview,
         personal && styles.previewSmall,
         personal && narrow && styles.previewSmallNarrow,
-        { backgroundColor: shownTone.fill },
+        { borderColor: c.border, backgroundColor: shownTone.fill },
       ]}
     >
       <Text
@@ -278,7 +277,7 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
             <Text numberOfLines={2} style={[styles.pinnedName, narrow && styles.pinnedNameNarrow, { color: c.text }]}>
               {name.trim() || 'Имя'}
             </Text>
-            <Text numberOfLines={1} style={[styles.pinnedNick, narrow && styles.pinnedNickNarrow, { color: c.muted }]}>
+            <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }]}>
               {personal.nick ? `@${personal.nick}` : 'Без никнейма'}
             </Text>
           </View>
@@ -311,7 +310,7 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
           </Group>
           <Group
             title="Никнейм"
-            hint={NICK_STATE[personal.nickState] ?? 'Необязательно'}
+            hint={NICK_STATE[personal.nickState] }
             hintColor={nickBad ? c.red : personal.nickState === 'free' ? c.success : undefined}
             footer={<ErrorLine text={personal.nickError} />}
           >
@@ -356,7 +355,7 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
 
       <Group
         title="Символ"
-        hint={symbolInvalid ? 'Один знак или две буквы' : 'Инициалы или эмодзи'}
+        hint={symbolInvalid ? 'Один знак или две буквы' : undefined}
         hintColor={symbolInvalid ? c.red : undefined}
       >
         <Field
@@ -379,7 +378,7 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
             <View key={index} style={[styles.swatchRow, narrow && styles.swatchesNarrow]}>
               {row.map((key) => {
                 const on = color === key;
-                const tone = key === null ? { fill: c.panel, ink: c.text } : avatarTone(profileColor(key), c);
+                const tone = key === null ? { fill: c.panel, ink: c.text } : { fill: person(key), ink: personInk(key) };
                 return (
                   <Pressable
                     key={key ?? 'auto'}
@@ -387,18 +386,16 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
                     accessibilityLabel={key === null ? 'Авто' : COLOR_NAME[key]}
                     accessibilityState={{ selected: on, checked: on }} aria-checked={on}
                     onPress={pick ? () => pick(key) : undefined}
-                    style={[styles.swatch, { backgroundColor: tone.fill }]}
+                    style={[styles.swatch, { borderColor: c.border, backgroundColor: tone.fill }]}
                   >
                     {on ? <Icon name="check" size={18} color={tone.ink} strokeWidth={3} /> : null}
                     {key === null ? (
-                      <Text numberOfLines={1} style={[styles.autoText, narrow && styles.smallTextNarrow, { color: tone.ink }]}>
+                      <Text numberOfLines={1} style={[T.small, { color: tone.ink }]}>
                         Авто
                       </Text>
-                    ) : on ? null : (
-                      <View style={[styles.dot, { backgroundColor: profileColor(key) }]} />
-                    )}
+                    ) : null}
                     {on ? (
-                      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ring, { borderColor: tone.ink }]} />
+                      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ring, { borderColor: c.panel }]} />
                     ) : null}
                   </Pressable>
                 );
@@ -407,8 +404,8 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
           ))}
         </View>
         <View style={[styles.hueRow, narrow && { gap: 11, marginTop: 6 }]}>
-          <Text style={[styles.hueLabel, narrow && styles.smallTextNarrow, { color: c.text }]}>Свой оттенок</Text>
-          <Spectrum hue={dragHue ?? hexHue(profileColor(shown))} onDrag={setDragHue} onPick={pick} />
+          <Text style={[T.fieldLabel, styles.hueLabel, { color: c.text }]}>Свой оттенок</Text>
+          <Spectrum hue={dragHue ?? hexHue(person(shown))} onDrag={setDragHue} onPick={pick} />
         </View>
       </Group>
 
@@ -433,9 +430,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   pinnedText: { flex: 1, minWidth: 0, gap: px(4) },
   pinnedName: { fontFamily: fonts.sans600, fontSize: 20, lineHeight: 23, letterSpacing: -0.5 },
   pinnedNameNarrow: { fontSize: 18, lineHeight: 21 },
-  pinnedNick: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },
-  pinnedNickNarrow: { fontSize: 12, lineHeight: 15 },
-  previewSmall: { width: px(60), height: px(60),},
+    previewSmall: { width: px(60), height: px(60),},
   previewSmallNarrow: { width: px(48), height: px(48) },
   letterSmall: { fontSize: 28, lineHeight: 34, letterSpacing: -1 },
   letterSmallNarrow: { fontSize: 23, lineHeight: 27 },
@@ -446,16 +441,15 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   groupLast: { marginBottom: 0 },
   groupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(5), marginBottom: px(6) },
   groupHeadNarrow: { marginBottom: px(4) },
-  groupTitle: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 20, letterSpacing: -0.2 },
-  groupHint: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 12.5, lineHeight: 17, textAlign: 'right' },
+  groupHint: { flexShrink: 1, textAlign: 'right' },
   divider: { height: 1, marginTop: px(20), marginBottom: px(18) },
   dividerNarrow: { marginTop: px(12), marginBottom: px(11) },
   avatarTitle: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 23, letterSpacing: -0.5, marginBottom: px(10) },
   avatarTitleNarrow: { marginBottom: px(6) },
   identity: { flexDirection: 'row', alignItems: 'center', gap: px(12), marginBottom: px(6) },
-  preview: { width: 64, height: hit(64), alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  preview: { width: 64, height: hit(64), borderWidth: S.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   letter: { fontFamily: fonts.sans600, fontSize: 30, letterSpacing: -1.2 },
-  name: { flex: 1, fontFamily: fonts.sans600, fontSize: 32, lineHeight: 34, letterSpacing: -1.6 },
+  name: { flex: 1, ...T.innerTitle },
   swatches: { gap: px(8) },
   swatchesNarrow: { gap: px(6) },
   swatchRow: { flexDirection: 'row', gap: px(8) },
@@ -463,18 +457,16 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     flex: 1,
     minWidth: 0,
     height: hit(44),
+    borderWidth: S.border,
     overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: px(4),
   },
-  autoText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
-  smallTextNarrow: { fontSize: 13 },
-  dot: { width: 16, height: 16,},
   ring: { borderWidth: 2,},
   hueRow: { minHeight: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(15), marginTop: px(10) },
-  hueLabel: { flexShrink: 0, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
+  hueLabel: { flexShrink: 0 },
   /** Зона касания 44, сама полоска тонкая */
   stripZone: { flex: 1, minWidth: 0, height: hit(44), justifyContent: 'center' },
   strip: { height: 9, overflow: 'hidden' },
@@ -484,10 +476,6 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     marginTop: -THUMB / 2,
     width: THUMB,
     height: THUMB,
-    borderWidth: 3,
-    shadowColor: '#000000',
-    shadowOpacity: 0.17,
-    shadowRadius: 1,
-    shadowOffset: { width: 0, height: 0 },
+    borderWidth: S.border,
   },
 }));

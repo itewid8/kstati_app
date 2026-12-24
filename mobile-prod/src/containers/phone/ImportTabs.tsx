@@ -6,7 +6,7 @@ import { phoneRoutes } from '@/containers/calendar/usePhone';
 import { NoteImportContainer } from '@/containers/notes/NoteImportContainer';
 import { PhoneImportContainer } from '@/containers/phone/PhoneImportContainer';
 import { useStore } from '@/lib/store';
-import { fonts, useTheme } from '@/ui';
+import { size as S, type as T, useTheme } from '@/ui';
 
 type ImportTab = 'events' | 'notes';
 const TABS: { key: ImportTab; label: string; hint: string }[] = [
@@ -40,8 +40,8 @@ export function ImportTabs({ initial = 'events' }: { initial?: ImportTab }) {
     else router.replace(phoneRoutes.calendars());
   };
   const tabs = (
-    <View accessibilityRole="tablist" style={[styles.tabs, { backgroundColor: c.alt }]}>
-      {TABS.map((t) => {
+    <View accessibilityRole="tablist" style={[styles.tabs, { borderColor: c.border, backgroundColor: c.panel }]}>
+      {TABS.map((t, i) => {
         const on = t.key === tab;
         return (
           <Pressable
@@ -50,9 +50,9 @@ export function ImportTabs({ initial = 'events' }: { initial?: ImportTab }) {
             accessibilityState={{ selected: on }}
             accessibilityLabel={t.hint}
             onPress={() => select(t.key)}
-            style={[styles.tab, on && { backgroundColor: c.text }]}
+            style={[styles.tab, i > 0 && { borderLeftWidth: S.border, borderLeftColor: c.border }, on && { backgroundColor: c.text }]}
           >
-            <Text style={[styles.label, { color: on ? c.bg : c.text }]}>{t.label}</Text>
+            <Text style={[on ? T.tabActive : T.tab, { color: on ? c.bg : c.text }]}>{t.label}</Text>
           </Pressable>
         );
       })}
@@ -78,7 +78,6 @@ export function ImportTabs({ initial = 'events' }: { initial?: ImportTab }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   hidden: { display: 'none' },
-  tabs: { marginTop: 12, flexDirection: 'row', padding: 3,},
-  tab: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center' },
-  label: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  tabs: { marginTop: 12, flexDirection: 'row', borderWidth: S.border},
+  tab: { flex: 1, height: 37, alignItems: 'center', justifyContent: 'center' },
 });

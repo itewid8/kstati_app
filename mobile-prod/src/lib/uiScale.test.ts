@@ -4,7 +4,7 @@ import { metrics } from '../ui/densityMetrics';
 import { readUiScale, scaleCalendarFont, scaleFont, scaleRow, scaleSpace, UI_SCALES } from './uiScale';
 
 test('шкала содержит все варианты по возрастанию', () => {
-  assert.deepEqual([...UI_SCALES], [75, 80, 85, 90, 95, 100, 110]);
+  assert.deepEqual([...UI_SCALES], [75, 80, 85, 90, 95, 100, 105, 110]);
 });
 
 test('масштаб устройства: старые и неверные настройки безопасно возвращают 100%', () => {
@@ -15,18 +15,18 @@ test('масштаб списка меняет плотность, сохран�
   assert.equal(scaleFont(15, 90), 13.5);
   assert.equal(scaleFont(9, 85), 9);
   assert.equal(scaleFont(9, 75), 9);
-  assert.deepEqual(UI_SCALES.map(s => scaleFont(20, s)), [15, 16, 17, 18, 19, 20, 22]);
-  assert.deepEqual(UI_SCALES.map(s => scaleRow(50, s)), [38, 40, 43, 45, 48, 50, 55]);
-  assert.deepEqual(UI_SCALES.map(s => scaleRow(40, s)), [38, 38, 38, 38, 38, 40, 44]);
+  assert.deepEqual(UI_SCALES.map(s => scaleFont(20, s)), [15, 16, 17, 18, 19, 20, 21, 22]);
+  assert.deepEqual(UI_SCALES.map(s => scaleRow(50, s)), [38, 40, 43, 45, 48, 50, 53, 55]);
+  assert.deepEqual(UI_SCALES.map(s => scaleRow(40, s)), [38, 38, 38, 38, 38, 40, 42, 44]);
   assert.equal(scaleRow(30, 75), 30);
 });
 test('подписи календаря меняют кегль на каждом шаге шкалы', () => {
   const expected: [number, number[]][] = [
-    [6.5, [4.9, 5.2, 5.5, 5.9, 6.2, 6.5, 7.2]],
-    [9.5, [7.1, 7.6, 8.1, 8.6, 9, 9.5, 10.5]],
-    [10, [7.5, 8, 8.5, 9, 9.5, 10, 11]],
-    [11, [8.3, 8.8, 9.4, 9.9, 10.5, 11, 12.1]],
-    [12, [9, 9.6, 10.2, 10.8, 11.4, 12, 13.2]],
+    [6.5, [4.9, 5.2, 5.5, 5.9, 6.2, 6.5, 6.8, 7.2]],
+    [9.5, [7.1, 7.6, 8.1, 8.6, 9, 9.5, 10, 10.5]],
+    [10, [7.5, 8, 8.5, 9, 9.5, 10, 10.5, 11]],
+    [11, [8.3, 8.8, 9.4, 9.9, 10.5, 11, 11.6, 12.1]],
+    [12, [9, 9.6, 10.2, 10.8, 11.4, 12, 12.6, 13.2]],
   ];
   for (const [px, sizes] of expected) {
     const actual = UI_SCALES.map(s => scaleCalendarFont(px, s));
@@ -45,8 +45,8 @@ test('календарь на 100% возвращает исходное зна�
   assert.equal(scaleFont(12, 80), 10);
 });
 
-test('отступы уменьшаются до целых, на 100 и 110 геометрия не меняется', () => {
-  assert.deepEqual(UI_SCALES.map(s => scaleSpace(16, s)), [12, 13, 14, 14, 15, 16, 16]);
+test('отступы уменьшаются до целых, на 100, 105 и 110 геометрия не меняется', () => {
+  assert.deepEqual(UI_SCALES.map(s => scaleSpace(16, s)), [12, 13, 14, 14, 15, 16, 16, 16]);
   for (const s of UI_SCALES) {
     assert.equal(scaleSpace(0, s), 0);
     assert.equal(scaleSpace(1, s), 1);

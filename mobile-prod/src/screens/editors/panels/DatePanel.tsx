@@ -6,11 +6,12 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { IsoDate } from '@/lib/calendarLayout';
 import type { PersonColor } from '@/lib/types';
-import { fonts, useTheme } from '@/ui';
+import { size as S, useTheme } from '@/ui';
 import { useDensity } from '@/ui/density';
 import { Text } from '@/ui/ScaledText';
 import { MonthCalendar } from '../components/MonthCalendar';
 import { TimeWheel, type TimeValue } from '../components/TimeWheel';
+import { ET } from '../components/text';
 import { YearPicker } from '../components/YearPicker';
 
 export type DateView = 'month' | 'year';
@@ -64,7 +65,7 @@ export const DatePicker = memo(function DatePicker(p: DatePickerProps) {
     );
   }
   return (
-    <View style={[styles.panel, { backgroundColor: c.panel, borderColor: c.hair, padding: px(8) }]}>
+    <View style={[styles.panel, { backgroundColor: c.panel, borderColor: c.border, padding: px(8) }]}>
       <MonthCalendar
         year={p.year}
         month={p.month}
@@ -93,9 +94,9 @@ export const DatePicker = memo(function DatePicker(p: DatePickerProps) {
           accessibilityLabel="Без времени"
           accessibilityState={{ selected: p.noTime }}
           onPress={p.onToggleNoTime}
-          style={[styles.noTime, { width: width < 360 ? 100 : 112, backgroundColor: p.noTime ? c.text : c.alt }]}
+          style={[styles.noTime, { width: width < 360 ? 92 : 104, borderColor: c.border, backgroundColor: p.noTime ? c.text : c.panel }]}
         >
-          <Text numberOfLines={1} style={[styles.noTimeText, { color: p.noTime ? c.bg : c.text }]}>
+          <Text numberOfLines={1} style={[ET.noTime, { color: p.noTime ? c.bg : c.text }]}>
             Без времени
           </Text>
         </Pressable>
@@ -105,11 +106,9 @@ export const DatePicker = memo(function DatePicker(p: DatePickerProps) {
 });
 
 const styles = StyleSheet.create({
-  /** −8 гасит горизонтальный padding ExpandedPanel, чтобы отступ не удваивался */
-  panel: { marginHorizontal: -8, borderWidth: 1,},
+  panel: { borderWidth: S.border },
   divider: { height: 1 },
   timeRow: { flexDirection: 'row', alignItems: 'center' },
   wheel: { flex: 1, minWidth: 0 },
-  noTime: { height: 44, alignItems: 'center', justifyContent: 'center' },
-  noTimeText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
+  noTime: { height: 40, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
 });

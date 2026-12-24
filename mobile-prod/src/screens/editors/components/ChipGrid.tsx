@@ -1,12 +1,12 @@
 /**
- * Сетка пресетов 44px с зазором 6px (повтор, напоминания).
- * selected — фон alt, рамка accent и полужирный текст; used — уже добавлен (бледный текст).
+ * Сетка пресетов 40px с зазором 5px (повтор, напоминания).
+ * selected — залит цветом текста; used — уже добавлен (бледный текст).
  */
 import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { fonts, size as S, useTheme } from '@/ui';
+import { size as S, useTheme } from '@/ui';
 import { ET } from './text';
 
 export type ChipState = 'normal' | 'selected' | 'used';
@@ -47,15 +47,15 @@ function ChipGridInner<K extends string>({ items, columns = 3, weight = 'regular
                 onPress={onPress ? () => onPress(key) : undefined}
                 style={[
                   styles.chip,
-                  { borderColor: selected ? c.accent : c.hair, backgroundColor: selected ? c.alt : c.panel },
+                  { borderColor: used ? c.hair : c.border, backgroundColor: selected ? c.text : c.panel },
                 ]}
               >
                 <Text
-                  numberOfLines={1}
+                  numberOfLines={2}
                   style={[
                     selected ? ET.chipStrong : weight === 'medium' || used ? ET.chipMedium : ET.chip,
-                    selected ? styles.textStrong : styles.text,
-                    { color: used ? c.faint : c.text },
+                    styles.text,
+                    { color: selected ? c.bg : used ? c.faint : c.text },
                   ]}
                 >
                   {label}
@@ -75,10 +75,9 @@ function ChipGridInner<K extends string>({ items, columns = 3, weight = 'regular
 export const ChipGrid = memo(ChipGridInner) as typeof ChipGridInner;
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  grid: { gap: px(6) },
-  row: { flexDirection: 'row', gap: px(6) },
-  text: { fontFamily: fonts.sans500, fontSize: 11, letterSpacing: 0 },
-  textStrong: { fontFamily: fonts.sans600, fontSize: 11, letterSpacing: 0 },
-  chip: { flex: 1, minWidth: 0, height: hit(44), borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
+  grid: { gap: px(5) },
+  row: { flexDirection: 'row', gap: px(5) },
+  text: { letterSpacing: 0, lineHeight: 12, textAlign: 'center' },
+  chip: { flex: 1, minWidth: 0, height: hit(40), borderWidth: S.border, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center' },
   empty: { flex: 1 },
 }));

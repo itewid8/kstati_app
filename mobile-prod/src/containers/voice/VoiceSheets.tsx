@@ -284,7 +284,7 @@ export function DiscardVoiceChanges({ bottomInset, onContinue }: { bottomInset: 
   const { c } = useTheme();
   return (
     <VoicePanel title="Закрыть без сохранения?" onClose={onContinue} bottomInset={bottomInset}>
-      <Text style={{ fontFamily: fonts.sans500, fontSize: 15, lineHeight: 21, color: c.muted, marginVertical: 9 }}>
+      <Text style={{ fontFamily: fonts.sans500, fontSize: 15, lineHeight: 21, color: c.muted }}>
         Изменения в делах пропадут. Команда уже учтена.
       </Text>
       <VoiceAction label="Продолжить редактирование" tone="primary" onPress={onContinue} />

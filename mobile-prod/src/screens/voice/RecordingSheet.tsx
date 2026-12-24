@@ -7,11 +7,12 @@
  */
 import { useDensity } from '@/ui/density';
 import { memo, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { dragProgress } from '@/adapters/voice/recording';
-import { DIALOG_WIDTH, Icon, WIN, fonts, size as S, useDesktop, useTheme } from '@/ui';
+import { DIALOG_WIDTH, PushButton, SheetHead, WIN, fonts, size as S, space, type as T, useDesktop, useTheme } from '@/ui';
+import { Meter } from '../account/components/AccountMenu';
 import type { RecDrag } from '@/ui/BottomNav';
 import type { RecordingMode, SheetAction, VoiceSheetHeader } from './types';
 
@@ -51,23 +52,16 @@ export type VoiceActionProps = {
   row?: boolean;
 };
 
-/** До этой ширины экрана — узкая вёрстка */
-const NARROW = 365;
 const BARS = 54;
 const BAR_MIN = 3;
 const BAR_MAX = 42;
 const TRACK = 80;
 const THUMB = 9;
 
-function useNarrow() {
-  return useWindowDimensions().width <= NARROW;
-}
-
 /** Шторка на телефоне, окно по центру на компьютере */
 export function VoicePanel({ title, onClose, bottomInset = 0, live = false, children }: VoicePanelProps) {
   const { c } = useTheme();
   const desktop = useDesktop();
-  const narrow = useNarrow();
   const { nav } = useDensity();
   const navTop = bottomInset + S.navBottom + nav + WIN.nav;
   const bottom = live && !desktop ? navTop : 0;
@@ -84,19 +78,11 @@ export function VoicePanel({ title, onClose, bottomInset = 0, live = false, chil
         style={[
           styles.panel,
           desktop ? styles.dialog : styles.sheet,
-          { backgroundColor: c.bg, paddingHorizontal: narrow ? 13 : 17, paddingBottom },
+          { backgroundColor: c.bg, borderColor: c.border, paddingBottom },
         ]}
       >
-        <View style={styles.head}>
-          <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.title, narrow ? styles.titleNarrow : null, { color: c.text }]}>
-            {title}
-          </Text>
-          {onClose ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={styles.close}>
-              <Icon name="close" size={21} color={c.muted} />
-            </Pressable>
-          ) : null}
-        </View>
+        {desktop ? null : <View style={[styles.grabber, { backgroundColor: c.hairStrong }]} />}
+        <View accessibilityLiveRegion="polite"><SheetHead title={title} onClose={onClose} /></View>
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={styles.scrollBody}
@@ -115,21 +101,17 @@ export function VoicePanel({ title, onClose, bottomInset = 0, live = false, chil
 export const VoiceMeter = memo(function VoiceMeter({ quota, top }: { quota?: VoiceQuota | null; top?: number }) {
   const { c } = useTheme();
   let status = '';
-  let percent = 0;
   if (quota) {
     if (quota.left <= 0) status = 'Лимит исчерпан';
     else if (quota.left === 1) status = 'Осталась одна';
     else status = `Осталось ${quota.left} из ${quota.limit}`;
-    percent = quota.limit > 0 ? Math.min(100, Math.max(0, (quota.used / quota.limit) * 100)) : 100;
   }
   return (
-    <View style={[styles.meter, { marginTop: top ?? 19 }]}>
+    <View style={[styles.meter, top ? { marginTop: top } : null]}>
+      {quota ? <Meter used={quota.used} limit={quota.limit} /> : null}
       <View style={styles.meterRow}>
-        <Text style={[styles.meterLabel, { color: c.muted }]}>{quota ? 'Команды на сегодня' : 'Остаток неизвестен'}</Text>
-        {quota ? <Text style={[styles.meterValue, { color: c.accent }]}>{status}</Text> : null}
-      </View>
-      <View style={[styles.meterTrack, { backgroundColor: c.panel }]}>
-        <View style={[styles.meterFill, { width: `${percent}%`, backgroundColor: c.text }]} />
+        <Text style={[T.caption, { color: c.muted }]}>{quota ? 'Команды сегодня' : 'Остаток неизвестен'}</Text>
+        {quota ? <Text style={[T.caption, { fontFamily: fonts.mono600, color: quota.left <= 0 ? c.red : c.text }]}>{status}</Text> : null}
       </View>
     </View>
   );
@@ -137,24 +119,14 @@ export const VoiceMeter = memo(function VoiceMeter({ quota, top }: { quota?: Voi
 
 /** Кнопка голосовых экранов */
 export const VoiceAction = memo(function VoiceAction({ label, onPress, tone = 'default', row = false }: VoiceActionProps) {
-  const { c } = useTheme();
-  const narrow = useNarrow();
-  const backgroundColor = tone === 'primary' ? c.text : tone === 'subtle' ? 'transparent' : c.panel;
-  const color = tone === 'primary' ? c.bg : tone === 'subtle' ? c.accent : tone === 'danger' ? c.red : c.text;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
+    <PushButton
+      label={label}
+      kind={tone === 'primary' ? 'primary' : tone === 'danger' ? 'danger' : 'plain'}
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.action,
-        row ? styles.actionRow : styles.actionFull,
-        { minHeight: narrow ? 44 : 47, backgroundColor, opacity: pressed ? 0.7 : 1 },
-      ]}
-    >
-      <Text style={[styles.actionText, narrow ? styles.actionTextNarrow : null, { color }]}>{label}</Text>
-    </Pressable>
+      style={row ? styles.actionRow : undefined}
+    />
   );
 });
 
@@ -193,7 +165,7 @@ const HoldHint = memo(function HoldHint({ drag, ready }: { drag?: RecDrag | null
   });
   return (
     <View style={styles.hold} pointerEvents="none">
-      <Text style={[styles.prompt, { color: ready ? c.accent : c.text }]}>
+      <Text style={[styles.prompt, { color: c.text }]}>
         {ready ? 'Отпустите для разбора' : 'Удерживайте микрофон'}
       </Text>
       {/* Два слоя вместо анимации цвета: текст остаётся на общем ScaledText */}
@@ -210,7 +182,7 @@ const HoldHint = memo(function HoldHint({ drag, ready }: { drag?: RecDrag | null
         </Animated.View>
       </View>
       <View style={styles.gesture}>
-        <View style={[styles.gestureTrack, { backgroundColor: c.panel }]}>
+        <View style={[styles.gestureTrack, { backgroundColor: c.hair }]}>
           <Animated.View style={[styles.gestureFill, { backgroundColor: c.red }, fill]} />
         </View>
         <Animated.View style={[styles.thumb, { backgroundColor: c.red }, thumb]} />
@@ -255,32 +227,20 @@ const styles = StyleSheet.create({
   area: { position: 'absolute', left: 0, right: 0, top: 0 },
   end: { justifyContent: 'flex-end' },
   center: { alignItems: 'center', justifyContent: 'center' },
-  panel: { maxHeight: '94%', paddingTop: 10, overflow: 'hidden' },
-  sheet: { width: '100%',},
-  dialog: { width: DIALOG_WIDTH, maxWidth: '92%',},
-  head: { minHeight: 45, flexDirection: 'row', alignItems: 'center' },
-  title: { flex: 1, minWidth: 0, fontFamily: fonts.sans700, fontSize: 22, lineHeight: 26, letterSpacing: -0.6 },
-  titleNarrow: { fontSize: 20 },
-  close: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
-  // Оставить место под обводку цитаты и отступ чекбокса за краем текста.
-  scroll: { flexGrow: 0, flexShrink: 1, marginHorizontal: -7 },
-  scrollBody: { paddingHorizontal: 7 },
-  meter: { marginBottom: 12 },
+  panel: { maxHeight: '94%', paddingTop: 8, paddingHorizontal: space.side, gap: 10 },
+  sheet: { width: '100%', borderTopWidth: S.border },
+  dialog: { width: DIALOG_WIDTH, maxWidth: '92%', borderWidth: S.border },
+  grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: 4 },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  scrollBody: { gap: 10 },
+  meter: { gap: 6 },
   meterRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 4, columnGap: 7 },
-  meterLabel: { fontFamily: fonts.sans400, fontSize: 12.5, lineHeight: 17 },
-  meterValue: { fontFamily: fonts.sans500, fontSize: 12.5, lineHeight: 17 },
-  meterTrack: { height: 4, marginTop: 9, overflow: 'hidden' },
-  meterFill: { height: 4 },
-  action: { paddingHorizontal: 10, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
   actionRow: { flex: 1 },
-  actionFull: { width: '100%', marginTop: 10 },
-  actionText: { fontFamily: fonts.sans500, fontSize: 15, textAlign: 'center' },
-  actionTextNarrow: { fontSize: 14 },
-  actions: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  sound: { height: 52, marginTop: 3, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  actions: { flexDirection: 'row', gap: 8 },
+  sound: { height: 52, flexDirection: 'row', alignItems: 'center', gap: 14 },
   wave: { flex: 1, minWidth: 0, height: BAR_MAX, flexDirection: 'row', alignItems: 'center', gap: 2 },
   bar: { flex: 1, maxWidth: 5,},
-  duration: { fontFamily: fonts.mono500, fontSize: 16, lineHeight: 21, letterSpacing: -0.5 },
+  duration: { fontFamily: fonts.mono600, fontSize: 22, lineHeight: 28, letterSpacing: -0.66 },
   hold: { alignItems: 'center', gap: 8, paddingTop: 7, paddingBottom: 3 },
   prompt: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 20, textAlign: 'center' },
   hintBox: { minHeight: 21, justifyContent: 'center' },

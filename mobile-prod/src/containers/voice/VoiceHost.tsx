@@ -8,6 +8,8 @@ import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNo
 import { BackHandler, Platform, StyleSheet } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useShallow } from 'zustand/react/shallow';
+import { colorMap } from '@/adapters/common/people';
+import { colorsOf } from '@/adapters/voice/labels';
 import type { Snapshot } from '@/adapters/snapshot';
 import { reviewTasks, voiceGroup, voiceView, type VoiceTaskItem } from '@/adapters/voice/view';
 import { CardTaskEditor } from '@/components/CardTaskEditor';
@@ -147,6 +149,7 @@ function TaskReview({ items, transcript, s, bottomInset, backRef }: TaskReviewPr
             key: id,
             title: item.data.title,
             meta: [day(item.data.date), item.data.time, ...audience].filter(Boolean).join(' · '),
+            colors: colorsOf(s, colorMap(s), item.data.people?.length ? item.data.people : [s.me.id]).slice(0, 2),
             checked,
             duplicate,
             onEdit: () => setEditingId(id),

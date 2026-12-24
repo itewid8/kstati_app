@@ -1,14 +1,14 @@
 /**
- * Список строк в тонкой рамке через линию 1px:
- *  action — пункты меню 44px (удаление — красным);
- *  radio  — выбор одного: название + подпись, выбранный на мягком фоне с галочкой справа;
+ * Список строк в рамке 1.5 через линию 1px:
+ *  action — пункты меню 46px (удаление — красным);
+ *  radio  — выбор одного: название + подпись, выбранный залит цветом текста, галочка справа;
  *  check  — несколько: квадрат-галочка слева, название + подпись.
  */
 import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { Checkbox, Marquee, fonts, size as S, useTheme } from '@/ui';
+import { Checkbox, Icon, Marquee, size as S, type as T, useTheme } from '@/ui';
 
 export type OptionItem = {
   key: string;
@@ -28,10 +28,10 @@ export const OptionList = memo(function OptionList({ options, variant = 'action'
   const styles = useStyles();
   const { c } = useTheme();
   return (
-    <View style={[styles.box, { borderColor: c.hair, backgroundColor: c.panel }]}>
+    <View style={[styles.box, { borderColor: c.border, backgroundColor: c.panel }]}>
       {options.map((o, i) => {
         const on = variant === 'radio' && !!o.selected;
-        const ink = o.danger ? c.red : c.text;
+        const ink = on ? c.bg : o.danger ? c.red : c.text;
         const press = onPress ? () => onPress(o.key) : undefined;
         return (
           <Pressable
@@ -41,7 +41,7 @@ export const OptionList = memo(function OptionList({ options, variant = 'action'
             accessibilityLabel={o.label}
             onPress={press}
             disabled={!press}
-            style={[styles.row, i > 0 && [styles.divided, { borderTopColor: c.hair }], on && { backgroundColor: c.alt }]}
+            style={[styles.row, i > 0 && [styles.divided, { borderTopColor: c.hair }], on && { backgroundColor: c.text }]}
           >
             {variant === 'check' ? (
               <Checkbox checked={!!o.selected} onPress={press} accessibilityLabel={o.label} style={styles.check} />
@@ -51,10 +51,10 @@ export const OptionList = memo(function OptionList({ options, variant = 'action'
             ) : (
               <View style={styles.flex}>
                 <Marquee style={[styles.label, { color: ink }]}>{o.label}</Marquee>
-                {o.meta ? <Marquee style={[styles.meta, { color: c.muted }]}>{o.meta}</Marquee> : null}
+                {o.meta ? <Marquee style={[styles.meta, { color: on ? c.bg : c.muted }]}>{o.meta}</Marquee> : null}
               </View>
             )}
-            {on ? <Text style={[styles.mark, { color: c.accent }]}>✓</Text> : null}
+            {on ? <Icon name="check" size={14} color={c.bg} /> : null}
           </Pressable>
         );
       })}
@@ -67,17 +67,16 @@ export const OptionEmpty = memo(function OptionEmpty({ text }: { text: string })
   const styles = useStyles();
   const { c } = useTheme();
   return (
-    <View style={[styles.box, styles.row, { borderColor: c.hair, backgroundColor: c.panel }]}>
+    <View style={[styles.box, styles.row, { borderColor: c.border, backgroundColor: c.panel }]}>
       <Text style={[styles.meta, styles.flex, { color: c.muted }]}>{text}</Text>
     </View>
   );
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  box: { borderWidth: S.hairline, overflow: 'hidden' },
-  label: { fontFamily: fonts.sans500, fontSize: 14 },
-  meta: { fontFamily: fonts.sans500, fontSize: 13 },
-  mark: { fontFamily: fonts.sans600, fontSize: 14 },
+  box: { borderWidth: S.border, overflow: 'hidden' },
+  label: T.rowTitle,
+  meta: T.rowMeta,
   row: { minHeight: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(8), paddingHorizontal: px(12), paddingVertical: px(4) },
   divided: { minHeight: S.row + S.hairline, borderTopWidth: S.hairline },
   check: { marginLeft: -7 },

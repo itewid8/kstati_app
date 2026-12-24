@@ -8,7 +8,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
 import type { PersonColor } from '@/lib/types';
-import { Icon, Marquee, fonts, size as S, useInputColors, useTheme } from '@/ui';
+import { Icon, Marquee, fonts, size as S, type as T, useInputColors, useTheme } from '@/ui';
 import { PersonStrip } from '../../voice/components/PersonStrip';
 
 export type CardInput = {
@@ -65,7 +65,7 @@ export const SheetCard = memo(function SheetCard({ title, tag, meta, colors = NO
         ) : (
           <Marquee style={[styles.title, { color: c.text }, struck && styles.struck]}>{title}</Marquee>
         )}
-        {tag ? <Marquee style={[styles.tag, { color: c.muted }]}>{tag}</Marquee> : null}
+        {tag ? <Marquee style={[T.caption, styles.tag, { color: c.muted }]}>{tag}</Marquee> : null}
         {onRemove ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`Убрать: ${title}`} onPress={onRemove} style={styles.remove}>
             <Icon name="close" size={12} color={c.muted} />
@@ -77,10 +77,10 @@ export const SheetCard = memo(function SheetCard({ title, tag, meta, colors = NO
           </View>
         ) : null}
       </View>
-      {meta ? <Marquee style={[styles.meta, { color: c.muted }]}>{meta}</Marquee> : null}
+      {meta ? <Marquee style={[T.rowMeta, { color: c.muted }]}>{meta}</Marquee> : null}
     </>
   );
-  const frame = [styles.card, { borderColor: c.hair, backgroundColor: c.panel }];
+  const frame = [styles.card, { borderColor: c.border, backgroundColor: c.panel }];
   return onPress ? (
     <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={frame}>
       {body}
@@ -91,14 +91,13 @@ export const SheetCard = memo(function SheetCard({ title, tag, meta, colors = NO
 });
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  card: { borderWidth: S.hairline, paddingVertical: px(10), paddingHorizontal: px(12), gap: px(4) },
+  card: { borderWidth: S.border, paddingVertical: px(10), paddingHorizontal: px(12), gap: px(4) },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8) },
   title: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 15 },
   input: { padding: 0, minHeight: 20 },
   multiline: { maxHeight: 132, lineHeight: 20 },
   struck: { textDecorationLine: 'line-through' },
-  tag: { flexShrink: 1, maxWidth: '45%', fontFamily: fonts.sans500, fontSize: 13 },
-  meta: { fontFamily: fonts.sans500, fontSize: 13 },
+  tag: { flexShrink: 1, maxWidth: '45%' },
   /** Зона нажатия 44 без увеличения высоты карточки */
   remove: { width: hit(44), height: hit(44), marginVertical: -12, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
   icon: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },

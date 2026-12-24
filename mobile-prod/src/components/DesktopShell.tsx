@@ -39,7 +39,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined' && !document.getEle
     @media (hover: hover) and (min-width: 1024px) {
       [role="button"]:not([aria-disabled="true"]):hover, [role="tab"]:hover, [role="checkbox"]:hover, [role="switch"]:hover { opacity: .82 }
     }
-    :focus-visible { outline: 2px solid #2F6BDB !important; outline-offset: 2px }
+    :focus-visible { outline: 2px solid currentColor !important; outline-offset: 2px }
     /* Поля ввода — без рамки фокуса: фокус и так виден по курсору, а рамка с отступом вылезала за поле */
     input:focus-visible, textarea:focus-visible, [contenteditable="true"]:focus-visible { outline: none !important }
     * { scrollbar-width: thin }
@@ -130,7 +130,7 @@ function Sidebar({ active }: { active: NavTab | null }) {
               onPress={() => chrome.onNavigate(t.key)}
               style={(st) => [styles.tab, { borderColor: c.border, backgroundColor: on ? c.text : hovered(st) ? c.hair : c.panel }]}
             >
-              <Text style={[styles.tabLabel, { color: on ? c.bg : c.text }]}>{t.label}</Text>
+              <Text style={[on ? T.tabActive : T.tab, styles.tabLabel, { color: on ? c.bg : c.text }]}>{t.label}</Text>
               <Text style={[styles.hint, { color: on ? c.bg : c.muted }]}>{t.key1}</Text>
               {i === 0 ? <SnowCap seed={41} inset={S.border} /> : null}
             </Pressable>
@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
   recWinter: { marginTop: 92 },
   recFlat: { marginTop: 0 },
   tab: { height: 40, borderWidth: S.border, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center' },
-  tabLabel: { flex: 1, fontFamily: fonts.sans500, fontSize: 14 },
+  tabLabel: { flex: 1 },
   hint: { fontFamily: fonts.mono400, fontSize: 10, letterSpacing: 0.8 },
   link: { height: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8 },
   linkLabel: { fontFamily: fonts.sans500, fontSize: 14 },
@@ -216,5 +216,5 @@ const styles = StyleSheet.create({
   avatar: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontFamily: fonts.mono600, fontSize: 11 },
   rec: { height: 52, borderWidth: S.border, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
-  recDot: { width: 16, height: 16,},
+  recDot: { width: 16, height: 16, borderRadius: 8 },
 });

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { matches } from '@/adapters/lists/watch';
 import { FRESH_LABEL, GENRE_LABEL, KIND_LABEL, ORIGIN_LABEL, type Freshness, type Genre, type Kind, type Origin, type WatchFilters, type WatchItem, emptyFilters } from '@/lib/types';
-import { Icon, fonts, useTheme } from '@/ui';
+import { SheetHead, size as S, space, type as T, useTheme } from '@/ui';
 import { Text } from '@/ui/ScaledText';
 import { Sheet } from './Sheet';
 
@@ -72,8 +72,7 @@ export function FilterSheet({
   onApply: (f: WatchFilters) => void;
   onClose: () => void;
 }) {
-  const { c, dark } = useTheme();
-  const optionBg = dark ? c.alt : '#E8E7DF';
+  const { c } = useTheme();
   const [draft, setDraft] = useState(filters);
   // Новый черновик — при каждом открытии, до первого кадра
   const [wasVisible, setWasVisible] = useState(visible);
@@ -100,7 +99,7 @@ export function FilterSheet({
   const footer = (
     <View style={[styles.footer, { borderTopColor: c.hair }]}>
       {!count && active ? (
-        <Text style={[styles.empty, { color: c.muted }]}>Ничего не найдено. Снимите часть фильтров.</Text>
+        <Text style={[T.rowMeta, styles.empty, { color: c.muted }]}>ничего не найдено</Text>
       ) : null}
       <View style={[styles.row, { gap: 8 }]}>
         <Pressable
@@ -108,18 +107,18 @@ export function FilterSheet({
           accessibilityState={{ disabled: !active }}
           disabled={!active}
           onPress={() => setDraft(emptyFilters)}
-          style={[styles.action, { flex: 38, backgroundColor: c.alt, opacity: active ? 1 : 0.5 }]}
+          style={[styles.action, { flex: 38, borderColor: c.border, backgroundColor: c.panel, opacity: active ? 1 : 0.5 }]}
         >
-          <Text style={[styles.actionText, { color: active ? c.text : c.muted }]}>Сбросить</Text>
+          <Text style={[T.action, { color: active ? c.text : c.muted }]}>Сбросить</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled: !count }}
           disabled={!count}
           onPress={apply}
-          style={[styles.action, { flex: 62, backgroundColor: count ? c.text : c.alt }]}
+          style={[styles.action, { flex: 62, borderColor: count ? c.text : c.hairStrong, backgroundColor: count ? c.text : c.panel }]}
         >
-          <Text style={[styles.actionText, { color: count ? c.bg : c.muted }]}>{count ? `Показать · ${count}` : 'Нет совпадений'}</Text>
+          <Text style={[T.action, { color: count ? c.bg : c.muted }]}>{count ? `Показать · ${count}` : 'Нет совпадений'}</Text>
         </Pressable>
       </View>
     </View>
@@ -128,19 +127,12 @@ export function FilterSheet({
   return (
     <Sheet visible={visible} onClose={onClose} compact footer={footer}>
       <View style={styles.body}>
-        <View style={styles.head}>
-          <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>
-            Фильтры
-          </Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={styles.close}>
-            <Icon name="close" size={20} color={c.text} />
-          </Pressable>
-        </View>
-        {SECTIONS.map(({ key, rows }, i) => {
+        <SheetHead title="Фильтры" onClose={onClose} />
+        {SECTIONS.map(({ key, rows }) => {
           const chosen: readonly string[] = draft[key];
           return (
-            <View key={key} style={[styles.section, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.hair }]}>
-              <Text style={[styles.label, { color: c.muted }]}>{FILTER_META[key].title}</Text>
+            <View key={key} style={styles.section}>
+              <Text style={[T.section, { color: c.muted }]}>{FILTER_META[key].title}</Text>
               {rows.map((row) => (
                 <View key={row.join()} style={styles.row}>
                   {row.map((v) => {
@@ -151,9 +143,9 @@ export function FilterSheet({
                         accessibilityRole="button"
                         accessibilityState={{ selected: on }}
                         onPress={() => toggle(key, v)}
-                        style={[styles.option, { backgroundColor: on ? c.text : optionBg }]}
+                        style={[styles.option, { borderColor: c.border, backgroundColor: on ? c.text : c.panel }]}
                       >
-                        <Text style={[styles.optionText, { color: on ? c.bg : c.text }]}>{filterLabel(key, v, year)}</Text>
+                        <Text style={[T.small, styles.optionText, { color: on ? c.bg : c.text }]}>{filterLabel(key, v, year)}</Text>
                       </Pressable>
                     );
                   })}
@@ -168,17 +160,12 @@ export function FilterSheet({
 }
 
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: 17 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontFamily: fonts.sans600, fontSize: 22 },
-  close: { width: 44, height: 44, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
-  section: { paddingVertical: 8, gap: 5 },
-  label: { fontFamily: fonts.sans400, fontSize: 13, marginBottom: 3 },
+  body: { paddingHorizontal: space.side, gap: 6 },
+  section: { paddingVertical: 6, gap: 5 },
   row: { flexDirection: 'row', gap: 5 },
-  option: { flex: 1, minHeight: 44, paddingHorizontal: 4, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
-  optionText: { fontFamily: fonts.sans400, fontSize: 13, textAlign: 'center' },
-  footer: { paddingHorizontal: 17, paddingTop: 10, paddingBottom: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth },
-  empty: { fontFamily: fonts.sans400, fontSize: 13, textAlign: 'center' },
-  action: { height: 46, alignItems: 'center', justifyContent: 'center' },
-  actionText: { fontFamily: fonts.sans500, fontSize: 13 },
+  option: { flex: 1, minHeight: 40, borderWidth: S.border, paddingHorizontal: 4, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
+  optionText: { textAlign: 'center' },
+  footer: { paddingHorizontal: space.side, paddingTop: 10, paddingBottom: 12, gap: 8, borderTopWidth: S.hairline },
+  empty: { textAlign: 'center' },
+  action: { height: 46, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
 });

@@ -26,7 +26,7 @@ export const Phrase = memo(function Phrase({ text, onReparse }: Props) {
   if (!editing || !onReparse) {
     return (
       <Pressable accessibilityRole="button" accessibilityLabel={text} disabled={!onReparse} onPress={() => setEditing(true)}>
-        <Text style={[styles.phrase, { color: c.text }]}>{`«${text}»`}</Text>
+        <Text style={[styles.phrase, { color: c.text }]}>{text}</Text>
       </Pressable>
     );
   }
@@ -71,5 +71,5 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     textAlignVertical: 'top',
   },
-  button: { height: 36, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  button: { height: 46, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
 });

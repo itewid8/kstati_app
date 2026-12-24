@@ -81,6 +81,7 @@ export const AskMoveSheet = memo(function AskMoveSheet({
         key: task.id,
         title: task.title,
         meta: task.meta,
+        colors: task.colors,
         ...(first ? { from: `${prefix}${first.was}`, to: first.now } : {}),
         onEdit,
       },
@@ -93,6 +94,7 @@ export const AskMoveSheet = memo(function AskMoveSheet({
       title={confirmLabel === 'Перенести' ? 'Перенести дело?' : 'Изменить запись?'}
       phrase={phrase}
       rows={rows}
+      rowsTitle="Дело"
       note={header.note}
       rate={header.rate}
       quota={quota}
@@ -124,6 +126,6 @@ export const AskMoveSheet = memo(function AskMoveSheet({
 });
 
 const styles = StyleSheet.create({
-  extra: { gap: 6, marginBottom: 11 },
+  extra: { gap: 6 },
   text: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
 });

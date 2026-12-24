@@ -30,7 +30,7 @@ import { ShotViewer } from './ShotViewer';
 import { collectContext, logError } from '@/lib/diag';
 import { captureView, cropImage, imageSize, jpegBase64 } from '@/lib/screenshot';
 import { useStore } from '@/lib/store';
-import { Icon, fonts, size as S, useInputColors, useTheme, type IconName } from '@/ui';
+import { Icon, fonts, size as S, type as T, useInputColors, useTheme, type IconName } from '@/ui';
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Mode = 'frame' | 'crop';
@@ -71,7 +71,7 @@ function appState(): Record<string, unknown> {
 
 type Btn = { label?: string; icon?: IconName; on?: boolean; strong?: boolean; disabled?: boolean; onPress?: () => void; a11y?: string; style?: object };
 
-/** Кнопка-плашка с тонкой рамкой: текст или значок */
+/** Кнопка с рамкой: текст или значок */
 function Tool({ label, icon, on, strong, disabled, onPress, a11y, style }: Btn) {
   const { c } = useTheme();
   return (
@@ -84,13 +84,13 @@ function Tool({ label, icon, on, strong, disabled, onPress, a11y, style }: Btn) 
       style={[styles.tool, icon && !label ? styles.toolIcon : styles.flex, { borderColor: strong ? c.text : c.border, backgroundColor: on ? c.text : c.panel }, disabled && styles.off, style]}
     >
       {icon ? <Icon name={icon} size={18} color={on ? c.bg : c.text} /> : null}
-      {label ? <Text style={[styles.toolText, on && styles.toolTextOn, { color: on ? c.bg : c.text }]}>{label}</Text> : null}
+      {label ? <Text style={[T.small, { color: on ? c.bg : c.text }]}>{label}</Text> : null}
     </Pressable>
   );
 }
 
-/** Кнопка-значок без рамки */
-function HeadButton({ icon, size = 44, disabled, onPress, a11y }: { icon: IconName; size?: number; disabled?: boolean; onPress?: () => void; a11y: string }) {
+/** Квадратная кнопка-значок */
+function HeadButton({ icon, size = 40, disabled, onPress, a11y }: { icon: IconName; size?: number; disabled?: boolean; onPress?: () => void; a11y: string }) {
   const { c } = useTheme();
   return (
     <Pressable
@@ -100,14 +100,14 @@ function HeadButton({ icon, size = 44, disabled, onPress, a11y }: { icon: IconNa
       disabled={disabled}
       hitSlop={4}
       onPress={onPress}
-      style={[styles.sq, { width: size, height: size }, disabled && styles.off]}
+      style={[styles.sq, { width: size, height: size, borderColor: c.border, backgroundColor: c.panel }, disabled && styles.off]}
     >
-      <Icon name={icon} size={20} color={c.text} />
+      <Icon name={icon} size={18} color={c.text} />
     </Pressable>
   );
 }
 
-/** Скруглённая панель с тонкой рамкой */
+/** Панель с рамкой */
 function Box({ children }: { children: ReactNode }) {
   const { c } = useTheme();
   return <View style={[styles.box, { borderColor: c.border, backgroundColor: c.panel }]}>{children}</View>;
@@ -371,9 +371,9 @@ export function FeedbackEditor({ draft, close, modalBack }: { draft: BugReportDr
           </Text>
         </View>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" scrollEnabled={!live}>
-          <View style={[styles.seg, { backgroundColor: c.alt }]}>
-            <Tool label="Ошибка" style={[styles.segItem, kind !== 'bug' && styles.segOff]} on={kind === 'bug'} onPress={() => setKind('bug')} />
-            <Tool label="Предложение" style={[styles.segItem, kind !== 'idea' && styles.segOff]} on={kind === 'idea'} onPress={() => setKind('idea')} />
+          <View style={[styles.seg, { borderColor: c.border }]}>
+            <Tool label="Ошибка" style={styles.segItem} on={kind === 'bug'} onPress={() => setKind('bug')} />
+            <Tool label="Предложение" style={[styles.segItem, styles.segNext]} on={kind === 'idea'} onPress={() => setKind('idea')} />
           </View>
 
           <Box>
@@ -393,7 +393,7 @@ export function FeedbackEditor({ draft, close, modalBack }: { draft: BugReportDr
               style={[styles.input, { color: c.text }]}
             />
             <View style={styles.inputFoot}>
-              <Text accessibilityLabel={`Знаков: ${text.length} из ${MAX_TEXT}`} style={[styles.count, { color: text.length >= MAX_TEXT ? c.red : c.muted }]}>
+              <Text accessibilityLabel={`Знаков: ${text.length} из ${MAX_TEXT}`} style={[T.rowMeta, { color: text.length >= MAX_TEXT ? c.red : c.muted }]}>
                 {`${text.length} / ${MAX_TEXT}`}
               </Text>
               <Pressable
@@ -402,14 +402,14 @@ export function FeedbackEditor({ draft, close, modalBack }: { draft: BugReportDr
                 disabled={busy || dictation.state === 'working'}
                 onPress={() => void dictation.toggle()}
                 hitSlop={4}
-                style={[styles.mic, recording && { backgroundColor: c.red }]}
+                style={[styles.mic, { borderColor: c.border }, recording && { backgroundColor: c.red }]}
               >
                 {dictation.state === 'working' ? (
                   <ActivityIndicator size="small" color={c.muted} />
                 ) : recording ? (
                   <View style={[styles.stop, { backgroundColor: c.bg }]} />
                 ) : (
-                  <Icon name="mic" size={22} color={c.accent} />
+                  <Icon name="mic" size={22} color={c.text} />
                 )}
               </Pressable>
             </View>
@@ -419,11 +419,11 @@ export function FeedbackEditor({ draft, close, modalBack }: { draft: BugReportDr
             <Box>
               {editing ? (
                 <View style={[styles.shotHead, { borderBottomColor: c.hair }]}>
-                  <Text style={[styles.label, styles.flex, { color: c.text }]}>Снимок</Text>
-                  <HeadButton icon="undo" size={40} a11y="Отменить" disabled={hist.at === 0} onPress={undo} />
-                  <HeadButton icon="redo" size={40} a11y="Вернуть" disabled={hist.at === hist.list.length - 1} onPress={redo} />
+                  <Text style={[T.sectionTitle, styles.flex, { color: c.text }]}>Снимок</Text>
+                  <HeadButton icon="undo" size={34} a11y="Отменить" disabled={hist.at === 0} onPress={undo} />
+                  <HeadButton icon="redo" size={34} a11y="Вернуть" disabled={hist.at === hist.list.length - 1} onPress={redo} />
                   <Pressable accessibilityRole="button" onPress={() => (setCrop(null), setEditing(false))} style={styles.link}>
-                    <Text style={[styles.linkText, { color: c.text }]}>Готово</Text>
+                    <Text style={[T.small, { color: c.text }]}>Готово</Text>
                   </Pressable>
                 </View>
               ) : null}
@@ -473,14 +473,14 @@ export function FeedbackEditor({ draft, close, modalBack }: { draft: BugReportDr
                     {editing ? null : (
                       <>
                         <View style={styles.flex}>
-                          <Text numberOfLines={1} style={[styles.shotTitle, { color: c.text }]}>Снимок экрана</Text>
-                          {SCREENS[draft.route.split('?')[0] ?? ''] ? <Text style={[styles.infoSub, { color: c.muted }]}>{SCREENS[draft.route.split('?')[0] ?? '']}</Text> : null}
+                          <Text numberOfLines={1} style={[T.rowTitle, { color: c.text }]}>Снимок экрана</Text>
+                          {SCREENS[draft.route.split('?')[0] ?? ''] ? <Text style={[T.rowMeta, { color: c.muted }]}>{SCREENS[draft.route.split('?')[0] ?? '']}</Text> : null}
                           <Pressable accessibilityRole="button" accessibilityLabel="Изменить снимок" onPress={() => setEditing(true)} style={styles.shotEdit}>
-                            <Icon name="edit" size={18} color={c.accent} />
-                            <Text style={[styles.linkText, { color: c.accent }]}>Изменить</Text>
+                            <Icon name="edit" size={18} color={c.text} />
+                            <Text style={[T.small, { color: c.text }]}>Изменить</Text>
                           </Pressable>
                         </View>
-                        <Pressable accessibilityRole="button" accessibilityLabel="Убрать снимок" hitSlop={8} onPress={() => push({ shot: null, frame: null })} style={[styles.shotOff, { backgroundColor: c.alt }]}>
+                        <Pressable accessibilityRole="button" accessibilityLabel="Убрать снимок" hitSlop={8} onPress={() => push({ shot: null, frame: null })} style={[styles.shotOff, { borderColor: c.border, backgroundColor: c.panel }]}>
                           <Icon name="close" size={16} color={c.text} />
                         </Pressable>
                       </>
@@ -513,12 +513,11 @@ export function FeedbackEditor({ draft, close, modalBack }: { draft: BugReportDr
             </Box>
           ) : null}
 
-          <View>
+          <Box>
             <Pressable accessibilityRole="button" accessibilityLabel="Что получит поддержка" accessibilityState={{ expanded: info }} onPress={() => setInfo((v) => !v)} style={styles.infoRow}>
-              <Icon name="info" size={22} color={c.text} />
               <View style={styles.flex}>
-                <Text style={[styles.shotTitle, { color: c.text }]}>Что получит поддержка</Text>
-                <Text numberOfLines={1} style={[styles.infoSub, { color: c.muted }]}>Профиль · {Platform.OS === 'android' ? 'Android' : Platform.OS === 'ios' ? 'iPhone' : 'Браузер'} · Диагностика</Text>
+                <Text style={[T.rowTitle, { color: c.text }]}>Что получит поддержка</Text>
+                <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }]}>Профиль · {Platform.OS === 'android' ? 'Android' : Platform.OS === 'ios' ? 'iPhone' : 'Браузер'} · Диагностика</Text>
               </View>
               <Icon name={info ? 'chevronDown' : 'chevronRight'} size={14} color={c.muted} />
             </Pressable>
@@ -530,7 +529,7 @@ export function FeedbackEditor({ draft, close, modalBack }: { draft: BugReportDr
                   </View>
                 ))
               : null}
-          </View>
+          </Box>
           {error ? <Text style={[styles.error, { color: c.red }]}>{error}</Text> : null}
         </ScrollView>
         <ShotViewer
@@ -548,7 +547,7 @@ export function FeedbackEditor({ draft, close, modalBack }: { draft: BugReportDr
             onPress={() => void send()}
             style={[styles.button, { backgroundColor: c.text }, (busy || !idle) && styles.dimmed]}
           >
-            {busy ? <ActivityIndicator size="small" color={c.bg} /> : <Text style={[styles.buttonText, { color: c.bg }]}>{sendLabel}</Text>}
+            {busy ? <ActivityIndicator size="small" color={c.bg} /> : <Text style={[T.action, { color: c.bg }]}>{sendLabel}</Text>}
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -573,20 +572,16 @@ export function BugReport() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   flex: { flex: 1 },
-  head: { height: 44, marginTop: 12, marginLeft: 4, marginRight: 16, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  sq: { alignItems: 'center', justifyContent: 'center' },
-  title: { fontFamily: fonts.sans700, fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
+  head: { height: 40, marginTop: 16, marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sq: { borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  title: T.innerTitle,
   body: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, gap: 12 },
-  box: { borderWidth: S.hairline, overflow: 'hidden' },
-  label: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
+  box: { borderWidth: S.border, overflow: 'hidden' },
   link: { minHeight: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
-  linkText: { fontFamily: fonts.sans700, fontSize: 14, lineHeight: 20 },
   shotHead: { minHeight: 44, paddingLeft: 12, paddingRight: 4, flexDirection: 'row', alignItems: 'center', borderBottomWidth: S.hairline },
   shotRow: { minHeight: 130, paddingVertical: 12, paddingLeft: 24, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 26 },
-  shotTitle: { fontFamily: fonts.sans500, fontSize: 16, lineHeight: 22 },
   shotEdit: { minHeight: 44, marginBottom: -8, flexDirection: 'row', alignItems: 'center', gap: 7 },
-  shotOff: { position: 'absolute', top: 9, right: 9, width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-  infoSub: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
+  shotOff: { position: 'absolute', top: 9, right: 9, width: 28, height: 28, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   thumb: { overflow: 'hidden' },
   restore: { flexDirection: 'row', padding: 8 },
   shotWrap: { padding: 8, alignItems: 'center' },
@@ -595,30 +590,25 @@ const styles = StyleSheet.create({
   cropRect: { borderWidth: 2 },
   dim: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.45)' },
   handle: { position: 'absolute', width: 10, height: 10, borderWidth: 1.5 },
-  tools: { flexDirection: 'row', gap: 6, padding: 8, borderTopWidth: S.hairline },
-  seg: { flexDirection: 'row', padding: 3,},
-  segItem: { height: 40, borderWidth: 0,},
-  segOff: { backgroundColor: 'transparent' },
-  tool: { height: 40, borderWidth: S.hairline, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  tools: { flexDirection: 'row', gap: 8, padding: 8, borderTopWidth: S.hairline },
+  seg: { flexDirection: 'row', borderWidth: S.border },
+  segItem: { height: 37, borderWidth: 0 },
+  segNext: { borderLeftWidth: S.border },
+  tool: { height: 40, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   toolIcon: { width: 40 },
   wide: { flex: 1.3 },
-  toolText: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
-  toolTextOn: { fontFamily: fonts.sans700 },
   loading: { height: 80, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.35 },
   dimmed: { opacity: 0.4 },
   input: { minHeight: 150, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8, fontFamily: fonts.sans400, fontSize: 15, lineHeight: 20 },
   inputFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 12, paddingRight: 6, paddingBottom: 6 },
-  count: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
-  note: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
-  mic: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  mic: { width: 40, height: 40, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   stop: { width: 12, height: 12,},
-  infoRow: { minHeight: 56, paddingHorizontal: 2, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  infoRow: { minHeight: 46, paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
   kv: { flexDirection: 'row', borderTopWidth: S.hairline },
-  kvKey: { width: 100, paddingLeft: 12, paddingRight: 8, paddingVertical: 8, borderRightWidth: 0, fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
-  kvValue: { flex: 1, paddingLeft: 8, paddingRight: 12, paddingVertical: 8, fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
+  kvKey: { width: 100, paddingLeft: 12, paddingRight: 8, paddingVertical: 8, borderRightWidth: S.hairline, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 14 },
+  kvValue: { flex: 1, paddingLeft: 8, paddingRight: 12, paddingVertical: 8, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 14 },
   error: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
   buttons: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: S.hairline },
   button: { flex: 1, height: 46, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { fontFamily: fonts.sans700, fontSize: 15, lineHeight: 20 },
 });

@@ -23,7 +23,7 @@ import {
 } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
 import { ScrollView } from 'react-native-gesture-handler';
-import { Icon, Marquee, TopBar, fonts, size as S, space, type as T, useInputColors, useTheme, type TopBarAction } from '@/ui';
+import { Icon, Marquee, TopBar, size as S, space, type as T, useInputColors, useTheme, type TopBarAction } from '@/ui';
 import { KeyboardTargetContext, useEditorKeyboard } from './keyboard';
 import { TITLE_MAX } from './limits';
 import { titleShift } from './revealMath';
@@ -39,10 +39,6 @@ const TITLE_MAX_HEIGHT = 28 * 3;
 const BAR = 76;
 const BUTTON = 48;
 const BUTTON_BOTTOM = 14;
-/** Квадрат с галочкой — виден на светлой и тёмной теме */
-const DONE_GREEN = '#3F9463';
-/** Мягкий фон кнопки отметки: полупрозрачный, поэтому подходит обеим темам */
-const DONE_SOFT = 'rgba(63, 148, 99, 0.24)';
 /** Уже этой ширины (с учётом масштаба) «выполненным» не помещается — короткая подпись */
 const FULL_TOGGLE_WIDTH = 340;
 /** Уже этой ширины «Сохранить и …» — без пиктограммы и мельче */
@@ -116,7 +112,7 @@ const yes = () => true;
 export const EditorScaffold = memo(function EditorScaffold(props: Props) {
   const styles = useStyles();
   const { caption, title, colors, insets = NO_INSETS, saveDisabled = false, titleRef, onChangeTitle, children } = props;
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   const ic = useInputColors();
   const onBack = useMemo(() => dismissThen(props.onBack), [props.onBack]);
   const onMore = useMemo(() => dismissThen(props.onMore), [props.onMore]);
@@ -175,7 +171,7 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
             accessibilityLabel="Назад"
             disabled={!onBack}
             onPress={onBack}
-            style={({ pressed }) => [styles.headIcon, styles.headBack, { opacity: pressed ? 0.6 : 1 }]}
+            style={({ pressed }) => [styles.headIcon, { borderColor: c.border, backgroundColor: c.panel, opacity: pressed ? 0.6 : 1 }]}
           >
             <View style={styles.backArrow}>
               <Icon name="chevronRight" size={S.iconSmall} color={c.text} />
@@ -189,22 +185,21 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
               accessibilityState={{ expanded: kindSwitch.open, disabled: kindSwitch.disabled }}
               disabled={kindSwitch.disabled}
               onPress={onKindPress}
-              style={({ pressed }) => [styles.kind, { opacity: pressed ? 0.6 : 1 }]}
+              style={({ pressed }) => [styles.kind, { borderColor: c.border, backgroundColor: kindSwitch.open ? c.text : c.panel, opacity: pressed ? 0.6 : 1 }]}
             >
-              <Text numberOfLines={1} style={[styles.kindText, { color: c.text }]}>
+              <Text numberOfLines={1} style={[T.action, styles.shrink, { color: kindSwitch.open ? c.bg : c.text }]}>
                 {kindSwitch.label}
               </Text>
-              <Icon name={kindSwitch.open ? 'chevronUp' : 'chevronDown'} size={12} color={kindSwitch.disabled ? c.muted : c.text} />
+              <Icon name={kindSwitch.open ? 'chevronUp' : 'chevronDown'} size={12} color={kindSwitch.open ? c.bg : kindSwitch.disabled ? c.muted : c.text} />
             </Pressable>
-            {group ? <View style={[styles.headDivider, { backgroundColor: c.hair }]} /> : null}
-            {group ? <Marquee style={[styles.groupText, styles.shrink, { color: c.muted }]}>{group}</Marquee> : null}
+            {group ? <Marquee style={[T.caption, styles.shrink, { color: c.muted }]}>{group}</Marquee> : null}
           </View>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Ещё"
             disabled={!onMore}
             onPress={onMore}
-            style={({ pressed }) => [styles.headIcon, styles.headMore, { opacity: pressed ? 0.6 : 1 }]}
+            style={({ pressed }) => [styles.headIcon, { borderColor: c.border, backgroundColor: c.panel, opacity: pressed ? 0.6 : 1 }]}
           >
             <Icon name="dots" size={S.iconSmall} color={c.text} />
           </Pressable>
@@ -219,7 +214,7 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
       )}
       <View
         onLayout={onTitleLayout}
-        style={[styles.side, styles.titleBox, { top: insets.top + density.titleTop, borderBottomColor: c.hair }]}
+        style={[styles.side, styles.titleBox, { top: insets.top + density.titleTop, borderBottomColor: c.border }]}
       >
         <View style={styles.strip}>
           {colors.map((color, i) => (
@@ -244,10 +239,10 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
             selectionColor={ic.selectionColor}
             cursorColor={ic.cursorColor}
             accessibilityLabel="Название"
-            style={[ET.editorTitle, styles.titleText, styles.titleInput, titleAuto.style, { color: c.text }]}
+            style={[ET.editorTitle, styles.titleInput, titleAuto.style, { color: c.text }]}
           />
         ) : (
-          <Text accessibilityRole="header" style={[ET.editorTitle, styles.titleText, { color: c.text }]}>
+          <Text accessibilityRole="header" style={[ET.editorTitle, { color: c.text }]}>
             {title}
           </Text>
         )}
@@ -274,12 +269,12 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
             accessibilityRole="button"
             accessibilityLabel={creating ? 'Отмена' : 'Удалить'}
             onPress={onSecondary}
-            style={[styles.button, onToggleDone ? styles.trash : [styles.delete, { borderColor: c.hair, backgroundColor: c.panel }]]}
+            style={[styles.button, onToggleDone ? [styles.trash, { borderColor: c.red, backgroundColor: c.panel }] : [styles.delete, { borderColor: creating ? c.border : c.red, backgroundColor: c.panel }]]}
           >
             {onToggleDone ? (
               <Icon name="trash" size={20} color={c.red} />
             ) : (
-              <Text style={[T.action, styles.deleteText, { color: creating ? c.text : c.red }]}>{creating ? 'Отмена' : 'Удалить'}</Text>
+              <Text style={[T.action, { color: creating ? c.text : c.red }]}>{creating ? 'Отмена' : 'Удалить'}</Text>
             )}
           </Pressable>
         ) : null}
@@ -290,20 +285,18 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
             accessibilityState={{ disabled: toggleDisabled }}
             disabled={toggleDisabled}
             onPress={onToggleDone}
-            style={[styles.button, styles.toggle, { opacity: toggleDisabled ? 0.4 : 1 }]}
+            style={[styles.button, styles.toggle, { borderColor: c.border, backgroundColor: c.panel, opacity: toggleDisabled ? 0.4 : 1 }]}
           >
             <View style={[styles.toggleInner, smallToggle && styles.toggleInnerSmall]}>
               {combined && smallToggle ? null : done ? (
-                <Icon name="undo" size={18} color={dark ? '#8fd3ac' : '#12613c'} />
+                <Icon name="undo" size={18} color={c.text} />
               ) : (
-                <View style={styles.checkBox}>
-                  <View style={styles.check} />
-                </View>
+                <View style={[styles.checkBox, { borderColor: c.text }]} />
               )}
               <Text
                 numberOfLines={2}
                 maxFontSizeMultiplier={1.2}
-                style={[T.action, styles.toggleText, smallToggle && styles.toggleTextSmall, combined && smallToggle && styles.toggleTextCenter, { color: dark ? '#8fd3ac' : '#12613c' }]}
+                style={[T.action, styles.toggleText, smallToggle && styles.toggleTextSmall, combined && smallToggle && styles.toggleTextCenter, { color: c.text }]}
               >
                 {toggleCaption}
               </Text>
@@ -315,9 +308,9 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
           accessibilityState={{ disabled: saveDisabled }}
           disabled={saveDisabled}
           onPress={onSave}
-          style={[styles.button, styles.save, onToggleDone && styles.saveCompact, { borderColor: c.text, backgroundColor: c.text, opacity: saveDisabled ? 0.4 : 1 }]}
+          style={[styles.button, styles.save, onToggleDone && styles.saveCompact, { borderColor: c.border, backgroundColor: c.text, opacity: saveDisabled ? 0.4 : 1 }]}
         >
-          <Text maxFontSizeMultiplier={onToggleDone ? 1.2 : undefined} style={[T.action, styles.saveText, { color: c.bg }]}>
+          <Text maxFontSizeMultiplier={onToggleDone ? 1.2 : undefined} style={[T.action, { color: c.bg }]}>
             Сохранить
           </Text>
         </Pressable>
@@ -344,8 +337,8 @@ export const Notice = memo(function Notice({ label, text, tone }: EditorNotice) 
   return (
     <View accessibilityRole="alert" style={[styles.notice, { borderColor: color, backgroundColor: c.panel }]}>
       <View style={[styles.noticeStrip, { backgroundColor: color }]} />
-      <Text style={[ET.warnLabel, styles.noticeText, { color }]}>{label}</Text>
-      <Marquee style={[ET.warnText, styles.noticeText, styles.shrink, { color: c.text }]}>
+      <Text style={[ET.warnLabel, { color }]}>{label}</Text>
+      <Marquee style={[ET.warnText, styles.shrink, { color: c.text }]}>
         {text}
       </Marquee>
     </View>
@@ -355,54 +348,35 @@ export const Notice = memo(function Notice({ label, text, tone }: EditorNotice) 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
   side: { position: 'absolute', left: px(space.side), right: px(space.side) },
-  head: { flexDirection: 'row', alignItems: 'center' },
-  headIcon: { width: 44, height: 44, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
-  /** Значки стоят по краям колонки, область нажатия выходит в поля экрана */
-  headBack: { marginLeft: -12 },
-  headMore: { marginRight: -12 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  headIcon: { width: S.iconButton, height: S.iconButton, borderWidth: S.border, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   backArrow: { transform: [{ rotate: '180deg' }] },
-  headLead: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' },
-  kind: { minHeight: 44, maxWidth: '70%', flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(6) },
-  kindText: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 15, lineHeight: 19, letterSpacing: 0 },
-  headDivider: { width: S.hairline, height: 16, flexShrink: 0, marginHorizontal: px(10) },
-  groupText: { fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16, letterSpacing: 0 },
-  titleBox: { paddingLeft: px(12), paddingBottom: px(8), borderBottomWidth: S.hairline },
-  titleText: { fontFamily: fonts.sans600 },
+  headLead: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  kind: { height: S.iconButton, borderWidth: S.border, paddingHorizontal: px(10), maxWidth: '70%', flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  titleBox: { paddingLeft: px(12), paddingBottom: px(8), borderBottomWidth: S.border },
   strip: { position: 'absolute', left: 0, top: 2, bottom: 10, width: S.strip },
   stripPart: { flex: 1 },
   /** Поле названия без своих отступов — текст там же, где у заголовка-текста */
   titleInput: { padding: 0, margin: 0, maxHeight: TITLE_MAX_HEIGHT },
   scroll: { position: 'absolute', left: 0, right: 0, ...WEB_SCROLL },
-  content: { paddingHorizontal: px(space.side), paddingBottom: px(16), gap: px(12) },
+  content: { paddingHorizontal: px(space.side), paddingBottom: px(16), gap: px(10) },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.hairline },
   actions: { height: BUTTON, flexDirection: 'row', gap: px(8) },
-  button: { borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
+  button: { borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   /** Основное действие вдвое шире удаления */
   delete: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   save: { flexGrow: 2, flexShrink: 1, flexBasis: 0 },
-  /** Ряд с отметкой: корзина 44px без фона и рамки, отметка в полтора раза шире «Сохранить» */
-  trash: { width: 44, borderWidth: 0 },
-  toggle: { flexGrow: 1.5, flexShrink: 1, flexBasis: 0, borderWidth: 0, backgroundColor: DONE_SOFT },
+  /** Ряд с отметкой: корзина 48px, отметка в полтора раза шире «Сохранить» */
+  trash: { width: BUTTON },
+  toggle: { flexGrow: 1.5, flexShrink: 1, flexBasis: 0 },
   /** Отступы внутри, чтобы не сбивать соотношение ширин кнопок */
   toggleInner: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: px(8), paddingHorizontal: px(6) },
   toggleInnerSmall: { gap: px(6), paddingHorizontal: px(2) },
   saveCompact: { flexGrow: 1 },
-  checkBox: { width: 22, height: 22, flexShrink: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: DONE_GREEN },
-  check: {
-    width: 7,
-    height: 12,
-    marginTop: -3,
-    borderRightWidth: 2,
-    borderBottomWidth: 2,
-    borderColor: '#FFFFFF',
-    transform: [{ rotate: '45deg' }],
-  },
-  toggleText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 16, letterSpacing: 0 },
-  toggleTextSmall: { fontSize: 12, lineHeight: 14 },
+  checkBox: { width: S.checkbox, height: S.checkbox, flexShrink: 0, borderWidth: S.border },
+  toggleText: { flexShrink: 1, fontSize: 10, lineHeight: 13, letterSpacing: 0 },
+  toggleTextSmall: { fontSize: 9, lineHeight: 12 },
   toggleTextCenter: { textAlign: 'center' },
-  deleteText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18, letterSpacing: 0 },
-  saveText: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18, letterSpacing: 0 },
-  noticeText: { fontFamily: fonts.sans500, letterSpacing: 0 },
   notice: {
     minHeight: hit(40),
     overflow: 'hidden',
@@ -411,7 +385,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     gap: px(8),
     paddingLeft: px(11),
     paddingRight: px(8),
-    borderWidth: S.hairline,
+    borderWidth: S.border,
   },
   noticeStrip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
   shrink: { flexShrink: 1 },

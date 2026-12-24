@@ -5,10 +5,9 @@
 import { createDensityStyles } from '@/ui/density';
 import { memo, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
-import { Icon, fonts, useTheme } from '@/ui';
+import { Icon, IconButton, PushButton, SectionBox, fonts, size as S, space, type as T, useTheme } from '@/ui';
 import { personTile } from '@/ui/useTheme';
 import { FeedRow } from './components/FeedRow';
 
@@ -79,11 +78,9 @@ export type ActivityScreenProps = {
 };
 
 const NO_INSETS = { top: 0, bottom: 0 };
-const HEADER_TOP = 6;
-const HEADER_HEIGHT = 44;
+const HEADER_TOP = S.innerTop;
+const HEADER_HEIGHT = S.topBarHeight;
 const NARROW_WIDTH = 350;
-/** До этой ширины шапка набрана мельче */
-const COMPACT_WIDTH = 360;
 const PERSONAL_LABEL = 'Личное';
 
 type Filter = 'all' | 'new' | 'mine' | 'others';
@@ -110,38 +107,6 @@ function matches(e: FeedEvent, filter: Filter): boolean {
   if (filter === 'mine') return !!e.mine;
   if (filter === 'others') return !e.mine;
   return true;
-}
-
-type IconProps = { color: string };
-
-function ChevronDown({ color }: IconProps) {
-  return (
-    <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
-      <Path d="M2.5 4.5 6 8l3.5-3.5" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
-function Check({ color }: IconProps) {
-  return (
-    <Svg width={18} height={18} viewBox="0 0 18 18" fill="none">
-      <Path d="m3.5 9.5 3.5 3.5 7.5-8" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
-function DoubleCheck({ color }: IconProps) {
-  return (
-    <Svg width={18} height={14} viewBox="0 0 18 14" fill="none">
-      <Path
-        d="m1.5 7.5 3.5 3.5 7-8M8.5 10.5l.5.5 7-8"
-        stroke={color}
-        strokeWidth={1.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
 }
 
 type EventRowProps = {
@@ -213,7 +178,7 @@ function ScopeMenu({ options, value, top, side, bottom, onSelect, onClose }: Sco
             width: Math.min(260, width - side * 2),
             maxHeight: Math.max(132, height - top - bottom - 16),
             backgroundColor: c.panel,
-            borderColor: c.hair,
+            borderColor: c.border,
           },
         ]}
       >
@@ -227,15 +192,15 @@ function ScopeMenu({ options, value, top, side, bottom, onSelect, onClose }: Sco
                 accessibilityRole="radio"
                 accessibilityLabel={o.label}
                 accessibilityState={{ checked }}
-                style={({ pressed }) => [styles.option, pressed ? { backgroundColor: c.alt } : null]}
+                style={({ pressed }) => [styles.option, checked ? { backgroundColor: c.text } : pressed ? { backgroundColor: c.alt } : null]}
               >
                 <Text
                   numberOfLines={2}
-                  style={[styles.optionText, checked ? styles.strong : null, { color: c.text }]}
+                  style={[T.rowTitle, styles.optionText, { color: checked ? c.bg : c.text }]}
                 >
                   {o.label}
                 </Text>
-                <View style={styles.optionCheck}>{checked ? <Check color={c.text} /> : null}</View>
+                <View style={styles.optionCheck}>{checked ? <Icon name="check" size={16} color={c.bg} /> : null}</View>
               </Pressable>
             );
           })}
@@ -249,12 +214,11 @@ type UnavailableModalProps = {
   /** Нет — событие уже пропало из данных */
   event?: FeedEvent;
   side: number;
-  compact: boolean;
   insets: { top: number; bottom: number };
   onClose: () => void;
 };
 
-function UnavailableModal({ event, side, compact, insets, onClose }: UnavailableModalProps) {
+function UnavailableModal({ event, side, insets, onClose }: UnavailableModalProps) {
   const styles = useStyles();
   const { c } = useTheme();
   // Закрытый доступ важнее удаления: название не раскрываем
@@ -270,13 +234,11 @@ function UnavailableModal({ event, side, compact, insets, onClose }: Unavailable
     <Modal visible statusBarTranslucent animationType="fade" onRequestClose={onClose}>
       <View style={[styles.screen, { backgroundColor: c.bg, paddingTop: insets.top + HEADER_TOP }]}>
         <View style={[styles.header, { marginHorizontal: side }]}>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Назад" style={styles.back}>
-            <Icon name="back" size={22} color={c.text} />
-          </Pressable>
+          <IconButton icon="back" accessibilityLabel="Назад" onPress={onClose} />
           <Text
             numberOfLines={1}
             accessibilityRole="header"
-            style={[styles.title, compact ? styles.titleCompact : null, styles.noticeHeader, { color: c.text }]}
+            style={[T.innerTitle, styles.noticeHeader, { color: c.text }]}
           >
             {title}
           </Text>
@@ -290,16 +252,7 @@ function UnavailableModal({ event, side, compact, insets, onClose }: Unavailable
           ) : null}
           <Text style={[styles.noticeHint, { color: c.muted }]}>{hint}</Text>
         </ScrollView>
-        <Pressable
-          onPress={onClose}
-          accessibilityRole="button"
-          style={[
-            styles.noticeButton,
-            { marginHorizontal: side, marginBottom: insets.bottom + 17, backgroundColor: c.text },
-          ]}
-        >
-          <Text style={[styles.noticeButtonText, { color: c.bg }]}>Вернуться в ленту</Text>
-        </Pressable>
+        <PushButton kind="primary" label="Вернуться в ленту" onPress={onClose} style={{ marginHorizontal: side, marginBottom: insets.bottom + 17 }} />
       </View>
     </Modal>
   );
@@ -318,11 +271,10 @@ export const ActivityScreen = memo(function ActivityScreen({
   offline,
 }: ActivityScreenProps) {
   const styles = useStyles();
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   const { width } = useWindowDimensions();
   const narrow = width <= NARROW_WIDTH;
-  const compact = width <= COMPACT_WIDTH;
-  const side = narrow ? 13 : 17;
+  const side = space.side;
 
   const [filter, setFilter] = useState<Filter>(() =>
     initialNew && days.some((d) => d.events.some((e) => e.fresh)) ? 'new' : 'all',
@@ -373,8 +325,7 @@ export const ActivityScreen = memo(function ActivityScreen({
   const emptyHint =
     offline && !isFiltered ? 'Подключитесь к интернету, чтобы загрузить события.' : emptyState?.hint;
   const canMark = fresh > 0;
-  const markColor = canMark ? c.accent : c.muted;
-  const badgeColor = dark ? '#51312d' : '#ffddd6';
+  const markColor = canMark ? c.text : c.muted;
 
   const showAll = () => {
     setFilter('all');
@@ -386,14 +337,12 @@ export const ActivityScreen = memo(function ActivityScreen({
     <View style={[styles.screen, { backgroundColor: c.bg, paddingTop: insets.top + HEADER_TOP }]}>
       <View style={[styles.header, { marginHorizontal: side }]}>
         {onBack ? (
-          <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Назад" style={styles.back}>
-            <Icon name="back" size={22} color={c.text} />
-          </Pressable>
+          <IconButton icon="back" accessibilityLabel="Назад" onPress={onBack} />
         ) : null}
         <Text
           numberOfLines={1}
           accessibilityRole="header"
-          style={[styles.title, compact ? styles.titleCompact : null, { color: c.text }]}
+          style={[T.innerTitle, styles.title, { color: c.text }]}
         >
           Активность
         </Text>
@@ -404,15 +353,15 @@ export const ActivityScreen = memo(function ActivityScreen({
               accessibilityRole="button"
               accessibilityLabel={`Активность · ${scopeLabel}`}
               accessibilityState={{ expanded: menuOpen }}
-              style={styles.scope}
+              style={[styles.scope, { borderColor: c.border, backgroundColor: c.panel }]}
             >
-              <Text numberOfLines={1} style={[styles.scopeText, compact ? styles.scopeTextCompact : null, { color: c.text }]}>
+              <Text numberOfLines={1} style={[T.small, styles.scopeText, { color: c.text }]}>
                 {scopeLabel}
               </Text>
-              <ChevronDown color={c.text} />
+              <Icon name="chevronDown" size={11} color={c.text} />
             </Pressable>
           ) : (
-            <Text numberOfLines={1} style={[styles.scopeText, compact ? styles.scopeTextCompact : null, { color: c.muted }]}>
+            <Text numberOfLines={1} style={[T.small, styles.scopeText, { color: c.muted }]}>
               {caption}
             </Text>
           )}
@@ -420,10 +369,10 @@ export const ActivityScreen = memo(function ActivityScreen({
       </View>
 
       <View
-        style={[styles.filters, { marginHorizontal: side, backgroundColor: c.alt }]}
+        style={[styles.filters, { marginHorizontal: side, borderColor: c.border, backgroundColor: c.panel }]}
         accessibilityRole="tablist"
       >
-        {FILTERS.map((f) => {
+        {FILTERS.map((f, i) => {
           const selected = f.id === filter;
           const isNew = f.id === 'new';
           return (
@@ -434,40 +383,24 @@ export const ActivityScreen = memo(function ActivityScreen({
               accessibilityLabel={isNew ? `${f.label} ${fresh}` : f.label}
               accessibilityState={{ selected }}
               aria-selected={selected}
-              style={[styles.filter, { flex: f.flex }]}
+              style={[styles.filter, { flex: f.flex }, i > 0 && { borderLeftWidth: S.border, borderLeftColor: c.border }, selected && { backgroundColor: c.text }]}
             >
-              {selected ? <View style={[styles.filterFill, { backgroundColor: c.text }]} /> : null}
               <Text
                 numberOfLines={1}
-                style={[
-                  styles.filterText,
-                  narrow ? styles.filterTextNarrow : null,
-                  selected ? styles.strong : null,
-                  { color: selected ? c.bg : c.muted },
-                ]}
+                style={[selected ? T.tabActive : T.tab, styles.filterText, narrow ? styles.filterTextNarrow : null, { color: selected ? c.bg : c.text }]}
               >
                 {f.label}
               </Text>
               {isNew ? (
-                <View style={[styles.badge, fresh > 0 ? { backgroundColor: selected ? c.bg : badgeColor } : null]}>
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.badgeText,
-                      { color: fresh > 0 ? (selected ? c.text : c.red) : selected ? c.bg : c.muted },
-                    ]}
-                  >
-                    {fresh}
-                  </Text>
-                </View>
+                <Text numberOfLines={1} style={[styles.badgeText, { color: selected ? c.bg : fresh > 0 ? c.red : c.muted }]}>{fresh}</Text>
               ) : null}
             </Pressable>
           );
         })}
       </View>
 
-      <View style={[styles.summary, { marginHorizontal: side, borderBottomColor: c.hair }]}>
-        <Text style={[styles.period, narrow ? styles.summaryTextNarrow : null, { color: c.muted }]}>
+      <View style={[styles.summary, { marginHorizontal: side }]}>
+        <Text style={[T.caption, styles.period, { color: c.muted }]}>
           {offline ? 'Без сети' : 'За 30 дней'}
         </Text>
         {onMarkAllSeen && filter !== 'mine' && !isEmpty ? (
@@ -478,8 +411,8 @@ export const ActivityScreen = memo(function ActivityScreen({
             accessibilityState={{ disabled: !canMark }}
             style={styles.readAll}
           >
-            <DoubleCheck color={markColor} />
-            <Text style={[styles.readAllText, narrow ? styles.summaryTextNarrow : null, { color: markColor }]}>
+            <Icon name="check" size={14} color={markColor} />
+            <Text style={[T.small, { color: markColor }]}>
               {canMark ? 'Прочитать все' : 'Все прочитаны'}
             </Text>
           </Pressable>
@@ -499,26 +432,12 @@ export const ActivityScreen = memo(function ActivityScreen({
             <Text style={[styles.emptyTitle, { color: c.text }]}>{emptyState?.empty}</Text>
             <Text style={[styles.emptyHint, { color: c.muted }]}>{emptyHint}</Text>
             {emptyAction ? (
-              <Pressable
-                onPress={emptyAction}
-                accessibilityRole="button"
-                style={[styles.emptyButton, { backgroundColor: c.alt }]}
-              >
-                <Text style={[styles.emptyButtonText, { color: c.text }]}>
-                  {isFiltered ? 'Показать все события' : 'Назад'}
-                </Text>
-              </Pressable>
+              <PushButton label={isFiltered ? 'Показать все события' : 'Назад'} onPress={emptyAction} style={styles.emptyButton} />
             ) : null}
           </View>
         ) : null}
         {shown.map((d, dayIndex) => (
-          <View key={d.id} style={dayIndex === 0 ? styles.firstDay : styles.day}>
-            <View style={styles.dayHead}>
-              <Text accessibilityRole="header" style={[styles.dayLabel, { color: c.text }]}>
-                {d.label}
-              </Text>
-              <Text style={[styles.dayDate, { color: c.muted }]}>{d.shortDate ?? d.date}</Text>
-            </View>
+          <SectionBox key={d.id} title={d.label} count={d.shortDate ?? d.date} style={dayIndex === 0 ? styles.firstDay : styles.day}>
             {d.events.map((e, i) => (
               <EventRow
                 key={e.id}
@@ -529,7 +448,7 @@ export const ActivityScreen = memo(function ActivityScreen({
                 onOpenEvent={onOpenEvent}
               />
             ))}
-          </View>
+          </SectionBox>
         ))}
       </ScrollView>
 
@@ -552,7 +471,6 @@ export const ActivityScreen = memo(function ActivityScreen({
         <UnavailableModal
           event={unavailable}
           side={side}
-          compact={compact}
           insets={insets}
           onClose={() => setUnavailableId(null)}
         />
@@ -561,57 +479,42 @@ export const ActivityScreen = memo(function ActivityScreen({
   );
 });
 
-const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+const useStyles = createDensityStyles(({ px, hit, tab }) => StyleSheet.create({
   screen: { flex: 1 },
-  strong: { fontFamily: fonts.sans600 },
+  header: { height: HEADER_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  title: { flexShrink: 1 },
+  scopeBox: { flex: 1, minWidth: 0, alignItems: 'flex-end' },
+  scope: { maxWidth: '100%', minHeight: HEADER_HEIGHT, borderWidth: S.border, paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  scopeText: { flexShrink: 1 },
 
-  header: { height: hit(HEADER_HEIGHT), flexDirection: 'row', alignItems: 'center' },
-  back: { width: hit(44), height: hit(44), marginLeft: -12, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
-  title: { flexShrink: 0, marginLeft: 2, fontFamily: fonts.sans600, fontSize: 24, lineHeight: 28, letterSpacing: -0.84 },
-  titleCompact: { fontSize: 21, lineHeight: 25 },
-  scopeBox: { flex: 1, minWidth: 0, marginLeft: px(12), alignItems: 'flex-end' },
-  scope: { maxWidth: '100%', minHeight: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(5) },
-  scopeText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
-  scopeTextCompact: { fontSize: 13, lineHeight: 17 },
-
-  filters: { height: hit(44), marginTop: px(5), flexDirection: 'row', paddingHorizontal: 2, gap: 1 },
+  filters: { height: tab, marginTop: px(12), flexDirection: 'row', borderWidth: S.border },
   filter: { minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: px(5) },
-  filterFill: { position: 'absolute', top: 3, bottom: 3, left: 1, right: 1,},
-  filterText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 17, letterSpacing: -0.17 },
-  filterTextNarrow: { fontSize: 13, lineHeight: 16 },
-  badge: { minWidth: 19, flexShrink: 0, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { fontFamily: fonts.sans600, fontSize: 12, lineHeight: 19, fontVariant: ['tabular-nums'] },
+  filterText: { flexShrink: 1 },
+  filterTextNarrow: { letterSpacing: 0 },
+  badgeText: { flexShrink: 0, fontFamily: fonts.mono600, fontSize: 11, lineHeight: 14 },
 
-  summary: { minHeight: hit(45), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: px(5), borderBottomWidth: 1 },
-  period: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17 },
-  readAll: { minHeight: hit(43), flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(5) },
-  readAllText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
-  summaryTextNarrow: { fontSize: 12.5 },
+  summary: { minHeight: hit(40), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: px(5) },
+  period: { flexShrink: 1 },
+  readAll: { minHeight: hit(40), flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(5) },
 
   scroll: { flex: 1 },
-  firstDay: { marginTop: px(13) },
-  day: { marginTop: px(18) },
-  dayHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: px(8), marginBottom: 2 },
-  dayLabel: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 21, letterSpacing: -0.37 },
-  dayDate: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17 },
+  firstDay: { flexShrink: 0 },
+  day: { flexShrink: 0, marginTop: px(12) },
 
   empty: { alignItems: 'center', paddingTop: px(48), paddingHorizontal: px(12) },
   emptyTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22, textAlign: 'center' },
   emptyHint: { marginTop: px(6), fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19, textAlign: 'center' },
-  emptyButton: { minHeight: hit(44), marginTop: px(18), paddingHorizontal: px(16), alignItems: 'center', justifyContent: 'center' },
-  emptyButtonText: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18, textAlign: 'center' },
+  emptyButton: { marginTop: px(18), paddingHorizontal: px(16) },
 
   noticeHeader: { flexShrink: 1 },
   notice: { paddingTop: 20, paddingBottom: px(20), rowGap: px(6) },
   noticeTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
   noticeHint: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21 },
-  noticeButton: { minHeight: hit(50), alignItems: 'center', justifyContent: 'center' },
-  noticeButtonText: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 20, textAlign: 'center' },
 
   scrim: { backgroundColor: 'rgba(0,0,0,0.32)' },
-  menu: { position: 'absolute', borderWidth: 1, overflow: 'hidden' },
+  menu: { position: 'absolute', borderWidth: S.border, overflow: 'hidden' },
   menuScroll: { flexGrow: 0, flexShrink: 1 },
-  option: { minHeight: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(10), paddingHorizontal: px(14), paddingVertical: px(8) },
-  optionText: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20 },
+  option: { minHeight: hit(46), flexDirection: 'row', alignItems: 'center', gap: px(10), paddingHorizontal: px(12), paddingVertical: px(8) },
+  optionText: { flex: 1, minWidth: 0 },
   optionCheck: { width: 18, height: 18, flexShrink: 0 },
 }));
