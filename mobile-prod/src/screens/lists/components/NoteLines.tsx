@@ -304,7 +304,7 @@ const Line = memo(function Line(props: LineProps) {
           checked={done}
           onPress={editable ? () => onToggleCheck?.(index) : undefined}
           accessibilityLabel={b.text || 'Пункт'}
-          emptyFill="none"
+         
           tapWidth={22}
           tapHeight={22}
         />

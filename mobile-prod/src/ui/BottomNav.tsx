@@ -1,6 +1,6 @@
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -250,6 +250,8 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
   const styles = useStyles();
   const { c } = useTheme();
   const recording = useContext(RecordingContext);
+  /** На низком экране фигурки закрыли бы последнюю строку списка */
+  const tall = useWindowDimensions().height >= 700;
   const cell = { borderLeftColor: c.border };
   return (
     <View style={[styles.bar, { borderColor: c.border, backgroundColor: c.panel }, style]}>
@@ -292,8 +294,8 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
         <RecButton onRec={onRec} recHeld={recHeld} dock style={styles.fill} />
       </View>
       <SnowCap seed={7} inset={S.border} />
-      {trees?.map((x) => <SunkSprite key={x} kind="tree" cell={1.5} frac={0.25} lip={3} seed={x} side="left" x={x} />)}
-      {man ? <SunkSprite kind="man" cell={1.5} frac={0.25} lip={3} seed={70} side="right" x={16} /> : null}
+      {tall && trees?.map((x) => <SunkSprite key={x} kind="tree" cell={1.5} frac={0.25} lip={3} seed={x} side="left" x={x} />)}
+      {tall && man ? <SunkSprite kind="man" cell={1.5} frac={0.25} lip={3} seed={70} side="right" x={24} /> : null}
     </View>
   );
 });

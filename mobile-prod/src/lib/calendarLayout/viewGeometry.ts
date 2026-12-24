@@ -31,16 +31,16 @@ export const weekColumnAt = (x: number, width: number): number => {
 
 /** Вертикаль месяца (C-Month, px от верха экрана без safe area) */
 export const MONTH_GRID = {
-  weekdaysTop: 136,
-  gridTop: 156,
+  weekdaysTop: 146,
+  gridTop: 166,
   /** Панель выбранного дня по макету; на низком экране поднимается, чтобы её не закрыла навигация */
-  panelTop: 552,
+  panelTop: 562,
   /** Зазор между сеткой и панелью дня */
   gap: 8,
   rule: 0,
   /** Строка 77px при 5 неделях */
   maxRow: 77,
-  /** Панели дня нужно место хотя бы на шапку и две строки (с масштабом текста 110%): шапка 44 + 2 × 46 */
+  /** Панели дня нужно место хотя бы на шапку и две строки (с масштабом текста 110%): шапка 24 + 2 × 46 с запасом */
   minPanel: 136,
 } as const;
 
@@ -72,8 +72,8 @@ export const monthCellAt = (x: number, y: number, weeks: number, f: ViewFrame): 
 
 /** Вертикаль года (C-Year, px от верха экрана без safe area) */
 export const YEAR_GRID = {
-  legendTop: 136,
-  gridTop: 180,
+  legendTop: 146,
+  gridTop: 190,
   /** Строка карточек по макету; на низком экране ниже, чтобы декабрь не ушёл под навигацию */
   row: 138,
   gap: 6,

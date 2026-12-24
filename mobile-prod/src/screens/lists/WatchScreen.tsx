@@ -5,7 +5,7 @@
 import { personTile } from '@/ui/useTheme';
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SteadySection } from '@/ui/SectionBox';
 import { SelectMark } from '@/ui/SelectBar';
 import { Text } from '@/ui/ScaledText';
@@ -16,7 +16,8 @@ import {
   ListMotion,
   ListRow,
   RowMotion,
-  ScreenTitle,
+  SunkSprite,
+  fonts,
   SelectBar,
   TopBar,
   size as S,
@@ -45,7 +46,7 @@ export type WatchItem = {
   rating?: string;
   /** «2024» */
   year: string;
-  /** Цвет того, кто добавил (в строке очереди не показывается) */
+  /** Цвет того, кто добавил — полоса слева */
   addedByColor: PersonColor;
   /** Уже посмотрели, но до нового фокуса остаётся в очереди */
   checked?: boolean;
@@ -56,6 +57,7 @@ export type WatchedItem = {
   title: string;
   meta?: string;
   rating?: string;
+  addedByColor?: PersonColor;
   /** «14 декабря»; пусто у возвращённого */
   date: string;
   /** Галочка (по умолчанию true); false — возвращён, но до нового фокуса остаётся в «Посмотрели» */
@@ -159,7 +161,7 @@ const FILTERS: ReadonlyArray<FilterTab<WatchFilter>> = [
 ];
 
 type QueueRowProps = {
-  item: Pick<WatchItem, 'id' | 'title' | 'rating'> & { meta?: string };
+  item: Pick<WatchItem, 'id' | 'title' | 'rating'> & { meta?: string; addedByColor?: PersonColor };
   /** Справа: год или дата просмотра */
   side: string;
   checked: boolean;
@@ -175,7 +177,7 @@ const QueueRow = memo(function QueueRow({ item, side, checked, onToggleWatched, 
   onToggleSelect?: (id: ID) => void;
 }) {
   const styles = useStyles();
-  const { c, dark } = useTheme();
+  const { c, person } = useTheme();
   const meta = displayMeta(item.meta ?? '');
   const selecting = selected !== undefined;
   const pick = onToggleSelect ? () => onToggleSelect(item.id) : undefined;
@@ -186,21 +188,18 @@ const QueueRow = memo(function QueueRow({ item, side, checked, onToggleWatched, 
       title={item.title}
       metaContent={meta || item.rating ? (
         <View style={styles.meta}>
-          {item.rating ? <Text numberOfLines={1} style={[T.rowMeta, styles.rating, { color: dark ? '#ffbf76' : '#985500' }]}>{`КП ${item.rating}`}</Text> : null}
+          {item.rating ? <Text numberOfLines={1} style={[T.rowMeta, styles.rating, { color: c.text }]}>{`КП ${item.rating}`}</Text> : null}
           {meta ? <ShortMeta text={meta} /> : null}
         </View>
       ) : null}
-      rowSize={56}
-      rightInset={3}
-      style={styles.row}
-      checkAtEnd
+      strip={item.addedByColor ? person(item.addedByColor) : undefined}
       checked={selecting ? selected : checked}
       checkLabel={selecting ? 'Выбрать' : checked ? 'Вернуть в очередь' : 'Посмотрели'}
       onToggle={selecting ? pick : mark}
       onPress={selecting ? pick : open}
       onLongPress={!selecting && onLongPressItem ? (lift) => onLongPressItem(item.id, lift) : undefined}
       right={
-        side ? <Text numberOfLines={1} style={[T.rowValue, styles.side, { color: c.muted }]}>{side}</Text> : null
+        side ? <Text numberOfLines={1} style={[T.rowValue, styles.side, { color: checked ? c.muted : c.text }]}>{side}</Text> : null
       }
       end={selected !== undefined ? <SelectMark title={item.title} selected={selected} order={order} done={checked} onPress={pick} /> : undefined}
     />
@@ -239,6 +238,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
   const avatar = useMemo(() => personTile(me.color, theme), [me.color, theme]);
 
   const density = useDensity();
+  const { width } = useWindowDimensions();
 
   // «＋» на телефоне — в нижней навигации справа от REC; на компьютере нижней навигации нет, он остаётся в шапке
   const desktop = useDesktop();
@@ -284,20 +284,20 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
       <TopBar
         lead={{ kind: 'group', label: groupLabel, onPress: onPickGroup }}
         actions={actions}
-        snow="buttons"
+        snow="full"
         style={[styles.abs, { top: insets.top + S.topBarTop + WIN.bar }]}
       />
-      <ScreenTitle title="Смотреть" style={[styles.abs, { top: insets.top + density.titleTop + WIN.head }]} />
       <FilterTabs
         items={FILTERS}
         value={filter}
         onChange={selecting ? undefined : onChangeFilter}
         onOpenFilters={selecting ? undefined : onOpenFilters}
         filtersActive={tags.length > 0}
-        style={[styles.abs, { top: insets.top + density.tabsTop + WIN.tabs }]}
+        snow={WINTER}
+        style={[styles.abs, { top: insets.top + density.listTabs + WIN.tabs }]}
       />
 
-      <View style={[styles.abs, { top: insets.top + density.contentTop + WIN.content, bottom: insets.bottom + density.bottom + WIN.bottom }]}>
+      <View style={[styles.abs, { top: insets.top + density.listTop + WIN.content, bottom: insets.bottom + density.bottom + WIN.bottom }]}>
         {tags.length ? (
           <View style={styles.tags}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tagScroll} contentContainerStyle={styles.tagList}>
@@ -309,29 +309,30 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
                   disabled={selecting}
                   hitSlop={{ top: 4, bottom: 4 }}
                   onPress={tag.onPress}
-                  style={[styles.tag, { backgroundColor: c.accentSoft }]}
+                  style={[styles.tag, { borderColor: c.border, backgroundColor: c.panel }]}
                 >
-                  <Text style={[styles.tagText, { color: c.accent }]}>{tag.label}</Text>
-                  <Icon name="close" size={12} color={c.accent} />
+                  <Text style={[styles.tagText, { color: c.text }]}>{tag.label}</Text>
+                  <Icon name="close" size={12} color={c.text} />
                 </Pressable>
               ))}
             </ScrollView>
             {props.onResetFilters ? (
               <Pressable accessibilityRole="button" accessibilityLabel="Сбросить" disabled={selecting} onPress={props.onResetFilters} style={styles.reset}>
-                <Text style={[styles.tagText, { color: c.accent }]}>Сбросить</Text>
+                <Text style={[styles.tagText, { color: c.text }]}>Сбросить</Text>
               </Pressable>
             ) : null}
           </View>
         ) : null}
         <ListMotion key={props.listKey ?? filter}>
         <SteadySection
-          title={selecting ? 'Выбрано' : 'В очереди'}
-          count={String(selecting ? props.selected?.length ?? 0 : queueCount)}
+          title="В очереди"
+          snow={WINTER ? 19 : undefined}
+          count={String(queueCount)}
           open={queueOpen}
           onToggle={selecting ? undefined : toggleQueue}
           action={queueOpen ? headerAction(queue.length) : undefined}
         >
-          {!queue.length ? empty('В очереди пока ничего нет') : null}
+          {!queue.length ? empty('Очередь пуста') : null}
           {queue.map((item) => (
             <RowMotion key={item.id}>
               <QueueRow
@@ -348,15 +349,18 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
             </RowMotion>
           ))}
         </SteadySection>
+        <View style={styles.spacer} />
         <SteadySection
           title="Посмотрели"
+          snow={WINTER ? 7 : undefined}
+          decor={WINTER && !selecting ? <WatchScene narrow={width < 360} /> : null}
           variant="muted"
           count={String(watchedCount)}
           open={watchedOpen}
           onToggle={selecting ? undefined : toggleWatched}
           action={watchedOpen ? headerAction(watched.length) : undefined}
         >
-          {!watched.length ? empty('Пока ничего не посмотрели') : null}
+          {!watched.length ? empty('Ничего нет') : null}
           {watched.map((w) => (
             <RowMotion key={w.id}>
               <QueueRow
@@ -389,7 +393,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
             onSelectAll: props.onSelectAll,
             onClear: clearSelection,
           }}
-          style={desktop ? [styles.abs, { bottom: insets.bottom + S.navBottom }] : [styles.dock, { bottom: insets.bottom }]}
+          style={[styles.abs, { bottom: insets.bottom + S.navBottom }]}
         />
       ) : (
         <BottomNav active="watch" onSelect={onNavigate} onRec={onRec} onAdd={onAdd} addLabel="Добавить" style={[styles.abs, { bottom: insets.bottom + S.navBottom }]} />
@@ -398,13 +402,21 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
   );
 });
 
+/** Зимняя сцена на сугробе «Посмотрели»: две ёлки и снеговик */
+const WatchScene = ({ narrow }: { narrow: boolean }) => (
+  <>
+    <SunkSprite kind="tree" cell={2.4} frac={0.18} lip={3} seed={67} side="left" x={75} />
+    <SunkSprite kind="man" cell={2} frac={0.25} lip={3} seed={68} side="left" x={152} />
+    {narrow ? null : <SunkSprite kind="tree" cell={1.8} frac={0.18} lip={3} seed={69} side="right" x={77} />}
+  </>
+);
+
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   screen: { flex: 1 },
-  /** Панель выбора на телефоне — от края до края */
-  dock: { position: 'absolute', left: 0, right: 0 },
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
-  empty: { fontSize: 14, paddingVertical: 20, textAlign: 'center' },
-  row: { paddingLeft: 0 },
+  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 18, padding: px(12) },
+  /** Зимой над «Посмотрели» — ёлки и снеговик в сугробе */
+  spacer: { flexGrow: 1, minHeight: WINTER ? 70 : 10 },
   meta: { flexDirection: 'row', gap: px(8) },
   metaRest: { flex: 1, minWidth: 0, overflow: 'hidden' },
   rating: { flexShrink: 0 },
@@ -414,7 +426,7 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   tags: { height: 40, flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(8) },
   tagScroll: { flex: 1, minWidth: 0 },
   tagList: { alignItems: 'center', gap: px(6) },
-  tag: { height: 32, paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', gap: px(6) },
-  tagText: { fontSize: 13 },
+  tag: { height: 32, borderWidth: S.border, paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  tagText: { fontFamily: fonts.mono500, fontSize: 10, letterSpacing: 0.4 },
   reset: { height: 40, justifyContent: 'center', paddingLeft: px(4) },
 }));

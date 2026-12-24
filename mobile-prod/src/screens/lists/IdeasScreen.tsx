@@ -1,31 +1,21 @@
 /**
- * «Идеи» (C-Ideas): блокнот тем. Вкладки людей (ВСЕ / Я / КАРИНА), «Темы» прижаты к верху
- * (top 150), «Архив» — к низу (bottom 98); обе секции сворачиваются по шапке.
- * Строка темы: когда и последняя запись, число записей; у общей темы — значок «люди».
+ * «Заметки»: вкладки людей, секция записей (заметки и темы) и под ней «Архив»; обе сворачиваются по шапке.
  */
 import { personTile } from '@/ui/useTheme';
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Text, useRowHeight } from '@/ui/ScaledText';
+import { StyleSheet, View } from 'react-native';
 import type { ID, PersonColor } from '@/lib/types';
 import {
   BottomNav,
   Checkbox,
-  Icon,
-  LONG_PRESS_MS,
-  Marquee,
-  contextMenu,
-  type IconName,
   SectionBox,
   SelectBar,
   type SelectAction,
   Tabs,
-  ScreenTitle,
   TopBar,
   size as S,
   space,
-  type as T,
   useTheme,
   type NavTab,
   type TabItem,
@@ -35,7 +25,8 @@ import {
   WIN,
   WINTER,
 } from '@/ui';
-import { useStore } from '@/lib/store';
+import { MenuRow } from '@/screens/account/components/AccountMenu';
+import { NoteLine } from './components/NoteLine';
 
 export type IdeasPerson = {
   id: ID;
@@ -135,6 +126,9 @@ const NO_INSETS = { top: 0, bottom: 0 };
 
 type TopicRowProps = {
   topic: IdeaTopic;
+  first?: boolean;
+  /** Мой цвет: у заметок без темы своего нет */
+  mine: PersonColor;
   /** Режим выбора: отмечена ли; undefined — выбора нет */
   selected?: boolean;
   onLongPress?: (id: ID) => void;
@@ -142,112 +136,22 @@ type TopicRowProps = {
   onOpenTopic?: (id: ID) => void;
 };
 
-/** Системная дата без капса: «СЕГОДНЯ» → «Сегодня», «3 ДНЯ НАЗАД» → «3 дня назад» */
-const formatUpdated = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
-
-type NoteRowProps = {
-  title: string;
-  meta?: string;
-  owner?: { name: string; color?: PersonColor };
-  checks?: string | null;
-  /** Стрелка «открыть» справа; место остаётся и при выборе */
-  arrow?: boolean;
-  /** Время или число справа; при выборе на его месте кружок */
-  value?: string;
-  titleIcon?: IconName;
-  titleIconLabel?: string;
-  muted?: boolean;
-  picking: boolean;
-  /** Место архивного флажка — и в режиме выбора, чтобы значение не сдвигалось */
-  checkPlace: boolean;
-  checked?: boolean;
-  hideCheck?: boolean;
-  checkLabel: string;
-  onToggle?: () => void;
-  onPress?: () => void;
-  onLongPress?: () => void;
-};
-
-/** Флажок архива — сосед нажимаемой строки, а не вложенная кнопка */
-function NoteRow(p: NoteRowProps) {
-  const styles = useStyles();
-  const { c, person } = useTheme();
-  const compact = useStore((s) => s.compactLists);
-  const height = useRowHeight(compact ? S.row : S.row + 12);
-  const circle = p.picking && !p.hideCheck;
-  const on = circle && !!p.checked;
-  const disabled = !p.onPress && !p.onLongPress;
-  return (
-    <View style={[styles.row, { height, borderTopColor: c.hair, backgroundColor: on ? c.accentSoft : c.bg }]}>
-      <Pressable
-        accessibilityRole={circle ? 'checkbox' : 'button'}
-        accessibilityLabel={[p.title, p.titleIcon && p.titleIconLabel, p.meta, p.value].filter(Boolean).join(', ')}
-        accessibilityState={circle ? { checked: on, disabled } : { disabled }}
-        aria-checked={circle ? on : undefined}
-        disabled={disabled}
-        onPress={p.onPress}
-        onLongPress={p.onLongPress}
-        {...contextMenu(p.onLongPress)}
-        delayLongPress={LONG_PRESS_MS}
-        style={styles.rowMain}
-      >
-        <View style={styles.rowText}>
-          <View style={styles.titleLine}>
-            <Marquee style={[T.rowTitle, styles.rowTitle, { color: p.muted ? c.muted : c.text }]}>{p.title}</Marquee>
-            {p.titleIcon ? <Icon name={p.titleIcon} size={11} color={c.muted} /> : null}
-          </View>
-          {p.owner || p.meta || p.checks ? (
-            <View style={styles.metaLine}>
-              {p.owner ? <Text numberOfLines={1} style={[T.secondary, styles.owner, { color: p.owner.color ? person(p.owner.color) : c.accent }]}>{p.owner.name}</Text> : null}
-              {p.meta ? <Text numberOfLines={1} style={[T.secondary, styles.meta, { color: c.muted }]}>{p.owner ? `· ${p.meta}` : p.meta}</Text> : null}
-              {p.checks ? (
-                <>
-                  <View style={styles.fixed}><Icon name="check" size={13} strokeWidth={2.2} color={c.accent} /></View>
-                  <Text style={[T.secondary, styles.fixed, { color: c.accent }]}>{p.checks}</Text>
-                </>
-              ) : null}
-            </View>
-          ) : null}
-        </View>
-        <View style={styles.valueSlot}>
-          {circle ? (
-            <View style={[styles.circle, { borderColor: c.accent }, on && { backgroundColor: c.accent }]}>
-              {on ? <Text maxFontSizeMultiplier={1} style={[styles.tick, { color: c.bg }]}>✓</Text> : null}
-            </View>
-          ) : p.value ? (
-            <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }, p.checkPlace && styles.beforeCheck]}>{p.value}</Text>
-          ) : null}
-        </View>
-        {p.arrow && !circle ? <View style={styles.arrow}><Icon name="chevronRight" size={16} color={c.muted} /></View> : null}
-      </Pressable>
-      {!p.picking && !p.hideCheck ? (
-        <View style={styles.check}>
-          <Checkbox checked={!!p.checked} onPress={p.onToggle} accessibilityLabel={`${p.checkLabel}: ${p.title}`} />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-const TopicRow = memo(function TopicRow({ topic, selected, onLongPress, onToggleSelect, onOpenTopic }: TopicRowProps) {
+const TopicRow = memo(function TopicRow({ topic, first, mine, selected, onLongPress, onToggleSelect, onOpenTopic }: TopicRowProps) {
+  const { person } = useTheme();
   const picking = selected !== undefined;
   const toggle = !topic.readOnly && onToggleSelect ? () => onToggleSelect(topic.id) : undefined;
   return (
-    <NoteRow
+    <NoteLine
+      first={first}
       title={topic.title}
+      owner={topic.owner?.name}
       meta={topic.last}
-      owner={topic.owner}
+      strip={person(topic.ownerColor ?? mine)}
       checks={topic.standalone ? topic.count : topic.checks}
-      arrow
-      picking={picking}
-      checkPlace={false}
-      checked={selected}
-      hideCheck={!picking || !toggle}
-      checkLabel="Выбрать"
-      onToggle={toggle}
+      value={topic.standalone ? topic.updated.toLocaleLowerCase('ru-RU') : topic.count.replace(/^0(?=\d)/, '')}
+      selected={!picking ? undefined : toggle ? selected : null}
       onPress={picking ? toggle : onOpenTopic ? () => onOpenTopic(topic.rootId ?? topic.id) : undefined}
       onLongPress={!topic.readOnly && !picking && onLongPress ? () => onLongPress(topic.id) : undefined}
-      value={topic.standalone ? formatUpdated(topic.updated) : topic.count.replace(/^0(?=\d)/, '')}
     />
   );
 });
@@ -286,8 +190,6 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
   // «＋» на телефоне — в нижней навигации справа от REC; на компьютере нижней навигации нет, он остаётся в шапке
   const density = useDensity();
   const desktop = useDesktop();
-  // Компактный заголовок ниже на 12 — на столько же подняты вкладки и список
-  const lift = density.px(12);
   const actions = useMemo<TopBarAction[]>(
     () => [
       ...(desktop ? ([{ key: 'add', icon: 'plus', accessibilityLabel: 'Новая заметка', onPress: onNewNote }] satisfies TopBarAction[]) : []),
@@ -316,22 +218,21 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
       {WINTER ? <Snowfall /> : null}
       <TopBar
-        lead={desktop?{ kind: 'title', text: 'Заметки' }:{ kind: 'group',label: props.groupLabel || 'Личное',onPress:props.onPickGroup }}
-        actions={actions} snow="buttons" style={[styles.abs, { top: insets.top + S.topBarTop + WIN.bar }]} />
-      {!desktop && <ScreenTitle compact title="Заметки" style={[styles.abs, { top: insets.top + density.titleTop + WIN.head }]} />}
+        lead={{ kind: 'group', label: props.groupLabel || 'Личное', onPress: props.onPickGroup }}
+        actions={actions} snow="full" style={[styles.abs, { top: insets.top + S.topBarTop + WIN.bar }]} />
       {hasTabs ? <Tabs
         items={tabs}
         value={selectedPersonId}
         onChange={onSelectPerson}
-        style={[styles.abs, { top: insets.top + (desktop?S.tabsTopCompact+WIN.tabsCompact:density.tabsTop+WIN.tabs-lift) }]}
+        snow={WINTER ? 31 : undefined}
+        style={[styles.abs, { top: insets.top + density.listTabs + WIN.tabs }]}
       /> : null}
 
-      <View style={[styles.abs, { top: insets.top + (hasTabs
-        ? (desktop ? S.contentTopCompact + WIN.contentCompact : density.contentTop + WIN.content - lift)
-        : (desktop ? S.tabsTopCompact + WIN.tabsCompact : density.tabsTop + WIN.tabs - lift)), bottom: insets.bottom + density.bottom + WIN.bottom }]}>
+      <View style={[styles.abs, { top: insets.top + (hasTabs ? density.listTop + WIN.content : density.listTabs + WIN.tabs), bottom: insets.bottom + density.bottom + WIN.bottom }]}>
         <SectionBox
           title="Записи"
-          count={String(topics.length)}
+          snow={WINTER ? 19 : undefined}
+          count={selecting ? `${picked.size}/${topics.length}` : String(topics.length)}
           collapsed={!topicsOpen && topics.length > 0}
           onToggle={selecting || !topics.length ? undefined : toggleTopics}
           secondaryAction={props.onNewTopic ? { label: '+ Тема', accessibilityLabel: 'Новая тема', onPress: props.onNewTopic, hidden: selecting } : undefined}
@@ -341,21 +242,16 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
           scrollable
         >
           {!topics.length ? (
-            <View style={styles.empty}>
-              <Text style={{ color: c.muted, fontSize: 14, textAlign: 'center' }}>Пока нет заметок</Text>
-              {!selecting && [
-                { label: 'Написать заметку', onPress: onNewNote },
-                { label: 'Создать тему', onPress: props.onNewTopic },
-              ].map((b) => (
-                <Pressable key={b.label} accessibilityRole="button" accessibilityLabel={b.label} onPress={b.onPress} style={[styles.emptyButton, { borderColor: c.border, backgroundColor: c.panel }]}>
-                  <Text style={{ color: c.accent, fontSize: 16 }}>{b.label}</Text>
-                </Pressable>
-              ))}
-            </View>
+            <>
+              <MenuRow first label="Написать заметку" arrow onPress={onNewNote} />
+              {props.onNewTopic ? <MenuRow label="Создать тему" arrow onPress={props.onNewTopic} /> : null}
+            </>
           ) : null}
-          {topics.map((t) => (
+          {topics.map((t, i) => (
             <TopicRow
               key={t.id}
+              first={i === 0}
+              mine={me.color}
               topic={t}
               selected={selecting ? picked.has(t.id) : undefined}
               onToggleSelect={props.selectingNotes === undefined || !!t.standalone === props.selectingNotes ? props.onToggleSelect : undefined}
@@ -374,22 +270,20 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
           scrollable
           style={styles.archive}
         >
-          {archive.map((a) => {
+          {archive.map((a, i) => {
             const toggle = !a.readOnly && !props.selectingNotes && props.onToggleSelect
               ? () => props.onToggleSelect?.(a.id) : undefined;
             return (
-              <NoteRow
-                muted
-                picking={selecting}
-                checkPlace={!a.readOnly}
+              <NoteLine
                 key={a.id}
+                first={i === 0}
+                muted
                 title={a.title}
                 value={a.month}
-                checked={!selecting || picked.has(a.id)}
-                hideCheck={a.readOnly || (selecting && !toggle)}
-                checkLabel={selecting ? 'Выбрать' : 'Вернуть из архива'}
+                selected={!selecting ? undefined : toggle ? picked.has(a.id) : null}
                 onPress={selecting ? toggle : () => onOpenTopic?.(a.id)}
-                onToggle={selecting ? toggle : !a.readOnly && onToggleArchive ? () => onToggleArchive(a.id, false) : undefined}
+                end={a.readOnly || !onToggleArchive ? undefined
+                  : <Checkbox checked onPress={() => onToggleArchive(a.id, false)} accessibilityLabel={`Вернуть из архива: ${a.title}`} tapWidth={44} tapHeight={44} style={styles.restore} />}
               />
             );
           })}
@@ -405,36 +299,18 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
           style={[styles.abs, { bottom: insets.bottom + S.navBottom }]}
         />
       ) : (
-        <BottomNav active="ideas" onSelect={onNavigate} onRec={onRec} onAdd={onNewNote} addLabel="Новая заметка" style={[styles.abs, { bottom: insets.bottom + S.navBottom }]} />
+        <BottomNav active="ideas" onSelect={onNavigate} onRec={onRec} onAdd={onNewNote} addLabel="Новая заметка" trees={[24]} man style={[styles.abs, { bottom: insets.bottom + S.navBottom }]} />
       )}
     </View>
   );
 });
 
-const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   screen: { flex: 1 },
-  row: { borderTopWidth: StyleSheet.hairlineWidth },
-  rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: px(8), paddingRight: 0 },
-  rowText: { flex: 1, minWidth: 0 },
-  titleLine: { flexDirection: 'row', alignItems: 'center', gap: px(6) },
-  rowTitle: { flexShrink: 1, minWidth: 0 },
-  fixed: { flexShrink: 0 },
-  metaLine: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  owner: { flexShrink: 0, maxWidth: '70%' },
-  meta: { flexShrink: 1, minWidth: 0 },
-  arrow: { width: 18, alignItems: 'flex-end' },
-  valueSlot: { flexShrink: 0, alignItems: 'flex-end' },
-  /** Вся зона нажатия флажка и зазор */
-  beforeCheck: { marginRight: hit(S.checkTap) + px(4) },
-  check: { position: 'absolute', right: px(8), top: 0, bottom: 0, justifyContent: 'center' },
-  /** Центр круга совпадает с центром флажка */
-  circle: { marginRight: (hit(S.checkTap) - 22) / 2, width: 22, height: 22, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  tick: { fontSize: 13, lineHeight: 17 },
-  empty: { padding: px(20), gap: px(12) },
-  emptyButton: { minHeight: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
-  /** Зимой между секциями лежит снег */
-  spacer: { flexGrow: 1, flexShrink: 0, minHeight: 12 },
+  restore: { alignSelf: 'center' },
+  /** Просвет между секциями; «Архив» идёт сразу под записями, как в макете */
+  spacer: { flexShrink: 0, height: px(20) },
   /** «Архив» не выше ~5 строк, дальше прокрутка */
   archive: { flexShrink: 0, maxHeight: '45%' },
 }));

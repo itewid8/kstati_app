@@ -137,7 +137,7 @@ function GroupsSection({ title, groups, withRole = false, onOpenGroup, onCreateG
       })}
       <View style={[styles.groupButtons, { borderTopColor: c.hair }]}>
         <WideButton label={withRole ? 'Создать группу' : 'Создать'} variant="outline" onPress={onCreateGroup} style={styles.groupButton} />
-        <WideButton label="Вступить по коду" variant="outline" onPress={onJoinGroup} style={styles.groupButton} />
+        <WideButton label="Вступить по коду" variant="outline" onPress={onJoinGroup} style={[styles.groupButton, styles.groupButtonWide]} />
       </View>
     </MenuSection>
   );
@@ -216,4 +216,5 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   edit: { position: 'absolute', right: -S.border, bottom: -S.border, width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   groupButtons: { flexDirection: 'row', gap: px(7), padding: px(7), borderTopWidth: S.hairline },
   groupButton: { flex: 1, minWidth: 0 },
+  groupButtonWide: { flexGrow: 1.45 },
 }));

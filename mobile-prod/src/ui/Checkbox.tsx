@@ -13,8 +13,6 @@ type Props = {
   /** Зона нажатия (по умолчанию 32×32; в строке «сделано» — 34×33) */
   tapWidth?: number;
   tapHeight?: number;
-  /** Заливка пустого квадрата: фон экрана (по умолчанию) или прозрачный */
-  emptyFill?: 'bg' | 'none';
   /** Цвет отмеченного квадрата; нет — цвет текста */
   checkedFill?: string;
   style?: StyleProp<ViewStyle>;
@@ -30,7 +28,6 @@ export const Checkbox = memo(function Checkbox({
   accessibilityLabel,
   tapWidth = S.checkTap,
   tapHeight = S.checkTap,
-  emptyFill = 'bg',
   checkedFill,
   style,
 }: Props) {
@@ -62,7 +59,7 @@ export const Checkbox = memo(function Checkbox({
           styles.box,
           checked
             ? { backgroundColor: checkedFill ?? (accessibilityLabel?.startsWith('Выбрать') ? c.accent : c.success) }
-            : [styles.empty, { borderColor: c.text, backgroundColor: emptyFill === 'bg' ? c.bg : 'transparent' }],
+            : [styles.empty, { borderColor: c.text, backgroundColor: 'transparent' }],
           pop,
         ]}
       >

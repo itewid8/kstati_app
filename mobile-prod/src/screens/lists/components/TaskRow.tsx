@@ -1,19 +1,19 @@
-/** Строка списка дел. Справа одинаковое место под квадрат выполнения и под номер выбора. */
+/** Строка списка дел. Слева квадрат: отметка «сделано» или номер выбора, справа время. */
 import { createDensityStyles } from '@/ui/density';
 import { useRowHeight, Text } from '@/ui/ScaledText';
 import { useStore } from '@/lib/store';
 import { memo, useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { TaskKind } from '@/lib/types';
-import { Hatch, Icon, KIND_ICON, LONG_PRESS_MS, fonts, tint, useLift, useTheme, type LiftHandler } from '@/ui';
+import { Checkbox, Hatch, Icon, KIND_ICON, LONG_PRESS_MS, SelectBox, size as S, type as T, useLift, useTheme, type LiftHandler } from '@/ui';
 
 export type TaskRowKind = 'task' | 'plan' | 'step';
 
 type Props = {
   kind: TaskRowKind;
   title: string;
-  /** Слева от названия: «09:30», «7—9», «СР 06»; «—» — времени нет, колонка скрыта */
+  /** Справа: «09:30», «7—9», «СР 06»; «—» — времени нет */
   time: string;
   /** Полоса слева: цвет человека; два — общее (верх/низ) */
   strip: string | readonly [string, string];
@@ -25,6 +25,8 @@ type Props = {
   /** Тип дела и повтор — значки после названия (приглушённые) */
   taskType?: TaskKind;
   repeat?: boolean;
+  /** Первая в секции: без линии сверху */
+  first?: boolean;
   onToggle?: () => void;
   /** Режим выбора: порядковый номер, 0 — не выбрана; undefined — выбора нет */
   selected?: number;
@@ -67,10 +69,8 @@ export const TaskRow = memo(function TaskRow(props: Props) {
   const { kind, title, time, strip, fill, done, hidden, onToggle, onPress, onLongPress, style } = props;
   const { c } = useTheme();
   const compact = useStore((s) => s.compactLists);
-  const rowHeight = useRowHeight(compact && !props.names ? 46 : 60);
-  const narrow = useWindowDimensions().width < 360;
+  const rowHeight = useRowHeight(compact ? S.row : S.row + 12);
   const hasTime = !!time && time !== '—';
-  const stripOpacity = done ? 0.45 : 1;
   const picking = props.selected !== undefined;
   const step = kind === 'step';
   const ink = done ? c.muted : c.text;
@@ -90,34 +90,33 @@ export const TaskRow = memo(function TaskRow(props: Props) {
       delayLongPress={LONG_PRESS_MS}
       disabled={props.locked || (!onPress && !lift.onLongPress)}
       style={[
-        styles.row, { minHeight: rowHeight },
-        { paddingLeft: step ? 26 : 10, backgroundColor: props.selected ? tint(c.accent, 0.12) : fill ?? c.bg, borderTopColor: c.hair },
+        styles.row,
+        { minHeight: rowHeight, borderTopWidth: props.first ? 0 : S.hairline, borderTopColor: c.hair, backgroundColor: props.selected ? c.bg : fill ?? c.panel },
+        step && styles.step,
         style,
       ]}
     >
       {hidden ? <Hatch /> : null}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.text }, flash]} />
-      {typeof strip === 'string' ? (
-        <View style={[styles.strip, { backgroundColor: strip, opacity: stripOpacity }]} />
+      <View style={styles.strip}>
+        {(typeof strip === 'string' ? [strip] : strip).map((color, i) => <View key={i} style={[styles.half, { backgroundColor: color }]} />)}
+      </View>
+      {picking ? (
+        <View pointerEvents="none" style={styles.target}>
+          {props.locked ? null : <SelectBox selected={!!props.selected} order={props.selected || undefined} done={done} />}
+        </View>
       ) : (
-        <View style={[styles.strip, { opacity: stripOpacity }]}>
-          <View style={[styles.half, { backgroundColor: strip[0] }]} />
-          <View style={[styles.half, { backgroundColor: strip[1] }]} />
-        </View>
+        <Checkbox checked={done} onPress={onToggle} accessibilityLabel={`Выполнено «${title}»`} tapWidth={44} tapHeight={44} />
       )}
-      {hasTime ? (
-        <View style={narrow ? styles.whenNarrow : styles.when}>
-          <Text numberOfLines={1} style={[styles.time, { color: c.muted }]}>{time}</Text>
-        </View>
-      ) : null}
       <View style={styles.copy}>
         <View style={styles.titleBox}>
-          <Text numberOfLines={2} style={[styles.title, { color: ink }]}>{title}</Text>
+          <Text numberOfLines={2} style={[T.rowTitle, styles.title, done && styles.done, { color: ink }]}>{title}</Text>
           {props.taskType && props.taskType !== 'task' ? <Icon name={KIND_ICON[props.taskType]} size={12} color={c.muted} /> : null}
           {props.repeat ? <Icon name="repeat" size={12} color={c.muted} /> : null}
         </View>
-        {props.names ? <Text numberOfLines={1} style={[styles.names, { color: c.muted }]}>{props.names}</Text> : null}
+        {props.names ? <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }]}>{props.names}</Text> : null}
       </View>
+      {hasTime ? <Text numberOfLines={1} style={[T.rowValue, { color: ink }]}>{time}</Text> : null}
       {props.expanded === undefined ? null : picking ? (
         <View pointerEvents="none" style={styles.expand}>
           <Icon name={props.expanded ? 'chevronUp' : 'chevronDown'} size={12} color={c.muted} />
@@ -133,53 +132,20 @@ export const TaskRow = memo(function TaskRow(props: Props) {
           <Icon name={props.expanded ? 'chevronUp' : 'chevronDown'} size={12} color={ink} />
         </Pressable>
       )}
-      {picking ? (
-        <View pointerEvents="none" style={styles.target}>
-          {done ? (
-            <View style={[styles.doneMark, { backgroundColor: c.success }]}>
-              <Icon name="check" size={11} color={c.bg} />
-            </View>
-          ) : null}
-          {props.locked ? null : (
-            <View style={[styles.order, { backgroundColor: props.selected ? c.accent : 'transparent', borderColor: props.selected ? c.accent : c.muted }]}>
-              {props.selected ? <Text style={[styles.orderText, { color: c.bg }]}>{props.selected}</Text> : null}
-            </View>
-          )}
-        </View>
-      ) : (
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityLabel={`Выполнено «${title}»`}
-          accessibilityState={{ checked: done }} aria-checked={done}
-          onPress={onToggle}
-          style={styles.target}
-        >
-          <View style={[styles.check, { backgroundColor: done ? c.success : 'transparent', borderColor: done ? c.success : c.muted }]}>
-            {done ? <Icon name="check" size={13} color={c.bg} /> : null}
-          </View>
-        </Pressable>
-      )}
     </Pressable>
   );
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  row: { minHeight: hit(46), borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', paddingRight: 0 },
-  strip: { position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', paddingRight: px(10) },
+  /** Шаг плана сдвинут под название плана */
+  step: { paddingLeft: px(16) },
+  strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
   half: { flex: 1 },
-  // Поле списка + 10 + колонка = название на x81 (390) и x71 (320) при масштабе 100%.
-  when: { width: Math.max(44, px(59)), paddingRight: px(4), justifyContent: 'center' },
-  whenNarrow: { width: Math.max(44, px(53)), paddingRight: px(4), justifyContent: 'center' },
-  time: { fontFamily: fonts.sans500, fontSize: 12, fontVariant: ['tabular-nums'] },
-  order: { width: px(22), height: px(22), borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  orderText: { fontFamily: fonts.sans600, fontSize: 11 },
-  copy: { flex: 1, minWidth: 0, paddingVertical: px(8) },
+  target: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
+  copy: { flex: 1, minWidth: 0, gap: px(2), paddingVertical: px(6), paddingRight: px(8) },
   titleBox: { flexDirection: 'row', alignItems: 'center', gap: px(4) },
-  title: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
-  names: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
-  // Ширина общая для обоих режимов: галочка 14 + просвет 4 + круг 22 + поле 4.
-  target: { width: Math.max(44, px(46)), height: Math.max(40, hit(44)), paddingRight: px(4), gap: px(4), flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
-  doneMark: { width: px(13), height: px(13), justifyContent: 'center', alignItems: 'center' },
-  check: { width: px(19), height: px(19), borderWidth: 1.5, justifyContent: 'center', alignItems: 'center' },
-  expand: { width: 40, height: Math.max(40, hit(44)), justifyContent: 'center', alignItems: 'center' },
+  title: { flexShrink: 1 },
+  done: { textDecorationLine: 'line-through' },
+  expand: { width: 40, height: hit(44), marginRight: -px(10), justifyContent: 'center', alignItems: 'center' },
 }));

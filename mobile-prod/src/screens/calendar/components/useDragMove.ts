@@ -107,7 +107,7 @@ type KeyTarget = { addEventListener(t: string, fn: (e: { key: string }) => void)
 const off = (t?: Tm) => { if (t !== undefined) clearTimeout(t); };
 const SLOP = 7, EDGE = 21, EDGE_MS = 430, BACK = 11;
 // Автопрокрутка: отступ шапки, высота зоны у края, наибольший шаг за тик; DRIFT — допустимый вертикальный дрейф
-const HEAD = 184, SCROLL_ZONE = 56, SCROLL_STEP = 10, SCROLL_MS = 16, DRIFT = 12;
+const HEAD = 194, SCROLL_ZONE = 56, SCROLL_STEP = 10, SCROLL_MS = 16, DRIFT = 12;
 
 export function useCalendarTouch(opts: TouchOpts) {
   const o = useRef(opts);

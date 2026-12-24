@@ -11,13 +11,13 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import { GRID, MONTH_GRID, dayNo, fitRows, monthLayout, type IsoDate } from '@/lib/calendarLayout';
 import type { ID, PersonColor } from '@/lib/types';
-import { Hatch, Icon, LONG_PRESS_MS, Marquee, fonts, size as S, space, tint, useLift, useTheme, type LiftTarget } from '@/ui';
+import { Checkbox, Hatch, Icon, LONG_PRESS_MS, Marquee, SectionBox, fonts, size as S, space, tint, type as T, useLift, useTheme, type LiftTarget } from '@/ui';
 import { CalendarScaffold, NO_INSETS, frameOf, useScreenSize } from './components/CalendarScaffold';
 import { PeopleFill, PeopleTip, usePeopleColors, usePeopleMap } from './components/PeopleColor';
 import { immediatePress, CalendarTouch, CalendarDragging, type PressStart } from './components/useDragMove';
 import { EmptySlot } from './components/EmptySlot';
 import { useLongPressId } from './components/longPress';
-import { PeriodArrows, TodayButton, WeekStrip, usePeriodSlot } from './components/PeriodBar';
+import { PeriodArrows, PeriodNote, PeriodTitle, TodayButton, WeekStrip } from './components/PeriodBar';
 import {
   MONTHS,
   MONTHS_GEN,
@@ -30,7 +30,6 @@ import {
   pad2,
   parts,
   peopleOf,
-  tasksWord,
   weekday,
 } from './format';
 import type { CalendarChromeProps, CalendarPerson, PhoneLayerProps } from './types';
@@ -103,11 +102,11 @@ export type MonthScreenProps = CalendarChromeProps &
   };
 
 /** Вертикаль месяца — MONTH_GRID и monthLayout (общие со щипком) */
-const CELL_ITEMS = { top: 28, row: 9, gap: 1, max: 20, border: 1 } as const;
+const CELL_ITEMS = { top: 21, row: 9, gap: 1, max: 20, border: 1 } as const;
 /** Белый на цветной заливке — одинаков во всех темах */
 const ON_FILL = '#fff';
-/** Время в панели дня: без времени — «Весь день» в две строки */
-const timeLabel = (time: string) => (time === '—' ? 'Весь\nдень' : time);
+/** Время в панели дня; без времени — «Весь день» */
+const timeLabel = (time: string) => (time === '—' ? 'Весь день' : time);
 /** Заливка дней плана */
 const PLAN_ALPHA = 0.08;
 const NO_ITEMS: readonly MonthItem[] = [];
@@ -233,9 +232,7 @@ type CellProps = {
 const MonthCell = memo(function MonthCell({ cell, onOpenEvent, onOpenPhone, width, onAddAt, height, items, plan, today, selected, byId, onSelectDate, onLongPressEvent }: CellProps) {
   const styles = useStyles();
   const { c } = useTheme();
-  // На узком экране число мельче: под ним остаются две строки, рядом — «+N»
-  const small = width < 46;
-  const itemsTop = small ? 20 : CELL_ITEMS.top;
+  const itemsTop = CELL_ITEMS.top;
   const cap = fitRows(height - itemsTop - 2 * CELL_ITEMS.border, useItemHeight(), CELL_ITEMS.gap, CELL_ITEMS.max);
   // «+N» стоит в углу рядом с числом, поэтому все вмещающиеся строки отданы делам
   const shown = cap > 0 ? items.slice(0, cap) : NO_ITEMS;
@@ -247,7 +244,7 @@ const MonthCell = memo(function MonthCell({ cell, onOpenEvent, onOpenPhone, widt
       style={[
         styles.cell,
         { height, borderColor: c.hair },
-        !cell.inMonth ? { backgroundColor: c.alt } : plan ? { backgroundColor: tint(plan, PLAN_ALPHA) } : null,
+        !cell.inMonth ? { backgroundColor: c.panel } : plan ? { backgroundColor: tint(plan, PLAN_ALPHA) } : null,
       ]}
     >
       {plan ? <View pointerEvents="none" style={[styles.planBar, { backgroundColor: plan }]} /> : null}
@@ -258,8 +255,9 @@ const MonthCell = memo(function MonthCell({ cell, onOpenEvent, onOpenPhone, widt
         aria-selected={selected}
         accessibilityLabel={`${cell.n} ${MONTHS_GEN[m - 1]}`}
         onPress={onSelectDate ? select : undefined}
-        style={[styles.number, small && styles.numberSmall, small && more ? styles.numberAside : null, today ? { backgroundColor: c.red } : !cell.inMonth ? styles.outside : null]}>
-        <Text style={[styles.numberText, small && styles.numberTextSmall, { color: today ? ON_FILL : cell.inMonth ? c.text : c.muted }]}>{cell.n}</Text>
+        hitSlop={{ top: 3, bottom: 3, left: 3, right: width / 2 }}
+        style={[styles.number, today && { backgroundColor: c.red }]}>
+        <Text style={[styles.numberText, { color: today ? ON_FILL : cell.inMonth ? c.text : c.faint }]}>{cell.n}</Text>
       </Pressable>
       {cap < 1 && items.length ? <View style={[styles.dot, { backgroundColor: c.accent }]} /> : null}
       <View style={[styles.items, { top: itemsTop }]} pointerEvents="box-none">
@@ -282,6 +280,7 @@ const MonthCell = memo(function MonthCell({ cell, onOpenEvent, onOpenPhone, widt
 });
 
 const AgendaItem = memo(function AgendaItem({
+  first,
   date,
   row,
   end,
@@ -292,6 +291,7 @@ const AgendaItem = memo(function AgendaItem({
   onOpenPhone,
 }: {
   onOpenPhone?: (key: ID) => void;
+  first?: boolean;
   date?: string;
   row: AgendaRow;
   /** Конец в тот же день, «13:00» */
@@ -308,26 +308,31 @@ const AgendaItem = memo(function AgendaItem({
   const hold = useLongPressId(row.id, row.phone ? undefined : onLongPressEvent);
   const lift = useLift(hold, 'row', () => <AgendaItem row={row} end={end} byId={byId} />);
   const press = useMonthPress(row.id, row.title, date);
+  const edge = { borderTopWidth: first ? 0 : S.hairline, borderTopColor: c.hair };
   if (row.phone) {
     return (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Из телефона: ${row.time} ${row.title}`}
         onPress={onOpenPhone ? open : undefined}
-        style={[styles.agenda, styles.phoneAgenda, { backgroundColor: c.panel, borderTopColor: c.hair }]}
+        style={[styles.agenda, styles.phoneAgenda, edge]}
       >
-        <Text numberOfLines={2} style={[styles.agendaTime, { color: c.muted }]}>{timeLabel(row.time)}</Text>
         <View style={styles.agendaMain}>
-          <Marquee style={[styles.agendaTitle, { color: c.muted }]}>{row.title}</Marquee>
+          <Marquee style={[T.rowTitle, { color: c.muted }]}>{row.title}</Marquee>
         </View>
         <Icon name="phone" size={12} color={c.muted} />
+        <Text numberOfLines={1} style={[T.rowValue, { color: c.muted }]}>{timeLabel(row.time)}</Text>
       </Pressable>
     );
   }
   const who = namesOf(peopleOf(row.people, byId));
-  const meta = end ? `до ${end}${who ? ` · ${who}` : ''}` : who;
+  const meta = end ? `до ${end}${who ? `, ${who}` : ''}` : who;
   return (
-    <View style={[styles.agenda, { borderTopColor: c.hair }]}>
+    <View style={[styles.agenda, edge]}>
+      <PeopleTip colors={colors} width={3} />
+      {onToggle ? (
+        <Checkbox checked={!!row.done} onPress={() => onToggle(row.id)} accessibilityLabel={`Выполнено: ${row.title}`} tapWidth={44} tapHeight={44} />
+      ) : <View style={styles.lead} />}
       <Pressable
         ref={lift.ref}
         accessibilityRole="button"
@@ -340,31 +345,14 @@ const AgendaItem = memo(function AgendaItem({
         delayLongPress={LONG_PRESS_MS}
         style={styles.agendaBody}
       >
-        <Text numberOfLines={2} style={[styles.agendaTime, { color: c.muted }]}>{timeLabel(row.time)}</Text>
         <View style={styles.agendaMain}>
-          <PeopleTip colors={colors} width={S.strip} />
-          <Text numberOfLines={2} style={[styles.agendaTitle, { color: row.done ? c.muted : c.text }]}>{row.title}</Text>
-          {meta ? <Text numberOfLines={1} style={[styles.agendaMeta, { color: c.muted }]}>{meta}</Text> : null}
+          <Text numberOfLines={2} style={[T.rowTitle, row.done && styles.done, { color: row.done ? c.muted : c.text }]}>{row.title}</Text>
+          {meta ? <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }]}>{meta}</Text> : null}
         </View>
+        <Text numberOfLines={1} style={[T.rowValue, { color: row.done ? c.muted : c.text }]}>{timeLabel(row.time)}</Text>
       </Pressable>
-      {onToggle ? (
-        <Pressable accessibilityRole="checkbox" accessibilityLabel={`Выполнено: ${row.title}`}
-          accessibilityState={{ checked: !!row.done }} aria-checked={!!row.done} onPress={() => onToggle(row.id)} style={styles.hit}>
-          <View style={[styles.check, { borderColor: row.done ? c.success : c.muted, backgroundColor: row.done ? c.success : 'transparent' }]}>
-            {row.done ? <Icon name="check" size={13} color={c.bg} /> : null}
-          </View>
-        </Pressable>
-      ) : null}
     </View>
   );
-});
-
-/** Название сообщает свою ширину: по ней видно, есть ли место снеговику */
-const MonthName = memo(function MonthName({ text }: { text: string }) {
-  const styles = useStyles();
-  const { c } = useTheme();
-  const onLayout = usePeriodSlot('left');
-  return <Text onLayout={onLayout} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.monthName, { color: c.text }]}>{text}</Text>;
 });
 
 export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
@@ -442,23 +430,20 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
   const monthTitle = monthName.charAt(0).toUpperCase() + monthName.slice(1).toLowerCase();
 
   const period = (
-    <View style={styles.period}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${monthTitle} ${year}, открыть год`} onPress={onOpenYear} style={styles.periodTitle}>
-        <MonthName text={monthTitle} />
-        <View style={styles.yearRow}>
-          <Text style={[styles.year, { color: c.muted }]}>{year}</Text>
-          <Icon name="chevronDown" size={10} color={c.muted} />
-        </View>
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${monthTitle} ${year}, открыть год`} onPress={onOpenYear} style={[styles.periodTitle, screen.width < 360 && styles.periodStack]}>
+        <PeriodTitle text={monthTitle} />
+        <PeriodNote lines={[String(year)]} />
       </Pressable>
       <PeriodArrows prevLabel="Предыдущий месяц" nextLabel="Следующий месяц" onPrev={onPrev} onNext={onNext} />
       <TodayButton active={!!today && selectedDate === today} onPress={onToday} />
-    </View>
+    </>
   );
 
   return (
     <CalendarScaffold view="month" period={period} onLayout={onLayout} insets={insets} {...chrome}>
       <WeekStrip top={top + MONTH_GRID.weekdaysTop} />
-      {!expanded ? <View style={[styles.grid, { top: layout.gridTop }]}>
+      {!expanded ? <View style={[styles.grid, { top: layout.gridTop - S.border, borderTopColor: c.border, borderLeftColor: c.hair }]}>
         {weeks.map((week) => (
           <View key={week[0].date} style={styles.week}>
             {week.map((cell) => (
@@ -485,30 +470,23 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
 
       {selectedDate ? (
         <View style={[styles.side, { top: panelTop, height: layout.panelMax + layout.panelTop - panelTop }]}>
-          <View style={styles.panelHead}>
-            <Pressable style={styles.panelToggle} accessibilityRole="button" accessibilityState={{ expanded }} aria-expanded={expanded}
-              accessibilityLabel={`${expanded ? 'Свернуть' : 'Развернуть'} дела за ${panelDate}`}
-              onPress={() => setExpandedDate(expanded ? null : selectedDate)}>
-              <Text numberOfLines={1} style={[styles.panelTitle, { color: c.text }]}>{panelTitle}</Text>
-              <View style={styles.panelCount}>
-                <Text numberOfLines={1} style={{ fontFamily: fonts.sans400, fontSize: 12, color: c.muted }}>{agenda.length} {tasksWord(agenda.length).toLowerCase()}</Text>
-                <Icon name={expanded ? 'chevronDown' : 'chevronUp'} size={14} color={c.muted} />
-              </View>
-            </Pressable>
-            {onOpenDay ? (
-              <Pressable style={styles.openDay} accessibilityRole="button" accessibilityLabel={`Открыть день: ${panelDate}`} onPress={onOpenDay}>
-                <Text numberOfLines={1} style={[styles.openDayText, { color: c.accent }]}>Открыть день</Text>
-                <Icon name="forward" size={14} color={c.accent} />
-              </Pressable>
-            ) : null}
-          </View>
-          <ScrollView scrollEnabled={!dragging} key={selectedDate} style={{ flex: 1 }} nestedScrollEnabled>
-            {agenda.map((r) => (
-              <AgendaItem date={selectedDate} key={r.id} row={r} end={agendaEnds?.[r.id]} byId={byId} onOpenEvent={onOpenEvent} onLongPressEvent={onLongPressEvent}
-                onToggle={onToggleEvent} onOpenPhone={onOpenPhone} />
-            ))}
-            {!agenda.length ? <Text style={{ color: c.muted, fontFamily: fonts.sans400, fontSize: 13 }}>На этот день дел нет</Text> : null}
-          </ScrollView>
+          <SectionBox
+            title={panelTitle}
+            name={`${expanded ? 'Свернуть' : 'Развернуть'} дела за ${panelDate}`}
+            count={String(agenda.length)}
+            collapsed={!expanded}
+            keepBody
+            onToggle={() => setExpandedDate(expanded ? null : selectedDate)}
+            action={onOpenDay ? { label: 'Открыть день', accessibilityLabel: `Открыть день: ${panelDate}`, onPress: onOpenDay } : undefined}
+          >
+            <ScrollView scrollEnabled={!dragging} key={selectedDate} style={styles.panelScroll} nestedScrollEnabled bounces={false}>
+              {agenda.map((r, i) => (
+                <AgendaItem first={i === 0} date={selectedDate} key={r.id} row={r} end={agendaEnds?.[r.id]} byId={byId} onOpenEvent={onOpenEvent} onLongPressEvent={onLongPressEvent}
+                  onToggle={onToggleEvent} onOpenPhone={onOpenPhone} />
+              ))}
+              {!agenda.length ? <Text style={[styles.empty, { color: c.muted }]}>Дел нет</Text> : null}
+            </ScrollView>
+          </SectionBox>
         </View>
       ) : null}
     </CalendarScaffold>
@@ -517,23 +495,16 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   side: { position: 'absolute', left: px(space.side), right: px(space.side) },
-  period: { flex: 1, minWidth: 0, height: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  periodTitle: { flex: 1, minWidth: 0, height: 44, justifyContent: 'center' },
-  monthName: { alignSelf: 'flex-start', maxWidth: '100%', fontFamily: fonts.sans600, fontSize: 25, lineHeight: 26 },
-  yearRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  year: { fontFamily: fonts.mono500, fontSize: 10.5, lineHeight: 12 },
-  grid: { position: 'absolute', left: GRID.left, right: GRID.right },
+  periodTitle: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  /** Узкий экран: год под названием, чтобы оно не обрезалось */
+  periodStack: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
+  grid: { position: 'absolute', left: GRID.left, right: GRID.right, borderTopWidth: S.border, borderLeftWidth: S.hairline },
   week: { flexDirection: 'row' },
-  cell: { flex: 1, minWidth: 0, alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  cell: { flex: 1, minWidth: 0, borderBottomWidth: S.hairline, borderRightWidth: S.hairline, overflow: 'hidden' },
   /** Рамка поверх ячейки: содержимое не сдвигается */
-  selected: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderWidth: 1 },
-  outside: { opacity: 0.55 },
-  number: { width: 24, height: 23, justifyContent: 'center', alignItems: 'center' },
-  /** Место для «+N» справа */
-  numberAside: { alignSelf: 'flex-start', marginLeft: 4 },
-  numberSmall: { width: 21, height: 17 },
-  numberTextSmall: { fontSize: 13, lineHeight: 16 },
-  numberText: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
+  selected: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderWidth: S.border },
+  number: { alignSelf: 'flex-start', marginLeft: 3, marginTop: 3, minWidth: 18, height: 16, paddingHorizontal: 2, justifyContent: 'center', alignItems: 'center' },
+  numberText: { fontFamily: fonts.mono600, fontSize: 10.5, lineHeight: 14 },
   dot: { position: 'absolute', bottom: 2, right: 3, width: 4, height: 4, borderRadius: 2 },
   planBar: { position: 'absolute', left: 0, top: 0, right: 0, height: 2 },
   items: { position: 'absolute', left: 2, right: 2, top: CELL_ITEMS.top, gap: CELL_ITEMS.gap },
@@ -545,20 +516,12 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   /** Название обрезается краем ячейки без многоточия (как в макете), не влезает — бегущая строка */
   itemText: { fontFamily: fonts.sans600, fontSize: 6.5, lineHeight: 9, letterSpacing: -0.065 },
   more: { position: 'absolute', top: 3, right: 3, fontFamily: fonts.mono400, fontSize: 6.5, lineHeight: 8, letterSpacing: -0.4 },
-  panelCount: { flexDirection: 'row', alignItems: 'center', gap: px(4) },
-  panelHead: { flexDirection: 'row', alignItems: 'center', height: 44, gap: px(8) },
-  panelToggle: { flex: 1, minWidth: 0, height: 44, flexDirection: 'row', alignItems: 'center', gap: px(8) },
-  panelTitle: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 20 },
-  openDay: { height: 44, flexDirection: 'row', alignItems: 'center', gap: px(4) },
-  openDayText: { fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16 },
-  agenda: { minHeight: hit(44), borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', gap: px(4) },
-  agendaBody: { flex: 1, flexDirection: 'row', minHeight: hit(44), alignItems: 'center', gap: px(8) },
-  phoneAgenda: { gap: px(8) },
-  agendaTime: { width: 38, fontFamily: fonts.mono500, fontSize: 10.5, lineHeight: 13 },
-  /** Столбик названия и меты; метка людей — по его левому краю, сразу после времени */
-  agendaMain: { flex: 1, minWidth: 0, alignSelf: 'stretch', justifyContent: 'center', marginVertical: px(6), paddingLeft: px(10) },
-  agendaTitle: { fontFamily: fonts.sans500, fontSize: 12, lineHeight: 15 },
-  agendaMeta: { fontFamily: fonts.sans400, fontSize: 11, lineHeight: 14 },
-  hit: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
-  check: { width: 19, height: 19, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  panelScroll: { flexShrink: 1 },
+  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 18, padding: px(12) },
+  agenda: { minHeight: hit(S.row), flexDirection: 'row', alignItems: 'center' },
+  agendaBody: { flex: 1, minWidth: 0, minHeight: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(8), paddingRight: px(10) },
+  phoneAgenda: { gap: px(8), paddingLeft: px(14), paddingRight: px(10) },
+  lead: { width: 14 },
+  agendaMain: { flex: 1, minWidth: 0, justifyContent: 'center', gap: px(2), paddingVertical: px(6) },
+  done: { textDecorationLine: 'line-through' },
 }));

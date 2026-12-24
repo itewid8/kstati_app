@@ -24,7 +24,7 @@ import { EmptySlot } from './components/EmptySlot';
 import { HourLines } from './components/HourLines';
 import { NowMarker } from './components/NowMarker';
 import { usePeopleColors, usePeopleMap } from './components/PeopleColor';
-import { PeriodNote, PeriodTitle, TodayButton, WeekStrip } from './components/PeriodBar';
+import { PeriodArrows, PeriodNote, PeriodTitle, TodayButton, WeekStrip } from './components/PeriodBar';
 import { PersonTabs } from './components/PersonTabs';
 import { useLongPressId } from './components/longPress';
 import { CalendarDragging, CalendarTouch, type PressStart, useDragMove } from './components/useDragMove';
@@ -64,8 +64,8 @@ export type WeekScreenProps = CalendarChromeProps &
 
 /** Вертикаль недели (px от верха экрана, без safe area) */
 const W = {
-  strip: 136,
-  scroll: 184,
+  strip: 146,
+  scroll: 194,
   barsTop: 6,
   barPitch: 33,
   nightPitch: 30,
@@ -287,12 +287,12 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
   const last = parts(days[DAYS - 1]);
   const period = (
     <>
-      <PeriodTitle text={`${pad2(first.d)}–${pad2(last.d)}`} />
+      <PeriodTitle text={`${pad2(first.d)}—${pad2(last.d)}`} />
       <PeriodNote
         lines={[first.m === last.m ? MONTHS_SHORT[first.m - 1] : `${MONTHS_SHORT[first.m - 1]}–${MONTHS_SHORT[last.m - 1]}`, String(last.y)]}
         style={styles.note}
       />
-      <View style={{ flex: 1 }} />
+      <PeriodArrows prevLabel="Предыдущая неделя" nextLabel="Следующая неделя" onPrev={onPrev} onNext={onNext} />
       <TodayButton onPress={onToday} />
     </>
   );
@@ -306,8 +306,7 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
       insets={insets}
       {...chrome}
     >
-      <WeekStrip top={top + W.strip} days={days} selected={selectedDate ?? today} today={today}
-        onOpen={onOpenDay} onPrev={onPrev} onNext={onNext} />
+      <WeekStrip top={top + W.strip} days={days} selected={selectedDate ?? today} today={today} shade onOpen={onOpenDay} />
       <ScrollView
         ref={scrollRef}
         style={{ position: 'absolute', left: 0, right: 0, top: scrollTop, height: viewH }}
@@ -417,7 +416,7 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
 
       </View>
       </ScrollView>
-      <View pointerEvents="none" style={[styles.rule, { top: scrollTop, backgroundColor: c.hair }]} />
+      <View pointerEvents="none" style={[styles.rule, { top: scrollTop, backgroundColor: c.border }]} />
     </CalendarScaffold>
   );
 });
@@ -425,5 +424,5 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
 const styles = StyleSheet.create({
   note: { marginLeft: 4 },
   shade: { position: 'absolute' },
-  rule: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
+  rule: { position: 'absolute', left: 0, right: 0, height: 1.5 },
 });

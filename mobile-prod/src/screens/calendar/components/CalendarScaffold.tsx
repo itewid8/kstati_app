@@ -3,14 +3,10 @@
  * Содержимое вида можно обернуть (CalendarContentWrap — даёт контейнер): щипок между видами масштабирует
  * только содержимое, панели стоят. Вкладки людей (overlay) — поверх содержимого и тоже не масштабируются.
  */
-import { router } from 'expo-router';
-import { FeedbackShortcut } from '@/ui/FeedbackShortcut';
-import { GroupBack, GroupReturn, groupHeaderTop } from '@/ui/GroupReturn';
 import { createContext, memo, useCallback, useContext, useState, type ComponentType, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
-import { Text } from '@/ui/ScaledText';
+import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { GRID, type ViewFrame } from '@/lib/calendarLayout';
-import { BottomNav, Icon, fonts, KnitWatermark, SagGarland, SnowCap, Snowfall, WIN, WINTER, size as S, type as T, space, useDesktop, useTheme } from '@/ui';
+import { BottomNav, KnitWatermark, Snowfall, TopBar, WIN, WINTER, size as S, space, useDesktop, useTheme, type TopBarAction } from '@/ui';
 import { personTile } from '@/ui/useTheme';
 import type { CalendarChromeProps, CalendarView } from '../types';
 import { PeriodSlots, type PeriodSlot } from './PeriodBar';
@@ -32,9 +28,10 @@ function freeGap(slots: Record<string, PeriodSlot>, width: number) {
 
 /** Вертикальная сетка экрана календаря (макеты C-Day/Week/Month/Year) */
 export const CAL = {
-  viewTop: 92,
-  periodTop: 44,
-  periodHeight: 44,
+  viewTop: 106,
+  /** Зимой между строкой периода и переключателем стоит снеговик: строка выше на WIN.view */
+  periodTop: 58 - WIN.view,
+  periodHeight: 40,
   /** Левый край сетки часов (подписи часов слева) и правое поле под вкладки людей */
   gridLeft: GRID.left,
   gridRight: GRID.right,
@@ -75,46 +72,19 @@ type TopProps = Pick<CalendarChromeProps, 'me' | 'groupLabel' | 'hasNews' | 'onO
 
 export const CalendarTop = memo(function CalendarTop({ top, groupLabel, me, hasNews, onOpenGroup, onOpenFeed, onOpenSettings, onAdd }: TopProps) {
   const theme = useTheme();
-  const { c } = theme;
   const avatar = personTile(me.color, theme);
-  const { width } = useWindowDimensions();
   const desktop = useDesktop();
-  const fromGroup = useContext(GroupReturn) !== null;
-  // На телефоне шапка стоит на той же высоте, что на «Домой» и в списках: гирлянда под строкой группы
-  const barTop = !desktop && (WINTER || fromGroup) ? top - WIN.calendar + groupHeaderTop(width) : top;
   return (
-    <>
-      {WINTER ? <SagGarland width={width} top={desktop ? top - WIN.calendar - 2 : barTop + 43} /> : null}
-      <View style={[styles.side, styles.top, { top: barTop }]}>
-        <GroupBack fixedInset />
-        <Pressable accessibilityRole="button" accessibilityLabel={`Группа: ${groupLabel}`} onPress={onOpenGroup} style={styles.group}>
-          <Text numberOfLines={1} style={[styles.groupLabel, { color: c.text }]}>{groupLabel}</Text>
-          <View style={{ width: 14, flexShrink: 0 }}>
-            <Icon name="chevronDown" size={14} color={c.muted} />
-          </View>
-        </Pressable>
-        <View style={{ flex: 1 }} />
-        {desktop && onAdd ? <Pressable accessibilityRole="button" accessibilityLabel="Добавить" onPress={onAdd} style={styles.target}>
-          <Icon name="plus" size={21} color={c.text} />
-        </Pressable> : null}
-        {!desktop && <>
-          <FeedbackShortcut />
-          <Pressable accessibilityRole="button" accessibilityLabel="Поиск" onPress={()=>router.push('/search')} style={styles.target}>
-            <Icon name="search" size={20} color={c.text}/>
-          </Pressable>
-        </>}
-        <Pressable accessibilityRole="button" accessibilityLabel="Лента"  onPress={onOpenFeed} style={styles.target}>
-          <Icon name="bell" size={20} color={c.text} />
-          {hasNews ? <View style={[styles.news, { backgroundColor: c.red, borderColor: c.bg }]} /> : null}
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Настройки" onPress={onOpenSettings} style={styles.target}>
-          <View style={[styles.profile, { backgroundColor: avatar.color }]}>
-            <Text style={{ color: avatar.ink, fontFamily: fonts.sans600, fontSize: 16 }}>{me.letter}</Text>
-            {WINTER ? <SnowCap seed={21} inset={0} low /> : null}
-          </View>
-        </Pressable>
-      </View>
-    </>
+    <TopBar
+      lead={{ kind: 'group', label: groupLabel, name: `Группа: ${groupLabel}`, onPress: onOpenGroup }}
+      actions={[
+        ...(desktop && onAdd ? ([{ key: 'add', icon: 'plus', accessibilityLabel: 'Добавить', onPress: onAdd }] satisfies TopBarAction[]) : []),
+        { key: 'feed', icon: 'bell', accessibilityLabel: 'Лента', onPress: onOpenFeed, badge: hasNews },
+        { key: 'me', letter: me.letter, fill: avatar.color, ink: avatar.ink, accessibilityLabel: 'Настройки', onPress: onOpenSettings },
+      ]}
+      snow="full"
+      style={[styles.side, { top: top - WIN.calendar + S.topBarTop + WIN.bar }]}
+    />
   );
 });
 
@@ -184,9 +154,9 @@ export const CalendarScaffold = memo(function CalendarScaffold(props: Props) {
         onTogglePhone={onTogglePhone}
         snow={WINTER}
         snowGap={freeGap(slots, width)}
-        style={[styles.side, !desktop && styles.headerSide, { top: insets.top + CAL.viewTop }]}
+        style={[styles.side, { top: insets.top + CAL.viewTop }]}
       />
-      <View style={[styles.side, !desktop && styles.headerSide, styles.period, { top: insets.top + CAL.periodTop }]}>
+      <View style={[styles.side, styles.period, { top: insets.top + CAL.periodTop }]}>
         <PeriodSlots.Provider value={reportSlot}>{period}</PeriodSlots.Provider>
       </View>
       <BottomNav active="tasks" onSelect={onNavigate} onRec={onRec} onAdd={onAdd} addLabel="Добавить" style={[styles.side, { bottom: insets.bottom + S.navBottom }]} />
@@ -197,12 +167,5 @@ export const CalendarScaffold = memo(function CalendarScaffold(props: Props) {
 const styles = StyleSheet.create({
   screen: { flex: 1, overflow: 'hidden' },
   side: { position: 'absolute', left: space.side, right: space.side },
-  headerSide: { left: HEADER_SIDE, right: HEADER_SIDE },
-  top: { height: 44, flexDirection: 'row', alignItems: 'center', marginRight: -7 },
-  group: { minHeight: 44, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, paddingRight: 8 },
-  groupLabel: { ...T.group, flexShrink: 1 },
-  target: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  news: { position: 'absolute', top: 10, right: 10, width: 9, height: 9, borderWidth: 1 },
-  profile: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   period: { height: CAL.periodHeight, flexDirection: 'row', alignItems: 'center', gap: PERIOD_GAP },
 });

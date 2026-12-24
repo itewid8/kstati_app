@@ -214,8 +214,8 @@ describe('geometry', () => {
     assert.equal(weekColumnAt(389, 390), 6);
   });
 
-  test('месяц по макету: панель 552, строка 77 (5 недель) и 64 (6 недель)', () => {
-    assert.deepEqual(monthLayout(5, MOCK), { gridTop: 156, rowH: 77, panelTop: 552, panelMax: 194 });
+  test('месяц по макету: панель 562, строка 77 (5 недель) и 64 (6 недель)', () => {
+    assert.deepEqual(monthLayout(5, MOCK), { gridTop: 166, rowH: 77, panelTop: 562, panelMax: 184 });
     assert.equal(monthLayout(6, MOCK).rowH, 64);
   });
 
@@ -223,7 +223,7 @@ describe('geometry', () => {
     const l = monthLayout(5, SE);
     assert.equal(l.panelTop, 667 - 98 - 136);
     assert.equal(l.panelMax, 136);
-    assert.ok(156 + 20 + 5 * l.rowH + 8 <= l.panelTop);
+    assert.ok(166 + 5 * l.rowH + 8 <= l.panelTop);
   });
 
   test('месяц на высоте 640 и 740: в панели две полные строки, наложений нет', () => {
@@ -249,14 +249,14 @@ describe('geometry', () => {
   });
 
   test('месяц: ячейка под пальцем, вне сетки по высоте — null', () => {
-    assert.deepEqual(monthCellAt(16 + 1, 158, 5, MOCK), { row: 0, col: 0 });
-    assert.deepEqual(monthCellAt(374, 157.5 + 77 * 2 + 5, 5, MOCK), { row: 2, col: 6 });
-    assert.equal(monthCellAt(200, 148, 5, MOCK), null);
+    assert.deepEqual(monthCellAt(16 + 1, 168, 5, MOCK), { row: 0, col: 0 });
+    assert.deepEqual(monthCellAt(374, 167.5 + 77 * 2 + 5, 5, MOCK), { row: 2, col: 6 });
+    assert.equal(monthCellAt(200, 158, 5, MOCK), null);
     assert.equal(monthCellAt(200, 600, 5, MOCK), null);
   });
 
-  test('год по макету: строка 137, квадраты 12', () => {
-    assert.deepEqual(yearLayout(MOCK), { gridTop: 180, rowH: 137, dayH: 12, gridH: 566 });
+  test('год по макету: строка 134, квадраты 12', () => {
+    assert.deepEqual(yearLayout(MOCK), { gridTop: 190, rowH: 134, dayH: 12, gridH: 554 });
   });
 
   test('год на телефоне: декабрь над навигацией', () => {
@@ -269,12 +269,12 @@ describe('geometry', () => {
   });
 
   test('год: месяц под пальцем', () => {
-    assert.equal(yearMonthAt(20, 180, MOCK), 1);
-    assert.equal(yearMonthAt(200, 180, MOCK), 2);
+    assert.equal(yearMonthAt(20, 190, MOCK), 1);
+    assert.equal(yearMonthAt(200, 190, MOCK), 2);
     assert.equal(yearMonthAt(380, 740, MOCK), 12);
     assert.equal(yearMonthAt(200, 100, MOCK), 2);
-    assert.equal(yearMonthAt(200, 180 + 144, MOCK), 5);
-    assert.equal(yearMonthAt(200, 180, MOCK, 144), 5);
+    assert.equal(yearMonthAt(200, 190 + 140, MOCK), 5);
+    assert.equal(yearMonthAt(200, 190, MOCK, 140), 5);
   });
 });
 

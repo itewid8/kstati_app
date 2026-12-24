@@ -36,7 +36,7 @@ type Props = {
   titleStyle?: StyleProp<TextStyle>;
   /** Готовая подпись вместо meta */
   metaContent?: ReactNode;
-  /** Вместо галочки в конце строки (при checkAtEnd) */
+  /** Вместо галочки: квадрат выбора или пустое место */
   end?: ReactNode;
   /** Полная подпись строки для скринридера */
   label?: string;
@@ -72,7 +72,7 @@ export const ListRow = memo(function ListRow(props: Props) {
       {...lift.menu}
       delayLongPress={LONG_PRESS_MS}
       disabled={!onPress && !lift.onLongPress}
-      style={[styles.row, wrapTitle ? { height: 'auto', minHeight: rowHeight, paddingVertical: 6 } : { height: rowHeight }, checkAtEnd && styles.rowCheckEnd, { paddingRight: rightInset, backgroundColor: checked && checkLabel === 'Выбрать' ? c.bg : c.panel, borderTopColor: c.hair }, style]}
+      style={[styles.row, wrapTitle ? { height: 'auto', minHeight: rowHeight } : { height: rowHeight }, checkAtEnd && styles.rowCheckEnd, { paddingRight: rightInset, backgroundColor: checked && checkLabel === 'Выбрать' ? c.bg : c.panel, borderTopColor: c.hair }, style]}
     >
       {typeof strip === 'string' ? <View style={[styles.strip, { backgroundColor: strip }]} /> : null}
       {Array.isArray(strip) ? (
@@ -81,8 +81,8 @@ export const ListRow = memo(function ListRow(props: Props) {
           <View style={[styles.half, { backgroundColor: strip[1] }]} />
         </View>
       ) : null}
-      {checkAtEnd ? null : check}
-      <View style={styles.text}>
+      {checkAtEnd ? null : end ? <View style={styles.check}>{end}</View> : check}
+      <View style={[styles.text, wrapTitle && styles.wrap]}>
         {wrapTitle ? <Text numberOfLines={2} style={[T.rowTitle, titleStyle, checked && checkLabel !== 'Выбрать' ? styles.done : null, { color: checked && checkLabel !== 'Выбрать' ? c.muted : c.text }]}>{title}</Text>
           : <Marquee style={[T.rowTitle, titleStyle, checked && checkLabel !== 'Выбрать' ? styles.done : null, { color: checked && checkLabel !== 'Выбрать' ? c.muted : c.text }]}>{title}</Marquee>}
         {metaContent ?? (meta ? <Marquee style={[T.rowMeta, { color: c.muted }]}>{meta}</Marquee> : null)}
@@ -106,7 +106,7 @@ export const RowLinkButton = memo(function RowLinkButton({ onPress, accessibilit
       onPress={onPress}
       style={[styles.link, { borderColor: c.border }]}
     >
-      <Icon name="link" size={18} color={c.accent} />
+      <Icon name="arrow" size={14} color={c.text} />
     </Pressable>
   );
 });
@@ -127,11 +127,13 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   checkEnd: { marginRight: -3 },
   rowCheckEnd: { paddingLeft: px(12) },
   text: { flex: 1, minWidth: 0, gap: px(2) },
+  wrap: { paddingVertical: px(6) },
   link: {
     width: hit(S.rowAction),
     height: hit(S.rowAction),
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    borderWidth: S.border,
   },
 }));

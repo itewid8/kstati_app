@@ -25,12 +25,12 @@ function TaskLine({ hit, first, onOpen, onToggle }: { hit: HomeHit; first: boole
   const minHeight = useRowHeight(S.row);
   const [top, bottom = top] = hit.colors?.length ? hit.colors : hit.color ? [hit.color] : [];
   return (
-    <View style={[s.row, { minHeight, borderTopWidth: first ? 0 : S.hairline, borderTopColor: c.hair }]}>
+    <View style={[s.row, { minHeight: first ? minHeight : minHeight + S.hairline, borderTopWidth: first ? 0 : S.hairline, borderTopColor: c.hair }]}>
       <View style={s.strip}>
         <View style={[s.half, { backgroundColor: top ? person(top) : c.hairStrong }]} />
         <View style={[s.half, { backgroundColor: bottom ? person(bottom) : c.hairStrong }]} />
       </View>
-      <Checkbox checked={!!hit.done} onPress={() => onToggle(hit)} accessibilityLabel={`Выполнено: ${hit.title}`} tapWidth={44} tapHeight={44} emptyFill="none" />
+      <Checkbox checked={!!hit.done} onPress={() => onToggle(hit)} accessibilityLabel={`Выполнено: ${hit.title}`} tapWidth={44} tapHeight={44} />
       <Pressable
         style={(st) => [s.main, dim(st)]}
         onPress={() => onOpen(hit, false)}
@@ -177,8 +177,8 @@ function Home(p: HomeProps) {
     <View style={[s.root, { backgroundColor: c.bg }]}>
       {WINTER ? <Snowfall /> : null}
       <ScrollView showsVerticalScrollIndicator={false}
-        style={{ marginTop: barTop + S.topBarHeight }}
-        contentContainerStyle={[s.content, { paddingTop: contentTop - barTop - S.topBarHeight, paddingBottom: p.insets.bottom + S.navBottom + density.nav + 34 }]}>
+        style={{ marginTop: barTop + S.topBarHeight, marginBottom: p.insets.bottom + density.bottom + WIN.bottom }}
+        contentContainerStyle={[s.content, { paddingTop: contentTop - barTop - S.topBarHeight, paddingBottom: density.px(8) }]}>
         <QuickAdd onCreate={createItem} />
         {p.offline ? <Notice text="Нет сети" action={p.pending ? `Ждут ${p.pending}` : undefined} onPress={p.onSync} />
           : p.rejected ? <Notice danger text={p.rejected === 1 ? 'Правка не отправлена' : `Не отправлено правок: ${p.rejected}`} onPress={p.onSync} />

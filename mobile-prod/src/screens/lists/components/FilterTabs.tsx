@@ -33,8 +33,8 @@ function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilte
   const styles = useStyles();
   const { c } = useTheme();
   return (
-    <View style={[styles.row, { backgroundColor: c.alt }, style]}>
-      <View style={styles.tabs}>
+    <View style={[styles.row, style]}>
+      <View style={[styles.tabs, { borderColor: c.border }]}>
       {items.map((item, i) => {
         const on = item.key === value;
         return (
@@ -46,8 +46,8 @@ function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilte
             onPress={onChange ? () => onChange(item.key) : undefined}
             style={[
               styles.tab,
-              { flex: item.flex ?? 1, borderColor: c.border, backgroundColor: on ? c.text : 'transparent' },
-              i > 0 && styles.overlap,
+              { flex: item.flex ?? 1, borderLeftColor: c.border, backgroundColor: on ? c.text : c.panel },
+              i > 0 && styles.next,
             ]}
           >
             <Text numberOfLines={1} style={[on ? T.tabActive : T.tab, { color: on ? c.bg : c.text }]}>
@@ -56,7 +56,7 @@ function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilte
           </Pressable>
         );
       })}
-      {snow ? <SnowCap seed={31} /> : null}
+      {snow ? <SnowCap seed={31} inset={S.border} /> : null}
       </View>
       <Pressable
         accessibilityRole="button"
@@ -64,10 +64,10 @@ function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilte
         accessibilityState={{ selected: filtersActive }}
         hitSlop={{ top: 3, bottom: 3, right: 3 }}
         onPress={onOpenFilters}
-        style={[styles.filter, { backgroundColor: filtersActive ? c.text : 'transparent' }]}
+        style={[styles.filter, { borderColor: c.border, backgroundColor: filtersActive ? c.text : c.panel }]}
       >
         <Icon name="filter" size={15} color={filtersActive ? c.bg : c.text} />
-        {snow ? <SnowCap seed={51} inset={S.border} width={44} /> : null}
+        {snow ? <SnowCap seed={51} inset={S.border} width={40} /> : null}
       </Pressable>
     </View>
   );
@@ -76,15 +76,9 @@ function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilte
 export const FilterTabs = memo(FilterTabsInner) as typeof FilterTabsInner;
 
 const useStyles = createDensityStyles(({ tab, px }) => StyleSheet.create({
-  row: { height: tab, flexDirection: 'row', padding: 3,},
-  tabs: { flex: 1, minWidth: 0, flexDirection: 'row' },
-  /** Поля 6 как у кнопки в макете: при весах колонок они входят в ширину до деления остатка */
+  row: { height: tab, flexDirection: 'row', gap: px(8) },
+  tabs: { flex: 1, minWidth: 0, flexDirection: 'row', borderWidth: S.border },
   tab: { minWidth: 0, paddingHorizontal: px(2), alignItems: 'center', justifyContent: 'center' },
-  overlap: { marginLeft: px(1) },
-  filter: {
-    width: 44,
-    marginLeft: px(1),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  next: { borderLeftWidth: S.border },
+  filter: { width: 40, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
 }));

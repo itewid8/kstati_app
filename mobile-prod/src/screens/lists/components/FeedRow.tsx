@@ -97,7 +97,7 @@ export const FeedRow = memo(function FeedRow({
       accessibilityState={{ disabled }}
       style={({ pressed }) => [
         styles.row,
-        separator ? [styles.separator, { borderTopColor: c.hair }] : null,
+        separator ? [styles.separator, compact && styles.compactNext, { borderTopColor: c.hair }] : null,
         pressed ? styles.pressed : null,
         style,
       ]}
@@ -140,6 +140,7 @@ export const NewDot = memo(function NewDot({ style }: { style?: StyleProp<ViewSt
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   row: { minHeight: px(50), flexDirection: 'row', alignItems: 'center', gap: px(10), paddingLeft: px(9), paddingRight: px(10), paddingVertical: px(7) },
   separator: { borderTopWidth: S.hairline },
+  compactNext: { minHeight: px(50) + S.hairline },
   pressed: { opacity: 0.6 },
   avatar: { width: 28, height: 28, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   letter: { fontFamily: fonts.mono600, fontSize: 12 },

@@ -14,7 +14,7 @@ import { type ViewStyle, Platform, Pressable, ScrollView, StyleSheet, View, type
 import { Text } from '@/ui/ScaledText';
 import { YEAR_GRID, yearLayout, type IsoDate } from '@/lib/calendarLayout';
 import type { ID } from '@/lib/types';
-import { fonts, size as S, space, useTheme, type Scheme } from '@/ui';
+import { fonts, size as S, space, useTheme } from '@/ui';
 import { CalendarScaffold, NO_INSETS, frameOf, useScreenSize } from './components/CalendarScaffold';
 import { DiagonalFill, DiagonalSwatch, usePeopleColors, usePeopleMap } from './components/PeopleColor';
 import { PeriodArrows, PeriodTitle, TodayButton } from './components/PeriodBar';
@@ -56,11 +56,6 @@ export type YearScreenProps = CalendarChromeProps & {
 
 const Y = YEAR_GRID;
 
-/**
- * День без дел. В палитре такого цвета нет (alt светлой темы близок, тёмной — нет): светлая #E2E1DB, тёмная #303332.
- * Кандидат в токены (palettes.*.empty) — общий src/ui этой задачей не меняется.
- */
-const EMPTY_DAY: Record<Scheme, string> = { light: '#E2E1DB', dark: '#303332' };
 /** Имя, которое не поместилось, уходит в прозрачность: видно, что строка прокручивается (веб) */
 const FADE = Platform.OS === 'web' ? ({ maskImage: 'linear-gradient(to right, #000 calc(100% - 28px), transparent)' } as ViewStyle) : null;
 const NO_IDS: readonly ID[] = [];
@@ -72,7 +67,7 @@ const HIT = { top: 6, bottom: 6, left: 2, right: 2 } as const;
 
 /** Зазор между названием месяца и счётчиком */
 const HEAD_GAP = 4;
-/** Оценка ширины знака с запасом на масштаб текста 110%: название 12 semibold и цифра счётчика 11 medium */
+/** Оценка ширины знака с запасом на масштаб текста 110%: моноширинные 10 с разрядкой */
 const NAME_CHAR_W = 8.2;
 const COUNT_CHAR_W = 7.3;
 
@@ -114,12 +109,12 @@ type DayProps = {
 
 /** Квадрат дня: ширину делит строка недели (flex), высота 12 (на низком экране меньше) */
 const YearDaySquare = memo(function YearDaySquare({ cell, day, today, height, byId }: DayProps) {
-  const { c, scheme } = useTheme();
+  const { c } = useTheme();
   const colors = usePeopleColors(day?.people ?? NO_IDS, byId);
   const size = height === Y.dayH ? styles.day : [styles.day, { height }];
   if (!cell.inMonth) return <View style={size} />;
   if (today) return <View style={[size, { backgroundColor: c.red, boxShadow: `0 0 6px ${c.glow}` }]} />;
-  if (!day || !day.people.length) return <View style={[size, { backgroundColor: EMPTY_DAY[scheme] }]} />;
+  if (!day || !day.people.length) return <View style={[size, { backgroundColor: c.alt }]} />;
   return (
     <View style={size}>
       <DiagonalFill colors={colors} alpha={day.level} />
@@ -155,7 +150,7 @@ const MonthCard = memo(function MonthCard({ year, month, count, selected, width,
       accessibilityLabel={`${name}, ${count} ${tasksWord(count).toLowerCase()}`}
       accessibilityState={{ selected }} aria-selected={selected}
       onPress={onOpenMonth ? open : undefined}
-      style={[styles.card, { width, height, borderWidth: border, borderColor: selected ? c.text : c.hair, backgroundColor: c.panel }]}
+      style={[styles.card, { width, height, borderWidth: border, borderColor: selected ? c.border : c.hairStrong, backgroundColor: c.panel }]}
     >
       <View style={styles.cardHead}>
         <Text numberOfLines={1} style={[styles.cardName, { color: c.text }]}>{title}</Text>
@@ -194,7 +189,7 @@ const PersonChip = memo(function PersonChip({ person, off, byId, onToggle }: Chi
       style={styles.chip}
     >
       <View style={off ? styles.swatchOff : undefined}>
-        <DiagonalSwatch colors={colors} width={10} height={10} />
+        <DiagonalSwatch colors={colors} width={8} height={8} />
       </View>
       <Text numberOfLines={1} style={[styles.chipText, { color: off ? c.muted : c.text }]}>
         {person.name}
@@ -341,9 +336,9 @@ const styles = StyleSheet.create({
   legend: { height: CHIP_H, flexDirection: 'row', alignItems: 'center', gap: 12 },
   legendScroll: { flex: 1, minWidth: 0, height: CHIP_H },
   legendRow: { gap: 4, alignItems: 'center' },
-  total: { flexShrink: 0, fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'] },
+  total: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13, letterSpacing: 0.6, textTransform: 'uppercase' },
   chip: { height: CHIP_H, flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 10 },
-  chipText: { fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16, maxWidth: 120 },
+  chipText: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13, letterSpacing: 0.6, textTransform: 'uppercase', maxWidth: 120 },
   swatchOff: { opacity: 0.3 },
   grid: { gap: Y.gap },
   scroll: { position: 'absolute', left: 0, right: 0 },
@@ -351,8 +346,8 @@ const styles = StyleSheet.create({
   gridRow: { flexDirection: 'row', gap: Y.gap },
   card: { paddingTop: Y.pad, paddingHorizontal: Y.pad, gap: Y.headGap },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: HEAD_GAP, height: Y.head },
-  cardName: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 12, lineHeight: Y.head },
-  cardCount: { flexShrink: 0, fontFamily: fonts.sans500, fontSize: 11, lineHeight: Y.head, fontVariant: ['tabular-nums'] },
+  cardName: { flexShrink: 1, fontFamily: fonts.mono600, fontSize: 10, letterSpacing: 0.6, textTransform: 'uppercase', lineHeight: Y.head },
+  cardCount: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: 10, lineHeight: Y.head },
   days: { gap: Y.dayGap },
   week: { flexDirection: 'row', gap: Y.dayGap },
   day: { flex: 1, minWidth: 0, height: Y.dayH },

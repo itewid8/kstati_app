@@ -5,7 +5,7 @@
 import { createContext, memo, useCallback, useContext, useEffect, useId } from 'react';
 import { Pressable, useWindowDimensions, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type TextStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { Icon, fonts, type as T, useDesktop, useTheme } from '@/ui';
+import { fonts, IconButton, size as S, useTheme } from '@/ui';
 import { GRID, MONTH_GRID } from '@/lib/calendarLayout';
 import { MONTHS_GEN, WEEKDAYS, parts } from '../format';
 
@@ -34,7 +34,7 @@ export const PeriodTitle = memo(function PeriodTitle({ text, onPress }: { text: 
       numberOfLines={1}
       adjustsFontSizeToFit
       minimumFontScale={0.6}
-      style={[styles.title, { fontSize: width < 360 && text.length > 5 ? 21 : T.h1.fontSize, color: c.text }]}
+      style={[styles.title, width < 360 && text.length > 4 && styles.titleNarrow, { color: c.text }]}
     >
       {text}
     </Text>
@@ -44,19 +44,19 @@ export const PeriodTitle = memo(function PeriodTitle({ text, onPress }: { text: 
 /** Две строки: «ОКТ» / «2026» */
 export const PeriodNote = memo(function PeriodNote({ lines, style }: { lines: readonly string[]; style?: StyleProp<TextStyle> }) {
   const { c } = useTheme();
-  const desktop = useDesktop();
   const onLayout = usePeriodSlot('left');
-  return <Text onLayout={onLayout} style={[desktop ? styles.noteDesktop : styles.note, { color: c.muted }, style]}>{lines.join('\n')}</Text>;
+  return <Text onLayout={onLayout} style={[styles.note, { color: c.muted }, style]}>{lines.join('\n')}</Text>;
 });
 
-/** «ПН» с красной точкой — выбранный день недели (C-Day) */
-export const PeriodWeekday = memo(function PeriodWeekday({ label, today }: { label: string; today: boolean }) {
+/** Точка «сегодня», число и под ним месяц с годом: день и список */
+export const PeriodDay = memo(function PeriodDay({ day, month, year, today, label }: { day: number; month: string; year: number; today: boolean; label?: string }) {
   const { c } = useTheme();
   const onLayout = usePeriodSlot('left');
   return (
-    <View onLayout={onLayout} style={styles.weekday}>
-      {today ? <View style={[styles.dot, { backgroundColor: c.red, boxShadow: `0 0 6px ${c.glow}` }]} /> : null}
-      <Text style={[styles.weekdayText, { color: c.text }]}>{label}</Text>
+    <View onLayout={onLayout} style={styles.day} {...(label ? { accessible: true, accessibilityRole: 'header', accessibilityLabel: label } : null)}>
+      {today ? <View style={[styles.dot, { backgroundColor: c.red }]} /> : null}
+      <Text style={[styles.title, { color: c.text }]}>{day}</Text>
+      <Text numberOfLines={2} style={[styles.note, { color: c.muted }]}>{`${month}\n${year}`}</Text>
     </View>
   );
 });
@@ -69,25 +69,17 @@ type NavProps = {
 };
 
 export const PeriodArrows = memo(function PeriodArrows({ prevLabel, nextLabel, onPrev, onNext }: NavProps) {
-  const { c } = useTheme();
-  const { width } = useWindowDimensions();
-  const arrowStyle = width < 360 ? [styles.arrow, { width: 30 }] : styles.arrow;
   const onLayout = usePeriodSlot('right');
   return (
     <View onLayout={onLayout} style={styles.arrows}>
-      <Pressable accessibilityRole="button" accessibilityLabel={prevLabel} onPress={onPrev} style={arrowStyle}>
-        <Icon name="back" size={20} color={c.text} />
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={nextLabel} onPress={onNext} style={arrowStyle}>
-        <Icon name="forward" size={20} color={c.text} />
-      </Pressable>
+      <IconButton icon="back" iconSize={S.iconSmall} accessibilityLabel={prevLabel} onPress={onPrev} />
+      <IconButton icon="forward" iconSize={S.iconSmall} accessibilityLabel={nextLabel} onPress={onNext} />
     </View>
   );
 });
 
 /** «СЕГОДНЯ»: залита, когда на экране уже сегодняшний день */
 export const TodayButton = memo(function TodayButton({ active, onPress }: { active?: boolean; onPress?: () => void }) {
-  const desktop = useDesktop();
   const onLayout = usePeriodSlot('right');
   const { c } = useTheme();
   return (
@@ -96,11 +88,11 @@ export const TodayButton = memo(function TodayButton({ active, onPress }: { acti
       accessibilityLabel="Сегодня"
       onPress={onPress}
       accessibilityState={{ selected: !!active }} aria-selected={!!active}
-      hitSlop={{ top: 4, bottom: 4 }}
+      hitSlop={{ top: 2, bottom: 2 }}
       onLayout={onLayout}
-      style={[styles.today, desktop ? styles.todayDesktop : styles.todayMobile, { backgroundColor: c.alt }]}
+      style={[styles.today, { borderColor: c.border, backgroundColor: active ? c.text : c.panel }]}
     >
-      <Text style={[styles.todayText, { color: c.text }]}>Сегодня</Text>
+      <Text style={[styles.todayText, { color: active ? c.bg : c.text }]}>Сегодня</Text>
     </Pressable>
   );
 });
@@ -110,90 +102,52 @@ type StripProps = {
   days?: readonly string[];
   selected?: string;
   today?: string;
+  /** Полосы через день, как в сетке недели под ними */
+  shade?: boolean;
   onOpen?: (date: string) => void;
-  onPrev?: () => void;
-  onNext?: () => void;
 };
 
-const EDGE_ICON = 17;
-/** Центр стрелки недели от края экрана */
-const EDGE_CENTER = 26;
+/** Белый на красном — одинаков в обеих темах */
+const TODAY_INK = '#FFFFFF';
 
-/** Стрелка рядом с крайним названием дня; зона нажатия покрывает поле сетки и сам значок */
-function edgeOf(inset: number, width: number, desktop: boolean) {
-  if (desktop) return { width: inset, icon: (inset - EDGE_ICON) / 2 };
-  const labelCenter = inset + (width - GRID.left - GRID.right) / 14;
-  // 16 = половина надписи + половина значка + зазор
-  const center = width < 360 ? Math.min(EDGE_CENTER, labelCenter - 16) : EDGE_CENTER;
-  return { width: Math.max(inset, center + EDGE_ICON / 2), icon: center - EDGE_ICON / 2 };
-}
-
-/** Имена и даты в одних и тех же колонках во всех масштабах. */
-export const WeekStrip = memo(function WeekStrip({ top, days, selected, today, onOpen, onPrev, onNext }: StripProps) {
-  const desktop = useDesktop();
-  const { width } = useWindowDimensions();
-  const prevEdge = edgeOf(GRID.left, width, desktop);
-  const nextEdge = edgeOf(GRID.right, width, desktop);
-  const iconTop = desktop ? 2 : 1.5;
+/** Имена и даты в одних и тех же колонках во всех масштабах. Сегодня — красная, выбранный день — чёрный */
+export const WeekStrip = memo(function WeekStrip({ top, days, selected, today, shade, onOpen }: StripProps) {
   const { c } = useTheme();
   return (
     <View style={[styles.strip, { top, height: days ? 48 : MONTH_GRID.gridTop - MONTH_GRID.weekdaysTop }]}>
-      {onPrev ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Предыдущая неделя" style={[styles.edge, { left: 0, width: prevEdge.width }]} onPress={onPrev}>
-          <View style={{ position: 'absolute', top: iconTop, left: prevEdge.icon }}>
-            <Icon name="back" size={EDGE_ICON} color={c.text} />
-          </View>
-        </Pressable>
-      ) : null}
       {WEEKDAYS.map((label, i) => {
         const iso = days?.[i];
-        const name = <Text style={[styles.label, !desktop && styles.labelCaps, { color: c.muted }]}>{label}</Text>;
+        const name = <Text style={[styles.label, { color: c.muted }]}>{label}</Text>;
         if (!iso) return <View key={label} style={styles.col}>{name}</View>;
         const { d, m } = parts(iso);
         const on = selected === iso;
+        const now = today === iso;
         return (
-          <Pressable key={label} style={styles.col} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on}
-            accessibilityLabel={`${label}, ${d} ${MONTHS_GEN[m - 1]}${today === iso ? ', сегодня' : ''}`} onPress={() => onOpen?.(iso)}>
+          <Pressable key={label} style={[styles.col, shade && i % 2 === 1 && { backgroundColor: c.alt }]} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on}
+            accessibilityLabel={`${label}, ${d} ${MONTHS_GEN[m - 1]}${now ? ', сегодня' : ''}`} onPress={() => onOpen?.(iso)}>
             {name}
-            <View style={[styles.number, desktop && styles.numberDesktop, on && { backgroundColor: c.text }]}>
-              <Text style={[styles.dayText, desktop && styles.dayTextDesktop, { color: on ? c.bg : c.text }]}>{d}</Text>
-              {iso === today && (desktop || !on) ? <View style={[styles.todayDot, { backgroundColor: c.accent }]} /> : null}
+            <View style={[styles.number, on && { backgroundColor: now ? c.red : c.text }]}>
+              <Text style={[styles.dayText, { color: on ? (now ? TODAY_INK : c.bg) : now ? c.red : c.text }]}>{String(d).padStart(2, '0')}</Text>
             </View>
           </Pressable>
         );
       })}
-      {onNext ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Следующая неделя" style={[styles.edge, { right: 0, width: nextEdge.width }]} onPress={onNext}>
-          <View style={{ position: 'absolute', top: iconTop, right: nextEdge.icon }}>
-            <Icon name="forward" size={EDGE_ICON} color={c.text} />
-          </View>
-        </Pressable>
-      ) : null}
     </View>
   );
 });
 
 const styles = StyleSheet.create({
   strip: { position: 'absolute', left: 0, right: 0, paddingLeft: GRID.left, paddingRight: GRID.right, flexDirection: 'row' },
-  edge: { position: 'absolute', top: 0, bottom: 0, zIndex: 1 },
   col: { flex: 1, alignItems: 'center' },
-  label: { fontFamily: fonts.mono500, fontSize: 10.5, lineHeight: 20 },
-  labelCaps: { textTransform: 'uppercase' },
-  number: { width: 24, height: 23, alignItems: 'center', justifyContent: 'center',},
-  numberDesktop: { height: 24,},
-  todayDot: { position: 'absolute', width: 4, height: 4, right: -5, top: 1,},
-  dayText: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 20, fontVariant: ['tabular-nums'] },
-  dayTextDesktop: { fontFamily: fonts.sans500 },
-  title: { ...T.h1, flexShrink: 1 },
-  note: { fontFamily: fonts.mono500, fontSize: 10.5, lineHeight: 12, letterSpacing: 0, textTransform: 'uppercase' },
-  noteDesktop: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13, letterSpacing: 0.8 },
-  weekday: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  weekdayText: { fontFamily: fonts.mono600, fontSize: 11, letterSpacing: 0.88 },
-  arrows: { marginLeft: 'auto', flexDirection: 'row' },
-  arrow: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
-  today: { height: 36, justifyContent: 'center' },
-  todayMobile: { minWidth: 76, paddingHorizontal: 4, alignItems: 'center' },
-  todayDesktop: { paddingHorizontal: 10 },
-  todayText: { fontFamily: fonts.sans500, fontSize: 13 },
+  label: { fontFamily: fonts.mono400, fontSize: 9, lineHeight: 18, letterSpacing: 0.54, textTransform: 'uppercase' },
+  number: { width: 26, height: 24, alignItems: 'center', justifyContent: 'center' },
+  dayText: { fontFamily: fonts.mono600, fontSize: 15, lineHeight: 20 },
+  title: { flexShrink: 1, fontFamily: fonts.sans700, fontSize: 34, lineHeight: 40, letterSpacing: -1.7 },
+  titleNarrow: { fontSize: 25, lineHeight: 27, letterSpacing: -1.2 },
+  note: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 15, letterSpacing: 0.6, textTransform: 'uppercase' },
+  day: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  arrows: { marginLeft: 'auto', flexDirection: 'row', gap: 6 },
+  today: { height: S.iconButton, paddingHorizontal: 9, borderWidth: S.border, justifyContent: 'center' },
+  todayText: { fontFamily: fonts.mono600, fontSize: 10, letterSpacing: 0.6, textTransform: 'uppercase' },
 });

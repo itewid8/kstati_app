@@ -8,7 +8,7 @@
  */
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
+import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import type { NoteBlock } from '@/lib/note';
 import type { NoteCaret, NoteTool } from '@/lib/noteEdit';
@@ -16,9 +16,9 @@ import type { ID, PersonColor } from '@/lib/types';
 import {
   BottomNav,
   Icon,
-  LONG_PRESS_MS,
   ListMotion,
   RowMotion,
+  SectionBox,
   SelectBar,
   type SelectAction,
   fonts,
@@ -26,7 +26,6 @@ import {
   size as S,
   space,
   type as T,
-  useLift,
   useTheme,
   type LiftHandler,
   type LiftTarget,
@@ -35,8 +34,7 @@ import {
   useDesktop,
   WIN,
 } from '@/ui';
-import { IconButton } from '@/ui/IconButton';
-import { personTile } from '@/ui/useTheme';
+import { NoteLine } from '../lists/components/NoteLine';
 import { NOTE_TOOL, NoteLines, NoteTools, useNoteKeyboard, type NoteHandlers } from '../lists/components/NoteLines';
 import { TitleField } from '../lists/components/TitleField';
 import { SwipeDelete } from './components/SwipeDelete';
@@ -128,6 +126,9 @@ type WebPage = { document?: { activeElement?: { scrollIntoView?: (o: { block: st
 
 type RowProps = {
   idea: TopicIdea;
+  first?: boolean;
+  /** Цвет автора темы */
+  strip?: string;
   /** Режим выбора: отмечена ли строка; undefined — выбора нет */
   selected?: boolean;
   onOpen?: (id: ID) => void;
@@ -135,59 +136,15 @@ type RowProps = {
 };
 
 const IdeaRow = memo(function IdeaRow(props: RowProps) {
-  const styles = useStyles();
-  const { idea, selected, onOpen, onHold } = props;
+  const { idea, first, strip, selected, onOpen, onHold } = props;
   const photos = idea.photos ?? [];
   const thumb = !idea.title.trim() && !idea.line.trim() ? photos[0] : undefined;
   const name = idea.title.trim() || !photos.length ? idea.title : 'Фото';
-  const { c } = useTheme();
   const hold = useCallback<LiftHandler>((lift) => onHold?.(idea.id, lift), [onHold, idea.id]);
-  const lift = useLift(onHold ? hold : undefined, 'row', () => <IdeaRow idea={idea} />);
   return (
-    <Pressable
-      ref={lift.ref}
-      accessibilityRole={selected !== undefined ? 'checkbox' : 'button'}
-      accessibilityState={selected !== undefined ? { checked: selected } : undefined}
-      aria-checked={selected}
-      accessibilityLabel={name}
-      onPress={onOpen ? () => onOpen(idea.id) : undefined}
-      onLongPress={lift.onLongPress}
-      {...lift.menu}
-      delayLongPress={LONG_PRESS_MS}
-      disabled={!onOpen && !lift.onLongPress}
-      style={[styles.row, selected !== undefined && styles.rowPick, { backgroundColor: selected ? c.accentSoft : c.bg, borderTopColor: selected ? 'transparent' : c.hair }]}
-    >
-      <View style={styles.rowText}>
-        <View style={styles.rowLine}>
-          <Text numberOfLines={1} style={[styles.noteTitle, { color: c.text }]}>
-            {name}
-          </Text>
-          <View style={styles.dateSlot}>
-            <Text style={[styles.noteDate, { color: c.muted }, selected !== undefined && styles.hidden]}>{idea.date}</Text>
-          </View>
-        </View>
-        {idea.line || idea.checks || photos.length ? (
-          <View style={styles.rowLine}>
-            {thumb ? <Image source={{ uri: thumb }} resizeMode="cover" style={styles.thumb} /> : null}
-            <Text numberOfLines={1} style={[styles.noteLine, { color: c.muted }]}>
-              {idea.line}
-            </Text>
-            {photos.length ? <Text style={[styles.noteDate, { color: c.muted }]}>{`${photos.length} фото`}</Text> : null}
-            {idea.checks ? (
-              <View style={styles.checks}>
-                <Icon name="check" size={13} strokeWidth={1.8} color={c.accent} />
-                <Text style={[styles.checksText, { color: c.accent }]}>{idea.checks}</Text>
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-      </View>
-      {selected !== undefined ? (
-        <View style={[styles.selCircle, { borderColor: selected ? c.accent : c.muted }, selected && { backgroundColor: c.accent }]}>
-          {selected ? <Icon name="check" size={13} color={c.bg} /> : null}
-        </View>
-      ) : null}
-    </Pressable>
+    <NoteLine first={first} strip={strip} title={name} meta={idea.line} checks={idea.checks} thumb={thumb} value={idea.date.toLocaleLowerCase('ru-RU')}
+      photos={photos.length ? `${photos.length} фото` : undefined} selected={selected}
+      onPress={onOpen ? () => onOpen(idea.id) : undefined} onLift={onHold ? hold : undefined} />
   );
 });
 
@@ -256,23 +213,14 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
   const actions = useMemo<TopBarAction[]>(() => {
     const out: TopBarAction[] = [];
     if (props.onCopy) out.push({ key: 'copy', icon: 'copy', accessibilityLabel: 'Скопировать', onPress: props.onCopy });
+    if (onShare) out.push({ key: 'share', icon: 'share', accessibilityLabel: 'Поделиться', onPress: onShare });
     if (onAdd && desktop) out.push({ key: 'add', icon: 'plus', accessibilityLabel: 'Новая заметка', onPress: onAdd });
     if (onMore) out.push({ key: 'more', icon: 'dots', accessibilityLabel: 'Ещё', onPress: onMore });
     return out;
-  }, [desktop, onAdd, onMore, props.onCopy]);
+  }, [desktop, onAdd, onMore, onShare, props.onCopy]);
 
-  // На телефоне — общая строка группы, поиска, уведомлений и профиля, под ней ссылка «Все темы»
-  const theme = useTheme();
-  const { me, hasNews, onOpenFeed, onOpenSettings } = props;
-  const common = useMemo<TopBarAction[] | null>(() => {
-    if (desktop || !me) return null;
-    const avatar = personTile(me.color, theme);
-    return [
-      { key: 'feed', icon: 'bell', accessibilityLabel: 'Лента', onPress: onOpenFeed, badge: hasNews },
-      { key: 'me', letter: me.letter, fill: avatar.color, ink: avatar.ink, accessibilityLabel: 'Настройки', onPress: onOpenSettings },
-    ];
-  }, [desktop, me, hasNews, onOpenFeed, onOpenSettings, theme]);
-  const drop = common ? 34 : 0;
+  const { person } = useTheme();
+  const strip = props.me ? person(props.me.color) : undefined;
 
   // Пустой текст темы при заметках внутри не занимает места: писать — «Далее» в названии
   const hideBody = !!body && ideas.length > 0 && body.active === null && body.blocks.every((b) => !b.text.trim());
@@ -281,19 +229,8 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
 
   return (
     <View ref={root} style={[styles.screen, { backgroundColor: c.bg }]}>
-      {common ? (
-        <>
-          <TopBar lead={{ kind: 'group', label: props.groupLabel || 'Личное', onPress: props.onPickGroup }} actions={common}
-            style={[styles.abs, { top: insets.top + 6 }]} />
-          <Pressable accessibilityRole="button" accessibilityLabel="Все темы" onPress={onBack} style={[styles.abs, styles.up, { top: insets.top + 50 }]}>
-            <Icon name="back" size={18} color={c.accent} />
-            <Text style={[styles.upText, { color: c.accent }]}>Все темы</Text>
-          </Pressable>
-        </>
-      ) : (
-        <TopBar lead={{ kind: 'back', label: 'Все темы', onBack }} actions={actions} style={[styles.abs, { top: insets.top + S.topBarTop }]} />
-      )}
-      <View style={[styles.abs, styles.title, common && styles.titleWithMore, { top: insets.top + density.titleTop + drop }]}>
+      <TopBar lead={{ kind: 'back', label: 'Тема', onBack }} actions={actions} iconSize={S.iconSmall} style={[styles.abs, { top: insets.top + S.innerTop }]} />
+      <View style={[styles.abs, styles.title, { top: insets.top + TITLE_TOP }]}>
         <TitleField
           value={title}
           onChange={props.onChangeTitle}
@@ -303,22 +240,18 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
           maxLength={80}
           textStyle={styles.titleText}
         />
-        {common && onMore ? (
-          <View style={styles.more}><IconButton icon="dots" accessibilityLabel="Ещё" onPress={onMore} /></View>
-        ) : null}
       </View>
 
       <Scroll
-        style={[styles.scroll, { top: insets.top + density.tabsTop + drop, bottom, backgroundColor: c.bg }]}
+        style={[styles.scroll, { top: insets.top + TITLE_TOP + density.px(40), bottom, backgroundColor: c.bg }]}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         {props.access ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Кто видит: ${props.access}`} disabled={!onShare} onPress={onShare} style={styles.access}>
-            <Icon name={shared ? 'people' : 'lock'} size={16} color={onShare ? c.accent : c.muted} />
-            <Text numberOfLines={1} style={[styles.accessText, { color: onShare ? c.accent : c.muted }]}>{props.access}</Text>
-            {onShare ? <Icon name="chevronRight" size={14} color={c.accent} /> : null}
+          <Pressable accessibilityRole="button" accessibilityLabel={`Кто видит: ${props.access}`} disabled={!onShare} onPress={onShare} style={[styles.access, { borderColor: c.border, backgroundColor: c.panel }]}>
+            <Icon name={shared ? 'people' : 'lock'} size={12} color={c.text} strokeWidth={2.4} />
+            <Text numberOfLines={1} style={[T.sectionTitle, styles.accessText, { color: c.text }]}>{props.access}</Text>
           </Pressable>
         ) : null}
         {body && !hideBody ? (
@@ -335,28 +268,24 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
           />
         ) : null}
         {ideas.length ? (
-          <View style={[styles.box, { borderColor: c.hair }]}>
-            <View style={[styles.header, { backgroundColor: c.bg }]}>
-              <Text style={[T.section, styles.headTitle, { color: c.text }]}>Заметки</Text>
-              <Text style={[styles.headCount, { color: c.muted }]}>{ideas.length}</Text>
-              {(selecting ? props.onCancelSelect : props.onStartSelect) ? (
-                <Pressable
-                  accessibilityRole="button"
-                  hitSlop={{ top: 6, bottom: 6, left: 8, right: 4 }}
-                  onPress={selecting ? props.onCancelSelect : props.onStartSelect}
-                  style={styles.headAction}
-                >
-                  <Text style={[styles.headActionText, { color: c.accent }]}>{selecting ? 'Отмена' : 'Выбрать'}</Text>
-                </Pressable>
-              ) : null}
-            </View>
+          <SectionBox
+            title="Заметки"
+            count={selecting ? `${picked.size}/${ideas.length}` : String(ideas.length)}
+            action={selecting
+              ? props.onSelectAll && !props.allSelected ? { label: 'Все', accessibilityLabel: 'Выбрать все', onPress: props.onSelectAll } : undefined
+              : props.onStartSelect ? { label: 'Выбрать', onPress: props.onStartSelect } : undefined}
+            secondaryAction={selecting && props.onCancelSelect ? { label: 'Отмена', onPress: props.onCancelSelect } : undefined}
+            style={styles.notes}
+          >
             <ListMotion>
-              {ideas.map((idea) => (
+              {ideas.map((idea, i) => (
                 <RowMotion key={idea.id}>
                   {/* Обёртка одна в обоих режимах: при выборе строки не пересоздаются */}
                   <SwipeDelete onDelete={!selecting && onDeleteIdea ? () => onDeleteIdea(idea.id) : undefined}>
                     <IdeaRow
                       idea={idea}
+                      first={i === 0}
+                      strip={strip}
                       selected={selecting ? picked.has(idea.id) : undefined}
                       onOpen={selecting ? props.onToggleSelect : onOpenIdea}
                       onHold={selecting ? undefined : onHoldIdea}
@@ -365,14 +294,14 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
                 </RowMotion>
               ))}
             </ListMotion>
-          </View>
+          </SectionBox>
         ) : null}
         {props.links && !typing ? <View style={styles.links}>{props.links}</View> : null}
       </Scroll>
 
       {typing && body ? (
         <>
-          <View {...KEEP_FOCUS} style={[styles.bar, { height: overlap + KB_GAP + density.hit(NOTE_TOOL) + BAR_PAD + S.hairline, backgroundColor: c.bg, borderTopColor: c.hair }]} />
+          <View {...KEEP_FOCUS} style={[styles.bar, { height: overlap + KB_GAP + density.hit(NOTE_TOOL) + BAR_PAD + S.hairline, backgroundColor: c.bg, borderTopColor: c.border }]} />
           <View {...KEEP_FOCUS} style={[styles.abs, { bottom: overlap + KB_GAP }]}>
             <NoteTools current={body.active !== null ? body.blocks[body.active] : undefined} onTool={body.onTool} onDone={WEB ? finish : (props.onDone ?? Keyboard.dismiss)} />
           </View>
@@ -386,7 +315,7 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
           style={[styles.abs, { bottom: insets.bottom + S.navBottom }]}
         />
       ) : (
-        <BottomNav active="ideas" onSelect={onNavigate} onRec={onRec} onAdd={onAdd} addLabel="Новая заметка" style={[styles.abs, { bottom: insets.bottom + S.navBottom }]} />
+        <BottomNav active="ideas" onSelect={onNavigate} onRec={onRec} onAdd={onAdd} addLabel="Новая заметка" man style={[styles.abs, { bottom: insets.bottom + S.navBottom }]} />
       )}
     </View>
   );
@@ -394,6 +323,8 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
 
 /** Текст темы — сразу под названием; панель над клавиатурой: отступы 16 и 8 */
 
+/** Верх названия без safe area */
+const TITLE_TOP = 70;
 const BAR_PAD = 16;
 const KB_GAP = 8;
 
@@ -401,41 +332,12 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   links: { marginTop: px(12) },
   screen: { flex: 1 },
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
-  up: { height: 44, alignSelf: 'flex-start', right: undefined, flexDirection: 'row', alignItems: 'center', gap: px(6), marginLeft: -5 },
-  upText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
-  titleWithMore: { paddingRight: 44 },
-  more: { position: 'absolute', right: -8, bottom: 0 },
-  title: { height: px(S.titleHeight), justifyContent: 'flex-end' },
-  titleText: { fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28 },
-  box: {},
-  headTitle: { fontSize: 17, lineHeight: 22 },
-  headAction: { marginLeft: 'auto', height: hit(44), justifyContent: 'center' },
-  headActionText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
-  access: { alignSelf: 'flex-start', minHeight: hit(36), flexDirection: 'row', alignItems: 'center', gap: px(6) },
-  accessText: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
-  // Место под две цифры: «Выбрать» не сдвигается, когда меняется счёт
-  headCount: { marginLeft: px(7), fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
+  title: { height: px(40), justifyContent: 'center' },
+  titleText: { fontFamily: fonts.sans700, fontSize: 34, lineHeight: 40, letterSpacing: -1.7 },
+  access: { alignSelf: 'flex-start', height: hit(26), marginBottom: px(12), paddingHorizontal: px(8), borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  accessText: { flexShrink: 1 },
+  notes: { marginTop: px(12) },
   scroll: { position: 'absolute', left: 0, right: 0 },
-  content: { paddingHorizontal: px(space.side), paddingBottom: px(16), flexGrow: 1 },
-  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.hairline },
-  header: {
-    minHeight: hit(44),
-    marginTop: px(8),
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  // При выборе круг встаёт на место даты (она держит ширину): текст не сдвигается
-  row: { borderTopWidth: S.hairline, paddingVertical: px(9), },
-  dateSlot: { flexShrink: 0, minWidth: 20, alignItems: 'flex-end', justifyContent: 'center' },
-  hidden: { opacity: 0 },
-  rowPick: { flexDirection: 'row', alignItems: 'center', gap: px(8), marginHorizontal: -8, paddingHorizontal: 8,},
-  selCircle: { flexShrink: 0, width: 20, height: 20, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  thumb: { width: 40, height: 40,},
-  rowText: { flex: 1, minWidth: 0, gap: px(3) },
-  rowLine: { flexDirection: 'row', alignItems: 'center', gap: px(8) },
-  noteTitle: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 16, lineHeight: 21 },
-  noteDate: { flexShrink: 0, fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
-  noteLine: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
-  checks: { flexDirection: 'row', alignItems: 'center', gap: px(4) },
-  checksText: { fontFamily: fonts.mono400, fontSize: 13, lineHeight: 19 },
+  content: { paddingTop: px(10), paddingHorizontal: px(space.side), paddingBottom: px(16), flexGrow: 1 },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.border },
 }));

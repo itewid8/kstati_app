@@ -8,7 +8,6 @@ import { personTile } from '@/ui/useTheme';
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { Text } from '@/ui/ScaledText';
 import { Icon } from '@/ui/Icon';
 import { SteadySection } from '@/ui/SectionBox';
@@ -23,7 +22,7 @@ import {
   RowMotion,
   SelectBar,
   Tabs,
-  ScreenTitle,
+  SunkSprite,
   TopBar,
   size as S,
   space,
@@ -151,24 +150,23 @@ const WishItem = memo(function WishItem({ wish, owner, onToggleGift, onOpenLink,
   const selecting = selected !== undefined;
   const links = wish.links?.length ?? 0;
   const steady = {
-    rowSize: 56,
     wrapTitle: true,
-    // Гасит marginRight: -3 у галочки и шеврона: иначе фокус прокручивает список вбок
-    rightInset: 3,
+    strip: person(wish.ownerColor),
+    rightInset: 6,
     label: [wish.title, owner, wish.note].filter(Boolean).join(', '),
     metaContent: owner || wish.note ? (
       <View style={styles.metaRow}>
-        {owner ? <Text numberOfLines={1} style={[T.rowMeta, styles.owner, { color: person(wish.ownerColor) }]}>{owner}</Text> : null}
+        {owner ? <Text numberOfLines={1} style={[T.rowMeta, styles.owner, { color: c.text }]}>{owner}</Text> : null}
         {wish.note ? (
           <Text numberOfLines={1} style={[T.rowMeta, styles.note, { color: c.muted }]}>
-            {owner ? '· ' : ''}
+            {owner ? ', ' : ''}
             {wish.status ? <Text style={[T.rowMeta, styles.status, { color: c.text }]}>{wish.status}</Text> : null}
             {wish.status ? wish.note.slice(wish.status.length) : wish.note}
           </Text>
         ) : null}
       </View>
     ) : undefined,
-    end: wish.own === false ? <View style={styles.end}><Icon name="chevronRight" size={20} color={c.muted} /></View> : undefined,
+    end: wish.own === false ? <View style={styles.lead} /> : undefined,
   };
   // При выборе кнопки не видны и не нажимаются, но место держат: текст не перестраивается
   const right = (
@@ -184,20 +182,12 @@ const WishItem = memo(function WishItem({ wish, owner, onToggleGift, onOpenLink,
           accessibilityRole="link"
           accessibilityLabel={links > 1 ? `Выбрать ссылку, всего ${links}` : 'Открыть ссылку'}
           onPress={onOpenLink && !selecting ? () => onOpenLink(wish) : undefined}
-          style={styles.link}
+          style={[styles.link, { borderColor: c.border }]}
         >
-          <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-            <Path
-              d="M10 14a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 10a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"
-              stroke={c.accent}
-              strokeWidth={1.6}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </Svg>
-          <Text style={[T.rowMeta, { color: c.accent }]}>{links}</Text>
+          {links > 1 ? <Text style={[T.rowMeta, styles.links, { color: c.text }]}>{links}</Text> : null}
+          <Icon name="arrow" size={14} color={c.text} />
         </Pressable>
-      ) : null}
+      ) : wish.own === false ? <View style={styles.chevron}><Icon name="chevronRight" size={12} color={c.muted} /></View> : null}
     </View>
   );
   if (selected !== undefined) {
@@ -207,14 +197,13 @@ const WishItem = memo(function WishItem({ wish, owner, onToggleGift, onOpenLink,
       <ListRow
         title={wish.title}
         {...steady}
-        checkAtEnd
         end={wish.own === false ? steady.end : <SelectMark title={wish.title} selected={selected} order={order} done={!!wish.checked} onPress={toggle} />}
         checked={selected}
         checkLabel="Выбрать"
         onToggle={toggle}
         onPress={toggle}
         right={right}
-        style={[styles.row, !mine && styles.off]}
+        style={!mine && styles.off}
       />
     );
   }
@@ -222,14 +211,12 @@ const WishItem = memo(function WishItem({ wish, owner, onToggleGift, onOpenLink,
     <ListRow
       title={wish.title}
       {...steady}
-      checkAtEnd
       checked={wish.own !== false && !!wish.checked}
       checkLabel={wish.action ?? (wish.checked ? 'Вернуть в список' : 'Подарено')}
       onToggle={onToggleGift ? () => onToggleGift(wish.id, !wish.checked) : undefined}
       onPress={onOpenWish ? () => onOpenWish(wish.id) : undefined}
       onLongPress={onLongPressWish ? (lift) => onLongPressWish(wish.id, lift) : undefined}
       right={right}
-      style={styles.row}
     />
   );
 });
@@ -309,21 +296,21 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
   return (
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
       {WINTER ? <Snowfall /> : null}
-      <TopBar lead={desktop?{ kind: 'title', text: 'Хочу' }:{ kind: 'group',label: props.groupLabel || 'Личное',onPress:props.onPickGroup }} actions={actions} snow="buttons" style={[styles.top, { top: insets.top + S.topBarTop + WIN.bar }]} />
-      {!desktop && <ScreenTitle title="Хочу" style={[styles.top, { top: insets.top + density.titleTop + WIN.head }]} />}
-      <Tabs items={tabs} value={selectedPersonId} onChange={onSelectPerson} style={[styles.tabs, { top: insets.top + (desktop?S.tabsTopCompact+WIN.tabsCompact:density.tabsTop+WIN.tabs) }]} />
+      <TopBar lead={{ kind: 'group', label: props.groupLabel || 'Личное', onPress: props.onPickGroup }} actions={actions} snow="full" style={[styles.top, { top: insets.top + S.topBarTop + WIN.bar }]} />
+      <Tabs items={tabs} value={selectedPersonId} onChange={onSelectPerson} style={[styles.tabs, { top: insets.top + density.listTabs + WIN.tabs }]} snow={WINTER ? 31 : undefined} />
 
-      <View style={[styles.content, { top: insets.top + (desktop?S.contentTopCompact+WIN.contentCompact:density.contentTop+WIN.content), bottom: insets.bottom + density.bottom + WIN.bottom }]}>
+      <View style={[styles.content, { top: insets.top + density.listTop + WIN.content, bottom: insets.bottom + density.bottom + WIN.bottom }]}>
         {/* Другой человек — новый список целиком, без анимации строк */}
         <ListMotion key={selectedPersonId}>
         <SteadySection
-          title="В списке"
+          title="Хочу"
+          snow={WINTER ? 19 : undefined}
           count={String(wishesCount)}
           open={wishesOpen}
           onToggle={selecting ? undefined : toggleWishes}
           action={wishesOpen ? headerAction : undefined}
         >
-          {!wishes.length ? <Text style={{ color: c.muted, paddingVertical: 20, textAlign: 'center' }}>Здесь появятся желания</Text> : null}
+          {!wishes.length ? <Text style={[styles.empty, { color: c.muted }]}>Желаний нет</Text> : null}
           {wishes.map((w) => (
             <RowMotion key={w.id}>
               <WishItem
@@ -341,8 +328,11 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
             </RowMotion>
           ))}
         </SteadySection>
+        <View style={styles.spacer} />
         <SteadySection
           title="Подарено"
+          snow={WINTER ? 7 : undefined}
+          decor={WINTER && !selecting ? <SunkSprite kind="man" cell={1.5} frac={0.25} lip={3} seed={66} side="right" x={40} /> : null}
           variant="muted"
           count={String(giftedCount)}
           open={giftedOpen}
@@ -355,23 +345,19 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
                 // Чужая: только просмотр — шеврон вместо галочки, в выборе не участвует
                 <ListRow
                   title={g.title}
-                  rowSize={56}
-                  rightInset={3}
                   label={[g.title, g.from].filter(Boolean).join(', ')}
                   metaContent={g.from ? <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }]}>{g.from}</Text> : undefined}
-                  end={<View style={styles.end}><Icon name="chevronRight" size={20} color={c.muted} /></View>}
-                  checkAtEnd
+                  end={<View style={styles.lead} />}
+                  right={<View style={styles.chevron}><Icon name="chevronRight" size={12} color={c.muted} /></View>}
                   checked={false}
                   checkLabel={g.action ?? 'Уже получено'}
                   onPress={!selecting && onOpenWish ? () => onOpenWish(g.id) : undefined}
                   onLongPress={!selecting && onLongPressWish ? () => onLongPressWish(g.id) : undefined}
-                  style={[styles.row, selecting && styles.off]}
+                  style={selecting && styles.off}
                 />
               ) : selecting ? (
                 <ListRow
                   title={g.title}
-                  rowSize={56}
-                  rightInset={3}
                   label={[g.title, g.from].filter(Boolean).join(', ')}
                   metaContent={g.from ? <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }]}>{g.from}</Text> : undefined}
                   end={
@@ -383,12 +369,11 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
                       onPress={canPick(g.id) && props.onToggleSelect ? () => props.onToggleSelect?.(g.id) : undefined}
                     />
                   }
-                  checkAtEnd
                   checked={picked.has(g.id)}
                   checkLabel="Выбрать"
                   onToggle={canPick(g.id) && props.onToggleSelect ? () => props.onToggleSelect?.(g.id) : undefined}
                   onPress={canPick(g.id) && props.onToggleSelect ? () => props.onToggleSelect?.(g.id) : undefined}
-                  style={[styles.row, !canPick(g.id) && styles.off]}
+                  style={!canPick(g.id) && styles.off}
                 />
               ) : (
               <DoneRow
@@ -421,7 +406,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
             onSelectAll: props.onSelectAll,
             onClear: clearSelection,
           }}
-          style={desktop ? [styles.nav, { bottom: insets.bottom + S.navBottom }] : [styles.dock, { bottom: insets.bottom }]}
+          style={[styles.nav, { bottom: insets.bottom + S.navBottom }]}
         />
       ) : (
         <BottomNav active="wishes" onSelect={onNavigate} onRec={onRec} onAdd={onAdd} addLabel="Добавить" style={[styles.nav, { bottom: insets.bottom + S.navBottom }]} />
@@ -436,17 +421,18 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   tabs: { position: 'absolute', left: px(space.side), right: px(space.side) },
   content: { position: 'absolute', left: px(space.side), right: px(space.side) },
   nav: { position: 'absolute', left: px(space.side), right: px(space.side) },
-  /** Панель выбора на телефоне — от края до края */
-  dock: { position: 'absolute', left: 0, right: 0 },
   off: { opacity: 0.4 },
   right: { flexDirection: 'row', alignItems: 'center' },
-  /** Текст начинается у левого края разделителя */
-  row: { paddingLeft: 0 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metaRow: { flexDirection: 'row', alignItems: 'center' },
   owner: { flexShrink: 0, maxWidth: '50%' },
   note: { flex: 1, minWidth: 0 },
-  status: { fontFamily: fonts.sans500 },
-  link: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, minWidth: hit(S.rowAction), height: hit(S.row), marginVertical: -8 },
-  /** Та же зона, что у галочки */
-  end: { width: hit(S.rowAction), marginRight: -3, alignItems: 'center', justifyContent: 'center' },
+  status: { fontFamily: fonts.mono500 },
+  link: { width: hit(32), height: hit(32), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  links: { position: 'absolute', right: 2, top: 0, fontSize: 9 },
+  /** Чужая запись: на месте галочки пусто, справа стрелка */
+  lead: { width: hit(S.checkTap) },
+  chevron: { width: 20, alignItems: 'center' },
+  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 18, padding: px(12) },
+  /** Зимой над «Подарено» стоит снеговик в сугробе */
+  spacer: { flexGrow: 1, minHeight: WINTER ? 56 : 10 },
 }));

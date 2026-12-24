@@ -10,8 +10,12 @@ import { SnowCap } from './winter/Winter';
 
 type Props = {
   title: string;
+  /** Полная подпись шапки для чтения с экрана: название и сколько сделано */
+  name?: string;
   /** Число справа в шапке («04»); строка — как есть («ПН 05») */
   count?: string;
+  /** Нажатие на подпись справа: открыть этот день */
+  onCount?: { label: string; onPress: () => void; disabled?: boolean };
   /**
    * inverted — главная секция: рамка border, шапка залита цветом текста;
    * muted — второстепенная («Подарено», «Архив»): рамка hairStrong, фон экрана, приглушённая шапка
@@ -41,7 +45,9 @@ type Props = {
 /** Секция в рамке 1.5px с шапкой 24px */
 export const SectionBox = memo(function SectionBox({
   title,
+  name = title,
   count,
+  onCount,
   variant = 'inverted',
   collapsed = false,
   onToggle,
@@ -70,7 +76,7 @@ export const SectionBox = memo(function SectionBox({
       {onToggle ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={title}
+          accessibilityLabel={name}
           accessibilityState={{ expanded: !collapsed }} aria-expanded={!collapsed}
           onPress={onToggle}
           style={styles.toggle}
@@ -114,7 +120,12 @@ export const SectionBox = memo(function SectionBox({
             </Pressable>
           )
         ) : null}
-        {count != null ? <Text style={[T.sectionTitle, { color: ink }]}>{/^\d$/.test(count) ? `0${count}` : count}</Text> : null}
+        {count == null ? null : onCount ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={onCount.label} accessibilityState={{ disabled: !!onCount.disabled }} disabled={onCount.disabled}
+            hitSlop={{ top: 10, bottom: 10, left: 4, right: 4 }} onPress={onCount.onPress}>
+            <Text style={[T.sectionTitle, { color: ink }]}>{count}</Text>
+          </Pressable>
+        ) : <Text style={[T.sectionTitle, { color: ink }]}>{/^\d$/.test(count) ? `0${count}` : count}</Text>}
         {onToggle ? (
           <Pressable accessible={false} focusable={false} hitSlop={10} onPress={onToggle}>{chevron}</Pressable>
         ) : null}

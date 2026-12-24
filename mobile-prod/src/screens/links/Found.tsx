@@ -57,20 +57,21 @@ export const FoundRow = memo(function FoundRow({ label, title, context, snippet,
   const minHeight = useRowHeight(S.row);
   const meta = [s.meta, { color: c.muted }];
   return (
-    <View style={[s.row, { minHeight, borderTopWidth: first ? 0 : S.hairline, borderTopColor: c.hair }]}>
+    <View style={[s.row, { minHeight: first ? minHeight : minHeight + S.hairline, borderTopWidth: first ? 0 : S.hairline, borderTopColor: c.hair }]}>
       <View style={[s.strip, { backgroundColor: color ?? c.hairStrong }]} />
-      {onToggle ? <Checkbox checked={!!done} onPress={onToggle} accessibilityLabel={`Готово: ${title}`} tapWidth={44} tapHeight={44} emptyFill="none" /> : <View style={s.lead} />}
+      {onToggle ? <Checkbox checked={!!done} onPress={onToggle} accessibilityLabel={`Готово: ${title}`} tapWidth={44} tapHeight={44} /> : <View style={s.lead} />}
       <Pressable style={(st) => [s.main, st.pressed && onPress ? { opacity: 0.55 } : null]} disabled={!onPress} onPress={onPress} onLongPress={onLongPress} delayLongPress={360}
         accessibilityRole={onPress ? 'button' : undefined} accessibilityHint={accessibilityHint}
         accessibilityLabel={accessibilityLabel ?? [title, label, context, value, snippet, done ? 'выполнено' : ''].filter(Boolean).join(', ')}>
         <View style={s.text}>
           <Marked text={title} words={words} lines={2} style={[T.rowTitle, done && s.doneTitle, { color: done ? c.muted : c.text }]} />
-          {snippet ? <Marked text={snippet} words={words} lines={2} style={meta} /> : null}
-          <Text numberOfLines={1} style={meta}>
-            {label}
-            {context ? ', ' : ''}
-            {context ? <Marked text={context} words={snippet ? undefined : words} style={meta} /> : null}
-          </Text>
+          {snippet ? <Marked text={snippet} words={words} lines={2} style={meta} /> : (
+            <Text numberOfLines={1} style={meta}>
+              {label}
+              {context ? ', ' : ''}
+              {context ? <Marked text={context} words={words} style={meta} /> : null}
+            </Text>
+          )}
         </View>
         {right !== undefined ? null
           : value ? <Text style={[T.rowValue, { color: done ? c.muted : c.text }]}>{value}</Text>

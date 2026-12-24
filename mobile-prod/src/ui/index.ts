@@ -22,6 +22,6 @@ export { KIND_ICON, KIND_LABEL } from './taskKinds';
 export { useInputColors } from './inputColors';
 export { LONG_PRESS_MS, useLift, type LiftHandler, type LiftRect, type LiftShape, type LiftTarget } from './lift';
 export { BLOCK_SCALE, LIFT_BORDER, LIFT_GAP, liftFrame, liftShift } from './liftMath';
-export { SelectBar, type SelectAction } from './SelectBar';
+export { SelectBar, SelectBox, SelectMark, type SelectAction } from './SelectBar';
 export * from './winter';
 export { CONTENT_MAX, DESKTOP_MIN, DIALOG_WIDTH, MENU_WIDTH, PANEL_WIDTH, SIDEBAR_WIDTH, contextMenu, hovered, useDesktop, useEscape } from './desktop';
