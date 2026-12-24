@@ -46,7 +46,7 @@ type RowProps = {
   /** Справа: дата или год */
   value?: string;
   first?: boolean; done?: boolean; right?: ReactNode; accessibilityLabel?: string; accessibilityHint?: string;
-  /** Отметка дела прямо в строке */
+  /** Отметка дела или своего желания прямо в строке */
   onToggle?: () => void;
   onPress?: () => void; onLongPress?: () => void;
 };

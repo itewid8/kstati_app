@@ -272,8 +272,9 @@ export const HomeContainer = signedInOnly(function HomeContainer() {
   const onOpen = useCallback((hit: HomeHit, edit: boolean) => openHit(useStore.getState(), router, hit, edit), [router]);
 
   const onToggle = useCallback((hit: HomeHit) => {
-    if (hit.kind !== 'task') return;
     const st = useStore.getState();
+    if (hit.kind === 'wish') st.setReceived(hit.id, !hit.done);
+    if (hit.kind !== 'task') return;
     const t = st.tasks.find((x) => x.id === hit.id);
     const live = t ? liveOcc(t, hit.occ) : null;
     if (!t || !live) {

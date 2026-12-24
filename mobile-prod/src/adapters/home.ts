@@ -137,7 +137,7 @@ function records(s: Snapshot, colors: ColorMap): Rec[] {
   }
   for (const w of s.wishes) {
     if (!people.has(w.ownerId)) continue;
-    add({ key: `${w.ownerId}/${w.id}`, kind: 'wish', id: w.id, title: w.title, done: !!w.receivedAt, color: colorOf(colors, w.ownerId) }, w.ownerId === me ? 'Моё желание' : 'Желание', linesOf(w.note, w.link), w.ownerId === me ? (w.receivedAt && w.giftedBy ? `От ${fromName(userOf(s, w.giftedBy))}` : '') : nameOf(w.ownerId),
+    add({ key: `${w.ownerId}/${w.id}`, kind: 'wish', id: w.id, title: w.title, done: !!w.receivedAt, color: colorOf(colors, w.ownerId), canToggle: w.ownerId === me }, w.ownerId === me ? 'Моё желание' : 'Желание', linesOf(w.note, w.link), w.ownerId === me ? (w.receivedAt && w.giftedBy ? `От ${fromName(userOf(s, w.giftedBy))}` : '') : nameOf(w.ownerId),
       w.ownerId === me ? [PERSONAL, ...groups] : s.groups.filter((g) => g.memberIds.includes(w.ownerId)).map((g) => g.id));
   }
   for (const w of s.watch) {

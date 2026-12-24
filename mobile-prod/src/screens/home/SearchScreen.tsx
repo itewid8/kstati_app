@@ -45,7 +45,7 @@ export function SearchScreen({ insets, search, scopes, recall, onOpen, onToggle 
   const row = (h: HomeHit, i: number) => (
     <FoundRow key={h.key} first={i === 0} kind={h.kind} color={h.kind === 'task' || h.kind === 'wish' ? h.color && person(h.color) : undefined}
       label={h.label ?? ''} title={h.title} context={h.context} value={h.time} snippet={h.snippet} words={h.words} done={h.done}
-      onToggle={h.kind === 'task' && h.canToggle ? () => onToggle(h) : undefined}
+      onToggle={h.canToggle ? () => onToggle(h) : undefined}
       accessibilityHint="Удерживайте, чтобы изменить" onPress={() => open(h, false)} onLongPress={() => open(h, true)} />
   );
   const reset = (label: string, onPress: () => void) => (
