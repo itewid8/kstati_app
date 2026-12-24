@@ -9,7 +9,7 @@ import {
   hourRange,
   layoutWeekColumn,
   layoutPhoneColumn,
-  minuteToY,
+  minuteToY, morningStart,
   packAllDayBars,
   type ColumnBlock,
   type DayMinute,
@@ -269,8 +269,8 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
   const hours = range.hEnd - range.h0;
   const [titleHeight] = useWeekLineHeights();
   const columns = useMemo(
-    () => days.map((d) => layoutWeekColumn(events[d] ?? NO_EVENTS, { ...range, colWidth: col, minHeight: density.px(50), titleHeight })),
-    [days, events, col, range, density, titleHeight],
+    () => days.map((d) => layoutWeekColumn(events[d] ?? NO_EVENTS, { ...range, colWidth: col, titleHeight })),
+    [days, events, col, range, titleHeight],
   );
   const phoneColumns = useMemo(
     () => days.map((d) => layoutPhoneColumn(phone[d] ?? NO_PHONE, events[d] ?? NO_EVENTS, { colWidth: col, hourPx, h0: range.h0, hEnd: range.hEnd })),
@@ -279,8 +279,10 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
 
   // Последний блок не всегда самый нижний: при одновременном начале он может быть короче соседа
   const contentH = [...columns.flat(), ...phoneColumns.flat()].reduce((h, b) => Math.max(h, gridY + b.y + b.h + 2), gridY + hours * hourPx);
+  const morning = useMemo(() => morningStart(days.flatMap((d) => events[d] ?? NO_EVENTS)), [days, events]);
   const { scrollRef, originY, onScroll } = useScheduleScroll(weekStart, scrollTop, viewH, contentH,
-    nowShown === undefined ? undefined : gridY + minuteToY(nowShown, { hourPx, h0: range.h0 }));
+    nowShown === undefined ? undefined : gridY + minuteToY(nowShown, { hourPx, h0: range.h0 }),
+    morning === undefined ? 0 : gridY + minuteToY(morning, { hourPx, h0: range.h0 }));
   const first = parts(days[0]);
   const last = parts(days[DAYS - 1]);
   const period = (

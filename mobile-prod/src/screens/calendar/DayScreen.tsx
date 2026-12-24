@@ -3,7 +3,7 @@
  *
  * Сверху полоса недели (WeekStrip, top 136, 48px), под ней с 184 — расписание в одном вертикальном ScrollView:
  * ночные дела (через полночь, rangeLabel) своими рядами 26/32, затем полосы на весь день 22/26, волосяная линия и сетка.
- * До уменьшения масштаба час не ниже 58px (у дел подряд — выше, чтобы блоки по 44px не налезали); не влезает — прокрутка, влезает — сетка до низа.
+ * До уменьшения масштаба час не ниже 58px (у дел подряд — выше, чтобы короткие дела читались); не влезает — прокрутка, влезает — сетка до низа.
  * Координаты внутри ScrollView свои; для захвата (arm) экранный y = верх окна − scrollY.
  */
 import { useDensity } from '@/ui/density';
@@ -15,7 +15,7 @@ import {
   hourRange,
   layoutDayLanes,
   layoutPhoneColumn,
-  minuteToY,
+  minuteToY, morningStart,
   packAllDayBars,
   type DayMinute,
   type IsoDate,
@@ -82,8 +82,10 @@ const D = {
   nightPitch: 32,
   hairGap: 6,
   gridGap: 4,
-  /** Короткое дело всё равно читается: не ниже 44px */
-  minBlock: 44,
+  /** Высота блока — по длительности; ниже строки названия с отступами он не бывает */
+  minBlock: 18,
+  /** Дела подряд: час растёт, пока шаг между началами не вместит столько */
+  tightStep: 48,
   /** До уменьшения масштаба час не ниже 58px; у дел подряд — до 96px */
   minHour: 58,
   maxHour: 96,
@@ -305,7 +307,7 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
   const viewH = Math.max(0, screen.height - scrollTop - insets.bottom - density.bottom - WIN.bottom);
 
   const schedule = useMemo(() => hourRange([...events, ...phone], nowShown), [events, phone, nowShown]);
-  // Дела подряд (следующее не раньше конца предыдущего): шаг начал, чтобы блоки по 44px не налезали
+  // Дела подряд (следующее не раньше конца предыдущего): шаг начал, чтобы короткие дела читались
   const tight = useMemo(() => {
     let g = Infinity;
     for (let i = 1; i < events.length; i++) {
@@ -316,7 +318,7 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
     return g;
   }, [events]);
   const minBlock = density.px(D.minBlock);
-  const baseHour = Math.min(D.maxHour, Math.max(D.minHour, ((D.minBlock + 4) * 60) / tight));
+  const baseHour = Math.min(D.maxHour, Math.max(D.minHour, (D.tightStep * 60) / tight));
   const available = viewH - gridY;
   const range = useMemo(() => fitHourGrid(schedule, available, baseHour, density.scale), [schedule, available, baseHour, density]);
   const { hourPx } = range;
@@ -327,8 +329,10 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
   );
   const contentH = lanes.reduce((h, lane) => Math.max(h, gridY + lane.y + lane.h + 2), Math.max(viewH, gridY + hours * hourPx));
   const scrolls = contentH > viewH + 0.5;
+  const morning = useMemo(() => morningStart(events), [events]);
   const { scrollRef, onScroll, originY } = useScheduleScroll(date, scrollTop, viewH, contentH,
-    nowShown === undefined ? undefined : gridY + minuteToY(nowShown, { hourPx, h0: range.h0 }));
+    nowShown === undefined ? undefined : gridY + minuteToY(nowShown, { hourPx, h0: range.h0 }),
+    morning === undefined ? 0 : gridY + minuteToY(morning, { hourPx, h0: range.h0 }));
   const evById = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
   const phoneBlocks = useMemo(
     () => layoutPhoneColumn(phone, events, { colWidth: gw, hourPx, h0: range.h0, hEnd: range.hEnd }),

@@ -23,13 +23,15 @@ const asMockup = (e: TimedEvent): TimedEvent => ({
 });
 
 describe('weekProps (C-Week)', () => {
-  test('с воскресенья на понедельник в обеих неделях одна строка с теми же датами', () => {
+  test('с воскресенья на понедельник: в каждой неделе своя часть ночного дела в сетке', () => {
     const night = { ...WEEK_TASKS[0]!, date: '2026-12-27', time: '23:30', endDate: '2026-12-28', endTime: '07:15' };
-    for (const date of [night.date, night.endDate]) {
+    const spans = (date: string) => {
       const w = weekProps(calendarSnapshot([night]), CLOCK, colors, { date, hidden: [] });
-      assert.deepEqual(w.bars.map((b) => b.rangeLabel), ['27 дек 23:30 → 28 дек 07:15']);
-      assert.equal(Object.values(w.events).flat().length, 0);
-    }
+      assert.deepEqual(w.bars, []);
+      return Object.entries(w.events).map(([d, list]) => [d, list.map((e) => [e.start, e.end])]);
+    };
+    assert.deepEqual(spans(night.date), [['2026-12-27', [[1410, 1440]]]]);
+    assert.deepEqual(spans(night.endDate), [['2026-12-28', [[0, 435]]]]);
   });
   test('шапка: понедельник недели из любого её дня, сегодня, сейчас, вкладки людей группы', () => {
     const f = weekFixture();
@@ -43,8 +45,8 @@ describe('weekProps (C-Week)', () => {
     assert.equal(week('2026-10-12').weekStart, '2026-10-12');
   });
 
-  test('полосы как в макете: весь день, план (только полосой) с « · 7 окт 07:00 → 9 окт 15:00», план в один день « 09–20»; у периода без времени внутри недели дат нет', () => {
-    const bars = weekFixture().bars.map(({ meta, ...b }) => (meta === ' · 8–10 окт' ? b : { ...b, ...(meta !== undefined && { meta }) }));
+  test('полосы как в макете: весь день, план от суток с « · 7 окт 07:00 → 9 окт 15:00»; план в один день — в сетке; у периода без времени внутри недели дат нет', () => {
+    const bars = weekFixture().bars.filter((b) => b.id !== 'dacha').map(({ meta, ...b }) => (meta === ' · 8–10 окт' ? b : { ...b, ...(meta !== undefined && { meta }) }));
     assert.deepEqual(week('2026-10-05').bars, bars);
   });
 
@@ -56,14 +58,17 @@ describe('weekProps (C-Week)', () => {
     assert.equal(metaOf('2026-10-13'), ' · 6–13 окт');
   });
 
-  test('дела по дням как в макете: id и порядок, подзадачи с названием плана, сделанное, планов в сетке нет', () => {
+  test('дела по дням как в макете: id и порядок, подзадачи с названием плана, сделанное; план короче суток — в сетке, длиннее — нет', () => {
     const got = week('2026-10-05').events;
     const mock = Object.fromEntries(Object.entries(got).map(([d, list]) => [d, list.map(asMockup)]));
+    const dacha = mock['2026-10-10']?.filter((e) => e.id === 'dacha');
+    assert.deepEqual(dacha, [{ id: 'dacha', title: 'Дача', start: 540, end: 1200, people: ['s', 'k'], plan: true }]);
+    mock['2026-10-10'] = mock['2026-10-10']!.filter((e) => e.id !== 'dacha');
     assert.deepEqual(mock, weekFixture().events);
     assert.equal(got['2026-10-05']?.[1]?.id, 'yoga@2026-10-05');
     assert.equal(got['2026-10-07']?.[0]?.parentTitle, 'Командировка в Казань');
     const ids = Object.values(got).flatMap((l) => l.map((e) => e.id));
-    assert.ok(!ids.includes('trip') && !ids.includes('dacha') && !ids.includes('mom') && !ids.includes('gift'));
+    assert.ok(!ids.includes('trip') && !ids.includes('mom') && !ids.includes('gift'));
   });
 
   test('скрытые люди: дело пропадает, только если скрыты все его люди', () => {
@@ -73,18 +78,38 @@ describe('weekProps (C-Week)', () => {
     assert.ok(ids.includes('dinner') && ids.includes('cinema') && ids.includes('report'));
     assert.deepEqual(
       w.bars.map((b) => b.id),
-      ['gift', 'mom', 'dacha'],
+      ['gift', 'mom'],
     );
     assert.deepEqual(w.hiddenPeople, ['k']);
   });
 
-  test('ночное дело через полночь: единая строка с обоими краями', () => {
+  test('дело со временем остаётся в сетке, когда у него появляется подзадача — без времени и со временем', () => {
+    const base = { ...WEEK_TASKS[0]!, id: 'plan', title: 'Уборка', time: '10:00', endTime: '12:00' };
+    const kid = { ...base, id: 'kid', title: 'Окна', parentId: 'plan', time: null, endTime: null };
+    const look = (tasks: typeof base[] | (typeof base | typeof kid)[]) => {
+      const w = weekProps(calendarSnapshot(tasks), CLOCK, colors, { date: '2026-10-05', hidden: [] });
+      return { bars: w.bars.map((b) => b.id), grid: (w.events['2026-10-05'] ?? []).map((e) => [e.id, e.start, e.end]) };
+    };
+    assert.deepEqual(look([base]), { bars: [], grid: [['plan', 600, 720]] });
+    // Время у подзадачи не задано — в сетке ей нет места, а главное дело остаётся
+    assert.deepEqual(look([base, kid]), { bars: ['kid'], grid: [['plan', 600, 720]] });
+    assert.deepEqual(look([base, { ...kid, time: '10:30', endTime: '11:00' }]), { bars: [], grid: [['plan', 600, 720], ['kid', 630, 660]] });
+  });
+
+  test('ровно сутки и больше — полосой, на минуту короче — в сетке', () => {
+    const at = (endTime: string) => weekProps(calendarSnapshot([{ ...WEEK_TASKS[0]!, time: '10:00', endDate: '2026-10-06', endTime }]), CLOCK, colors, { date: '2026-10-05', hidden: [] });
+    assert.equal(at('10:00').bars.length, 1);
+    assert.deepEqual(at('10:00').events, {});
+    assert.equal(at('09:59').bars.length, 0);
+    assert.deepEqual(Object.keys(at('09:59').events), ['2026-10-05', '2026-10-06']);
+  });
+
+  test('ночное дело через полночь: в сетке двумя частями', () => {
     const night = { ...WEEK_TASKS[0]!, id: 'night', title: 'Ночной поезд', time: '23:00', endDate: '2026-10-06', endTime: '06:00', people: ['o'] };
     const w = weekProps(calendarSnapshot([night]), CLOCK, colors, { date: '2026-10-05', hidden: [] });
-    assert.equal(w.bars.length, 1);
-    assert.equal(w.bars[0]?.id, 'night');
-    assert.equal(w.bars[0]?.rangeLabel, '5 окт 23:00 → 6 окт 06:00');
-    assert.deepEqual(w.events, {});
+    assert.deepEqual(w.bars, []);
+    assert.deepEqual(w.events['2026-10-05']?.map((e) => [e.start, e.end, e.toNextDay]), [[1380, 1440, true]]);
+    assert.deepEqual(w.events['2026-10-06']?.map((e) => [e.start, e.end, e.fromPrevDay]), [[0, 360, true]]);
   });
 
   test('чужая группа: дела Карины не видны, мои скрытые от группы — видны мне заштрихованными, без даты — нет', () => {

@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { packAllDayBars } from './allDayBars';
 import { absMinute, conflicts, freeWindows, isoOfMinute } from './busy';
-import { hourRange } from './hourRange';
+import { hourRange, morningStart } from './hourRange';
 import { monthCellItems } from './monthCell';
 import type { BusyEvent } from './types';
 
@@ -44,6 +44,16 @@ describe('packAllDayBars', () => {
   test('день (days = 1)', () => {
     const r = packAllDayBars([{ id: 'Мама', startDate: '2026-10-08', endDate: '2026-10-10' }], '2026-10-09', 1);
     assert.deepEqual(r.bars.map((b) => [b.d0, b.d1, b.cutStart, b.cutEnd]), [[0, 0, true, true]]);
+  });
+});
+
+describe('morningStart', () => {
+  test('хвост ночного дела не прячет утро', () => {
+    const tail = { start: 0, fromPrevDay: true };
+    assert.equal(morningStart([tail, { start: 600 }, { start: 525 }]), 465);
+    assert.equal(morningStart([tail, { start: 30 }]), 0);
+    assert.equal(morningStart([tail]), undefined);
+    assert.equal(morningStart([{ start: 525 }]), undefined);
   });
 });
 

@@ -158,7 +158,8 @@ describe('geometry', () => {
     assertSeparate(blocks, opts.colWidth);
     assert.equal(blocks[3].y, 11 * 48 + 1);
     assert.equal(blocks[3].w, 36);
-    assert.ok(blocks[3].h >= 44);
+    // Четверть часа — строка названия, а не целый час
+    assert.equal(blocks[3].h, 12);
   });
 
   test('одинаковые и близкие начала недели не сдвигают ни друг друга, ни поздние дела', () => {
@@ -176,6 +177,33 @@ describe('geometry', () => {
     assert.equal(blocks[3].w, 36);
     assert.equal(blocks[4].w, 36);
     assert.ok(Math.abs(blocks[4].y - blocks[3].y - blocks[3].h - 2) < 1e-6);
+  });
+
+  test('высота дела недели — по длительности: час, полчаса, четверть; пять минут — одна строка', () => {
+    const opts = { colWidth: 48, hourPx: 52, h0: 8, hEnd: 21, titleHeight: 9.5 };
+    const h = (min: number) => layoutWeekColumn([{ id: 'a', start: 600, end: 600 + min }], opts)[0].h;
+    assert.equal(h(60), 50);
+    assert.equal(h(30), 24);
+    assert.equal(h(15), 11);
+    assert.equal(h(5), 9.5);
+  });
+
+  test('дело с подзадачами видно на всю длительность, вложенные стоят справа и не перекрывают его', () => {
+    const opts = { colWidth: 48, hourPx: 52, h0: 8, hEnd: 21, titleHeight: 9.5 };
+    const blocks = layoutWeekColumn([
+      { id: 'plan', start: 600, end: 840, plan: true }, { id: 'a', start: 600, end: 630 },
+      { id: 'b', start: 720, end: 750 }, { id: 'later', start: 900, end: 930 },
+    ], opts);
+    const by = new Map(blocks.map((b) => [b.id, b]));
+    assert.equal(by.get('plan')!.h, 4 * 52 - 2);
+    assert.equal(by.get('a')!.h, 24);
+    assert.equal(by.get('b')!.h, 24);
+    assert.ok(by.get('a')!.x >= by.get('plan')!.x + by.get('plan')!.w);
+    assert.equal(by.get('b')!.x, by.get('a')!.x);
+    // Дело вне плана — на всю ширину колонки
+    assert.equal(by.get('later')!.w, 46);
+    blocks.forEach((b, i) => blocks.slice(i + 1).forEach((o) =>
+      assert.ok(b.x + b.w <= o.x || o.x + o.w <= b.x || b.y + b.h <= o.y || o.y + o.h <= b.y, `${b.id} × ${o.id}`)));
   });
 
   test('неделя: колонка под пальцем, за краями — крайняя', () => {

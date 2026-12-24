@@ -6,8 +6,9 @@ import { DragScroll } from './useDragMove';
 const NOW_MARGIN = 60;
 
 /** При входе показываем текущий час; если он и так виден с запасом, остаёмся вверху, где полосы и утро.
+ * morningY — начало утра под хвостом ночного дела: без текущего времени открываем с него.
  * Обновление часов и отметка дела не сбивают ручную прокрутку. */
-export function useScheduleScroll(period: string, top: number, height: number, content: number, nowY?: number) {
+export function useScheduleScroll(period: string, top: number, height: number, content: number, nowY?: number, morningY = 0) {
   const scrollRef = useRef<ScrollView>(null);
   const offset = useRef(0);
   const link = useContext(DragScroll);
@@ -26,7 +27,8 @@ export function useScheduleScroll(period: string, top: number, height: number, c
   }, []);
   const originY = useCallback(() => top - offset.current, [top]);
   const start = useRef(0);
-  start.current = nowY == null || nowY + NOW_MARGIN <= height ? 0 : Math.max(0, Math.min(content - height, nowY - height / 3));
+  const wanted = nowY == null ? morningY : nowY + NOW_MARGIN <= height ? 0 : nowY - height / 3;
+  start.current = Math.max(0, Math.min(content - height, wanted));
   const ready = height > 0;
   useEffect(() => {
     if (!ready) return;

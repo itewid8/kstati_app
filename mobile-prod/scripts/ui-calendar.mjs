@@ -171,16 +171,16 @@ async function check(width, theme, uiScale, gestures = false) {
     assert.ok(Math.abs(a.y-b.y)<1 && Math.abs(c.y-a.y-hour/4)<1);
     assert.ok(a.x+a.width <= b.x+1 || b.x+b.width <= a.x+1);
     assert.equal((await buttonBox(/^Почта,/)).y,a.y);
+    // Меньше суток — в сетке, даже через полночь: отрезок до конца дня на высоту своей длительности
     const night = btn(/^Ночной поезд,/);
-    assert.match(await night.getAttribute('aria-label'),/27.*23:30.*28.*07:15/);
     const checkNight = async () => {
-      const range = night.getByText(/27.*23:30.*28.*07:15/).last();
-      assert.ok(await range.evaluate(e => e.clientWidth >= e.scrollWidth && e.clientHeight >= e.scrollHeight),'Обе даты и время целиком');
+      const box = await night.boundingBox();
+      const step = (await hourly.nth(1).boundingBox()).y - (await hourly.first().boundingBox()).y;
+      assert.ok(Math.abs(box.height - step/2) < 6,'Полчаса до полуночи — полчаса сетки: '+box.height+' из '+step);
     };
     await checkNight();
-    await night.scrollIntoViewIfNeeded();
     const allDay = await buttonBox(/^Выбрать подарки/);
-    assert.ok(allDay.y + allDay.height <= (await night.boundingBox()).y);
+    assert.ok(allDay.y + allDay.height <= (await hourly.first().boundingBox()).y + 1);
     await snap('bars');
     await btn('Следующая неделя').tap();
     await btn(/^Пн, 28 декабря/).waitFor();

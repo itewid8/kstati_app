@@ -35,6 +35,16 @@ export function hourRange(events: readonly { readonly start: DayMinute; readonly
   };
 }
 
+/**
+ * С какой минуты открывать сетку, если в ней есть хвост ночного дела со вчера: на час раньше первого дела самого дня,
+ * иначе утро оказалось бы под семью часами хвоста. Хвоста нет или кроме него ничего нет — undefined, открываем сверху.
+ */
+export function morningStart(events: readonly { readonly start: DayMinute; readonly fromPrevDay?: boolean }[]): DayMinute | undefined {
+  if (!events.some((e) => e.fromPrevDay)) return undefined;
+  const own = events.filter((e) => !e.fromPrevDay).map((e) => e.start);
+  return own.length ? Math.max(0, Math.min(...own) - 60) : undefined;
+}
+
 /** Уменьшаем шаг уже вписанной сетки, иначе короткое расписание растянется обратно.
  * Дополнительные часы распределяем по обе стороны, не выходя за границы суток. */
 export function fitHourGrid(range: HourRange, availablePx: number, baseHourPx: number, scale: number) {

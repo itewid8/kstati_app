@@ -22,6 +22,8 @@ export interface ColumnEvent {
   readonly id: string;
   readonly start: DayMinute;
   readonly end: DayMinute;
+  /** Дело с подзадачами: вложенные дела стоят рядом, а не обрезают его */
+  readonly plan?: boolean;
 }
 
 /** Занятость человека: дело со временем, абсолютные минуты; people — кто занят */

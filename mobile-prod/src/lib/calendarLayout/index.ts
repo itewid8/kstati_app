@@ -4,10 +4,9 @@
  * Переходник из lib/types.ts (Task) — делается в UI-слое, здесь нет зависимостей от приложения:
  *  - id: у развёрнутого повтора — `${task.id}@${task.occ}`, чтобы разы одной серии были разными делами.
  *  - Кто: people = peopleOf(task) из lib/span.ts (отмеченные участники, иначе автор).
- *  - Полоса над сеткой (DayBar, packAllDayBars): дело без времени (task.time == null), дело длиннее суток
- *    (isLong из lib/span.ts) и общее дело, у которого есть подзадачи (на него ссылается чей-то parentId).
+ *  - Полоса над сеткой (DayBar, packAllDayBars): дело без времени (task.time == null) и дело от суток.
  *    startDate = task.date, endDate = lastDay(task) из lib/span.ts.
- *  - Сетка (ColumnEvent, layoutDayColumn): остальные дела со временем; для дня day — [start, end] = minutesOn(task, day)
+ *  - Сетка (ColumnEvent, layoutDayColumn): дела со временем короче суток, в том числе ночные и с подзадачами; для дня day — [start, end] = minutesOn(task, day)
  *    из lib/span.ts (null — в этот день в сетке нет). Подзадача — обычное дело; к подписи «кто» UI добавляет
  *    « · <название общего дела>».
  *  - Занятость (BusyEvent, conflicts, freeWindows): те же дела, что в сетке, но целиком:
@@ -19,7 +18,7 @@
  */
 export { COLUMN, layoutDayColumn, layoutWeekColumn, minuteToY, type Band, type ColumnBlock, type ColumnOptions } from './dayColumn';
 export { layoutDayLanes, type LaneBlock, type LaneOptions } from './dayLanes';
-export { EMPTY_RANGE, fitHourGrid, hourRange, type HourRange } from './hourRange';
+export { EMPTY_RANGE, fitHourGrid, hourRange, morningStart, type HourRange } from './hourRange';
 export { packAllDayBars, type BarRows, type PlacedBar } from './allDayBars';
 export {
   FREE_DEFAULTS,

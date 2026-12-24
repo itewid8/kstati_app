@@ -163,11 +163,13 @@ function textBand(bands: readonly Band[]): Band {
 
 /** На узкой неделе начало каждого дела всегда точно на сетке.
  * Пока до следующего начала помещается строка, дело занимает всю ширину; иначе близкие дела
- * делят ширину на дорожки, и у каждого остаётся свой прямоугольник для нажатия. */
-export function layoutWeekColumn(events: readonly ColumnEvent[], opts: ColumnOptions & { minHeight?: number; titleHeight?: number }): ColumnBlock[] {
+ * делят ширину на дорожки, и у каждого остаётся свой прямоугольник для нажатия.
+ * Высота — по длительности; ниже одной строки названия блок не бывает.
+ * Дело с подзадачами видно на всю длительность: оно стоит слева, а пересекающиеся с ним дела — справа. */
+export function layoutWeekColumn(events: readonly ColumnEvent[], opts: ColumnOptions & { titleHeight?: number }): ColumnBlock[] {
   const { INSET, GAP, TEXT_LEFT, TEXT_TOP } = COLUMN;
-  const fullW = Math.max(0, opts.colWidth - 2 * INSET);
-  const { minHeight = 50, titleHeight = COLUMN.TEXT_MIN_H } = opts;
+  const columnW = Math.max(0, opts.colWidth - 2 * INSET);
+  const { titleHeight = COLUMN.TEXT_MIN_H } = opts;
   /** Высота блока от начала from до начала to с учётом зазоров */
   const roomBetween = (from: number, to: number) => minuteToY(to, opts) - minuteToY(from, opts) - 2 * INSET;
   const fits = (from: number, to: number) => roomBetween(from, to) + EPS >= titleHeight;
@@ -175,52 +177,93 @@ export function layoutWeekColumn(events: readonly ColumnEvent[], opts: ColumnOpt
     .sort((a, b) => a.start - b.start)
     .map((ev) => ({
       id: ev.id,
+      plan: !!ev.plan,
       start: Math.max(opts.h0 * 60, ev.start),
       end: Math.min(opts.hEnd * 60, ev.end > ev.start ? ev.end : ev.start + MIN_DURATION),
     }))
     .filter((ev) => ev.end > ev.start);
+  type Visible = (typeof visible)[number];
   const result: ColumnBlock[] = [];
-  let first = 0;
-  while (first < visible.length) {
-    // Группа: соседние начала, между которыми не помещается даже строка
-    let last = first;
-    while (last + 1 < visible.length && !fits(visible[last].start, visible[last + 1].start)) last++;
-    const group = visible.slice(first, last + 1);
-    const groupLimit = visible[last + 1]?.start ?? Infinity;
-    // Дорожку занимаем повторно, если над новым делом в ней остаётся место на строку
-    const laneStarts: number[] = [];
-    const lanes = group.map((ev) => {
-      const free = laneStarts.findIndex((s) => fits(s, ev.start));
-      const lane = free < 0 ? laneStarts.length : free;
-      laneStarts[lane] = ev.start;
+  /** Нижний край с учётом наименьшей высоты */
+  const bottomOf = (ev: Visible) => Math.max(minuteToY(ev.end, opts), minuteToY(ev.start, opts) + titleHeight + 2 * INSET);
+  const add = (ev: Visible, x: number, w: number, limit: number, narrow: boolean) => {
+    const h = Math.max(0, Math.min(Math.max(titleHeight, roomBetween(ev.start, ev.end)), roomBetween(ev.start, limit)));
+    const textInsetLeft = narrow ? Math.min(TEXT_LEFT, w / 4) : TEXT_LEFT;
+    const radius = Math.min(5, w / 2);
+    const bands = [{ left: 0, right: w, y0: 0, y1: h }];
+    const L = contour(bands, 'left');
+    const R = contour(bands, 'right');
+    result.push({
+      id: ev.id,
+      x: INSET + x,
+      y: minuteToY(ev.start, opts) + INSET,
+      w, h, bands,
+      path: roundedPath([...L, ...R.reverse()], true, h, radius),
+      edgePath: roundedPath(L, false, h, radius),
+      textInsetTop: Math.max(0, Math.min(TEXT_TOP, h - titleHeight)),
+      textInsetLeft,
+      textWidth: Math.max(0, w - textInsetLeft),
+    });
+  };
+
+  /** Обычные дела в полосе колонки x0…x0+fullW */
+  const placeTasks = (list: readonly Visible[], x0: number, fullW: number) => {
+    let first = 0;
+    while (first < list.length) {
+      // Группа: соседние начала, между которыми не помещается даже строка
+      let last = first;
+      while (last + 1 < list.length && !fits(list[last].start, list[last + 1].start)) last++;
+      const group = list.slice(first, last + 1);
+      const groupLimit = list[last + 1]?.start ?? Infinity;
+      // Дорожку занимаем повторно, если над новым делом в ней остаётся место на строку
+      const laneStarts: number[] = [];
+      const lanes = group.map((ev) => {
+        const free = laneStarts.findIndex((s) => fits(s, ev.start));
+        const lane = free < 0 ? laneStarts.length : free;
+        laneStarts[lane] = ev.start;
+        return lane;
+      });
+      const count = laneStarts.length;
+      const gap = count > 1 ? Math.min(GAP, fullW / (2 * count)) : 0;
+      const w = (fullW - gap * (count - 1)) / count;
+      group.forEach((ev, i) => {
+        const limit = group.find((_, j) => j > i && lanes[j] === lanes[i])?.start ?? groupLimit;
+        add(ev, x0 + lanes[i] * (w + gap), w, limit, x0 > 0 || count > 1);
+      });
+      first = last + 1;
+    }
+  };
+
+  /** Дела с подзадачами — слева на всю длительность, остальные дела той же группы — справа */
+  const placeCluster = (list: readonly Visible[]) => {
+    const plans = list.filter((ev) => ev.plan);
+    const rest = list.filter((ev) => !ev.plan);
+    const ends: number[] = [];
+    const lanes = plans.map((ev) => {
+      const free = ends.findIndex((end) => end <= minuteToY(ev.start, opts) + EPS);
+      const lane = free < 0 ? ends.length : free;
+      ends[lane] = bottomOf(ev);
       return lane;
     });
-    const count = laneStarts.length;
-    const gap = count > 1 ? Math.min(GAP, fullW / (2 * count)) : 0;
-    const w = (fullW - gap * (count - 1)) / count;
-    const textInsetLeft = count > 1 ? Math.min(TEXT_LEFT, w / 4) : TEXT_LEFT;
-    const radius = Math.min(5, w / 2);
-    group.forEach((ev, i) => {
-      const limit = group.find((_, j) => j > i && lanes[j] === lanes[i])?.start ?? groupLimit;
-      const preferred = Math.max(minHeight, roomBetween(ev.start, ev.end));
-      const h = Math.max(0, Math.min(preferred, roomBetween(ev.start, limit)));
-      const bands = [{ left: 0, right: w, y0: 0, y1: h }];
-      const L = contour(bands, 'left');
-      const R = contour(bands, 'right');
-      result.push({
-        id: ev.id,
-        x: INSET + lanes[i] * (w + gap),
-        y: minuteToY(ev.start, opts) + INSET,
-        w, h, bands,
-        path: roundedPath([...L, ...R.reverse()], true, h, radius),
-        edgePath: roundedPath(L, false, h, radius),
-        textInsetTop: Math.max(0, Math.min(TEXT_TOP, h - titleHeight)),
-        textInsetLeft,
-        textWidth: Math.max(0, w - textInsetLeft),
-      });
-    });
-    first = last + 1;
+    const count = ends.length + (rest.length ? 1 : 0);
+    const w = (columnW - GAP * (count - 1)) / Math.max(1, count);
+    plans.forEach((ev, i) => add(ev, lanes[i] * (w + GAP), w, Infinity, count > 1));
+    placeTasks(rest, ends.length * (w + GAP), ends.length ? w : columnW);
+  };
+
+  // Группы по видимому пересечению: дела с подзадачами сужают только своих соседей
+  let cluster: Visible[] = [];
+  let bottom = -Infinity;
+  for (const ev of visible) {
+    if (cluster.length && minuteToY(ev.start, opts) >= bottom - EPS) {
+      placeCluster(cluster);
+      cluster = [];
+      bottom = -Infinity;
+    }
+    cluster.push(ev);
+    bottom = Math.max(bottom, bottomOf(ev));
   }
+  if (cluster.length) placeCluster(cluster);
   return result;
 }
 

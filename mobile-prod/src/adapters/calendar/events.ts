@@ -1,13 +1,13 @@
 /**
  * Переходник Task → календарь (C-Day, C-Week, C-Month, C-Year) — ровно по комментарию src/lib/calendarLayout/index.ts:
- * id = taskKey («id@occ» у повторов), people = peopleOf; полоса — без времени, длиннее суток или план с подзадачами
- * (сам план в сетке не рисуется); сетка — minutesOn(task, day); parentTitle — название плана у подзадачи.
+ * id = taskKey («id@occ» у повторов), people = peopleOf; полоса — без времени или от суток; дело короче суток —
+ * в сетке, даже если оно ночное или с подзадачами; сетка — minutesOn(task, day); parentTitle — название плана у подзадачи.
  * Скрытые люди (calendarHidden): дело скрывается, если скрыты все его люди.
  */
 import { scopeTasks } from '@/lib/visibility';
 import { dayNo, isoOf, type DayMinute, type IsoDate } from '@/lib/calendarLayout';
 import { taskKey } from '@/lib/recur';
-import { isLong, isMulti, lastDay, minutesOn, peopleOf } from '@/lib/span';
+import { durationMin, isMulti, lastDay, minutesOn, peopleOf } from '@/lib/span';
 import type { ID, Task } from '@/lib/types';
 import { pad2, parts, weekday } from '@/screens/calendar/format';
 import type { CalendarBar, TimedEvent } from '@/screens/calendar/types';
@@ -63,9 +63,8 @@ export function planIndex(tasks: readonly Task[]): PlanIndex {
   return { ids, titles };
 }
 
-/** Полоса над сеткой: дело без времени, длиннее суток или план с подзадачами */
-const isNight = (t: Task) => !!t.time && !!t.endTime && isMulti(t) && !isLong(t) && lastDay(t) !== t.date;
-export const isBar = (t: Task, plans: PlanIndex) => !t.time || isLong(t) || isNight(t) || plans.ids.has(t.id);
+/** Полоса над сеткой: дело без времени или от суток. Короче суток — в сетке, какого бы типа оно ни было */
+export const isBar = (t: Task) => !t.time || durationMin(t) >= 1440;
 
 /** Месяц в подписях полос: «8–10 окт», «7 окт 07:00» (родительный падеж, строчными) */
 const MON = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'] as const;
@@ -80,7 +79,7 @@ const hourShort = (t: string) => (t.endsWith(':00') ? t.slice(0, 2) : t);
 
 /**
  * Приглушённая подпись полосы недели — как в макете C-Week: « · 7 окт 07:00 → 9 окт 15:00» (многодневное со временем),
- * « · 8–10 окт» (многодневное без времени), « 09–20» (план в один день со временем). Весь день — без подписи
+ * « · 8–10 окт» (многодневное без времени), « 09–20» (один день со временем). Весь день — без подписи
  */
 export function barMeta(t: Pick<Task, 'date' | 'time' | 'endDate' | 'endTime'>): string | undefined {
   if (!t.date) return undefined;
@@ -104,9 +103,7 @@ export function toBar(t: Task, plans?: PlanIndex): CalendarBar | null {
   return {
     id: taskKey(t),
     title: t.title,
-    ...(meta && isNight(t) && !plans?.ids.has(t.id)
-      ? { rangeLabel: meta.replace(/^ · /, '') }
-      : meta ? { meta } : {}),
+    ...(meta && { meta }),
     startDate: t.date,
     endDate: lastDay(t) ?? t.date,
     people: peopleOf(t),
@@ -140,13 +137,14 @@ export function toTimed(t: Task, day: IsoDate, plans: PlanIndex): TimedEvent | n
     ...(t.hidden && { hidden: true }),
     ...(t.kind && t.kind !== 'task' && { kind: t.kind }),
     ...(t.repeat && { repeat: true }),
+    ...(plans.ids.has(t.id) && { plan: true }),
   };
 }
 
-/** Полосы среди разов: план с подзадачами, без времени, длиннее суток */
+/** Полосы среди разов: без времени и от суток */
 export function barsOf(instances: readonly Task[], plans: PlanIndex): CalendarBar[] {
   return instances.flatMap((t) => {
-    const bar = isBar(t, plans) ? toBar(t, plans) : null;
+    const bar = isBar(t) ? toBar(t, plans) : null;
     return bar ? [bar] : [];
   });
 }
@@ -155,7 +153,7 @@ export function barsOf(instances: readonly Task[], plans: PlanIndex): CalendarBa
 export function timedOn(instances: readonly Task[], day: IsoDate, plans: PlanIndex): TimedEvent[] {
   const out: TimedEvent[] = [];
   for (const t of instances) {
-    if (isBar(t, plans)) continue;
+    if (isBar(t)) continue;
     const e = toTimed(t, day, plans);
     if (e) out.push(e);
   }
