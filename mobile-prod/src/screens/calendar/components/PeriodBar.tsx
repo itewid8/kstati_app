@@ -4,7 +4,7 @@
  */
 import { createContext, memo, useCallback, useContext, useEffect, useId } from 'react';
 import { Pressable, useWindowDimensions, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type TextStyle } from 'react-native';
-import { Text } from '@/ui/ScaledText';
+import { Text, useUiScale } from '@/ui/ScaledText';
 import { fonts, IconButton, size as S, useTheme } from '@/ui';
 import { GRID, MONTH_GRID } from '@/lib/calendarLayout';
 import { MONTHS_GEN, WEEKDAYS, parts } from '../format';
@@ -25,6 +25,8 @@ export function usePeriodSlot(side: PeriodSlot['side']) {
 export const PeriodTitle = memo(function PeriodTitle({ text, onPress }: { text: string; onPress?: () => void }) {
   const { c } = useTheme();
   const { width } = useWindowDimensions();
+  const scale = useUiScale();
+  const narrow = width < 360 && text.length > 4;
   const onLayout = usePeriodSlot('left');
   return (
     <Text
@@ -34,7 +36,7 @@ export const PeriodTitle = memo(function PeriodTitle({ text, onPress }: { text: 
       numberOfLines={1}
       adjustsFontSizeToFit
       minimumFontScale={0.6}
-      style={[styles.title, width < 360 && text.length > 4 && styles.titleNarrow, { color: c.text }]}
+      style={[styles.title, narrow && styles.titleNarrow, narrow && scale > 100 && styles.titleTight, { color: c.text }]}
     >
       {text}
     </Text>
@@ -144,6 +146,7 @@ const styles = StyleSheet.create({
   dayText: { fontFamily: fonts.mono600, fontSize: 15, lineHeight: 20 },
   title: { flexShrink: 1, fontFamily: fonts.sans700, fontSize: 34, lineHeight: 40, letterSpacing: -1.7 },
   titleNarrow: { fontSize: 25, lineHeight: 27, letterSpacing: -1.2 },
+  titleTight: { fontSize: 20, letterSpacing: -1.2 },
   note: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 15, letterSpacing: 0.6, textTransform: 'uppercase' },
   day: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
   dot: { width: 7, height: 7, borderRadius: 4 },

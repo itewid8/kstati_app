@@ -418,7 +418,7 @@ export const SettingsScreen = memo(function SettingsScreen(props: SettingsScreen
       if (next !== undefined) props.onChangeUiScale?.(next);
     };
     return (
-      <AccountPage title="Масштаб интерфейса" insets={insets} onBack={onBack} footer={saveBar}>
+      <AccountPage title="Масштаб" insets={insets} onBack={onBack} footer={saveBar}>
         <MenuSection title="Размер">
           <OptionGrid inset options={SCALE_OPTIONS.slice(0, 4)} value={String(uiScale)} onChange={changeScale} />
           <OptionGrid inset options={SCALE_OPTIONS.slice(4)} value={String(uiScale)} onChange={changeScale} />

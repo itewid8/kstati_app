@@ -4,8 +4,8 @@
  */
 import { createDensityStyles } from '@/ui/density';
 import { memo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Text } from '@/ui/ScaledText';
+import { Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { Text, useUiScale } from '@/ui/ScaledText';
 import { useStore } from '@/lib/store';
 import { Icon, type IconName } from './Icon';
 import { fonts, size as S } from './tokens';
@@ -92,6 +92,8 @@ type Cell = { key: string; icon: IconName; label: string; off?: boolean; danger?
 function Cells({ cells, style, children }: { cells: readonly Cell[]; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
   const styles = useStyles();
   const { c } = useTheme();
+  const scale = useUiScale();
+  const tight = useWindowDimensions().width < 350 && cells.length > 3 && scale > 100;
   return (
     <View style={[styles.bar, { borderColor: c.border, backgroundColor: c.panel }, style]}>
       {cells.map((b, i) => {
@@ -108,7 +110,7 @@ function Cells({ cells, style, children }: { cells: readonly Cell[]; style?: Sty
           >
             <View style={[styles.face, b.off && styles.off]}>
               <Icon name={b.icon} size={20} color={color} />
-              <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[styles.label, { color }]}>{b.label}</Text>
+              <Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={[styles.label, tight && styles.tight, { color }]}>{b.label}</Text>
             </View>
           </Pressable>
         );
@@ -172,6 +174,7 @@ export const SelectBar = memo(function SelectBar({ actions, style, count, onMore
 });
 
 const useStyles = createDensityStyles(({ nav, px, hit }) => StyleSheet.create({
+  tight: { fontSize: 8.5, letterSpacing: 0 },
   /** Низ совпадает с нижней панелью, верх на 8 выше */
   bar: { height: nav + 8, flexDirection: 'row', borderWidth: S.border },
   cell: { flex: 1, minWidth: 0 },

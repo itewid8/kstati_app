@@ -241,7 +241,7 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
             <Pressable accessibilityRole="button" onPress={() => onTile?.(second.key)} style={[styles.taskRemind, { borderColor: c.border, backgroundColor: c.panel }]}>
               <Icon name="bell" size={18} strokeWidth={1.7} color={c.text} />
               <Text style={[T.rowTitle, styles.taskRemindT, { color: c.text }]}>Напомнить мне</Text>
-              {task.remind ? <Text numberOfLines={1} style={[T.rowMeta, styles.taskRemindV, { color: c.muted }]}>{task.remind}</Text> : null}
+              {task.remind ? <Text numberOfLines={3} style={[T.rowMeta, styles.taskRemindV, { color: c.muted }]}>{task.remind}</Text> : null}
               <Icon name="chevronRight" size={16} color={c.muted} />
             </Pressable>
           ) : null}
@@ -490,7 +490,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   taskUnsent: { marginTop: px(12), borderWidth: S.border, paddingHorizontal: px(12), paddingVertical: px(9), flexDirection: 'row', alignItems: 'center', gap: px(8) },
   taskUnsentText: { flex: 1, minWidth: 0, gap: px(2) },
   taskRemind: { marginTop: px(12), minHeight: hit(46), paddingHorizontal: px(10), borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(10) },
-  taskRemindV: { marginTop: 0, flexShrink: 1 },
+  taskRemindV: { flexShrink: 1, textAlign: 'right' },
   taskRemindT: { flexGrow: 1, flexShrink: 0 },
   taskActions: { flexDirection: 'row', gap: 8, marginTop: px(16) },
   taskButton: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', gap: 6, minHeight: 46, borderWidth: S.border, paddingHorizontal: 6, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },

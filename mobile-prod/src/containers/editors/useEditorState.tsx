@@ -225,11 +225,11 @@ export function saveMerged(base: SaveBase, d: EditorDraft, commit: (r: EditorDra
     title: time ? 'Какое время оставить?' : 'Какой вариант оставить?',
     choice: {
       open: true,
-      text: time ? `${who ? `Вы и ${who}` : 'Вы и участник группы'} изменили время этого дела.${base.draft.time ? ` Было ${base.draft.time}.` : ''}` : `Пока вы правили, в группе изменили: ${conflicts.map((g) => GROUP_NAMES[g]).join(', ')}.`,
+      text: time ? undefined : `Пока вы правили, в группе изменили: ${conflicts.map((g) => GROUP_NAMES[g]).join(', ')}.`,
       keep: note && note !== base.draft.note.trim() && !conflicts.some((g) => (GROUPS[g] as readonly string[]).includes('note')) ? note : undefined,
     },
     actions: [
-      { label: 'Ваш вариант', value: time ? mine.time ?? '' : when ? whenText(mine) : ' ', confirm: 'Сохранить', onPress: choose(mine) },
+      { label: 'Ваш вариант', sub: time && base.draft.time ? `Было ${base.draft.time}` : undefined, value: time ? mine.time ?? '' : when ? whenText(mine) : ' ', confirm: 'Сохранить', onPress: choose(mine) },
       { label: who ?? 'Вариант группы', sub: 'Сейчас в группе', value: time ? theirs.time ?? '' : when ? whenText(theirs) : ' ', confirm: 'Сохранить', onPress: choose(theirs) },
     ],
   });
