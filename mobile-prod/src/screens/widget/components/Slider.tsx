@@ -1,5 +1,5 @@
 /**
- * Полоска со значением 0…1: скруглённая дорожка, синее заполнение и круглый бегунок.
+ * Полоска со значением 0…1: дорожка с рамкой, заполнение и квадратный бегунок цвета текста.
  * Бегунок не выходит за края полоски. Тянуть или нажать в любое место. Значение уходит наружу по ходу движения (onChange) — превью меняется сразу.
  */
 import { memo, useCallback, useState } from 'react';
@@ -12,7 +12,6 @@ type Props = { value: number; onChange?: (value: number) => void; accessibilityL
 const THUMB = 15;
 const TRACK = 7;
 const AREA = 30;
-const BLUE = '#3c76e4';
 const STEP = 1 / 100;
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -49,8 +48,8 @@ export const Slider = memo(function Slider({ value, onChange, accessibilityLabel
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       >
         <View style={[styles.track, { backgroundColor: c.hair, borderColor: c.border }]} />
-        <View style={[styles.fill, { width: left + THUMB / 2 }]} />
-        <View style={[styles.thumb, { left }]} />
+        <View style={[styles.fill, { width: left + THUMB / 2, backgroundColor: c.text }]} />
+        <View style={[styles.thumb, { left, backgroundColor: c.text }]} />
       </View>
     </GestureDetector>
   );
@@ -67,12 +66,11 @@ const styles = StyleSheet.create({
     height: TRACK,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  fill: { position: 'absolute', left: 0, top: (AREA - TRACK) / 2, height: TRACK, backgroundColor: BLUE },
+  fill: { position: 'absolute', left: 0, top: (AREA - TRACK) / 2, height: TRACK },
   thumb: {
     position: 'absolute',
     top: (AREA - THUMB) / 2,
     width: THUMB,
     height: THUMB,
-    backgroundColor: BLUE,
   },
 });

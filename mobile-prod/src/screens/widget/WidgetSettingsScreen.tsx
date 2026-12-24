@@ -5,19 +5,22 @@
  * Превью — виджет в настоящих размерах, уменьшенный, чтобы целиком влезть в рамку. Снизу Отмена / Сохранить.
  * Презентационный экран: данные — пропсами, действия — колбэками.
  */
-import { memo, useState, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { memo, useState } from 'react';
+import { Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { faceColors, headAlpha, WIDGET_OPACITY_MIN, type WidgetPrefs, type WidgetTone } from '@/lib/widgetData';
-import { AccountPage, MenuRow } from '../account/components/AccountMenu';
+import { AccountPage, MenuRow, MenuSection, MenuSwitch } from '../account/components/AccountMenu';
+import { OptionGrid } from '../account/components/OptionGrid';
 import { SaveBar } from '../account/components/SaveBar';
-import { Icon, fonts, useTheme } from '@/ui';
+import { Icon, ModalSheet, Tabs, size as S, space, type as T, useTheme } from '@/ui';
 import { Slider } from './components/Slider';
 import { Wallpaper } from './Wallpaper';
 import { FaceDays, FaceNext, FaceRec, FaceStack, type FaceDay, type FaceHeader, type FaceItem } from './WidgetFace';
 
 export type WidgetSize = '1x1' | '2x1' | '2x2' | '4x2' | '4x4';
 export const WIDGET_SIZES: readonly WidgetSize[] = ['1x1', '2x1', '2x2', '4x2', '4x4'];
+
+const SIZE_OPTIONS = WIDGET_SIZES.map((key) => ({ key, label: key.replace('x', '×') }));
 
 export type WidgetGroupOption = { id: string; name: string };
 
@@ -48,7 +51,7 @@ const TONES: ReadonlyArray<{ key: WidgetTone; label: string }> = [
 const MAX_TRANSPARENCY = 1 - WIDGET_OPACITY_MIN;
 /** Размеры карточек в предпросмотре. */
 const REAL: Record<WidgetSize, readonly [number, number]> = { '1x1': [78, 78], '2x1': [192, 78], '2x2': [179, 177], '4x2': [310, 165], '4x4': [280, 296] };
-/** Ширина, до которой включительно действуют узкие размеры макета */
+/** До этой ширины включительно рамка предпросмотра ниже */
 const NARROW = 365;
 /** Примерная высота шапки страницы и панели сохранения без безопасных зон */
 const PAGE_CHROME = 136;
@@ -111,77 +114,27 @@ export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: Wi
   const screen = useWindowDimensions();
   const narrow = screen.width <= NARROW;
   const wantedStage = size === '4x4' ? (narrow ? 241 : 322) : narrow ? 168 : 206;
-  // Всё закреплённое, кроме самой рамки: подпись, размеры, вкладки и отступы
-  const pinnedChrome = narrow ? 120 : 136;
+  // Всё закреплённое, кроме самой рамки: подпись, размеры и вкладки
+  const pinnedChrome = 88;
   const freeStage =
     screen.height - insets.top - insets.bottom - PAGE_CHROME - (error ? ERROR_SPACE : 0) - pinnedChrome - MIN_SETTINGS;
   const isPinned = screen.height >= screen.width && freeStage >= MIN_STAGE;
   const stageHeight = isPinned ? Math.min(wantedStage, freeStage) : wantedStage;
 
   const bgTone = prefs.bg === 'auto' ? (preview.dark ? 'dark' : 'light') : prefs.bg;
-  const hint =
-    size === '1x1'
-      ? null
-      : prefs.text === bgTone || prefs.time === bgTone
-        ? 'Проверьте контраст текста и фона. Цвет «Авто» подстраивается под фон.'
-        : transparency >= 60
-          ? 'На прозрачном фоне текст зависит от обоев.'
-          : null;
+  const clash = size !== '1x1' && (prefs.text === bgTone || prefs.time === bgTone);
 
   const previewArea = (
-    <View style={isPinned ? { marginHorizontal: narrow ? 13 : 18 } : { marginBottom: narrow ? 9 : 14 }}>
-      <View style={styles.previewHead}>
-        <Text style={[styles.previewTitle, { color: c.muted }]}>Размер в предпросмотре</Text>
-        <Text style={[styles.platform, { color: c.muted }]}>Android</Text>
-      </View>
-      <View style={[styles.stage, { height: stageHeight, marginTop: narrow ? 5 : 9 }]}>
+    <View style={[styles.preview, isPinned && styles.pinned]}>
+      <View style={[styles.stage, { height: stageHeight, borderColor: c.border }]}>
         <Wallpaper dark={preview.dark} />
         <View style={StyleSheet.absoluteFill} onLayout={onStage} pointerEvents="none" />
         {stage ? <Preview size={size} prefs={prefs} data={preview} box={stage} /> : null}
       </View>
-      <View
-        accessibilityRole="radiogroup"
-        accessibilityLabel="Размер в предпросмотре"
-        style={[styles.sizes, { marginTop: narrow ? 6 : 9, backgroundColor: c.alt }]}
-      >
-        {WIDGET_SIZES.map((key) => {
-          const on = key === size;
-          const label = key.replace('x', '×');
-          return (
-            <Pressable
-              key={key}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
-              accessibilityLabel={`Размер ${label}`}
-              onPress={() => onChangeSize?.(key)}
-              style={[styles.sizeButton, on && { backgroundColor: c.text }]}
-            >
-              <Text numberOfLines={1} style={[styles.sizeText, { fontSize: narrow ? 12 : 13, color: on ? c.bg : c.text }]}>
-                {label}
-              </Text>
-            </Pressable>
-          );
-        })}
+      <View accessibilityLabel="Размер в предпросмотре">
+        <OptionGrid options={SIZE_OPTIONS} value={size} onChange={onChangeSize} />
       </View>
-      <View accessibilityRole="tablist" style={[styles.tabs, { marginTop: narrow ? 3 : 12 }]}>
-        {TABS.map((t) => {
-          const on = t.key === tab;
-          return (
-            <Pressable
-              key={t.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={t.label}
-              onPress={() => setTab(t.key)}
-              style={[styles.tab, { borderBottomColor: on ? c.text : 'transparent' }]}
-            >
-              <Text numberOfLines={1} style={[styles.tabText, { fontSize: narrow ? 12.5 : 14, color: on ? c.text : c.muted }]}>
-                {t.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Tabs items={TABS} value={tab} onChange={setTab} />
     </View>
   );
 
@@ -191,7 +144,7 @@ export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: Wi
         <Text
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
-          style={[styles.error, { color: c.red, marginHorizontal: narrow ? 13 : 18 }]}
+          style={[T.small, styles.error, { color: c.red }]}
         >
           {error}
         </Text>
@@ -213,57 +166,36 @@ export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: Wi
   return (
     <AccountPage title="Виджет" insets={insets} onBack={onCancel} pinned={isPinned ? previewArea : undefined} footer={footer}>
       {isPinned ? null : previewArea}
-      {hint ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.hint, styles.topHint, { color: c.red }]}>
-          {hint}
+      {clash ? (
+        <Text accessibilityLiveRegion="polite" style={[T.small, { color: c.red }]}>
+          Текст сливается с фоном
         </Text>
       ) : null}
       {tab === 'content' ? (
-        <View>
-          <Pressable
-            accessibilityRole="switch"
-            accessibilityState={{ checked: prefs.mic }}
-            accessibilityLabel="Кнопка записи голоса"
-            onPress={() => set({ mic: !prefs.mic })}
-            style={[styles.switchRow, { marginTop: narrow ? 2 : -2 }]}
-          >
-            <Text style={[styles.rowText, { color: c.text, fontSize: narrow ? 14 : 15 }]}>Кнопка записи голоса</Text>
-            <View
-              style={[
-                styles.switchTrack,
-                { backgroundColor: prefs.mic ? c.success : c.muted, alignItems: prefs.mic ? 'flex-end' : 'flex-start' },
-              ]}
-            >
-              <View style={styles.switchThumb} />
-            </View>
-          </Pressable>
-          {size === '1x1' ? (
-            <Text style={[styles.note, { color: c.muted }]}>
-              В размере 1×1 остаётся только кнопка записи. Переключатель действует на остальные размеры.
+        <>
+          <MenuSection title="Запись">
+            <MenuSwitch first label="Кнопка записи голоса" value={prefs.mic} onChange={(mic) => set({ mic })} />
+          </MenuSection>
+          <MenuSection title="Чьи дела показывать">
+            <CheckRow first label="Все группы и личные дела" checked={allGroups} onPress={selectAll} />
+            {groups.map((g) => (
+              <CheckRow
+                key={g.id}
+                label={g.id === '@me' ? 'Личные дела' : g.name}
+                checked={prefs.groups.includes(g.id)}
+                onPress={() => toggleGroup(g.id)}
+              />
+            ))}
+          </MenuSection>
+          {lastSource ? (
+            <Text accessibilityLiveRegion="polite" style={[T.small, { color: c.red }]}>
+              Оставьте один источник или выберите все
             </Text>
           ) : null}
-          <View style={styles.sources}>
-            <Section title="Чьи дела показывать">
-              <CheckRow label="Все группы и личные дела" checked={allGroups} onPress={selectAll} />
-              {groups.map((g) => (
-                <CheckRow
-                  key={g.id}
-                  label={g.id === '@me' ? 'Личные дела' : g.name}
-                  checked={prefs.groups.includes(g.id)}
-                  onPress={() => toggleGroup(g.id)}
-                />
-              ))}
-              {lastSource ? (
-                <Text accessibilityLiveRegion="polite" style={[styles.hint, { color: c.red }]}>
-                  Оставьте один источник или выберите все
-                </Text>
-              ) : null}
-            </Section>
-          </View>
-        </View>
+        </>
       ) : (
-        <View>
-          <Section title="Фон">
+        <>
+          <MenuSection title="Фон">
             {toneRow('bg', true)}
             <OpacityRow
               name="Прозрачность фона"
@@ -271,8 +203,8 @@ export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: Wi
               value={(1 - prefs.opacity) / MAX_TRANSPARENCY}
               onChange={(t) => set({ opacity: Math.round((1 - t * MAX_TRANSPARENCY) * 100) / 100 })}
             />
-          </Section>
-          <Section title="Шапка">
+          </MenuSection>
+          <MenuSection title="Шапка">
             {toneRow('head', true)}
             <OpacityRow
               name="Прозрачность шапки"
@@ -280,28 +212,25 @@ export const WidgetSettingsScreen = memo(function WidgetSettingsScreen(props: Wi
               value={1 - headAlpha(prefs)}
               onChange={(t) => set({ headOpacity: Math.round((1 - t) * 100) / 100 })}
             />
-          </Section>
-          <Section title="Текст и запись">
+          </MenuSection>
+          <MenuSection title="Текст и запись">
             {toneRow('text', true)}
             {toneRow('time')}
             {toneRow('micTone')}
-          </Section>
-        </View>
+          </MenuSection>
+        </>
       )}
-      <Text style={[styles.note, styles.commonNote, { color: c.muted }]}>
-        Оформление и группы применяются ко всем размерам. Размер самого виджета меняется на рабочем столе.
-      </Text>
       {picker ? (
-        <TonePicker
-          title={TONE_TITLES[picker]}
-          value={prefs[picker]}
-          bottomInset={insets.bottom}
-          onClose={() => setPicker(null)}
-          onSelect={(tone) => {
-            onChange?.({ ...prefs, [picker]: tone });
-            setPicker(null);
-          }}
-        />
+        <ModalSheet title={TONE_TITLES[picker]} bottom={insets.bottom} backdropLabel="Закрыть выбор цвета" onClose={() => setPicker(null)}>
+          <OptionGrid
+            options={TONES}
+            value={prefs[picker]}
+            onChange={(tone) => {
+              onChange?.({ ...prefs, [picker]: tone });
+              setPicker(null);
+            }}
+          />
+        </ModalSheet>
       ) : null}
     </AccountPage>
   );
@@ -327,33 +256,21 @@ const Preview = memo(function Preview({ size, prefs, data, box }: { size: Widget
   }
 });
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const { c } = useTheme();
-  const narrow = useWindowDimensions().width <= NARROW;
-  return (
-    <View style={styles.section}>
-      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: c.text, fontSize: narrow ? 16 : 17 }]}>
-        {title}
-      </Text>
-      {children}
-    </View>
-  );
-}
-
-function CheckRow({ label, checked, onPress }: { label: string; checked: boolean; onPress: () => void }) {
+function CheckRow({ label, checked, first, onPress }: { label: string; checked: boolean; first?: boolean; onPress: () => void }) {
   const { c } = useTheme();
   return (
     <Pressable
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
+      aria-checked={checked}
       accessibilityLabel={label}
       onPress={onPress}
-      style={[styles.checkRow, { borderBottomColor: c.hair, borderBottomWidth: StyleSheet.hairlineWidth }]}
+      style={[styles.row, { borderTopColor: c.hair, borderTopWidth: first ? 0 : S.hairline }]}
     >
-      <View style={[styles.check, { borderColor: checked ? c.accent : c.muted, backgroundColor: checked ? c.accent : 'transparent' }]}>
-        {checked ? <Icon name="check" size={15} color={c.bg} /> : null}
+      <View style={[styles.check, { borderColor: c.text, backgroundColor: checked ? c.text : 'transparent' }]}>
+        {checked ? <Icon name="check" size={12} color={c.bg} /> : null}
       </View>
-      <Text numberOfLines={2} style={[styles.rowText, { color: c.text }]}>
+      <Text numberOfLines={2} style={[T.rowTitle, styles.flex, { color: c.text }]}>
         {label}
       </Text>
     </Pressable>
@@ -363,106 +280,23 @@ function CheckRow({ label, checked, onPress }: { label: string; checked: boolean
 function OpacityRow({ name, percent, value, onChange }: { name: string; percent: number; value: number; onChange: (value: number) => void }) {
   const { c } = useTheme();
   return (
-    <View style={styles.opacityRow}>
-      <Text style={[styles.opacityLabel, { color: c.muted }]}>Прозрачность</Text>
+    <View style={[styles.row, { borderTopColor: c.hair, borderTopWidth: S.hairline }]}>
+      <Text style={[T.rowMeta, { color: c.muted }]}>Прозрачность</Text>
       <View style={styles.flex}>
         <Slider value={value} onChange={onChange} accessibilityLabel={name} />
       </View>
-      <Text style={[styles.percent, { color: c.text }]}>{`${percent}%`}</Text>
+      <Text style={[T.rowMeta, styles.percent, { color: c.text }]}>{`${percent}%`}</Text>
     </View>
-  );
-}
-
-/** Нижнее окно выбора цвета: выбор сразу закрывает; закрывают также фон, крестик и «Назад» Android */
-function TonePicker({
-  title,
-  value,
-  bottomInset,
-  onSelect,
-  onClose,
-}: {
-  title: string;
-  value: WidgetTone;
-  bottomInset: number;
-  onSelect: (tone: WidgetTone) => void;
-  onClose: () => void;
-}) {
-  const { c } = useTheme();
-  return (
-    <Modal visible transparent statusBarTranslucent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.modal}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Закрыть выбор цвета" onPress={onClose} style={styles.backdrop} />
-        <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: c.bg, paddingBottom: bottomInset + 16 }]}>
-          <View style={styles.sheetHead}>
-            <Text accessibilityRole="header" style={[styles.sheetTitle, { color: c.text }]}>
-              {title}
-            </Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={styles.close}>
-              <Text style={[styles.closeText, { color: c.text }]}>×</Text>
-            </Pressable>
-          </View>
-          <View accessibilityRole="radiogroup" accessibilityLabel={title}>
-            {TONES.map((t) => {
-              const on = t.key === value;
-              return (
-                <Pressable
-                  key={t.key}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: on }}
-                  accessibilityLabel={t.label}
-                  onPress={() => onSelect(t.key)}
-                  style={styles.checkRow}
-                >
-                  <View style={[styles.radio, { borderColor: on ? c.accent : c.muted }]}>
-                    {on ? <View style={[styles.radioDot, { backgroundColor: c.accent }]} /> : null}
-                  </View>
-                  <Text style={[styles.rowText, { color: c.text }]}>{t.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-      </View>
-    </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  previewHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  previewTitle: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },
-  platform: { fontFamily: fonts.mono500, fontSize: 12, lineHeight: 16 },
-  stage: { overflow: 'hidden' },
-  sizes: { flexDirection: 'row', padding: 3 },
-  sizeButton: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center' },
-  sizeText: { fontFamily: fonts.mono500 },
-  tabs: { flexDirection: 'row' },
-  tab: { flex: 1, height: 44, borderBottomWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  tabText: { fontFamily: fonts.sans500, fontSize: 14 },
-  hint: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
-  topHint: { marginBottom: 10 },
-  section: { marginBottom: 12 },
-  sectionTitle: { fontFamily: fonts.sans600, letterSpacing: -0.45, lineHeight: 22, marginBottom: 6 },
-  sources: { marginTop: 16 },
-  switchRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  switchTrack: { width: 44, height: 26, padding: 4, justifyContent: 'center' },
-  switchThumb: { width: 18, height: 18, backgroundColor: '#fff' },
-  rowText: { flex: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
-  checkRow: { minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 11 },
-  check: { width: 21, height: 21, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  opacityRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  opacityLabel: { fontFamily: fonts.sans500, fontSize: 13 },
-  percent: { minWidth: 42, textAlign: 'right', fontFamily: fonts.mono500, fontSize: 13 },
-  note: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, letterSpacing: -0.1 },
-  commonNote: { marginBottom: 16 },
-  error: { marginTop: 8, marginBottom: 4, fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
-  modal: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
-  sheet: { paddingHorizontal: 18, paddingTop: 12 },
-  sheetHead: { minHeight: 44, marginBottom: 4, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sheetTitle: { flex: 1, fontFamily: fonts.sans600, fontSize: 21, lineHeight: 26 },
-  close: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
-  closeText: { fontFamily: fonts.sans400, fontSize: 28, lineHeight: 32 },
-  radio: { width: 21, height: 21, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  radioDot: { width: 11, height: 11,},
+  preview: { gap: 8 },
+  pinned: { marginTop: 10, marginHorizontal: space.side },
+  stage: { overflow: 'hidden', borderWidth: S.border },
+  row: { minHeight: S.row, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  check: { width: S.checkbox, height: S.checkbox, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  percent: { minWidth: 34, textAlign: 'right' },
+  error: { marginTop: 8, marginBottom: 4, marginHorizontal: space.side },
 });
