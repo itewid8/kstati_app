@@ -117,6 +117,29 @@ async function check(width, theme, scenario, group='@me') {
     await page.evaluate(()=>document.fonts.ready);
     await page.waitForTimeout(360);
     const box=await rec.boundingBox(), x=box.x+box.width/2,y=box.y+box.height/2;
+    if(scenario==='holdAgain'){
+      // Отмена пальцем, затем снова запись: плавно (иконка меняется под пальцем) и рывком (палец сразу за кнопкой)
+      const cdp=await page.context().newCDPSession(page);
+      const touch=(type,px)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:px===undefined?[]:[{x:px,y,id:1}]});
+      for(const [far,steps] of [[150,50],[330,6],[100,8],[150,50]]){
+        await touch('touchStart',x);
+        await txt('Говорите').waitFor();
+        await page.waitForTimeout(800);
+        for(let i=1;i<=steps;i++){await touch('touchMove',x-far*i/steps);await page.waitForTimeout(16)}
+        await txt('Говорите').waitFor({state:'hidden'});
+        await touch('touchEnd');
+        await page.waitForTimeout(400);
+        assert.equal(uploads.length,0);
+      }
+      await touch('touchStart',x);
+      await txt('Говорите').waitFor();
+      await page.waitForTimeout(1200);
+      await touch('touchEnd');
+      await txt('Не понял фразу').waitFor();
+      assert.equal(uploads.length,1);
+      assert.deepEqual(errors,[]);
+      return console.log('OK',width,theme,scenario,group);
+    }
     if(hold){await page.mouse.move(x,y);await page.mouse.down()} else await rec.click();
     const initial=({spent:'Команды закончились',blocked:'Микрофон недоступен',offline:'Нет сети'})[scenario];
     if(initial){
@@ -369,6 +392,8 @@ const cases = [
   [390,"dark","holdShort"],
   [320,"light","holdLeft"],
   [390,"dark","holdUp"],
+  [390,"light","holdAgain"],
+  [320,"dark","holdAgain"],
   [320,"light","blocked"],
   [390,"dark","spent"],
   [320,"light","last"],

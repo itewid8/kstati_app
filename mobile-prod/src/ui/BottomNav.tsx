@@ -212,7 +212,8 @@ const RecHold = memo(function RecHold({ hold, style, contentStyle, children, ...
   return (
     <GestureDetector gesture={gesture}>
       <View accessible accessibilityRole="button" accessibilityLabel={recording ? 'Закончить запись' : 'Голосовая команда'} accessibilityHint={recording ? undefined : 'Удерживайте и говорите'} style={style ?? styles.btn}>
-        <View ref={face} style={contentStyle ?? styles.face}>
+        {/* Касание принимает сама ячейка: иконка меняется с началом и концом записи, и на web вместе с ней терялся конец жеста */}
+        <View ref={face} pointerEvents="box-only" style={contentStyle ?? styles.face}>
           <VoiceFace on={held} pressed={held} {...look} />
           {children}
         </View>
