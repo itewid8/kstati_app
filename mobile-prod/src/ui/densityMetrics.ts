@@ -5,7 +5,8 @@ export function metrics(scale: UiScale) {
   const px = (value: number) => scaleSpace(value, scale);
   const hit = (value: number) => Math.max(Math.min(value, 38), px(value));
   // Одна геометрия для содержимого, нижней панели, жестов календаря и записи голоса.
-  const nav = px(size.navHeight);
+  // Кнопки внутри рамки не ниже 44 даже при масштабе 75.
+  const nav = Math.max(44 + 2 * size.border, px(size.navHeight));
   const tab = Math.max(32, px(size.tab));
   const titleTop = size.topBarTop + size.topBarHeight + px(size.titleTop - size.topBarTop - size.topBarHeight);
   const tabsTop = titleTop + px(size.titleHeight) + px(size.tabsTop - size.titleTop - size.titleHeight);

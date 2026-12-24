@@ -85,7 +85,7 @@ export const FeedRow = memo(function FeedRow({
   const shownInfo = blocked ? undefined : info;
   const byline = blocked ? 'Изменились права доступа' : `${name} ${compact && shownInfo ? shortAction(text, shownInfo) : text}`;
   const extra = [shownGroup, compact ? undefined : shownInfo].filter(Boolean).join(', ');
-  const label = [fresh ? 'Новое' : '', byline, title, shownGroup, shownInfo, meta].filter(Boolean).join(', ');
+  const label = [fresh ? 'Новое' : '', blocked ? byline : `${name} ${text}`, title, shownGroup, shownInfo, meta].filter(Boolean).join(', ');
   return (
     <Pressable
       onPress={onPress}

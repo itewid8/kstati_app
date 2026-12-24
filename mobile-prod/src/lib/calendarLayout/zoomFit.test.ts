@@ -132,7 +132,7 @@ describe('geometry', () => {
       const frame = { ...MOCK, width, top: 22, height: width === 320 ? 640 : 844 };
       for (const weeks of [4, 5, 6]) {
         const { gridTop, rowH, panelTop, panelMax } = monthLayout(weeks, frame);
-        assert.ok(panelMax >= 136);
+        assert.ok(panelMax >= 128);
         assert.ok(gridTop + rowH * weeks <= panelTop);
         for (let col = 0; col < 7; col++) {
           const x = GRID.left + (col + 0.5) * (width - GRID.left - GRID.right) / 7;
@@ -221,15 +221,15 @@ describe('geometry', () => {
 
   test('месяц на низком экране: панель дня поднимается над навигацией', () => {
     const l = monthLayout(5, SE);
-    assert.equal(l.panelTop, 667 - 98 - 136);
-    assert.equal(l.panelMax, 136);
+    assert.equal(l.panelTop, 667 - 98 - 128);
+    assert.equal(l.panelMax, 128);
     assert.ok(166 + 5 * l.rowH + 8 <= l.panelTop);
   });
 
   test('месяц на высоте 640 и 740: в панели две полные строки, наложений нет', () => {
     // Размеры панели дня при масштабе текста 110%
-    const head = 44;
-    const row = 46;
+    const head = 26;
+    const row = 51;
     for (const height of [640, 740]) {
       for (const weeks of [5, 6]) {
         const frame: ViewFrame = { width: 390, height, top: 22, bottom: 75 };

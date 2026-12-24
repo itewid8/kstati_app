@@ -310,7 +310,10 @@ export function GroupAccess(props: ReviewProps) {
             onPress={() => setStep('picker')}
             style={[styles.row, { backgroundColor: c.panel, borderTopColor: c.border, borderTopWidth: S.border }]}
           >
-            <Text style={[T.rowTitle, styles.grow, { color: c.text }]}>{selected > 0 ? 'Изменить выбор' : 'Выбрать дела'}</Text>
+            <View style={styles.grow}>
+              <Text style={[T.rowTitle, { color: c.text }]}>{selected > 0 ? 'Изменить выбор' : 'Выбрать дела'}</Text>
+              {done > 0 ? <Text style={[T.rowMeta, { color: c.muted }]}>{`Из них выполнено — ${done}`}</Text> : null}
+            </View>
             <Text style={[T.rowValue, { color: c.text }]}>{`${selected} из ${rows.length}`}</Text>
             <Icon name="chevronRight" size={12} strokeWidth={2.2} color={c.muted} />
           </Pressable>

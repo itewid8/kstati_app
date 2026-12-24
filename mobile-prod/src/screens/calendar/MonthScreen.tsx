@@ -102,7 +102,8 @@ export type MonthScreenProps = CalendarChromeProps &
   };
 
 /** Вертикаль месяца — MONTH_GRID и monthLayout (общие со щипком) */
-const CELL_ITEMS = { top: 21, row: 9, gap: 1, max: 20, border: 1 } as const;
+/** low — ниже этой высоты ячейки строки дел прижаты к числу, чтобы поместилась хотя бы одна */
+const CELL_ITEMS = { top: 21, topLow: 19, low: 36, row: 9, gap: 1, max: 20, border: 1 } as const;
 /** Белый на цветной заливке — одинаков во всех темах */
 const ON_FILL = '#fff';
 /** Время в панели дня; без времени — «Весь день» */
@@ -232,7 +233,7 @@ type CellProps = {
 const MonthCell = memo(function MonthCell({ cell, onOpenEvent, onOpenPhone, width, onAddAt, height, items, plan, today, selected, byId, onSelectDate, onLongPressEvent }: CellProps) {
   const styles = useStyles();
   const { c } = useTheme();
-  const itemsTop = CELL_ITEMS.top;
+  const itemsTop = height < CELL_ITEMS.low ? CELL_ITEMS.topLow : CELL_ITEMS.top;
   const cap = fitRows(height - itemsTop - 2 * CELL_ITEMS.border, useItemHeight(), CELL_ITEMS.gap, CELL_ITEMS.max);
   // «+N» стоит в углу рядом с числом, поэтому все вмещающиеся строки отданы делам
   const shown = cap > 0 ? items.slice(0, cap) : NO_ITEMS;

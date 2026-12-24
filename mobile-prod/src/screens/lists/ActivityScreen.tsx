@@ -85,11 +85,11 @@ const PERSONAL_LABEL = 'Личное';
 
 type Filter = 'all' | 'new' | 'mine' | 'others';
 
-const FILTERS: { id: Filter; label: string; flex: number; empty: string; hint: string }[] = [
-  { id: 'all', label: 'Все', flex: 0.8, empty: 'Событий нет', hint: 'Здесь появятся изменения за последние 30 дней.' },
-  { id: 'new', label: 'Новые', flex: 1.48, empty: 'Новых событий нет', hint: 'Вы уже всё просмотрели.' },
-  { id: 'mine', label: 'Мои', flex: 0.92, empty: 'Ваших событий нет', hint: 'Здесь появятся ваши действия за последние 30 дней.' },
-  { id: 'others', label: 'Другие', flex: 1.23, empty: 'Событий других людей нет', hint: 'Здесь появятся действия других за последние 30 дней.' },
+const FILTERS: { id: Filter; label: string; flex: number; empty: string }[] = [
+  { id: 'all', label: 'Все', flex: 0.8, empty: 'Событий нет' },
+  { id: 'new', label: 'Новые', flex: 1.48, empty: 'Новых событий нет' },
+  { id: 'mine', label: 'Мои', flex: 0.92, empty: 'Ваших событий нет' },
+  { id: 'others', label: 'Другие', flex: 1.23, empty: 'Событий других людей нет' },
 ];
 
 /** Область: всё, личное или группа. Префикс — чтобы id группы не совпал со служебным значением */
@@ -322,8 +322,7 @@ export const ActivityScreen = memo(function ActivityScreen({
   const isEmpty = shown.length === 0;
   const isFiltered = filter !== 'all' || scope !== 'all';
   const emptyState = FILTERS.find((f) => f.id === filter);
-  const emptyHint =
-    offline && !isFiltered ? 'Подключитесь к интернету, чтобы загрузить события.' : emptyState?.hint;
+  const emptyHint = offline && !isFiltered ? 'Нет сети' : undefined;
   const canMark = fresh > 0;
   const markColor = canMark ? c.text : c.muted;
 
@@ -430,7 +429,7 @@ export const ActivityScreen = memo(function ActivityScreen({
         {isEmpty ? (
           <View style={styles.empty}>
             <Text style={[styles.emptyTitle, { color: c.text }]}>{emptyState?.empty}</Text>
-            <Text style={[styles.emptyHint, { color: c.muted }]}>{emptyHint}</Text>
+            {emptyHint ? <Text style={[styles.emptyHint, { color: c.muted }]}>{emptyHint}</Text> : null}
             {emptyAction ? (
               <PushButton label={isFiltered ? 'Показать все события' : 'Назад'} onPress={emptyAction} style={styles.emptyButton} />
             ) : null}

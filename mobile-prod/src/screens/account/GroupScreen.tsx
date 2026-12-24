@@ -331,6 +331,13 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
           onBack={onBack}
           right={canManage && onRename ? <IconButton icon="edit" accessibilityLabel="Название и тип группы" onPress={onRename} /> : null}
         />
+      {props.notice ? (
+        <View pointerEvents="none" style={[styles.notice, { top: insets.top + S.innerTop },
+          { borderColor: c.border, backgroundColor: c.panel }]}>
+          <Icon name="check" size={14} color={c.success} />
+          <Text accessibilityRole="alert" style={[T.rowTitle, styles.shrink, { color: c.text }]}>{props.notice}</Text>
+        </View>
+      ) : null}
       </View>
       <ScrollView
         // Непрозрачный фон: на web прозрачный слой прокрутки выключает субпиксельное сглаживание текста
@@ -338,12 +345,6 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
         contentContainerStyle={[styles.content, { paddingBottom: 18 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
       >
-        {props.notice ? (
-          <View pointerEvents="none" style={[styles.notice, { borderColor: c.border, backgroundColor: c.panel }]}>
-            <Icon name="check" size={14} color={c.success} />
-            <Text accessibilityRole="alert" style={[T.rowTitle, styles.shrink, { color: c.text }]}>{props.notice}</Text>
-          </View>
-        ) : null}
         {canManage ? <PushButton label="Пригласить по коду" onPress={() => setSheet({ kind: 'invite' })} /> : null}
         <SectionBox title="Участники" count={pad2(total)} style={styles.fit}>
           {members.map((m) => (
@@ -396,7 +397,8 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   shrink: { flexShrink: 1 },
   header: { paddingHorizontal: space.side },
   content: { paddingTop: px(14), paddingHorizontal: space.side, gap: px(10) },
-  notice: { minHeight: 40, borderWidth: S.border, paddingHorizontal: px(10), paddingVertical: px(8), flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  /** Поверх названия: экран не сдвигается */
+  notice: { position: 'absolute', left: space.side + S.iconButton + px(10), right: space.side, minHeight: S.iconButton, borderWidth: S.border, paddingHorizontal: px(10), paddingVertical: px(8), flexDirection: 'row', alignItems: 'center', gap: px(8) },
   sheetRow: { flexDirection: 'row', gap: px(8) },
   half: { flex: 1, minWidth: 0 },
   code: { flexDirection: 'row', borderWidth: S.border },

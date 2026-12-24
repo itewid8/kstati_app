@@ -181,8 +181,7 @@ function Home(p: HomeProps) {
         contentContainerStyle={[s.content, { paddingTop: contentTop - barTop - S.topBarHeight, paddingBottom: density.px(8) }]}>
         <QuickAdd onCreate={createItem} />
         {p.offline ? <Notice text="Нет сети" action={p.pending ? `Ждут ${p.pending}` : undefined} onPress={p.onSync} />
-          : p.rejected ? <Notice danger text={p.rejected === 1 ? 'Правка не отправлена' : `Не отправлено правок: ${p.rejected}`} onPress={p.onSync} />
-          : p.pending ? <Notice text={`Ожидают отправки: ${p.pending}`} onPress={p.onSync} /> : null}
+          : p.rejected ? <Notice danger text={p.rejected === 1 ? 'Правка не отправлена' : `Не отправлено правок: ${p.rejected}`} onPress={p.onSync} /> : null}
 
         {p.hasGroups ? null : (
           <SectionBox title="Группа" snow={WINTER ? 5 : undefined}>
@@ -213,6 +212,8 @@ function Home(p: HomeProps) {
               onPress={() => p.onEvent(e.id, false)} onLongPress={() => p.onEvent(e.id, true)} />
           )) : <LineButton first label="Событий нет" />}
         </SectionBox>
+        {/* Внизу: появление строки не сдвигает дела под пальцем */}
+        {!p.offline && !p.rejected && p.pending ? <Notice text={`Ожидают отправки: ${p.pending}`} onPress={p.onSync} /> : null}
       </ScrollView>
 
       <TopBar

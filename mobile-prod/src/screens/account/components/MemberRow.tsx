@@ -27,7 +27,7 @@ export const MemberRow = memo(function MemberRow({ name, label, nick, color, sym
   const { c, person, personInk } = useTheme();
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={label ?? (role ? `${name}, ${role}` : name)}
       onPress={onPress}
       disabled={!onPress}
