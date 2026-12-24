@@ -68,6 +68,7 @@ export default function RootLayout() {
   const recording = useStore((s) => s.voice === 'recording');
   const hold = useStore((s) => s.micMode === 'hold');
   const signedIn = useSignedIn();
+  const bugButton = useStore((s) => s.bugButton);
   const editor = useDesktop() ? EDITOR_PANEL : EDITOR;
   useEffect(() => applyTheme(theme), [theme]);
   // Напоминания о делах — локальные уведомления на телефоне
@@ -100,7 +101,7 @@ export default function RootLayout() {
         <RecButtonContext.Provider value={hold ? HOLD : null}>
           <View style={{ flex: 1 }}>
             <DesktopShell>
-            <FeedbackSlot.Provider value={FeedbackShortcut}>
+            <FeedbackSlot.Provider value={signedIn && bugButton ? FeedbackShortcut : null}>
             <Stack
               screenOptions={{
                 headerShown: false,

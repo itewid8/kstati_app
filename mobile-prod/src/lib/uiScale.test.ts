@@ -56,13 +56,13 @@ test('отступы уменьшаются до целых, на 100 и 110 г�
 test('список растёт за счёт полей и панелей, кнопки не выходят за пределы навигации', () => {
   for (const scale of UI_SCALES) {
     const d = metrics(scale);
-    assert.ok(d.navButton >= 44 && d.navButton <= d.nav);
+    assert.ok(d.nav >= 40 && d.listTop > d.listTabs + d.tab);
     assert.ok(d.bottom > d.nav);
     assert.ok(d.contentTop > d.tabsTop + d.tab);
     assert.ok(d.noteTool >= 38 && d.notePanel >= d.noteTool * 2);
   }
   const base = metrics(100);
-  assert.deepEqual([base.contentTop, base.bottom, base.noteTool + base.notePanel], [150, 75, 140]);
+  assert.deepEqual([base.contentTop, base.bottom, base.noteTool + base.notePanel], [150, 82, 140]);
   for (const scale of [75, 80, 85, 90, 95] as const) {
     const d = metrics(scale);
     assert.ok(d.contentTop < base.contentTop && d.bottom < base.bottom);

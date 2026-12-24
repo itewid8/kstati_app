@@ -10,7 +10,8 @@
 import { PERSONAL, PERSONAL_NAME, taskGroups } from './visibility';
 import { colorMap, colorOf } from '@/adapters/common/people';
 import type { Snapshot } from '@/adapters/snapshot';
-import { palettes, type Palette, type Scheme } from '@/ui/tokens';
+import type { Scheme } from '@/ui/tokens';
+import { widgetPalettes, type WidgetPalette } from './widgetPalette';
 import { colorHex } from './personColors';
 import { dayNo, expandTasks, isoOf, weekdayOf } from './recur';
 import { peopleOf } from './span';
@@ -266,7 +267,7 @@ export const todayOf = (now: number) => localIso(new Date(now));
 /* ---------- цвета ---------- */
 
 /** Палитра виджета — цвета приложения (src/ui/tokens) */
-export type WidgetPalette = Pick<Palette, 'bg' | 'panel' | 'border' | 'hair' | 'text' | 'muted' | 'red'>;
+export type { WidgetPalette };
 
 export type WidgetColors = {
   /** Подложка виджета и её непрозрачность */
@@ -305,8 +306,8 @@ export const TODAY_INK = '#FFFFFF';
  * выбранное явно — обе в полную яркость (иначе не видно на обоях)
  */
 export function widgetColors(prefs: WidgetPrefs, scheme: Scheme): WidgetColors {
-  const look = (tone: WidgetTone): WidgetPalette => (tone === 'light' ? palettes.light : tone === 'dark' ? palettes.dark : palettes[scheme]);
-  const ink = (tone: WidgetTone): WidgetPalette => (tone === 'light' ? palettes.dark : tone === 'dark' ? palettes.light : look(prefs.bg));
+  const look = (tone: WidgetTone): WidgetPalette => (tone === 'light' ? widgetPalettes.light : tone === 'dark' ? widgetPalettes.dark : widgetPalettes[scheme]);
+  const ink = (tone: WidgetTone): WidgetPalette => (tone === 'light' ? widgetPalettes.dark : tone === 'dark' ? widgetPalettes.light : look(prefs.bg));
   const bg = look(prefs.bg);
   const rec = look(prefs.micTone);
   const time = ink(prefs.time);
@@ -376,8 +377,8 @@ const rgba = (hex: string, a: number) => {
 export const headAlpha = (p: Pick<WidgetPrefs, 'head' | 'headOpacity'>): number => p.headOpacity ?? (p.head === 'auto' ? 0 : 1);
 
 export function faceColors(prefs: WidgetPrefs, scheme: Scheme): FaceColors {
-  const look = (tone: WidgetTone): WidgetPalette => (tone === 'light' ? palettes.light : tone === 'dark' ? palettes.dark : palettes[scheme]);
-  const ink = (tone: WidgetTone): WidgetPalette => (tone === 'light' ? palettes.dark : tone === 'dark' ? palettes.light : look(prefs.bg));
+  const look = (tone: WidgetTone): WidgetPalette => (tone === 'light' ? widgetPalettes.light : tone === 'dark' ? widgetPalettes.dark : widgetPalettes[scheme]);
+  const ink = (tone: WidgetTone): WidgetPalette => (tone === 'light' ? widgetPalettes.dark : tone === 'dark' ? widgetPalettes.light : look(prefs.bg));
   const bg = look(prefs.bg);
   const rec = look(prefs.micTone);
   const head = prefs.head === 'auto' ? null : look(prefs.head);
@@ -398,7 +399,7 @@ export function faceColors(prefs: WidgetPrefs, scheme: Scheme): FaceColors {
     recFill: rec.panel,
     recBorder: rec.hair,
     recDot: rec.red,
-    recGlow: rgba(rec.red, rec === palettes.dark ? 0.22 : 0.18),
+    recGlow: rgba(rec.red, rec === widgetPalettes.dark ? 0.22 : 0.18),
     recInk: rec.text,
     showRec: prefs.mic,
   };

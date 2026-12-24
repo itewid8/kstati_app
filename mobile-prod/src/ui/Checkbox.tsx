@@ -60,14 +60,13 @@ export const Checkbox = memo(function Checkbox({
       <Animated.View
         style={[
           styles.box,
-          { borderRadius: accessibilityLabel?.startsWith('Выбрать') ? 10 : 5 },
           checked
             ? { backgroundColor: checkedFill ?? (accessibilityLabel?.startsWith('Выбрать') ? c.accent : c.success) }
-            : [styles.empty, { borderColor: c.muted, backgroundColor: emptyFill === 'bg' ? c.bg : 'transparent' }],
+            : [styles.empty, { borderColor: c.text, backgroundColor: emptyFill === 'bg' ? c.bg : 'transparent' }],
           pop,
         ]}
       >
-        {checked ? <Icon name="check" size={14} color={c.bg} /> : null}
+        {checked ? <Icon name="check" size={12} color={accessibilityLabel?.startsWith('Выбрать') ? c.bg : '#FFFFFF'} /> : null}
       </Animated.View>
     </Pressable>
   );

@@ -48,8 +48,8 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     alignItems: 'center',
     gap: px(8),
     paddingRight: px(8),
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: S.hairline,
   },
   placeholder: { width: hit(40) },
-  title: { flex: 1, minWidth: 0 },
+  title: { flex: 1, minWidth: 0, textDecorationLine: 'line-through' },
 }));

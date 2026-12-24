@@ -24,12 +24,10 @@ type Props = {
   action?: { label: string; onPress: () => void };
   /** Второе действие, слева от action; hidden — не видно и не нажимается, но место сохраняется */
   secondaryAction?: { label: string; accessibilityLabel?: string; onPress: () => void; hidden?: boolean };
-  /** Без onToggle сохранить место шеврона, чтобы шапка не сдвигалась */
-  reserveToggle?: boolean;
-  /** Шапка 46, заголовок 16/500 цветом текста, шеврон свёрнутой секции у правого края */
-  steady?: boolean;
   /** Тело прокручивается внутри рамки, шапка остаётся на месте (секции во flex-колонке) */
   scrollable?: boolean;
+  /** Свёрнутое тело остаётся смонтированным, прячет его сам владелец */
+  keepBody?: boolean;
   /** Зимой (веб) — сугроб на верхней рамке; число — зерно рисунка */
   snow?: number;
   /** Поверх рамки (снеговик в сугробе) */
@@ -38,7 +36,7 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Секция в рамке 1.5px с шапкой 22px */
+/** Секция в рамке 1.5px с шапкой 24px */
 export const SectionBox = memo(function SectionBox({
   title,
   count,
@@ -47,9 +45,8 @@ export const SectionBox = memo(function SectionBox({
   onToggle,
   action,
   secondaryAction,
-  reserveToggle = false,
-  steady = false,
   scrollable = false,
+  keepBody = false,
   snow,
   decor,
   children,
@@ -58,15 +55,11 @@ export const SectionBox = memo(function SectionBox({
   const styles = useStyles();
   const { c } = useTheme();
   const inverted = variant === 'inverted';
-  const ink = inverted || steady ? c.text : c.muted;
-  const chevron = <Icon name={collapsed ? 'chevronDown' : 'chevronUp'} size={16} color={ink} />;
+  const ink = inverted ? c.bg : c.muted;
+  const chevron = <Icon name={collapsed ? 'chevronDown' : 'chevronUp'} size={11} color={ink} />;
   const heading = (
     <>
       <Marquee ellipsis={false} style={[T.sectionTitle, styles.title, { color: ink }]}>{title}</Marquee>
-      {count != null ? <Text style={[T.rowMeta, { color: c.muted }]}>{count}</Text> : null}
-      {onToggle ? (
-        steady && collapsed ? <View style={styles.edge}>{chevron}</View> : chevron
-      ) : reserveToggle ? <View style={styles.togglePlace} /> : null}
     </>
   );
   const header = (
@@ -82,13 +75,12 @@ export const SectionBox = memo(function SectionBox({
           {heading}
         </Pressable>
       ) : (
-        <View style={[styles.toggle, !reserveToggle && !action && !secondaryAction && styles.spread]}>{heading}</View>
+        <View style={styles.toggle}>{heading}</View>
       )}
-      {steady && !action && !secondaryAction ? null : (
       <View style={styles.right}>
         {action ? (
           <Pressable accessibilityRole="button" accessibilityLabel={action.label} hitSlop={{ top: 10, bottom: 10, left: 8, right: 4 }} onPress={action.onPress} style={[styles.action, { borderColor: ink }]}>
-            <Text style={[T.section, { color: c.accent, fontSize: 13 }]}>{action.label}</Text>
+            <Text style={[T.section, { color: ink }]}>{action.label}</Text>
           </Pressable>
         ) : null}
         {secondaryAction ? (
@@ -100,7 +92,7 @@ export const SectionBox = memo(function SectionBox({
               importantForAccessibility="no-hide-descendants"
               style={[styles.action, styles.hidden]}
             >
-              <Text style={[T.section, { color: c.accent, fontSize: 13 }]}>{secondaryAction.label}</Text>
+              <Text style={[T.section, { color: ink }]}>{secondaryAction.label}</Text>
             </View>
           ) : (
             <Pressable
@@ -110,25 +102,28 @@ export const SectionBox = memo(function SectionBox({
               onPress={secondaryAction.onPress}
               style={[styles.action, { borderColor: ink }]}
             >
-              <Text style={[T.section, { color: c.accent, fontSize: 13 }]}>{secondaryAction.label}</Text>
+              <Text style={[T.section, { color: ink }]}>{secondaryAction.label}</Text>
             </Pressable>
           )
         ) : null}
+        {count != null ? <Text style={[T.sectionTitle, { color: ink }]}>{/^\d$/.test(count) ? `0${count}` : count}</Text> : null}
+        {onToggle ? (
+          <Pressable accessible={false} focusable={false} hitSlop={10} onPress={onToggle}>{chevron}</Pressable>
+        ) : null}
       </View>
-      )}
     </>
   );
-  const headerStyle = [styles.header, steady && styles.steadyHeader, { borderTopColor: c.hair, borderTopWidth: inverted ? 0 : StyleSheet.hairlineWidth }];
+  const headerStyle = [styles.header, inverted && { backgroundColor: c.text }];
   return (
     <View
       style={[
         styles.box,
-        inverted ? { borderColor: c.border } : { borderColor: c.hairStrong, backgroundColor: c.bg },
+        inverted ? { borderColor: c.border, backgroundColor: c.panel } : { borderColor: c.hairStrong, backgroundColor: c.bg },
         style,
       ]}
     >
       <View style={headerStyle}>{header}</View>
-      {collapsed ? null : scrollable ? (
+      {collapsed && !keepBody ? null : scrollable ? (
         <ScrollView
           // Непрозрачный фон: на web прозрачный слой прокрутки выключает субпиксельное сглаживание текста
           style={[styles.scroll, !inverted && { backgroundColor: c.bg }]}
@@ -146,15 +141,14 @@ export const SectionBox = memo(function SectionBox({
   );
 });
 
-type SteadySectionProps = Pick<Props, 'title' | 'count' | 'variant' | 'onToggle' | 'action'> & {
+type SteadySectionProps = Pick<Props, 'title' | 'count' | 'variant' | 'onToggle' | 'action' | 'secondaryAction' | 'snow' | 'decor'> & {
   open: boolean;
   children?: ReactNode;
 };
 
-/** Шапка и список на всё свободное место; свёрнутый список скрыт, но смонтирован, его прокрутка восстанавливается */
+/** Секция не выше свободного места; свёрнутый список скрыт, но смонтирован, его прокрутка восстанавливается */
 export function SteadySection({ open, children, ...head }: SteadySectionProps) {
   const styles = useStyles();
-  const { c } = useTheme();
   const scroll = useRef<ScrollView>(null);
   const y = useRef(0);
   /** false — список скрыт или ещё не восстановлен: его события прокрутки не запоминаем */
@@ -165,14 +159,13 @@ export function SteadySection({ open, children, ...head }: SteadySectionProps) {
     if (open) restore();
   }, [open]);
   return (
-    <View style={open ? styles.sectionOpen : styles.sectionClosed}>
-      <SectionBox {...head} steady collapsed={!open} reserveToggle style={styles.sectionClosed} />
+    <SectionBox {...head} collapsed={!open} keepBody style={open ? styles.sectionOpen : styles.sectionClosed}>
       <ScrollView
         ref={scroll}
         aria-hidden={!open}
         accessibilityElementsHidden={!open}
         importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
-        style={[styles.sectionOpen, { backgroundColor: c.bg }, !open && styles.sectionHidden]}
+        style={[styles.scroll, !open && styles.sectionHidden]}
         bounces={false}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
@@ -187,15 +180,15 @@ export function SteadySection({ open, children, ...head }: SteadySectionProps) {
       >
         {children}
       </ScrollView>
-    </View>
+    </SectionBox>
   );
 }
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  box: { flexShrink: 1, minHeight: 0 },
+  box: { borderWidth: S.border, flexShrink: 1, minHeight: 0 },
   header: {
     height: hit(S.sectionHeader),
-    paddingHorizontal: 0,
+    paddingHorizontal: px(8),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -204,18 +197,13 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   },
   /** Длинное название сжимается до счётчика и едет */
   title: { flexShrink: 1 },
-  steadyHeader: { height: hit(46) },
-  edge: { marginLeft: 'auto' },
   toggle: { flex: 1, minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', gap: px(6) },
-  spread: { justifyContent: 'space-between' },
-  right: { flexDirection: 'row', alignItems: 'center', gap: px(6) },
-  action: { paddingHorizontal: px(6), height: 34, justifyContent: 'center', marginRight: px(2) },
+  right: { flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  action: { paddingHorizontal: px(6), height: 17, borderWidth: 1, justifyContent: 'center' },
   hidden: { opacity: 0 },
-  /** Место шеврона (16) */
-  togglePlace: { width: 16, height: 16 },
   scroll: { flexGrow: 0, flexShrink: 1 },
-  /** Открытая SteadySection забирает свободную высоту и прижимает следующую к низу */
-  sectionOpen: { flex: 1, minHeight: 0 },
+  /** Рамка по высоте строк, но не больше свободного места */
+  sectionOpen: { flexShrink: 1, minHeight: 0 },
   sectionClosed: { flexShrink: 0 },
   sectionHidden: { display: 'none' },
 }));

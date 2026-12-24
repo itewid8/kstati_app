@@ -40,7 +40,7 @@ function TabsInner<K extends string>({ items, value, onChange, variant = 'tabs',
   const { width } = useWindowDimensions();
   const view = variant === 'view';
   return (
-    <View style={[styles.row, { height: view ? S.viewSwitch : tab, backgroundColor: c.alt, borderRadius: 9, padding: 3 }, style]}>
+    <View style={[styles.row, { height: view ? S.viewSwitch : tab }, style]}>
       {items.map((item, i) => {
         const on = item.key === value;
         const text = view ? (on ? T.viewActive : T.view) : on ? T.tabActive : T.tab;
@@ -54,7 +54,7 @@ function TabsInner<K extends string>({ items, value, onChange, variant = 'tabs',
               style={[
                 styles.button,
                 view && styles.fitButton,
-                { borderColor: c.border, backgroundColor: on ? c.text : 'transparent' },
+                { borderColor: c.border, backgroundColor: on ? c.text : c.panel },
                 i > 0 && (view ? styles.noLeft : styles.overlap),
               ]}
             >
@@ -64,7 +64,7 @@ function TabsInner<K extends string>({ items, value, onChange, variant = 'tabs',
           </View>
         );
       })}
-      {snow != null ? <SnowCap seed={snow} /> : null}
+      {snow != null ? <SnowCap seed={snow} inset={0} /> : null}
       {decor}
     </View>
   );
@@ -80,17 +80,17 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   fitCell: {},
   button: {
     flex: 1,
-    borderRadius: 6,
+    borderWidth: S.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: px(4),
   },
   fitButton: { paddingHorizontal: px(9) },
-  overlap: { marginLeft: px(1) },
+  overlap: { marginLeft: -S.border },
   noLeft: { borderLeftWidth: 0 },
-  dot: { borderRadius: 4, width: 7, height: 7 },
+  dot: { width: 8, height: 8 },
   /** Длинное имя сжимается до ширины колонки и едет */
   label: { flexShrink: 1 },
-  small: { fontSize: 11.5 },
+  small: { fontSize: 9, letterSpacing: 0 },
 }));

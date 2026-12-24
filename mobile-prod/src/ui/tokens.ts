@@ -1,5 +1,6 @@
 /**
- * Общие цвета и типографика мобильных экранов. Размеры в dp, letterSpacing — в px.
+ * Дизайн-система «Инструмент»: квадратные углы, рамки 1.5px, Geist + Geist Mono.
+ * Размеры в dp, letterSpacing — в px (в макетах em: 0.08em × 10px = 0.8). Подписи интерфейса — моноширинные заглавные.
  */
 import type { PaletteKey, PersonColor } from '@/lib/types';
 
@@ -45,53 +46,52 @@ export type Palette = {
 };
 
 /*
- * Общие токены по согласованному макету: bg, panel, alt, hair, border, text, muted,
- * accent / accentSoft, voice / voiceSoft, success — светлая/тёмная пары.
- * hairStrong, faint, red, warn, glow, scrim — прежние значения.
+ * accent и accentSoft — цвет текста и приглушённая заливка: отдельного цвета у ссылок и активных элементов нет.
+ * voice — красный микрофона, success — зелёная галочка «сделано».
  * tintAlpha: 0.2 / 0.24 (Week, EditDate); в List — 0.14 / 0.16, там это заливка плана, не диапазона.
  */
 export const palettes: Record<Scheme, Palette> = {
   light: {
-    bg: '#F7F6F1',
-    panel: '#FFFEFA',
-    alt: '#EFEFE9',
-    border: '#C9CAC5',
-    hair: '#DBDCD5',
+    bg: '#E7E6E1',
+    panel: '#F4F3EF',
+    alt: '#DEDDD7',
+    border: '#161616',
+    hair: '#CFCEC8',
     hairStrong: '#A3A29C',
     faint: '#A3A29C',
-    text: '#191A19',
-    muted: '#5D615B',
-    red: '#E0281E',
+    text: '#111111',
+    muted: '#5E5E58',
+    red: '#D3241A',
     warn: '#A15C00',
     glow: 'rgba(224,40,30,0.6)',
     scrim: 'rgba(17,17,17,0.45)',
     tintAlpha: 0.2,
-    accent: '#1F559F',
-    accentSoft: '#DAE7FF',
-    voice: '#B32C22',
-    voiceSoft: '#FFE3DF',
-    success: '#08734D',
+    accent: '#111111',
+    accentSoft: '#DEDDD7',
+    voice: '#D3241A',
+    voiceSoft: '#F4F3EF',
+    success: '#1F9D57',
   },
   dark: {
-    bg: '#141515',
-    panel: '#202121',
-    alt: '#232525',
-    border: '#484B48',
-    hair: '#353837',
+    bg: '#0B0B0B',
+    panel: '#151515',
+    alt: '#1E1E1E',
+    border: '#2E2E2E',
+    hair: '#222222',
     hairStrong: '#3A3A3A',
     faint: '#4A4A47',
-    text: '#F3F3EC',
-    muted: '#B5B9B4',
+    text: '#F2F2F0',
+    muted: '#94948F',
     red: '#FF3B30',
     warn: '#E5A50A',
     glow: 'rgba(255,59,48,0.6)',
     scrim: 'rgba(0,0,0,0.6)',
     tintAlpha: 0.24,
-    accent: '#A5C6FF',
-    accentSoft: '#223552',
-    voice: '#FF9384',
-    voiceSoft: '#512B2A',
-    success: '#7BE1AE',
+    accent: '#F2F2F0',
+    accentSoft: '#1E1E1E',
+    voice: '#FF3B30',
+    voiceSoft: '#151515',
+    success: '#3DBE76',
   },
 };
 
@@ -168,28 +168,30 @@ export const size = {
   titleHeight: 42,
 
   tabsTop: 108,
-  tab: 38,
-  viewSwitch: 28,
+  /** Экраны без заголовка («Хочу», «Смотреть», «Заметки»): вкладки сразу под шапкой и список под ними */
+  listTabsTop: 58,
+  tab: 34,
+  viewSwitch: 34,
 
   /** Где начинается основной контент под вкладками */
   contentTop: 150,
   /** Экраны с названием в верхней панели (Заметки, Хочу): вкладки — на месте заголовка, контент — на 50 выше */
   tabsTopCompact: 58,
   contentTopCompact: 100,
-  /** Нижний край контента над навигацией (высота навигации 67 + 8) */
-  contentBottom: 75,
+  /** Нижний край контента над навигацией (отступ 18 + высота 56 + 8) */
+  contentBottom: 82,
 
-  sectionHeader: 40,
-  row: 50,
+  sectionHeader: 24,
+  row: 46,
   /** Строка свёрнутого списка «сделано» (34 + разделитель) */
-  doneRow: 44,
+  doneRow: 38,
   checkbox: 18,
   checkTap: 40,
-  rowAction: 40,
+  rowAction: 36,
 
-  /** Навигация в один ряд, прижата к низу */
-  navBottom: 0,
-  navHeight: 67,
+  /** Навигация — одна полоса из семи кнопок */
+  navBottom: 18,
+  navHeight: 56,
   recWidth: 104,
   /** «＋» (создать вручную) справа от REC в нижней навигации */
   addWidth: 64,
@@ -222,6 +224,7 @@ type TextPreset = {
   fontSize: number;
   letterSpacing?: number;
   lineHeight?: number;
+  textTransform?: 'uppercase';
 };
 
 /** em → px */
@@ -234,53 +237,60 @@ const mono = (fontFamily: string, fontSize: number, spacingEm = 0, lineHeight?: 
   ...(lineHeight ? { lineHeight } : null),
 });
 
-const mainTitle = { fontFamily: fonts.sans600, fontSize: 26, lineHeight: 32, letterSpacing: em(-0.02, 26) };
-const body = { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 };
+/** Подпись интерфейса: заглавными. Текст, который вводит человек, так не выводим */
+const label = (fontFamily: string, fontSize: number, spacingEm: number, lineHeight?: number): TextPreset => ({
+  ...mono(fontFamily, fontSize, spacingEm, lineHeight), textTransform: 'uppercase',
+});
+
+const mainTitle = { fontFamily: fonts.sans700, fontSize: 34, lineHeight: 40, letterSpacing: em(-0.05, 34) };
+const row = { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 17 };
 const secondary = { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 };
-const meta = { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 };
+const meta = { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 12 };
 
 export const type = {
   h1: mainTitle,
   barTitle: mainTitle,
-  innerTitle: { fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28, letterSpacing: em(-0.02, 22) },
-  sectionTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
+  innerTitle: { fontFamily: fonts.sans700, fontSize: 24, lineHeight: 28, letterSpacing: em(-0.04, 24) },
+  sectionTitle: label(fonts.mono600, 9.5, 0.08, 12),
   secondary,
   /** Заголовок карточки 24/28 */
-  h2: { fontFamily: fonts.sans600, fontSize: 24, lineHeight: 28, letterSpacing: em(-0.04, 24) },
+  h2: { fontFamily: fonts.sans700, fontSize: 24, lineHeight: 28, letterSpacing: em(-0.04, 24) },
   /** Подпись в верхней панели «ВИШЛИСТЫ · 4 ЧЕЛОВЕКА» */
-  caption: mono(fonts.sans400, 12, 0),
+  caption: label(fonts.mono400, 10, 0.08),
   /** Подпись рядом с «Назад» «ДЕЛО · МЫ С КАРИНОЙ» */
-  backLabel: mono(fonts.sans500, 12, 0),
+  backLabel: label(fonts.mono400, 9.5, 0.08),
   /** Выбор группы в верхней панели */
-  group: body,
+  group: label(fonts.mono500, 11, 0.08, 14),
   /** Буква на кнопке профиля */
-  avatar: mono(fonts.sans600, 14, 0),
+  avatar: mono(fonts.mono600, 15),
   /** Вкладки 32px */
-  tab: mono(fonts.sans500, 13, 0),
-  tabActive: mono(fonts.sans500, 13, 0),
+  tab: label(fonts.mono400, 10, 0.04),
+  tabActive: label(fonts.mono600, 10, 0.04),
   /** Переключатель вида 28px */
-  view: mono(fonts.mono400, 9.5, 0.08),
-  viewActive: mono(fonts.mono600, 9.5, 0.08),
+  view: label(fonts.mono400, 10, 0.04),
+  viewActive: label(fonts.mono600, 10, 0.04),
   /** Шапка секции 22px */
-  section: mono(fonts.sans600, 14, 0),
-  rowTitle: body,
+  section: label(fonts.mono600, 9, 0.08),
+  rowTitle: row,
   rowMeta: meta,
   /** Число/время справа в строке */
-  rowValue: meta,
+  rowValue: mono(fonts.mono600, 12, -0.02),
   /** Строка «сделано» */
   doneTitle: secondary,
   doneMeta: meta,
   /** Имя человека рядом с цветным квадратом */
-  person: mono(fonts.sans500, 11, 0),
+  person: label(fonts.mono600, 9.5, 0.06),
+  /** Кнопка в шапке секции и подписи под иконками */
+  small: label(fonts.mono500, 10, 0.04, 13),
   /** Подпись поля в карточке «КОГДА» */
-  fieldLabel: mono(fonts.mono600, 9, 0.08),
-  fieldValue: mono(fonts.mono500, 11, 0.02),
+  fieldLabel: label(fonts.mono600, 9.5, 0.08),
+  fieldValue: mono(fonts.mono500, 12),
   /** Нижняя навигация */
-  nav: mono(fonts.mono400, 10.5, 0.08),
-  navActive: mono(fonts.mono600, 10.5, 0.08),
-  rec: mono(fonts.mono600, 10, 0.12),
+  nav: label(fonts.mono400, 10.5, 0.08),
+  navActive: label(fonts.mono600, 10.5, 0.08),
+  rec: label(fonts.mono600, 10, 0.12),
   /** Кнопки действий в окнах «СОХРАНИТЬ» */
-  action: mono(fonts.mono600, 10.5, 0.1),
+  action: label(fonts.mono600, 11, 0.08),
 } as const satisfies Record<string, TextPreset>;
 
 /** «04» — счётчики в шапках секций */

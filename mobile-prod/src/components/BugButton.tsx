@@ -6,13 +6,13 @@
  */
 import { useFocusEffect, usePathname } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { View, Pressable, Animated, Easing, PanResponder, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Animated, Easing, PanResponder, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { openMenu } from '@/components/ActionMenu';
 import { useBug } from '@/lib/bugReport';
 import { logError } from '@/lib/diag';
 import { useStore } from '@/lib/store';
-import { Icon, useTheme } from '@/ui';
+import { Icon, IconButton, useTheme } from '@/ui';
 import { captureVisible } from './ModalShot';
 
 const SIZE = 44;
@@ -36,8 +36,7 @@ export async function startBugReport(route: string) {
 /** Где жучок в шапке открытого экрана: плавающий встаёт ровно на него, второго рядом не видно */
 let anchor: { owner: object; x: number; y: number } | null = null;
 
-export function FeedbackShortcut() {
-  const { c } = useTheme();
+export function FeedbackShortcut({ snow }: { snow?: number }) {
   const enabled = useStore(s => !!s.session && s.bugButton);
   const hidden = useBug(s => s.capturing || !!s.report);
   const route = usePathname();
@@ -58,11 +57,12 @@ export function FeedbackShortcut() {
     };
   }, [measure, owner]));
   if (!enabled) return null;
-  return <Pressable ref={box} onLayout={measure} accessibilityRole="button" accessibilityLabel="Сообщить об ошибке" disabled={hidden}
-    onPress={() => { if(!useBug.getState().capturing) void startBugReport(route); }}
-    style={{width:38,height:44,alignItems:'center',justifyContent:'center',opacity:hidden?0:1}}>
-    <Icon name="bug" size={19} color={c.text}/>
-  </Pressable>;
+  return (
+    <View ref={box} onLayout={measure} pointerEvents={hidden ? 'none' : 'auto'} style={{ opacity: hidden ? 0 : 1 }}>
+      <IconButton icon="bug" accessibilityLabel="Сообщить об ошибке" snow={snow}
+        onPress={() => { if (!useBug.getState().capturing) void startBugReport(route); }} />
+    </View>
+  );
 }
 
 /** overScreen — окно закрывает экран целиком: жучок шапки под ним не виден */
@@ -158,7 +158,7 @@ export function BugButton({ overScreen = false }: { overScreen?: boolean }) {
       accessibilityLabel="Сообщить об ошибке"
       style={[styles.button, pos ? { backgroundColor: c.text } : styles.plain, { transform: xy.getTranslateTransform() }]}
     >
-      <Icon name="bug" size={pos ? 22 : 19} color={pos ? c.bg : c.text} />
+      <Icon name="bug" size={pos ? 22 : 18} color={pos ? c.bg : c.text} />
     </Animated.View>
   );
 }

@@ -2,7 +2,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FRIENDS, snapshot, task } from '@/adapters/common/fixture';
-import { palettes } from '@/ui/tokens';
+import { widgetPalettes as palettes } from './widgetPalette';
 import {
   DEFAULT_WIDGET_PREFS,
   cleanPrefs,

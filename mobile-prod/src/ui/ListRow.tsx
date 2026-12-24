@@ -46,7 +46,7 @@ type Props = {
 /** Копия поднятой строки: без разделителя сверху (вокруг — рамка) */
 const LIFTED: ViewStyle = { borderTopWidth: 0 };
 
-/** Строка списка 44px: полоса, галочка в зоне 32px, название 13/16 и подпись 9/11 */
+/** Строка списка 46px: полоса, галочка, название 14/17 и подпись 10/12 */
 export const ListRow = memo(function ListRow(props: Props) {
   const styles = useStyles();
   const { title, meta, strip, checked = false, onToggle, checkLabel, onPress, onLongPress, right, rightInset = 8, checkAtEnd = false, rowSize, wrapTitle, titleStyle, metaContent, end, label, style } = props;
@@ -72,7 +72,7 @@ export const ListRow = memo(function ListRow(props: Props) {
       {...lift.menu}
       delayLongPress={LONG_PRESS_MS}
       disabled={!onPress && !lift.onLongPress}
-      style={[styles.row, wrapTitle ? { height: 'auto', minHeight: rowHeight, paddingVertical: 6 } : { height: rowHeight }, checkAtEnd && styles.rowCheckEnd, { paddingRight: rightInset, backgroundColor: checked && checkLabel === 'Выбрать' ? c.alt : c.bg, borderTopColor: c.hair }, style]}
+      style={[styles.row, wrapTitle ? { height: 'auto', minHeight: rowHeight, paddingVertical: 6 } : { height: rowHeight }, checkAtEnd && styles.rowCheckEnd, { paddingRight: rightInset, backgroundColor: checked && checkLabel === 'Выбрать' ? c.bg : c.panel, borderTopColor: c.hair }, style]}
     >
       {typeof strip === 'string' ? <View style={[styles.strip, { backgroundColor: strip }]} /> : null}
       {Array.isArray(strip) ? (
@@ -83,8 +83,8 @@ export const ListRow = memo(function ListRow(props: Props) {
       ) : null}
       {checkAtEnd ? null : check}
       <View style={styles.text}>
-        {wrapTitle ? <Text numberOfLines={2} style={[T.rowTitle, titleStyle, { color: checked && checkLabel !== 'Выбрать' ? c.muted : c.text }]}>{title}</Text>
-          : <Marquee style={[T.rowTitle, titleStyle, { color: checked && checkLabel !== 'Выбрать' ? c.muted : c.text }]}>{title}</Marquee>}
+        {wrapTitle ? <Text numberOfLines={2} style={[T.rowTitle, titleStyle, checked && checkLabel !== 'Выбрать' ? styles.done : null, { color: checked && checkLabel !== 'Выбрать' ? c.muted : c.text }]}>{title}</Text>
+          : <Marquee style={[T.rowTitle, titleStyle, checked && checkLabel !== 'Выбрать' ? styles.done : null, { color: checked && checkLabel !== 'Выбрать' ? c.muted : c.text }]}>{title}</Marquee>}
         {metaContent ?? (meta ? <Marquee style={[T.rowMeta, { color: c.muted }]}>{meta}</Marquee> : null)}
       </View>
       {right}
@@ -118,18 +118,18 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
     alignItems: 'center',
     gap: px(8),
     paddingLeft: px(7),
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: S.hairline,
   },
-  strip: { position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderRadius: 2 },
+  strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
   half: { flex: 1 },
+  done: { textDecorationLine: 'line-through' },
   check: { marginLeft: -3 },
   checkEnd: { marginRight: -3 },
   rowCheckEnd: { paddingLeft: px(12) },
-  text: { flex: 1, minWidth: 0, gap: px(1) },
+  text: { flex: 1, minWidth: 0, gap: px(2) },
   link: {
     width: hit(S.rowAction),
     height: hit(S.rowAction),
-    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,

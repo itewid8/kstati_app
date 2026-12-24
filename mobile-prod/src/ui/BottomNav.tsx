@@ -1,6 +1,6 @@
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -10,6 +10,7 @@ import { Icon } from './Icon';
 import { size as S } from './tokens';
 import { useTheme } from './useTheme';
 import { useDesktop } from './desktop';
+import { SnowCap } from './winter/Winter';
 
 export type NavTab = 'home' | 'tasks' | 'wishes' | 'watch' | 'ideas';
 
@@ -33,29 +34,13 @@ const TABS: ReadonlyArray<{ key: NavTab; label: string; icon: GlyphName }> = [
   { key: 'ideas', label: 'Заметки', icon: 'note' },
 ];
 
-/** Цвета «＋» и микрофона в покое по макету */
-const DOCK_LIGHT = { add: '#1b1d1b', addIcon: '#fffefa', mic: '#fbe4db', micIcon: '#a53221' };
-const DOCK_DARK = { add: '#f2f2ec', addIcon: '#141515', mic: '#512f29', micIcon: '#ffb7a7' };
-
-/** Кнопка «Закончить запись»: подложка и наружное кольцо (тот же цвет, 20%) */
-const STOP_LIGHT = { plate: '#ba3725', ring: '#ba372533' };
-const STOP_DARK = { plate: '#ff8f7a', ring: '#ff8f7a33' };
-
-/** Пиктограмма панели; filled — заливка тем же цветом на 14% */
-const Glyph = ({ name, color, strokeWidth = 1.85, filled = false }: { name: GlyphName; color: string; strokeWidth?: number; filled?: boolean }) => {
+/** Пиктограмма панели */
+const Glyph = ({ name, color }: { name: GlyphName; color: string }) => {
   const { px } = useDensity();
   const side = px(ICON);
   return (
     <Svg width={side} height={side} viewBox="0 0 24 24" fill="none">
-      <Path
-        d={GLYPHS[name]}
-        stroke={color}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill={filled ? color : 'none'}
-        fillOpacity={filled ? 0.14 : 1}
-      />
+      <Path d={GLYPHS[name]} stroke={color} strokeWidth={1.85} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 };
@@ -102,14 +87,6 @@ const RESET = { duration: 120 };
 // withTiming по умолчанию учитывает системное уменьшение движения.
 const PRESS = { duration: 110 };
 
-/** Квадрат подложек «＋» и микрофона: 40 на 320, 47 на 390 */
-const usePlate = () => {
-  const { width } = useWindowDimensions();
-  const { px } = useDensity();
-  const side = Math.min(47, Math.max(40, Math.floor((width - 12) / 7) - 5));
-  return { width: px(side), height: px(side) };
-};
-
 /** Пиктограмма: при нажатии плавно уменьшается до 0.92 и обратно */
 const PressIcon = ({ pressed, children }: { pressed: boolean; children: ReactNode }) => {
   const scale = useSharedValue(1);
@@ -129,21 +106,21 @@ type RecLook = FaceProps & { style?: StyleProp<ViewStyle>; contentStyle?: StyleP
 const VoiceFace = ({ on, pressed, plateStyle, iconSize = ICON, dock = false }: { on: boolean; pressed: boolean } & FaceProps) => {
   const styles = useStyles();
   const { c, dark } = useTheme();
-  const plate = usePlate();
   const { px } = useDensity();
   const recording = useContext(RecordingContext) && dock;
-  const rest = dark ? DOCK_DARK : DOCK_LIGHT;
-  const stop = dark ? STOP_DARK : STOP_LIGHT;
+  // На панели — красная ячейка с белой (в тёмной теме чёрной) пиктограммой, при записи и удержании — цвета текста
+  const lit = recording || on;
+  const fill = dock ? (lit ? c.text : c.voice) : lit ? c.voice : c.panel;
+  const ink = dock ? (lit ? c.bg : dark ? c.bg : '#FFFFFF') : lit ? c.panel : c.voice;
   return (
-    <View style={[styles.plate, plate, plateStyle, { backgroundColor: recording ? stop.plate : on ? c.voice : dock ? rest.mic : c.voiceSoft }]}>
-      {recording ? <View pointerEvents="none" style={[styles.stopRing, { borderColor: stop.ring }]} /> : null}
+    <View style={[dock ? styles.fill : styles.plate, plateStyle, { backgroundColor: fill }]}>
       <PressIcon pressed={pressed && !recording}>
         {recording ? (
-          <View style={{ width: px(14), height: px(14), borderRadius: 2, backgroundColor: c.bg }} />
+          <View style={{ width: px(14), height: px(14), backgroundColor: ink }} />
         ) : dock ? (
-          <Glyph name="mic" color={on ? c.panel : rest.micIcon} />
+          <Glyph name="mic" color={ink} />
         ) : (
-          <Icon name="mic" size={iconSize} color={on ? c.panel : c.voice} />
+          <Icon name="mic" size={iconSize} color={ink} />
         )}
       </PressIcon>
     </View>
@@ -251,7 +228,7 @@ export function RecButton({ onRec, recHeld, ...rest }: { onRec?: () => void; rec
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={recording ? 'Закончить запись' : 'Голосовая команда'} onPress={onRec} style={style ?? styles.btn}>
       {({ pressed }) => (
-        <View style={contentStyle}>
+        <View style={contentStyle ?? styles.face}>
           <VoiceFace on={pressed || !!recHeld} pressed={pressed} {...look} />
           {children}
         </View>
@@ -268,14 +245,12 @@ export const BottomNav = memo(function BottomNav(props: Props) {
 
 const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onAdd, addLabel = 'Добавить', recHeld, style }: Props) {
   const styles = useStyles();
-  const { c, dark } = useTheme();
-  const plate = usePlate();
-  const dock = dark ? DOCK_DARK : DOCK_LIGHT;
+  const { c } = useTheme();
   const recording = useContext(RecordingContext);
-  const activeIndex = TABS.findIndex(({ key }) => key === active);
+  const cell = { borderLeftColor: c.border };
   return (
-    <View style={[styles.bar, { backgroundColor: c.panel, borderTopColor: c.hair }, style, styles.edge]}>
-      {TABS.map(({ key, label, icon }) => {
+    <View style={[styles.bar, { borderColor: c.border, backgroundColor: c.panel }, style]}>
+      {TABS.map(({ key, label, icon }, i) => {
         const on = key === active;
         return (
           <Pressable
@@ -286,11 +261,11 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
             aria-selected={on}
             disabled={!onSelect || recording}
             onPress={onSelect ? () => onSelect(key) : undefined}
-            style={({ pressed }) => [styles.btn, pressed && styles.pressed, recording && styles.locked]}
+            style={[styles.btn, i > 0 && styles.next, cell, { backgroundColor: on ? c.text : c.panel }, recording && styles.locked]}
           >
             {({ pressed }) => (
               <PressIcon pressed={pressed}>
-                <Glyph name={icon} color={on ? c.accent : c.muted} strokeWidth={on ? 2 : 1.85} filled={on} />
+                <Glyph name={icon} color={on ? c.bg : c.text} />
               </PressIcon>
             )}
           </Pressable>
@@ -302,46 +277,33 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
         accessibilityState={{ disabled: !onAdd || recording }}
         disabled={!onAdd || recording}
         onPress={onAdd}
-        style={({ pressed }) => [styles.btn, !onAdd && styles.off, pressed && styles.pressed, recording && styles.locked]}
+        style={[styles.btn, styles.next, cell, !onAdd && styles.off, recording && styles.locked]}
       >
         {({ pressed }) => (
-          <View style={[styles.plate, plate, { backgroundColor: dock.add }]}>
-            <PressIcon pressed={pressed}>
-              <Glyph name="add" color={dock.addIcon} strokeWidth={2.1} />
-            </PressIcon>
-          </View>
+          <PressIcon pressed={pressed}>
+            <Glyph name="add" color={c.text} />
+          </PressIcon>
         )}
       </Pressable>
-      <RecButton onRec={onRec} recHeld={recHeld} dock />
-      {activeIndex >= 0 ? (
-        <View pointerEvents="none" style={[styles.stripRow, recording && styles.locked]}>
-          <View style={[styles.stripCell, { left: `${(activeIndex * 100) / 7}%` as const }]}>
-            <View style={[styles.strip, { backgroundColor: c.accent }]} />
-          </View>
-        </View>
-      ) : null}
+      <View style={[styles.btn, styles.next, cell]}>
+        <RecButton onRec={onRec} recHeld={recHeld} dock style={styles.fill} />
+      </View>
+      <SnowCap seed={7} inset={S.border} />
     </View>
   );
 });
 
-const useStyles = createDensityStyles(({ nav, navButton, px }) => StyleSheet.create({
-  /** Высота nav включает разделитель, кнопки navButton по центру; боковые поля по 6 — семь равных ячеек (44 на 320, 54 на 390) */
-  bar: { height: nav, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, borderTopWidth: S.hairline },
-  /** Поверх внешнего style (left/right: 16) — панель во всю ширину экрана */
-  edge: { left: 0, right: 0 },
-  btn: { flex: 1, height: navButton, alignItems: 'center', justifyContent: 'center' },
-  /** Активная линия — на уровне панели, поверх разделителя: не обрезается кнопкой и не тускнеет при нажатии */
-  stripRow: { position: 'absolute', left: 6, right: 6, top: -S.hairline, height: px(3) },
-  stripCell: { position: 'absolute', top: 0, width: `${100 / 7}%` as const, alignItems: 'center' },
-  strip: { width: px(28), height: px(3) },
-  /** Размер — usePlate */
-  plate: { borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  pressed: { opacity: 0.55 },
+const useStyles = createDensityStyles(({ nav, px }) => StyleSheet.create({
+  /** Одна полоса в рамке: пять разделов, «＋» и микрофон — семь равных ячеек */
+  bar: { height: nav, flexDirection: 'row', borderWidth: S.border },
+  btn: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  next: { borderLeftWidth: S.border },
+  fill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  /** Микрофон вне панели */
+  plate: { width: px(46), height: px(46), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.4 },
-  /** Разделы, «＋» и активная линия во время записи */
+  /** Разделы и «＋» во время записи */
   locked: { opacity: 0.42 },
-  /** Кольцо вокруг подложки «Закончить запись»: вне потока, раскладку не сдвигает */
-  stopRing: { position: 'absolute', left: -3, right: -3, top: -3, bottom: -3, borderWidth: 3, borderRadius: 13 },
   /** Вся ячейка REC (для нативного touchend на web) */
   face: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
 }));

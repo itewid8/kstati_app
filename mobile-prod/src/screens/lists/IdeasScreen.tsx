@@ -334,7 +334,6 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
           count={String(topics.length)}
           collapsed={!topicsOpen && topics.length > 0}
           onToggle={selecting || !topics.length ? undefined : toggleTopics}
-          reserveToggle={selecting}
           secondaryAction={props.onNewTopic ? { label: '+ Тема', accessibilityLabel: 'Новая тема', onPress: props.onNewTopic, hidden: selecting } : undefined}
           action={selecting
             ? { label: 'Отмена', onPress: props.onCancelSelect ?? (() => {}) }

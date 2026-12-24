@@ -1,18 +1,18 @@
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { router } from 'expo-router';
-import { FeedbackShortcut } from '@/ui/FeedbackShortcut';
-import { memo, useContext, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { FeedbackShortcut, FeedbackSlot } from '@/ui/FeedbackShortcut';
+import { memo, useContext, useMemo, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { Text } from './ScaledText';
-import { GroupBack, GroupReturn, groupHeaderTop } from './GroupReturn';
+import { GroupBack, GroupReturn } from './GroupReturn';
 import { IconButton } from './IconButton';
 import { Marquee } from './Marquee';
 import { size as S, space, type as T } from './tokens';
 import { useTheme } from './useTheme';
 import { useDesktop } from './desktop';
-import { SagGarland } from './winter/Winter';
-import { WIN, WINTER } from './winter/season';
+import { Garland, SnowCap } from './winter/Winter';
+import { WINTER } from './winter/season';
 
 export type TopBarAction = {
   key: string;
@@ -57,22 +57,26 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
   // На компьютере группа, лента и профиль — в боковой панели: здесь остаются кнопки самого экрана
   const desktop = useDesktop();
   const actions = desktop ? all.filter((a) => a.key !== 'feed' && a.key !== 'me') : all;
-  const winter = WINTER && !!snow;
   const { width } = useWindowDimensions();
-  // Зимние мобильные Хочу, Смотреть, Заметки: кнопки по центру шапки barH, гирлянда под ними, как на Домой
-  const winterList = winter && Platform.OS === 'web' && !desktop && snow === 'buttons' && lead.kind === 'group'
-    && all.some((a) => a.key === 'feed') && all.some((a) => a.key === 'me');
-  const barH = Math.max(44, px(width < 346 ? 47 : 51));
-  // Отступ панели от safe area; экран уже задаёт top: insets.top + 24
+  const chrome = !desktop && actions.some((a) => a.key === 'feed');
+  const Feedback = useContext(FeedbackSlot);
   const fromGroup = useContext(GroupReturn) !== null && !desktop;
-  const barOffset = fromGroup ? groupHeaderTop(width) + (44 - S.topBarHeight) / 2 : (barH - S.topBarHeight) / 2;
-  // Пять кнопок в ряд: зазор меньше, иначе название группы не помещается
-  const barTight = winterList || fromGroup || (!desktop && lead.kind === 'group' && all.some((a) => a.key === 'feed'));
+  const gap = width < 346 ? 4 : px(space.barGap);
+  // Справа: поиск, отзыв (если включён) и кнопки экрана
+  const buttons = actions.length + (chrome ? (Feedback ? 2 : 1) : 0);
+  const winter = WINTER && !!snow && !desktop;
+  const hooks = useMemo(() => {
+    if (!winter || after || !buttons) return null;
+    const bar = width - 2 * px(space.side);
+    const step = S.iconButton + gap;
+    const right0 = bar - buttons * step;
+    const left0 = fromGroup ? S.iconButton + gap : 0;
+    const rights = Array.from({ length: buttons }, (_, k) => right0 + (k + 1) * step);
+    return { at: [left0, (left0 + right0) / 2, right0, ...rights], per: [2, 2, ...rights.map(() => 2)] };
+  }, [winter, after, buttons, width, px, gap, fromGroup]);
+  let cap = 22;
   return (
-    <View style={[styles.bar, style, (winterList || fromGroup) && { marginTop: barOffset - S.topBarTop - WIN.bar }, barTight && { gap: 3 }]}>
-      {winter && !desktop ? <View pointerEvents="none" style={{ position: 'absolute', left: -px(space.side), top: winterList ? barH - 2 - barOffset : -24 }}>
-        <SagGarland width={width} top={0} />
-      </View> : null}
+    <View style={[styles.bar, style, { gap }]}>
       {lead.kind === 'title' || lead.kind === 'group' ? <GroupBack /> : null}
       {lead.kind === 'back' ? (
         <IconButton icon="back" accessibilityLabel="Назад" onPress={lead.onBack} iconSize={S.iconSmall} />
@@ -84,21 +88,22 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
           accessibilityRole="button"
           accessibilityLabel={lead.label}
           onPress={lead.onPress}
-          style={styles.group}
+          style={[styles.group, { borderColor: c.border, backgroundColor: c.panel }]}
         >
           <Marquee style={[T.group, { flexShrink: 1 }, { color: c.text }]}>{lead.label}</Marquee>
-          <View style={{ width: winterList ? 14 : 12, flexShrink: 0 }}>
-            <Icon name="chevronDown" size={winterList ? 14 : 12} color={winterList ? c.muted : c.text} strokeWidth={2.5} />
+          <View style={{ width: 12, flexShrink: 0 }}>
+            <Icon name="chevronDown" size={12} color={c.text} strokeWidth={2.5} />
           </View>
+          {winter ? <SnowCap seed={21} inset={S.border} /> : null}
         </Pressable>
       ) : lead.kind === 'title' ? (
         <Marquee style={[T.barTitle, styles.flex, styles.titleTail, { color: c.text }]}>
           {lead.text}
         </Marquee>
       ) : lead.kind === 'back' && lead.onLabel ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`${lead.labelHint ?? ''} ${lead.label}`.trim()} onPress={lead.onLabel} style={styles.group}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${lead.labelHint ?? ''} ${lead.label}`.trim()} onPress={lead.onLabel} style={[styles.group, { borderColor: c.border, backgroundColor: c.panel }]}>
           <Text numberOfLines={1} style={[T.group, { flexShrink: 1 }, { color: c.text }]}>{lead.label}</Text>
-          <Icon name="chevronDown" size={14} color={c.muted} />
+          <Icon name="chevronDown" size={12} color={c.text} strokeWidth={2.5} />
         </Pressable>
       ) : (
         <Marquee style={[lead.kind === 'back' ? T.backLabel : T.caption, styles.flex, { color: c.muted }]}>
@@ -106,13 +111,14 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
         </Marquee>
       )}
       {after}
-      {!desktop && actions.some(a=>a.key==='feed') && <>
-        <FeedbackShortcut />
-        <IconButton icon="search" accessibilityLabel="Поиск" onPress={()=>router.push('/search')} iconSize={winterList ? 20 : 19}/>
-      </>}
-      {actions.map(({ key, ...a }, k) => (
-        <IconButton key={key} {...a} iconSize={winterList && key === 'feed' ? 20 : iconSize} snow={winter && !!a.letter ? 22 + k : undefined} />
+      {chrome ? <>
+        <IconButton icon="search" accessibilityLabel="Поиск" onPress={() => router.push('/search')} snow={winter ? cap++ : undefined} />
+        <FeedbackShortcut snow={winter && Feedback ? cap++ : undefined} />
+      </> : null}
+      {actions.map(({ key, ...a }) => (
+        <IconButton key={key} {...a} iconSize={iconSize} snow={winter ? cap++ : undefined} />
       ))}
+      {hooks ? <Garland hooks={hooks.at} per={hooks.per} top={S.topBarHeight - 4} /> : null}
     </View>
   );
 });
@@ -124,10 +130,13 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   titleTail: { paddingRight: px(2) },
   group: {
     flex: 1,
+    minWidth: 0,
     height: S.topBarHeight,
-    paddingRight: px(4),
+    borderWidth: S.border,
+    paddingHorizontal: px(12),
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: px(8),
   },
 }));

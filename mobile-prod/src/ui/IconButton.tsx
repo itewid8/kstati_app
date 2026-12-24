@@ -42,7 +42,7 @@ export const IconButton = memo(function IconButton({
 }: Props) {
   const { c } = useTheme();
   const { px } = useDensity();
-  const face = letter ? px(side === S.iconButton ? 34 : side) : side;
+  const face = side === S.iconButton ? side : letter ? px(side) : side;
   const color = ink ?? c.text;
   return (
     <Pressable
@@ -50,17 +50,17 @@ export const IconButton = memo(function IconButton({
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       hitSlop={Math.max(0, (44 - face) / 2)}
-      style={[styles.button, { width: face, height: face, borderRadius: letter ? 5 : 9, borderColor: c.border, backgroundColor: fill ?? 'transparent' }, style]}
+      style={[styles.button, { width: face, height: face, borderColor: c.border, backgroundColor: fill ?? c.panel }, style]}
     >
-      {icon ? <Icon name={icon} size={icon === 'back' || icon === 'bell' ? 20 : iconSize} color={color} /> : null}
+      {icon ? <Icon name={icon} size={iconSize} color={color} /> : null}
       {letter ? <Text style={[T.avatar, { color }]}>{letter}</Text> : null}
       {badge ? <View style={[styles.badge, { backgroundColor: c.red, boxShadow: `0 0 6px ${c.glow}` }]} /> : null}
-      {snow != null ? <SnowCap seed={snow} width={face} low={!!letter} /> : null}
+      {snow != null ? <SnowCap seed={snow} inset={S.border} width={face} /> : null}
     </Pressable>
   );
 });
 
 const styles = StyleSheet.create({
-  button: { alignItems: 'center', justifyContent: 'center' },
+  button: { flexShrink: 0, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 6, right: 6, width: 7, height: 7, borderRadius: 4 },
 });
