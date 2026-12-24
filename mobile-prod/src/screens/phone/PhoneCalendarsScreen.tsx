@@ -47,7 +47,7 @@ export const PhoneCalendarsScreen = memo(function PhoneCalendarsScreen(props: Ph
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView
         style={[styles.screen, { backgroundColor: c.bg }]}
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + S.topBarTop, paddingBottom: insets.bottom + 100 }]}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + S.innerTop, paddingBottom: insets.bottom + 100 }]}
         showsVerticalScrollIndicator={false}
       >
         <AccountHeader caption="Настройки" title="Календари телефона" onBack={props.onBack} />
@@ -115,7 +115,7 @@ export const PhoneCalendarsScreen = memo(function PhoneCalendarsScreen(props: Ph
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: px(space.side) },
-  sections: { marginTop: px(12), gap: px(8) },
+  sections: { marginTop: px(12), gap: px(10) },
   switchRow: { height: hit(S.row), paddingHorizontal: px(8), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   faded: { opacity: 0.4 },
   cal: { minHeight: hit(52), paddingRight: px(8), flexDirection: 'row', alignItems: 'center', gap: px(8) },

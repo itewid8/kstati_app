@@ -9,7 +9,7 @@ import { memo, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import type { PhoneAccess } from '@/lib/phoneCalendarNative';
-import { Icon, SectionBox, fonts, size as S, space, useTheme } from '@/ui';
+import { Icon, SectionBox, fonts, size as S, space, type as T, useTheme } from '@/ui';
 import { IconButton } from '@/ui/IconButton';
 import { AccountHeader } from '../account/components/AccountHeader';
 import { OptionGrid, type Option } from '../account/components/OptionGrid';
@@ -118,7 +118,7 @@ export const PhoneImportScreen = memo(function PhoneImportScreen(props: PhoneImp
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView
         style={[styles.screen, { backgroundColor: c.bg }]}
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + S.topBarTop, paddingBottom: insets.bottom + (ready ? 170 : 24) }]}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + S.innerTop, paddingBottom: insets.bottom + (ready ? 170 : 24) }]}
         showsVerticalScrollIndicator={false}
       >
         <AccountHeader title="Импорт" onBack={props.onBack} right={props.onOpenCalendars ? <IconButton icon="filter" accessibilityLabel="Настройки календарей" onPress={props.onOpenCalendars} /> : undefined} />
@@ -126,9 +126,7 @@ export const PhoneImportScreen = memo(function PhoneImportScreen(props: PhoneImp
         <View style={styles.body}>
           {notice ?? (
             <>
-              <View style={[styles.box, { borderColor: c.border }]}>
-                <OptionGrid options={PERIODS} value={period} onChange={props.onPeriod} />
-              </View>
+              <OptionGrid options={PERIODS} value={period} onChange={props.onPeriod} />
               {chips.length > 1 ? (
                 <View style={styles.chips}>
                   {chips.map((ch) => (
@@ -224,41 +222,29 @@ export const PhoneImportScreen = memo(function PhoneImportScreen(props: PhoneImp
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   pastRow: { minHeight: hit(52), paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', gap: px(10) },
-  stats: { flexDirection: 'row', borderTopWidth: S.hairline },
-  stat: { flex: 1, paddingHorizontal: px(10), paddingVertical: px(8), gap: px(2) },
-  statN: { fontFamily: fonts.mono600, fontSize: 16 },
-  statLabel: { fontFamily: fonts.mono400, fontSize: 8.5, letterSpacing: 0.5 },
-  calRow: { minHeight: hit(52), paddingRight: px(8), flexDirection: 'row', alignItems: 'center', gap: px(8), borderTopWidth: S.hairline },
-  calMain: { flex: 1, minHeight: hit(52), paddingLeft: px(10), flexDirection: 'row', alignItems: 'center', gap: px(10) },
-  calText: { flex: 1, minWidth: 0, gap: px(2) },
-  swatch: { width: 10, height: 10 },
-  destChip: { maxWidth: 130, flexDirection: 'row', alignItems: 'center', gap: px(4), height: 32 },
-  resultRow: { height: hit(40), paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', gap: px(10), borderTopWidth: S.hairline },
-  split: { flexDirection: 'row', justifyContent: 'space-between', gap: px(8) },
-  splitText: { fontFamily: fonts.sans400, fontSize: 11 },
   screen: { flex: 1 },
   content: { paddingHorizontal: px(space.side) },
-  body: { marginTop: px(12), gap: px(8) },
-  box: { borderWidth: S.hairline,},
+  body: { marginTop: px(12), gap: px(10) },
+  box: { borderWidth: S.border },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: px(6) },
-  chip: { height: 32, paddingHorizontal: px(10), borderWidth: S.hairline, justifyContent: 'center' },
-  chipText: { fontFamily: fonts.sans500, fontSize: 11 },
+  chip: { height: 32, paddingHorizontal: px(10), borderWidth: S.border, justifyContent: 'center' },
+  chipText: T.small,
   head: { height: hit(S.sectionHeader), paddingHorizontal: px(8), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  headText: { fontFamily: fonts.sans600, fontSize: 11 },
+  headText: T.section,
   row: { minHeight: hit(S.row), paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', gap: px(10), borderTopWidth: S.hairline },
   faded: { opacity: 0.4 },
-  time: { width: 38, fontFamily: fonts.mono600, fontSize: 11 },
+  time: { width: 40, fontFamily: fonts.mono600, fontSize: 12, letterSpacing: -0.24 },
   titleWrap: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: px(5) },
-  title: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14 },
-  cal: { maxWidth: 96, fontFamily: fonts.mono400, fontSize: 8.5, letterSpacing: 0.4 },
-  update: { height: 28, paddingHorizontal: px(8), borderWidth: S.hairline, justifyContent: 'center' },
-  updateText: { fontFamily: fonts.sans600, fontSize: 11 },
+  title: { flexShrink: 1, ...T.rowTitle },
+  cal: { maxWidth: 110, ...T.rowMeta },
+  update: { height: 28, paddingHorizontal: px(8), borderWidth: S.border, justifyContent: 'center' },
+  updateText: T.small,
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: px(12), paddingHorizontal: px(space.side), gap: px(10), borderTopWidth: S.hairline },
-  destRow: { height: hit(40), paddingHorizontal: px(10), borderWidth: S.hairline, flexDirection: 'row', alignItems: 'center', gap: px(10) },
-  destLabel: { fontFamily: fonts.sans400, fontSize: 11 },
-  destValue: { flex: 1, fontFamily: fonts.sans600, fontSize: 13 },
+  destRow: { height: hit(40), paddingHorizontal: px(10), borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  destLabel: T.fieldLabel,
+  destValue: { flex: 1, ...T.rowTitle },
   buttons: { flexDirection: 'row', gap: px(8) },
-  button: { flex: 1, height: hit(44), borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
+  button: { flex: 1, height: hit(44), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   main: { flex: 2 },
-  buttonText: { fontFamily: fonts.sans600, fontSize: 13 },
+  buttonText: T.action,
 }));

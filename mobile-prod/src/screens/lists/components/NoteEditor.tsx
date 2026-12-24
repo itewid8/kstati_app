@@ -1,8 +1,8 @@
 /**
  * Редактор заметки — как «Заметки» на iPhone: одно нативное поле (react-native-enriched-html) на весь текст,
  * поэтому курсор, лупа, выделение через строки, перетаскивание курсора по пробелу и вставка — системные.
- *  NoteEditor  — поле: стили текста (название 24/30, заголовок 19/24, подзаголовок 17 полужирный,
- *                текст 16 с интервалом 22, моноширинный 14), чек-лист, списки, цитата, ссылки; в HTML ⇄ текст заметки (lib/noteHtml).
+ *  NoteEditor  — поле: стили текста (название 24/28, заголовок 19/24, подзаголовок 16 полужирный,
+ *                текст 15 с интервалом 22, моноширинный 14), чек-лист, списки, цитата, ссылки; в HTML ⇄ текст заметки (lib/noteHtml).
  *  NoteToolbar — панель над клавиатурой: Aa (стили), чек-лист, список, нумерованный список, ГОТОВО;
  *                по Aa над ней — стили абзаца и начертания (Ж, К, Ч, З), цитата.
  * Основной шрифт приложения.
@@ -21,11 +21,11 @@ import {
   type TextShortcut,
 } from 'react-native-enriched-html';
 import { htmlToNote, listExit, noteToHtml, safeHref, stripInline } from '@/lib/noteHtml';
-import { Icon, fonts, useInputColors, useTheme } from '@/ui';
+import { Icon, fonts, size as S, type as T, useInputColors, useTheme } from '@/ui';
 
 
 /** Размеры стилей заметки: ритм «Заметок», крупность — наша */
-export const NOTE_TYPE = { title: 24, titleLine: 30, heading: 19, headingLine: 24, subheading: 17, body: 16, line: 22, mono: 14 } as const;
+export const NOTE_TYPE = { title: 24, titleLine: 28, heading: 19, headingLine: 24, subheading: 16, body: 15, line: 22, mono: 14 } as const;
 
 const HISTORY_LIMIT = 50;
 /** Правки чаще этого (мс) — один шаг истории */
@@ -280,8 +280,8 @@ export const NoteEditor = memo(
         code: { color: c.text, backgroundColor: MARKER_BG },
         a: { color: person('blue'), textDecorationLine: 'underline' },
         ol: { gapWidth: scaleSpace(10, scale), marginLeft: 0, markerColor: c.muted },
-        ul: { bulletColor: c.muted, bulletSize: 6, marginLeft: scaleSpace(8, scale), gapWidth: scaleSpace(12, scale) },
-        ulCheckbox: { boxSize: Math.max(16, scaleSpace(20, scale)), gapWidth: scaleSpace(10, scale), marginLeft: 0, boxColor: c.success },
+        ul: { bulletColor: c.muted, bulletSize: 6, marginLeft: 0, gapWidth: scaleSpace(22, scale) },
+        ulCheckbox: { boxSize: Math.max(16, scaleSpace(18, scale)), gapWidth: scaleSpace(10, scale), marginLeft: 0, boxColor: c.text },
       }),
       [c, person, scale],
     );
@@ -341,31 +341,31 @@ export const NoteEditor = memo(
     );
 
     const scope = `note-${useId().replace(/\W/g, '')}`;
-    useNoteFolds(scope, folds, onFold, { accent: c.accent, text: c.text, font: fonts.sans400 });
+    useNoteFolds(scope, folds, onFold, { text: c.text, font: fonts.mono600 });
     const webCss = useMemo(() => {
       const root = `#${scope} .tiptap`;
       const items = [`${root} li[data-type=taskItem]`, `${root} li[data-checked]`];
       const each = (tail: string) => items.map((i) => i + tail).join(',');
       const line = Math.round(scaleFont(NOTE_TYPE.line, scale));
-      const box = Math.max(16, scaleSpace(20, scale));
+      const box = Math.max(16, scaleSpace(18, scale));
       return [
-        `${root} h1{line-height:${Math.round(scaleFont(NOTE_TYPE.titleLine, scale))}px;margin:0 0 ${scaleSpace(8, scale)}px}`,
-        // Раздел отделяют воздух и линия справа от названия
-        `${root} h2{display:flex;align-items:center;gap:10px;margin:${scaleSpace(16, scale)}px 0 ${scaleSpace(5, scale)}px}`,
-        `${root} h2::after{content:"";flex:1;min-width:16px;height:1px;background:${c.hair}}`,
-        `${root} h3{margin:${scaleSpace(14, scale)}px 0 ${scaleSpace(3, scale)}px}`,
+        `${root} :is(h1,h2,h3){font-family:${fonts.sans700};font-weight:400}`,
+        `${root} h1{line-height:${Math.round(scaleFont(NOTE_TYPE.titleLine, scale))}px;letter-spacing:-.04em;margin:0 0 ${scaleSpace(6, scale)}px}`,
+        // Раздел отделяет линия над названием
+        `${root} :is(h2,h3){display:flex;align-items:center;gap:10px;box-sizing:border-box;min-height:${scaleSpace(36, scale)}px;letter-spacing:-.03em;margin:${scaleSpace(10, scale)}px 0 2px;border-top:1.5px solid ${c.border}}`,
         // Номера и маркеры — от левого поля, как в согласованном макете
         `${root} ol>li::before{text-align:left;font-family:${fonts.mono400}}`,
-        `${root} ul:not([data-type])>li::before{border-radius:0}`,
-        `${each('')}{padding:${scaleSpace(3, scale)}px 0}`,
+        `${root} ul:not([data-type])>li::before{content:"–";width:auto;height:auto;background:none;border-radius:0;top:0;transform:none;left:0;color:${c.muted};font-family:${fonts.mono400}}`,
+        `${each('')}{padding:${scaleSpace(4, scale)}px 0}`,
         `${items.map((i) => `${i}[data-checked=true]>div`).join(',')}{color:${c.muted}}`,
-        `${root} h2{line-height:${Math.round(scaleFont(NOTE_TYPE.headingLine, scale))}px}`,
-        `${root} :not(pre):not(codeblock)>code{color:${c.text};background-color:${MARKER_BG};font-family:inherit;font-size:inherit;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}`,
+        `${root} :is(h2,h3){line-height:${Math.round(scaleFont(NOTE_TYPE.headingLine, scale))}px}`,
+        `${root} :not(pre):not(codeblock)>code{color:${c.text};background-color:${MARKER_BG};font-family:inherit;font-size:inherit;border-radius:0;-webkit-box-decoration-break:clone;box-decoration-break:clone}`,
         `${each('')}{display:flex;align-items:flex-start;text-decoration:none}`,
         `${each('>div p')}{text-decoration:none}`,
+        `${items.map((i) => `${i}[data-checked=true]>div p`).join(',')}{text-decoration:line-through}`,
         `${each('>label')}{display:flex;align-items:center;flex:none;height:${line}px;top:0}`,
         `${each('>div')}{flex:1;min-width:0;text-decoration:none}`,
-        `${each(' input[type=checkbox]')}{appearance:none;-webkit-appearance:none;box-sizing:border-box;flex:none;width:${box}px;height:${box}px;margin:0;border:1.5px solid ${c.muted};border-radius:5px;background:transparent center/100% no-repeat;background-origin:border-box;cursor:pointer}`,
+        `${each(' input[type=checkbox]')}{appearance:none;-webkit-appearance:none;box-sizing:border-box;flex:none;width:${box}px;height:${box}px;margin:0;border:1.5px solid ${c.text};border-radius:0;background:transparent center/100% no-repeat;background-origin:border-box;cursor:pointer}`,
         `${each(' input[type=checkbox]:checked')}{border-color:${c.success};background-color:${c.success};background-image:${dark ? CHECK_MARK.replace(/white|%23fff(?:fff)?/gi, encodeURIComponent(c.bg)) : CHECK_MARK}}`,
       ].join('\n');
     }, [c, dark, scale, scope]);
@@ -445,14 +445,14 @@ const MARKS: ReadonlyArray<{ key: 'bold' | 'italic' | 'underline' | 'strike' | '
 export const NoteToolbar = memo(function NoteToolbar({ format, stylesOpen: open, onToggleStyles, onExtras, onPhoto, onTool, onDone }: ToolbarProps) {
   const { c } = useTheme();
   const s = useToolbarStyles();
-  const cell = (on: boolean) => [s.tool, { backgroundColor: on ? c.alt : 'transparent' }];
-  const ink = (on: boolean) => (on ? c.accent : c.text);
+  const cell = (on: boolean) => [s.tool, { borderColor: c.border, backgroundColor: on ? c.text : c.panel }];
+  const ink = (on: boolean) => (on ? c.bg : c.text);
   return (
-    <View style={s.wrap}>
+    <View style={[s.wrap, { borderColor: c.border }]}>
       {open ? (
         <View style={s.panel}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" style={s.blocks} contentContainerStyle={s.blocksRow}>
-            {BLOCKS.map((b) => {
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" style={[s.blocks, { borderColor: c.border }]} contentContainerStyle={s.blocksRow}>
+            {BLOCKS.map((b, i) => {
               const on = format.block === b.key;
               return (
                 <Pressable
@@ -461,7 +461,7 @@ export const NoteToolbar = memo(function NoteToolbar({ format, stylesOpen: open,
                   accessibilityLabel={b.label}
                   accessibilityState={{ selected: on }}
                   onPress={() => onTool(b.key)}
-                  style={[cell(on), s.blockCell]}
+                  style={[cell(on), s.blockCell, i === 0 && s.first]}
                 >
                   <Text numberOfLines={1} style={[blockText[b.key], { color: ink(on) }]}>
                     {b.label}
@@ -470,8 +470,8 @@ export const NoteToolbar = memo(function NoteToolbar({ format, stylesOpen: open,
               );
             })}
           </ScrollView>
-          <View style={s.row}>
-            {MARKS.map((m) => {
+          <View style={[s.row, { borderColor: c.border }]}>
+            {MARKS.map((m, i) => {
               const on = format[m.key];
               return (
                 <Pressable
@@ -480,7 +480,7 @@ export const NoteToolbar = memo(function NoteToolbar({ format, stylesOpen: open,
                   accessibilityLabel={m.label}
                   accessibilityState={{ selected: on }}
                   onPress={() => onTool(m.key)}
-                  style={[cell(on), s.styleCell]}
+                  style={[cell(on), s.styleCell, i === 0 && s.first]}
                 >
                   <Text style={[markText[m.key], { color: ink(on) }]}>{m.glyph}</Text>
                 </Pressable>
@@ -489,26 +489,21 @@ export const NoteToolbar = memo(function NoteToolbar({ format, stylesOpen: open,
           </View>
         </View>
       ) : null}
-      <View style={s.row}>
+      <View style={[s.row, { borderColor: c.border }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Стили текста"
           accessibilityState={{ expanded: open }}
           onPress={onToggleStyles}
-          style={[cell(open), s.main]}
+          style={[cell(open), s.main, s.first]}
         >
           <Text style={[s.aa, { color: ink(open) }]}>Aa</Text>
         </Pressable>
-        {onExtras ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Инструменты заметки" onPress={onExtras} style={[cell(false), s.main]}>
-            <Text style={[s.aa, { color: ink(false) }]}>⋯</Text>
-          </Pressable>
-        ) : null}
         <Pressable accessibilityRole="button" accessibilityLabel="Чек-лист" accessibilityState={{ selected: format.check }} onPress={() => onTool('check')} style={[cell(format.check), s.main]}>
-          <Icon name="checklist" size={18} color={ink(format.check)} />
+          <Icon name="checklist" size={20} color={ink(format.check)} />
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Список" accessibilityState={{ selected: format.bullet }} onPress={() => onTool('bullet')} style={[cell(format.bullet), s.main]}>
-          <Icon name="bullets" size={18} color={ink(format.bullet)} />
+          <Icon name="bullets" size={20} color={ink(format.bullet)} />
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -521,11 +516,16 @@ export const NoteToolbar = memo(function NoteToolbar({ format, stylesOpen: open,
         </Pressable>
         {onPhoto ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Добавить фото" onPress={onPhoto} style={[cell(false), s.main]}>
-            <Icon name="photo" size={18} color={ink(false)} />
+            <Icon name="photo" size={20} color={ink(false)} />
           </Pressable>
         ) : null}
-        <Pressable accessibilityRole="button" onPress={onDone} style={[s.tool, s.done]}>
-          <Text numberOfLines={1} style={[s.doneText, { color: c.accent }]}>Готово</Text>
+        {onExtras ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Инструменты заметки" onPress={onExtras} style={[cell(false), s.main]}>
+            <Icon name="dots" size={20} color={ink(false)} />
+          </Pressable>
+        ) : null}
+        <Pressable accessibilityRole="button" onPress={onDone} style={[cell(true), s.done]}>
+          <Text numberOfLines={1} style={[T.action, { color: c.bg }]}>Готово</Text>
         </Pressable>
       </View>
     </View>
@@ -549,19 +549,19 @@ const markText = StyleSheet.create({
 });
 
 const useToolbarStyles = createDensityStyles(({ px, noteTool }) => StyleSheet.create({
-  wrap: { gap: px(4) },
-  panel: { gap: px(4) },
-  row: { flexDirection: 'row', gap: px(4) },
-  blocks: { height: noteTool, flexGrow: 0 },
-  blocksRow: { flexGrow: 1, gap: px(4) },
-  tool: { height: noteTool, alignItems: 'center', justifyContent: 'center' },
+  wrap: { borderBottomWidth: S.border },
+  panel: {},
+  row: { height: noteTool, flexDirection: 'row', borderTopWidth: S.border },
+  blocks: { height: noteTool, flexGrow: 0, borderTopWidth: S.border },
+  blocksRow: { flexGrow: 1 },
+  tool: { alignSelf: 'stretch', borderLeftWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  first: { borderLeftWidth: 0 },
   blockCell: { flexGrow: 1, paddingHorizontal: px(10) },
-  styleCell: { flex: 1, height: noteTool, paddingHorizontal: 2 },
+  styleCell: { flex: 1 },
   main: { flex: 1, minWidth: 0 },
-  done: { flex: 1.6, minWidth: 60 },
-  aa: { fontFamily: fonts.sans600, fontSize: 17, letterSpacing: -0.3 },
-  num: { fontFamily: fonts.sans600, fontSize: 15 },
-  doneText: { fontFamily: fonts.sans600, fontSize: 14 },
+  done: { flex: 1.9, minWidth: 60 },
+  aa: { fontFamily: fonts.sans700, fontSize: 16 },
+  num: { fontFamily: fonts.sans700, fontSize: 16 },
 }));
 
 /** Поле: стиль — простым объектом (у EnrichedTextInput свой тип стиля, без массивов) */

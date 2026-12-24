@@ -8,7 +8,7 @@ import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { SectionBox, fonts, size as S, space, useTheme } from '@/ui';
+import { SectionBox, size as S, space, type as T, useTheme } from '@/ui';
 import { Tick } from '../phone/PhoneParts';
 import { AccountHeader } from './components/AccountHeader';
 
@@ -64,7 +64,7 @@ export const TrashScreen = memo(function TrashScreen(props: TrashScreenProps) {
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView
         style={[styles.screen, { backgroundColor: c.bg }]}
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + S.topBarTop, paddingBottom: insets.bottom + 100 }]}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + S.innerTop, paddingBottom: insets.bottom + 100 }]}
         showsVerticalScrollIndicator={false}
       >
         <AccountHeader caption="Настройки" title="Недавно удалённые" onBack={props.onBack} />
@@ -87,7 +87,6 @@ export const TrashScreen = memo(function TrashScreen(props: TrashScreenProps) {
           {!total ? (
             <View style={[styles.empty, { borderColor: c.border, backgroundColor: c.panel }]}>
               <Text style={[styles.title, { color: c.text }]}>Здесь пусто</Text>
-              <Text style={[styles.meta, { color: c.muted }]}>Удалённое хранится 30 дней</Text>
             </View>
           ) : (
             <SectionBox title="Удалено" count={String(total)} action={props.onSelectAll && { label: allSelected ? 'Снять все' : 'Выбрать все', onPress: props.onSelectAll }}>
@@ -136,21 +135,21 @@ export const TrashScreen = memo(function TrashScreen(props: TrashScreenProps) {
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: px(space.side) },
-  body: { marginTop: px(12), gap: px(8) },
+  body: { marginTop: px(12), gap: px(10) },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: px(6) },
-  chip: { height: hit(38), paddingHorizontal: px(10), borderWidth: S.hairline, justifyContent: 'center' },
-  chipText: { fontFamily: fonts.sans500, fontSize: 11 },
-  empty: { borderWidth: S.hairline, padding: px(12), gap: px(4) },
+  chip: { height: hit(38), paddingHorizontal: px(10), borderWidth: S.border, justifyContent: 'center' },
+  chipText: T.small,
+  empty: { borderWidth: S.border, padding: px(12), gap: px(4) },
   // зона нажатия 36 при видимой полосе 26: низ прозрачно заходит на строку, вёрстка не сдвигается
   dayHit: { height: 36, marginBottom: -10, zIndex: 1 },
   day: { height: 26, paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline },
-  dayText: { fontFamily: fonts.sans500, fontSize: 11 },
+  dayText: T.section,
   row: { minHeight: hit(52), paddingHorizontal: px(10), paddingVertical: px(6), flexDirection: 'row', alignItems: 'center', gap: px(10) },
   text: { flex: 1, minWidth: 0, gap: px(3) },
-  title: { fontFamily: fonts.sans500, fontSize: 14 },
-  meta: { fontFamily: fonts.sans400, fontSize: 11 },
+  title: { ...T.rowTitle },
+  meta: T.rowMeta,
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: px(16), paddingHorizontal: px(space.side), flexDirection: 'row', gap: px(8), borderTopWidth: S.hairline },
-  button: { flex: 1, height: hit(44), borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { fontFamily: fonts.sans600, fontSize: 13 },
+  button: { flex: 1, height: hit(46), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  buttonText: T.action,
   disabled: { opacity: 0.4 },
 }));

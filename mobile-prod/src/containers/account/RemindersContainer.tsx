@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useShallow } from 'zustand/react/shallow';
 import { remindersProps, withRule, withoutRule, type RemindersDraft } from '@/adapters/account/reminders';
@@ -10,9 +10,8 @@ import { useStore } from '@/lib/store';
 import type { ReminderSpec } from '@/lib/types';
 import { AccountDialog } from '@/screens/account/components/AccountDialog';
 import { OptionGrid } from '@/screens/account/components/OptionGrid';
-import { WideButton } from '@/screens/account/components/WideButton';
 import { TimeWheel } from '@/screens/editors/components/TimeWheel';
-import { fonts, useTheme } from '@/ui';
+import { ModalSheet, PushButton, SectionBox, type as T, useTheme } from '@/ui';
 import { Text } from '@/ui/ScaledText';
 import { RemindersScreen, type CustomRule, type ReminderKind } from '@/screens/account/RemindersScreen';
 import { useInsets } from '../common';
@@ -195,7 +194,6 @@ type CustomRuleSheetProps = {
 /** Своё время напоминания: за часы и минуты до начала или по дням */
 function CustomRuleSheet({ kind, rule, replace, rules, bottom, onApply, onClose }: CustomRuleSheetProps) {
   const { c } = useTheme();
-  const { width } = useWindowDimensions();
   const [initial] = useState(() => initialRule(kind, rule, rules, replace));
   const [mode, setMode] = useState<CustomRule>(initial.mode);
   const [before, setBefore] = useState(initial.before);
@@ -222,97 +220,44 @@ function CustomRuleSheet({ kind, rule, replace, rules, bottom, onApply, onClose 
     setDay((d) => ({ ...d, days: Math.max(0, Math.min(MAX_DAYS, d.days + by)) }));
 
   return (
-    <Modal visible transparent statusBarTranslucent animationType="fade" onRequestClose={onClose}>
-      <GestureHandlerRootView style={styles.sheetRoot}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Закрыть"
-          onPress={onClose}
-          style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}
-        />
-        <ScrollView
-          bounces={false}
-          style={[styles.sheet, { backgroundColor: c.bg }]}
-          contentContainerStyle={{ paddingTop: 12, paddingHorizontal: width <= 365 ? 13 : 18, paddingBottom: 17 + bottom }}
-        >
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: c.text, fontFamily: fonts.sans600 }]}>
-              {replace ? 'Изменить время' : 'Своё время'}
-            </Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={styles.iconButton}>
-              <Text style={[styles.icon, { color: c.text, fontFamily: fonts.sans500 }]}>×</Text>
-            </Pressable>
+    <ModalSheet title={replace ? 'Изменить время' : 'Своё время'} bottom={bottom} onClose={onClose}>
+      <GestureHandlerRootView style={styles.body}>
+        {kind === 'timed' ? <OptionGrid options={MODES} value={mode} onChange={setMode} /> : null}
+        {!isBefore && !isMonth ? (
+          <View style={styles.days}>
+            <PushButton label="−" name="На день меньше" disabled={day.days <= 0} onPress={() => shiftDays(-1)} style={styles.dayButton} />
+            <Text style={[T.rowTitle, styles.daysLabel, { color: c.text }]}>{daysLabel(day.days)}</Text>
+            <PushButton label="+" name="На день больше" disabled={day.days >= MAX_DAYS} onPress={() => shiftDays(1)} style={styles.dayButton} />
           </View>
-
-          {kind === 'timed' ? (
-            <OptionGrid options={MODES} value={mode} onChange={setMode} />
-          ) : null}
-
-          {!isBefore && !isMonth ? (
-            <View style={styles.days}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="На день меньше"
-                accessibilityState={{ disabled: day.days <= 0 }}
-                disabled={day.days <= 0}
-                onPress={() => shiftDays(-1)}
-                style={[styles.dayButton, { backgroundColor: c.panel }, day.days <= 0 && styles.disabled]}
-              >
-                <Text style={[styles.icon, { color: c.text, fontFamily: fonts.sans500 }]}>−</Text>
-              </Pressable>
-              <Text style={[styles.daysLabel, { color: c.text, fontFamily: fonts.sans600 }]}>{daysLabel(day.days)}</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="На день больше"
-                accessibilityState={{ disabled: day.days >= MAX_DAYS }}
-                disabled={day.days >= MAX_DAYS}
-                onPress={() => shiftDays(1)}
-                style={[styles.dayButton, { backgroundColor: c.panel }, day.days >= MAX_DAYS && styles.disabled]}
-              >
-                <Text style={[styles.icon, { color: c.text, fontFamily: fonts.sans500 }]}>+</Text>
-              </Pressable>
-            </View>
-          ) : null}
-
-          <Text style={[styles.caption, { color: c.text, fontFamily: fonts.sans600 }]}>{caption}</Text>
-          <TimeWheel
-            sheet
-            key={mode}
-            hour={Math.min(23, Math.floor(minutes / 60))}
-            minute={minutes % 60}
-            step={5}
-            onChange={({ hour, minute }) => {
-              const next = hour * 60 + minute;
-              if (isBefore) setBefore(next);
-              else setDay((d) => ({ ...d, minutes: next }));
-            }}
-          />
-
-          <Text style={[styles.note, { color: duplicate || late ? c.red : c.muted, fontFamily: fonts.sans500 }]}>{note}</Text>
-          <WideButton
-            style={{ minHeight: 45,}}
-            label={replace ? 'Применить' : 'Добавить'}
-            disabled={unchanged || duplicate}
-            onPress={() => onApply(spec)}
-          />
-        </ScrollView>
+        ) : null}
+        <SectionBox title={caption}>
+          <View style={{ backgroundColor: c.panel }}>
+            <TimeWheel
+              sheet
+              key={mode}
+              hour={Math.min(23, Math.floor(minutes / 60))}
+              minute={minutes % 60}
+              step={5}
+              onChange={({ hour, minute }) => {
+                const next = hour * 60 + minute;
+                if (isBefore) setBefore(next);
+                else setDay((d) => ({ ...d, minutes: next }));
+              }}
+            />
+          </View>
+        </SectionBox>
+        <Text style={[T.rowMeta, styles.note, { color: duplicate || late ? c.red : c.muted }]}>{note}</Text>
+        <PushButton kind="primary" label={replace ? 'Применить' : 'Добавить'} disabled={unchanged || duplicate} onPress={() => onApply(spec)} />
       </GestureHandlerRootView>
-    </Modal>
+    </ModalSheet>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  sheetRoot: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { flexGrow: 0, maxHeight: '94%',},
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 },
-  title: { flex: 1, fontSize: 21, letterSpacing: -0.55 },
-  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  icon: { fontSize: 18 },
-  disabled: { opacity: 0.35 },
-  days: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, gap: 10 },
-  dayButton: { flex: 1, minHeight: 45, alignItems: 'center', justifyContent: 'center' },
-  daysLabel: { minWidth: 105, fontSize: 14, textAlign: 'center' },
-  caption: { fontSize: 14, lineHeight: 18, marginTop: 16, marginBottom: 6 },
-  note: { fontSize: 13, lineHeight: 20, textAlign: 'center', marginVertical: 12 },
+  body: { gap: 10 },
+  days: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  dayButton: { flex: 1 },
+  daysLabel: { minWidth: 105, textAlign: 'center' },
+  note: { textAlign: 'center' },
 });

@@ -9,7 +9,7 @@ import { Platform } from 'react-native';
 /** Зона стрелки у правого края заголовка */
 const ARROW = 56;
 
-type Look = { accent: string; text: string; font: string };
+type Look = { text: string; font: string };
 type Section = { at: number; end: number; key: string; done: number; total: number };
 
 function sectionsOf(root: Element): Section[] {
@@ -31,13 +31,13 @@ function sectionsOf(root: Element): Section[] {
 }
 
 const arrow = (color: string, open: boolean) =>
-  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='${color}' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='${open ? 'M4 7l5 5 5-5' : 'M7 4l5 5-5 5'}'/></svg>`)}")`;
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='${color}' stroke-width='2.5'><path d='${open ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'}'/></svg>`)}")`;
 
 export function useNoteFolds(scope: string, folds: readonly string[], onFold: ((key: string) => void) | undefined, look: Look) {
   const live = useRef({ folds, onFold });
   live.current = { folds, onFold };
   const draw = useRef<() => void>(() => {});
-  const { accent, text, font } = look;
+  const { text, font } = look;
 
   useEffect(() => {
     if (Platform.OS !== 'web') return undefined;
@@ -57,7 +57,7 @@ export function useNoteFolds(scope: string, folds: readonly string[], onFold: ((
         const count = s.total ? `${s.done}/${s.total}` : '';
         const hide = open ? '' : `${Array.from({ length: s.end - s.at - 1 }, (_, i) => nth(s.at + 1 + i)).join(',')}{display:none!important}`;
         return `${nth(s.at)}{display:flex;align-items:center;gap:10px}`
-          + `${nth(s.at)}::before{content:"${count}";order:2;flex:none;box-sizing:content-box;width:auto;min-height:20px;padding-right:26px;color:${accent};font:400 14px/20px ${font};letter-spacing:0;cursor:pointer;background:${arrow(text, open)} right center/18px no-repeat}`
+          + `${nth(s.at)}::before{content:"${count}";order:2;flex:none;box-sizing:content-box;width:auto;min-height:20px;padding-right:24px;color:${text};font:600 12px/20px ${font};letter-spacing:.06em;cursor:pointer;background:${arrow(text, open)} right center/14px no-repeat}`
           + `${nth(s.at)}::after{content:"";flex:1;min-width:8px}${hide}`;
       }).join('\n');
     };
@@ -103,7 +103,7 @@ export function useNoteFolds(scope: string, folds: readonly string[], onFold: ((
       document.removeEventListener('selectionchange', reveal);
       sheet.remove();
     };
-  }, [scope, accent, text, font]);
+  }, [scope, text, font]);
 
   useEffect(() => draw.current(), [folds]);
 }

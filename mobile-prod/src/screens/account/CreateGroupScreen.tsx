@@ -3,13 +3,14 @@
  * С editing — изменение существующей группы: «Отмена» / «Сохранить».
  */
 import { memo } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { CATEGORIES, CATEGORY_LABEL, type GroupCategory } from '@/lib/types';
-import { fonts, useTheme } from '@/ui';
-import { Text, TextInput } from '@/ui/ScaledText';
+import { SectionBox, size as S, type as T, useTheme } from '@/ui';
+import { Text } from '@/ui/ScaledText';
 import { createDensityStyles } from '@/ui/density';
 import type { PageInsets } from './components/AccountPage';
-import { GroupFrame, GroupLead } from './GroupFrame';
+import { Field } from './components/Field';
+import { GroupFrame } from './GroupFrame';
 
 export type CreateGroupScreenProps = {
   name: string;
@@ -31,15 +32,14 @@ const NO_INSETS: PageInsets = { top: 0, bottom: 0 };
 
 export const CreateGroupScreen = memo(function CreateGroupScreen(props: CreateGroupScreenProps) {
   const { name, category, insets = NO_INSETS, editing, onBack, onChangeName, onChangeCategory, onCancel, onCreate } = props;
-  const { c, scheme } = useTheme();
+  const { c } = useTheme();
   const styles = useStyles();
-  const narrow = useWindowDimensions().width <= 365;
   const trimmed = name.trim();
   const changed = !editing || trimmed !== editing.name.trim() || category !== editing.category;
   const ready = trimmed.length > 0 && changed;
   return (
     <GroupFrame
-      fromGroup={!!editing}
+      caption={editing ? 'Группа' : undefined}
       title={editing ? 'О группе' : 'Новая группа'}
       insets={insets}
       onBack={onBack}
@@ -48,64 +48,44 @@ export const CreateGroupScreen = memo(function CreateGroupScreen(props: CreateGr
       onSubmit={onCreate}
       disabled={!ready}
     >
-      {editing ? null : (
-        <GroupLead>Сначала в группе будете только вы. Код для приглашения появится после создания.</GroupLead>
-      )}
-      <Text style={[styles.label, { color: c.text }]}>Название группы</Text>
-      <TextInput
-        value={name}
-        onChangeText={onChangeName}
-        placeholder="Например, «Книжный клуб»"
-        placeholderTextColor={scheme === 'light' ? '#757575' : c.muted}
-        maxLength={40}
-        autoFocus
-        returnKeyType="done"
-        onSubmitEditing={ready ? onCreate : undefined}
-        accessibilityLabel="Название группы"
-        style={[styles.input, { color: c.text, backgroundColor: c.panel, borderColor: c.border }]}
-      />
-      <Text style={[styles.label, styles.typeLabel, { color: c.text }]}>Тип группы</Text>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Тип группы" style={styles.options}>
-        {CATEGORIES.map((key) => {
-          const selected = key === category;
-          return (
-            <Pressable
-              key={key}
-              onPress={() => onChangeCategory?.(key)}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: selected }}
-              aria-checked={selected}
-              style={[styles.option, narrow && styles.optionNarrow, { backgroundColor: selected ? c.text : c.alt }]}
-            >
-              <Text style={[styles.optionText, { color: selected ? c.bg : c.text }]}>{CATEGORY_LABEL[key]}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <SectionBox title="Название группы" style={styles.fit}>
+        <Field
+          framed={false}
+          value={name}
+          onChangeText={onChangeName}
+          placeholder="Название"
+          accessibilityLabel="Название группы"
+          maxLength={40}
+          autoFocus
+          returnKeyType="done"
+          onSubmitEditing={ready ? onCreate : undefined}
+        />
+      </SectionBox>
+      <SectionBox title="Тип группы" style={styles.fit}>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Тип группы" style={[styles.options, { backgroundColor: c.panel }]}>
+          {CATEGORIES.map((key) => {
+            const selected = key === category;
+            return (
+              <Pressable
+                key={key}
+                onPress={() => onChangeCategory?.(key)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected }}
+                aria-checked={selected}
+                style={[styles.option, { borderColor: selected ? c.text : c.border, backgroundColor: selected ? c.text : c.panel }]}
+              >
+                <Text style={[selected ? T.tabActive : T.tab, { color: selected ? c.bg : c.text }]}>{CATEGORY_LABEL[key]}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </SectionBox>
     </GroupFrame>
   );
 });
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  label: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 17.5, marginBottom: px(8) },
-  typeLabel: { marginTop: px(15) },
-  input: {
-    minHeight: hit(48),
-    paddingHorizontal: px(12),
-    paddingVertical: 0,
-    borderWidth: 1,
-
-    fontFamily: fonts.sans500,
-    fontSize: 16,
-    lineHeight: 21,
-  },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: px(6) },
-  option: {
-    minHeight: hit(44),
-    paddingHorizontal: px(14),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  optionNarrow: { paddingHorizontal: px(12) },
-  optionText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 17.5 },
+  fit: { flexShrink: 0 },
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: px(6), padding: px(7) },
+  option: { minHeight: hit(44), flexGrow: 1, borderWidth: S.border, paddingHorizontal: px(12), alignItems: 'center', justifyContent: 'center' },
 }));

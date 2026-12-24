@@ -3,7 +3,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import type { PersonColor } from '@/lib/types';
-import { Marquee, fonts, size as S, useTheme } from '@/ui';
+import { Icon, Marquee, fonts, size as S, type as T, useTheme } from '@/ui';
 import { accountText } from './accountTheme';
 
 type Props = {
@@ -12,6 +12,8 @@ type Props = {
   /** «@SASHA»; пусто — строки нет */
   nick?: string;
   color: PersonColor;
+  /** Имя для чтения с экрана */
+  label?: string;
   /** Символ на квадрате */
   symbol: string;
   /** «СОЗДАТЕЛЬ», «АДМИН»; нет — без плашки */
@@ -20,13 +22,13 @@ type Props = {
 };
 
 /** Участник группы 44px: квадрат цвета человека 28×28, имя и ник, плашка роли */
-export const MemberRow = memo(function MemberRow({ name, nick, color, symbol, role, onPress }: Props) {
+export const MemberRow = memo(function MemberRow({ name, label, nick, color, symbol, role, onPress }: Props) {
   const styles = useStyles();
   const { c, person, personInk } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={role ? `${name}, ${role}` : name}
+      accessibilityLabel={label ?? (role ? `${name}, ${role}` : name)}
       onPress={onPress}
       disabled={!onPress}
       style={[styles.row, { backgroundColor: c.panel, borderTopColor: c.hair }]}
@@ -46,16 +48,17 @@ export const MemberRow = memo(function MemberRow({ name, nick, color, symbol, ro
       </View>
       {role ? (
         <View style={[styles.role, { borderColor: c.border }]}>
-          <Text style={[styles.roleText, { color: c.text }]}>{role}</Text>
+          <Text style={[T.section, { color: c.text }]}>{role}</Text>
         </View>
       ) : null}
+      {onPress ? <Icon name="chevronRight" size={12} color={c.muted} strokeWidth={2.2} /> : null}
     </Pressable>
   );
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   row: {
-    height: hit(S.row),
+    minHeight: hit(S.row),
     paddingHorizontal: px(8),
     borderTopWidth: S.hairline,
     flexDirection: 'row',
@@ -63,9 +66,8 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
     gap: px(10),
   },
   avatar: { width: 28, height: 28, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
-  symbol: { fontFamily: fonts.sans600, fontSize: 13 },
+  symbol: { fontFamily: fonts.mono600, fontSize: 13 },
   main: { flex: 1, gap: px(1) },
-  name: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 16 },
-  role: { height: 23, paddingHorizontal: px(6), borderWidth: S.hairline, justifyContent: 'center' },
-  roleText: { fontFamily: fonts.sans500, fontSize: 11, lineHeight: 17 },
+  name: T.rowTitle,
+  role: { height: 20, paddingHorizontal: px(6), borderWidth: S.border, justifyContent: 'center' },
 }));

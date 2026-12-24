@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useTheme } from '@/ui';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { fonts, PushButton, size as S, type as T, useTheme } from '@/ui';
 import { Text, TextInput } from '@/ui/ScaledText';
 
 // Редактирование таблицы в заметке.
@@ -90,40 +90,16 @@ function applyTables(text: string, tables: Table[], drafts: Record<number, Grid>
   return body + gap + toLines(added).join(eol);
 }
 
-// Имена токенов темы могут отличаться, серый читается на любом фоне.
-function pick(theme: unknown, names: string[]): string {
-  const root = (theme ?? {}) as Record<string, unknown>;
-  for (const source of [root.colors, root.c, root.theme, root]) {
-    if (!source || typeof source !== 'object') continue;
-    for (const name of names) {
-      const value = (source as Record<string, unknown>)[name];
-      if (typeof value === 'string') return value;
-    }
-  }
-  return '#808080';
-}
-
-function Button({ title, label, color, border, disabled = false, selected, onPress }: {
-  title: string; label?: string; color: string; border: string;
-  disabled?: boolean; selected?: boolean; onPress: () => void;
+function Button({ title, label, disabled, selected, primary, onPress }: {
+  title: string; label?: string; disabled?: boolean; selected?: boolean; primary?: boolean; onPress: () => void;
 }) {
-  return (
-    <Pressable
-      accessibilityRole='button' accessibilityLabel={label ?? title}
-      accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress}
-      style={[styles.button, { borderColor: selected ? color : border, borderWidth: selected ? 2 : 1, opacity: disabled ? 0.4 : 1 }]}
-    >
-      <Text style={[styles.label, { color }]}>{title}</Text>
-    </Pressable>
-  );
+  return <PushButton label={title} name={label} disabled={disabled} selected={selected} kind={primary ? 'primary' : 'plain'} onPress={onPress} style={title === '×' ? undefined : styles.button} />;
 }
 
 export function NoteTable({ text, onSave, onCancel }: {
   text: string; onSave: (text: string) => void; onCancel: () => void;
 }) {
-  const theme: unknown = useTheme();
-  const color = pick(theme, ['text', 'ink', 'foreground', 'fg']);
-  const border = pick(theme, ['border', 'line', 'separator']);
+  const { c } = useTheme();
   const [source] = useState(text);
   const [tables] = useState(() => findTables(text));
   const [active, setActive] = useState(tables.length ? 0 : NEW);
@@ -133,7 +109,6 @@ export function NoteTable({ text, onSave, onCancel }: {
   const width = grid.rows[0]?.length ?? 0;
   const min = grid.sep ? 1 : 2;
   const stale = text !== source;
-  const paint = { color, border };
 
   const edit = (rows: string[][], sep = grid.sep) =>
     setDrafts((all) => ({ ...all, [active]: { rows, sep } }));
@@ -152,14 +127,14 @@ export function NoteTable({ text, onSave, onCancel }: {
 
   return (
     <View style={styles.panel}>
-      <Text accessibilityRole='header' style={[styles.title, { color }]}>Таблица</Text>
+      <Text accessibilityRole='header' style={[T.h2, { color: c.text }]}>Таблица</Text>
       {tables.length > 0 && (
         <View style={styles.actions}>
           {tables.map((table, i) => (
-            <Button key={table.start} {...paint} title={`${i + 1}. ${(table.rows[0]?.find(Boolean) ?? 'Таблица').slice(0, 20)}`}
+            <Button key={table.start} title={`${i + 1}. ${(table.rows[0]?.find(Boolean) ?? 'Таблица').slice(0, 20)}`}
               label={`Править таблицу ${i + 1}`} selected={active === i} onPress={() => setActive(i)} />
           ))}
-          <Button {...paint} title='+ Новая' label='Новая таблица в конце заметки'
+          <Button title='+ Новая' label='Новая таблица в конце заметки'
             selected={active === NEW} onPress={() => setActive(NEW)} />
         </View>
       )}
@@ -169,7 +144,7 @@ export function NoteTable({ text, onSave, onCancel }: {
             <View style={styles.corner} />
             {Array.from({ length: width }, (_, x) => (
               <View key={x} style={styles.column}>
-                <Button {...paint} title='×' label={`Удалить столбец ${x + 1}`}
+                <Button title='×' label={`Удалить столбец ${x + 1}`}
                   disabled={width <= min} onPress={() => dropColumn(x)} />
               </View>
             ))}
@@ -177,36 +152,36 @@ export function NoteTable({ text, onSave, onCancel }: {
           {grid.rows.map((row, y) => (
             <View key={y} style={styles.row}>
               <View style={styles.corner}>
-                <Button {...paint} title='×' label={`Удалить строку ${y + 1}`}
+                <Button title='×' label={`Удалить строку ${y + 1}`}
                   disabled={grid.rows.length <= min} onPress={() => edit(grid.rows.filter((_, i) => i !== y))} />
               </View>
               {row.map((cell, x) => (
                 <TextInput key={x} value={cell} onChangeText={(value) => setCell(y, x, value)}
                   accessibilityLabel={`Строка ${y + 1}, столбец ${x + 1}`}
-                  style={[styles.cell, { color, borderColor: border, fontWeight: grid.sep && y === 0 ? '600' : '400' }]} />
+                  style={[styles.cell, { color: c.text, backgroundColor: c.panel, borderColor: c.border, fontFamily: grid.sep && y === 0 ? fonts.sans600 : fonts.sans400 }]} />
               ))}
             </View>
           ))}
         </View>
       </ScrollView>
       <View style={styles.actions}>
-        <Button {...paint} title='+ Строка' label='Добавить строку'
+        <Button title='+ Строка' label='Добавить строку'
           onPress={() => edit([...grid.rows, Array<string>(width).fill('')])} />
-        <Button {...paint} title='+ Столбец' label='Добавить столбец'
+        <Button title='+ Столбец' label='Добавить столбец'
           onPress={() => edit(grid.rows.map((r) => [...r, '']), grid.sep ? [...grid.sep, '---'] : null)} />
         {active !== NEW && (
-          <Button {...paint} title='Удалить таблицу' disabled={stale}
+          <Button title='Удалить таблицу' disabled={stale}
             onPress={() => onSave(applyTables(source, tables, drafts, drafts[NEW], active))} />
         )}
       </View>
       {stale && (
-        <Text accessibilityRole='alert' style={[styles.label, { color }]}>
+        <Text accessibilityRole='alert' style={[styles.label, { color: c.red }]}>
           Заметка изменилась. Закройте таблицу и откройте снова.
         </Text>
       )}
       <View style={styles.actions}>
-        <Button {...paint} title='Отмена' onPress={onCancel} />
-        <Button {...paint} title='Сохранить' disabled={stale} onPress={save} />
+        <Button title='Отмена' onPress={onCancel} />
+        <Button title='Сохранить' primary disabled={stale} onPress={save} />
       </View>
     </View>
   );
@@ -214,13 +189,12 @@ export function NoteTable({ text, onSave, onCancel }: {
 
 const styles = StyleSheet.create({
   panel: { width: '100%', minWidth: 0, gap: 12 },
-  title: { fontSize: 18, fontWeight: '600' },
-  label: { fontSize: 15 },
+  label: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
   scroll: { width: '100%', flexGrow: 0 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   row: { flexDirection: 'row' },
   corner: { width: 48, paddingRight: 4 },
   column: { width: 132, paddingHorizontal: 2, paddingBottom: 4 },
-  button: { minHeight: 44, minWidth: 44, maxWidth: '100%', paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
-  cell: { width: 132, minHeight: 44, paddingHorizontal: 8, paddingVertical: 8, borderWidth: 1, fontSize: 16 },
+  button: { flexGrow: 1 },
+  cell: { width: 132, minHeight: 44, paddingHorizontal: 8, paddingVertical: 8, borderWidth: S.border, fontSize: 16 },
 });

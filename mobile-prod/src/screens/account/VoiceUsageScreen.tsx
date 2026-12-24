@@ -1,9 +1,9 @@
 import { createDensityStyles } from '@/ui/density';
-import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { fonts, Icon, useTheme } from '@/ui';
-import { AccountPage, Mark } from './components/AccountMenu';
+import { fonts, Icon, ModalSheet, PushButton, SectionBox, pad2, size as S, type as T, useTheme } from '@/ui';
+import { AccountPage, MenuCard, MenuRow, Meter } from './components/AccountMenu';
 import { OptionGrid } from './components/OptionGrid';
 
 export type UsageDay = { date: string; label: string; weekday: string; charged: number | null; missed: number | null };
@@ -33,9 +33,6 @@ export type UsageProps = {
   onSpend: () => void;
 };
 
-const BLUE = '#4075e8';
-const BAR = '#7d9fde';
-const AMBER = '#d18a1b';
 const FIRST_ENTRIES = 15;
 // Жирное начало абзаца и его продолжение.
 const helpItems = [
@@ -51,8 +48,6 @@ const fullDate = (date: string, fallback: string) => {
   const month = match ? MONTHS[Number(match[1]) - 1] : undefined;
   return match && month ? `${Number(match[2])} ${month}` : fallback;
 };
-const textStyle = (fontSize: number, color: string, fontFamily: string = fonts.sans500) => ({ fontSize, color, fontFamily });
-
 const thousands = (n: number) => Number.isSafeInteger(n) && n >= 0 ? n.toLocaleString('ru-RU') : 'Нет данных';
 const tokenWord = (n: number) => {
   const tens = n % 100;
@@ -63,78 +58,19 @@ const tokenWord = (n: number) => {
 
 type Quota = NonNullable<UsageProps['quota']>;
 
-function QuotaMeter({ quota, label = 'Использовано сегодня', large = false }: { quota: Quota | null; label?: string; large?: boolean }) {
+function QuotaMeter({ quota, label = 'Команды сегодня' }: { quota: Quota | null; label?: string }) {
   const s = useStyles();
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   const left = quota ? Math.max(0, quota.limit - quota.used) : null;
-  const leftColor = left === 0 ? c.muted : left === 1 ? AMBER : c.accent;
   return (
-    <>
-      <View style={[s.between, s.quotaLabels]}>
-        <Text style={[textStyle(13, c.muted), s.caption]}>{label}</Text>
-        {quota && <Text style={[textStyle(13, c.muted), s.caption]}>Осталось</Text>}
+    <View style={[s.meter, { backgroundColor: c.panel }]}>
+      <View style={s.between}>
+        <Text style={[T.caption, { color: c.muted }]}>{label}</Text>
+        <Text style={[T.rowValue, { color: c.text }]}>{quota ? `${quota.used} / ${quota.limit}` : 'неизвестно'}</Text>
       </View>
-      <View style={s.quota}>
-        <Text style={[textStyle(large ? 34 : 32, c.text, fonts.sans600), s.big, large && s.large]}>
-          {quota ? quota.used : '—'}
-          <Text style={[textStyle(18, c.muted), s.of]}>{quota ? ` из ${quota.limit}` : ' неизвестно'}</Text>
-        </Text>
-        {left !== null && <Text style={[textStyle(large ? 34 : 32, leftColor, fonts.sans600), s.big, large && s.large]}>{left}</Text>}
-      </View>
-      <View style={[s.track, { backgroundColor: dark ? '#4b514d' : '#e1e3df' }]}>
-        {quota && quota.limit > 0 && (
-          <View style={[s.fill, { backgroundColor: left === 0 ? c.muted : left === 1 ? AMBER : dark ? c.accent : BLUE, width: `${Math.min(100, Math.max(0, (quota.used / quota.limit) * 100))}%` }]} />
-        )}
-      </View>
-    </>
-  );
-}
-
-function SheetButton({ label, onPress, primary = false, waves = false }: { label: string; waves?: boolean; onPress: () => void; primary?: boolean }) {
-  const s = useStyles();
-  const { c } = useTheme();
-  const narrow = useWindowDimensions().width <= 365;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={[s.action, { backgroundColor: primary ? c.text : c.panel }]}
-    >
-      {waves && <Mark name="waves" color={c.text} size={17} strokeWidth={2.1} />}
-      <Text style={textStyle(narrow ? 13 : 14, primary ? c.bg : c.text, fonts.sans600)}>{label}</Text>
-    </Pressable>
-  );
-}
-
-type SheetProps = { title: string; bottom: number; onClose: () => void; children: ReactNode };
-
-function Sheet({ title, bottom, onClose, children }: SheetProps) {
-  const s = useStyles();
-  const { c } = useTheme();
-  const narrow = useWindowDimensions().width <= 365;
-  return (
-    <Modal visible transparent statusBarTranslucent animationType="fade" onRequestClose={onClose}>
-      <View style={s.overlay}>
-        <Pressable accessible={false} focusable={false} onPress={onClose} style={[s.backdrop, { backgroundColor: c.scrim }]} />
-        {/* key сбрасывает прокрутку при смене экрана внутри окна */}
-        <ScrollView
-          key={title}
-          accessibilityViewIsModal
-          style={[s.sheet, { backgroundColor: c.bg }]}
-          contentContainerStyle={[s.sheetBody, narrow && s.sheetNarrow, { paddingBottom: 17 + bottom }]}
-        >
-          <View style={s.sheetHead}>
-            <Text accessibilityRole="header" style={[s.flex, textStyle(21, c.text, fonts.sans600), s.sheetTitle]}>
-              {title}
-            </Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={s.close}>
-              <Icon name="close" size={20} color={c.text} />
-            </Pressable>
-          </View>
-          {children}
-        </ScrollView>
-      </View>
-    </Modal>
+      {quota ? <Meter used={quota.used} limit={quota.limit} /> : null}
+      {left !== null ? <Text style={[T.rowMeta, { color: c.muted }]}>{`осталось ${left} · обновление в 00:00 мск`}</Text> : null}
+    </View>
   );
 }
 
@@ -146,16 +82,15 @@ function HelpSheet({ quota, bottom, onClose }: { quota: Quota | null; bottom: nu
   // Пример работает с копией лимита и не меняет реальные данные.
   const [example, setExample] = useState<{ step: ExampleStep; base: Quota } | null>(null);
   const left = quota ? Math.max(0, quota.limit - quota.used) : null;
-  const note = [textStyle(14, c.muted), s.paragraph];
+  const note = [s.note, { color: c.muted }];
 
   if (example) {
     const { step, base } = example;
     const go = (next: ExampleStep) => setExample({ step: next, base });
     return (
-      <Sheet title="Пример расхода" bottom={bottom} onClose={onClose}>
+      <ModalSheet title="Пример расхода" bottom={bottom} onClose={onClose}>
         <QuotaMeter label="Использовано в примере" quota={{ limit: base.limit, used: base.used + (step === 'question' ? 0 : 1) }} />
-        <View style={[s.divider, { borderColor: c.hair }]} />
-        <Text style={[textStyle(16, c.text, fonts.sans600), s.phrase]}>
+        <Text style={[s.phrase, { color: c.text }]}>
           {step === 'unclear' ? '«А ещё это, ну…»' : '«Завтра забрать заказ и вечером позвонить маме»'}
         </Text>
         <Text accessibilityLiveRegion="polite" style={note}>
@@ -166,54 +101,46 @@ function HelpSheet({ quota, bottom, onClose }: { quota: Quota | null; bottom: nu
               : 'Фразу не удалось понять. Команда не списана.'}
         </Text>
         <Text style={note}>Меняется только счётчик в примере. Микрофон выключен, дела не создаются.</Text>
-        <View style={s.actions}>
-          {step === 'question' && <SheetButton primary label="Разобрать пример" onPress={() => go('parsed')} />}
-          {step === 'parsed' && <SheetButton primary label="Пример непонятной фразы" onPress={() => go('unclear')} />}
-          {step !== 'question' && <SheetButton label="Сбросить пример" onPress={() => go('question')} />}
-          <SheetButton label="Вернуться к лимиту" onPress={() => setExample(null)} />
-        </View>
-      </Sheet>
+        <>
+          {step === 'question' && <PushButton kind="primary" label="Разобрать пример" onPress={() => go('parsed')} />}
+          {step === 'parsed' && <PushButton kind="primary" label="Пример непонятной фразы" onPress={() => go('unclear')} />}
+          {step !== 'question' && <PushButton label="Сбросить пример" onPress={() => go('question')} />}
+          <PushButton label="Вернуться к лимиту" onPress={() => setExample(null)} />
+        </>
+      </ModalSheet>
     );
   }
 
   return (
-    <Sheet title="Голосовые команды" bottom={bottom} onClose={onClose}>
-      <View style={s.helpMeter}><QuotaMeter large quota={quota} /></View>
-      <View style={[s.clock, s.helpClock, { borderColor: c.muted }]}>
-        <View style={[s.clockHour, { backgroundColor: c.muted }]} />
-        <View style={[s.clockMinute, { backgroundColor: c.muted }]} />
-      </View>
-      <Text style={[textStyle(13, c.muted), s.resetNote]}>Лимит обновится в 00:00 мск</Text>
-      <View style={[s.divider, { borderColor: c.hair }]} />
+    <ModalSheet title="Голосовые команды" bottom={bottom} onClose={onClose}>
+      <QuotaMeter quota={quota} />
       {helpItems.map(([lead, rest]) => (
         <Text key={lead} style={note}>
-          <Text style={textStyle(14, c.text, fonts.sans600)}>{lead}</Text>
+          <Text style={[s.strong, { color: c.text }]}>{lead}</Text>
           {rest}
         </Text>
       ))}
       {left === null && <Text style={note}>Остаток на сегодня сейчас неизвестен.</Text>}
       {left === 0 && <Text style={note}>Лимит на сегодня исчерпан. Дела можно добавлять вручную.</Text>}
-      <View style={s.actions}>
+      <>
         {quota && left ? (
-          <SheetButton waves label="Показать пример" onPress={() => setExample({ step: 'question', base: quota })} />
+          <PushButton label="Показать пример" onPress={() => setExample({ step: 'question', base: quota })} />
         ) : (
-          <SheetButton primary label="Понятно" onPress={onClose} />
+          <PushButton kind="primary" label="Понятно" onPress={onClose} />
         )}
-      </View>
-    </Sheet>
+      </>
+    </ModalSheet>
   );
 }
 
 export function VoiceUsageScreen({ insets, onBack, quota, period, onPeriod, days, entries, loading, error, retry, onSpend }: UsageProps) {
   const s = useStyles();
-  const { c, dark } = useTheme();
-  const narrow = useWindowDimensions().width <= 365;
+  const { c } = useTheme();
   const [sheet, setSheet] = useState<'help' | UsageEntry | null>(null);
   const [date, setDate] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'charged' | 'free'>('all');
   const [expanded, setExpanded] = useState(false);
 
-  const t = (fontSize: number, color: string = c.text, fontFamily: string = fonts.sans500) => ({ fontSize, color, fontFamily });
   const num = (v: number | null) => (v === null ? '—' : String(Math.round(v * 10) / 10).replace('.', ','));
   // Неполные данные не суммируем: null — это «неизвестно», а не 0.
   const sum = (k: 'charged' | 'missed') =>
@@ -226,7 +153,6 @@ export function VoiceUsageScreen({ insets, onBack, quota, period, onPeriod, days
     { label: 'В день', value: total === null ? null : total / days.length },
     { label: 'Не распознано', value: sum('missed') },
   ];
-  const incomplete = days.some((d) => d.charged === null || d.missed === null);
   const max = Math.max(1, ...days.map((d) => d.charged ?? 0));
   const week = period === '7';
 
@@ -277,38 +203,27 @@ export function VoiceUsageScreen({ insets, onBack, quota, period, onPeriod, days
       accessibilityState={{ disabled: !target }}
       disabled={!target}
       onPress={() => target && select(target.date)}
-      style={[s.arrow, { opacity: target ? 1 : 0.3 }]}
+      style={[s.arrow, { borderColor: c.border }, name === 'back' ? s.arrowLeft : s.arrowRight]}
     >
-      <Icon name={name} size={18} color={c.text} />
+      <Icon name={name} size={16} color={target ? c.text : c.faint} />
     </Pressable>
   );
 
   return (
-    <AccountPage title="Голосовые команды" insets={insets} onBack={onBack}>
+    <AccountPage title="Голосовые команды" caption="Профиль" insets={insets} onBack={onBack}>
       {error && (
-        <View style={[s.notice, { backgroundColor: c.alt }]}>
-          <Text style={[t(13), s.flex]}>Не удалось обновить данные. Проверьте подключение к интернету.</Text>
-          <Pressable accessibilityRole="button" disabled={loading} onPress={retry} style={s.link}>
-            <Text style={t(13, loading ? c.muted : c.accent, fonts.sans600)}>Повторить</Text>
-          </Pressable>
+        <View style={[s.notice, { backgroundColor: c.panel, borderColor: c.red }]}>
+          <Text style={[T.rowTitle, s.flex, { color: c.text }]}>Не удалось обновить данные</Text>
+          <PushButton small label="Повторить" disabled={loading} onPress={retry} />
         </View>
       )}
-      {loading && <ActivityIndicator color={c.accent} style={hasData ? s.loader : s.loaderBig} />}
+      {loading && <ActivityIndicator color={c.text} style={hasData ? s.loader : s.loaderBig} />}
 
       {((!loading && !error) || !!quota) && (
-        <>
+        <SectionBox title="Сегодня" style={s.fit}>
           <QuotaMeter quota={quota} />
-          <View style={s.update}>
-            <View style={[s.clock, { borderColor: c.muted }]}>
-              <View style={[s.clockHour, { backgroundColor: c.muted }]} />
-              <View style={[s.clockMinute, { backgroundColor: c.muted }]} />
-            </View>
-            <Text style={[t(13, c.muted), s.flex]}>Обновление в 00:00 мск</Text>
-            <Pressable accessibilityRole="button" onPress={() => setSheet('help')} style={s.link}>
-              <Text style={t(13, c.accent)}>Как считается</Text>
-            </Pressable>
-          </View>
-        </>
+          <MenuRow label="Как считается" onPress={() => setSheet('help')} />
+        </SectionBox>
       )}
       {!loading && !error && (
         <>
@@ -323,40 +238,21 @@ export function VoiceUsageScreen({ insets, onBack, quota, period, onPeriod, days
               onPeriod(v as '7' | '30');
             }}
           />
-          <View style={s.stats}>
+          <View style={[s.stats, { borderColor: c.border, backgroundColor: c.panel }]}>
             {stats.map((x, i) => (
-              <View
-                key={x.label}
-                style={[s.flex, i === 2 && s.statLast]}
-              >
-                <View style={[i > 0 && [s.statNext, { borderColor: c.hair }], i > 0 && narrow && s.statNarrow, i === 2 && s.right]}>
-                  <Text style={[t(narrow ? 22 : 24, c.text, fonts.sans600), { lineHeight: narrow ? 26.4 : 28.8, letterSpacing: -0.65 }]}>
-                    {num(x.value)}
-                  </Text>
-                  <Text style={[t(narrow ? 11.5 : 12, c.muted), s.statLabel]}>{x.label}</Text>
-                </View>
+              <View key={x.label} style={[s.stat, i > 0 && [s.statNext, { borderColor: c.hair }]]}>
+                <Text style={[s.statValue, { color: c.text }]}>{num(x.value)}</Text>
+                <Text style={[T.section, { color: c.muted }]}>{x.label}</Text>
               </View>
             ))}
           </View>
-          {incomplete && (
-            <Text style={[t(12, c.muted), s.help]}>«—» означает, что данных за часть дней нет. Итог по неполным данным не считаем.</Text>
-          )}
 
-          <View style={[s.between, s.heading]}>
-            <Text accessibilityRole="header" style={[t(narrow ? 16 : 17, c.text, fonts.sans600), s.headingText]}>
-              Списано по дням
-            </Text>
-            {!!days.length && (
-              <Text style={t(13, c.muted)}>
-                {days[0]?.label} – {days.at(-1)?.label}
-              </Text>
-            )}
-          </View>
+          <SectionBox title="Списано по дням" count={days.length ? `${days[0]?.label} – ${days.at(-1)?.label}` : undefined} style={s.fit}>
           {days.length === 0 ? (
-            <Text style={[t(13, c.muted), s.empty]}>Данных за период пока нет</Text>
+            <Text style={[T.rowMeta, s.empty, { color: c.muted, backgroundColor: c.panel }]}>данных нет</Text>
           ) : (
             <>
-              <View style={s.chart}>
+              <View style={[s.chart, { backgroundColor: c.panel }]}>
                 {[s.line1, s.line2, s.line3].map((line, i) => (
                   <View key={i} style={[s.line, line, { backgroundColor: c.hair }]} />
                 ))}
@@ -370,15 +266,14 @@ export function VoiceUsageScreen({ insets, onBack, quota, period, onPeriod, days
                     style={s.flex}
                   >
                     <View style={s.column}>
-                      {d.date === day?.date && <View style={[s.selected, { backgroundColor: c.accent }]} />}
                       {(week || d.date === day?.date) && (
-                        <Text numberOfLines={1} allowFontScaling={false} style={[t(12, d.date === day?.date ? c.accent : c.muted, fonts.mono600), { backgroundColor: c.bg, lineHeight: 17 }, !week && { minWidth: 26, textAlign: 'center', alignSelf: i < 2 ? 'flex-start' : i >= days.length - 2 ? 'flex-end' : 'center' }]}>
+                        <Text numberOfLines={1} allowFontScaling={false} style={[T.rowValue, { fontSize: 11, lineHeight: 17, color: d.date === day?.date ? c.text : c.muted, backgroundColor: c.panel }, !week && { minWidth: 26, textAlign: 'center', alignSelf: i < 2 ? 'flex-start' : i >= days.length - 2 ? 'flex-end' : 'center' }]}>
                           {num(d.charged)}
                         </Text>
                       )}
                       {!!d.charged && (
                         <View
-                          style={[s.bar, { width: week ? '58%' : '72%', backgroundColor: d.date === day?.date ? c.accent : dark ? '#6387bd' : BAR, height: `${(d.charged / max) * (79 / 98) * 100}%` }]}
+                          style={[s.bar, { width: week ? '58%' : '72%', backgroundColor: day && d.date !== day.date ? c.hairStrong : c.text, height: `${(d.charged / max) * (79 / 98) * 100}%` }]}
                         />
                       )}
                     </View>
@@ -387,18 +282,19 @@ export function VoiceUsageScreen({ insets, onBack, quota, period, onPeriod, days
                         numberOfLines={1}
                         allowFontScaling={false}
                         style={[
-                          t(week ? 12 : 11, d.date === day?.date ? c.text : c.muted),
+                          T.rowMeta,
+                          { color: d.date === day?.date ? c.text : c.muted },
                           s.tick,
                           !week && (i === 0 ? s.tickFirst : i === days.length - 1 ? s.tickLast : s.tickWide),
                         ]}
                       >
-                        {week ? d.weekday : d.label}
+                        {week ? d.weekday.toLocaleLowerCase('ru-RU') : d.label}
                       </Text>
                     )}
                   </Pressable>
                 ))}
               </View>
-              <View style={[s.nav, { backgroundColor: c.alt }]}>
+              <View style={[s.nav, { backgroundColor: c.panel, borderColor: c.border }]}>
                 {arrow('back', prev)}
                 <Pressable
                   accessibilityRole="button"
@@ -406,79 +302,77 @@ export function VoiceUsageScreen({ insets, onBack, quota, period, onPeriod, days
                   onPress={() => select(day ? null : (days[days.length - 1]?.date ?? null))}
                   style={s.center}
                 >
-                  <Text numberOfLines={1} style={t(14, c.text, fonts.sans600)}>
+                  <Text numberOfLines={1} style={[T.rowTitle, { color: c.text }]}>
                     {day ? `${day.weekday}, ${day.label}` : 'Весь период'}
                   </Text>
-                  <Text numberOfLines={1} style={t(12, c.muted)}>
-                    {day ? `Списано ${num(day.charged)} · Не распознано ${num(day.missed)}` : 'Выберите день на графике'}
-                  </Text>
+                  {day ? (
+                    <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }]}>
+                      {`списано ${num(day.charged)} · не распознано ${num(day.missed)}`}
+                    </Text>
+                  ) : null}
                 </Pressable>
                 {arrow('forward', next)}
               </View>
             </>
           )}
+          </SectionBox>
 
-          <View style={[s.between, s.heading, s.historyHead]}>
-            <Text accessibilityRole="header" style={[t(narrow ? 16 : 17, c.text, fonts.sans600), s.headingText]}>
-              История
-            </Text>
-            {day && (
-              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => select(null)}>
-                <Text style={t(13, c.accent)}>Все дни</Text>
-              </Pressable>
-            )}
+          <SectionBox
+            title="История"
+            count={pad2(shown.length)}
+            action={day ? { label: 'Все дни', onPress: () => select(null) } : undefined}
+            style={s.fit}
+          >
+          <View style={{ backgroundColor: c.panel }}>
+            <OptionGrid
+              inset
+              options={[
+                { key: 'all', label: 'Все' },
+                { key: 'charged', label: 'Списания' },
+                { key: 'free', label: 'Без списания' },
+              ]}
+              value={filter}
+              onChange={(v) => {
+                setFilter(v as 'all' | 'charged' | 'free');
+                setExpanded(false);
+              }}
+            />
           </View>
-          <OptionGrid
-            options={[
-              { key: 'all', label: 'Все' },
-              { key: 'charged', label: 'Списания' },
-              { key: 'free', label: 'Без списания' },
-            ]}
-            value={filter}
-            onChange={(v) => {
-              setFilter(v as 'all' | 'charged' | 'free');
-              setExpanded(false);
-            }}
-          />
           {shown.length === 0 && (
-            <Text style={[t(13, c.muted), s.empty]}>
-              {entries.length === 0 ? 'Команд пока нет' : 'В доступной истории нет подходящих команд'}
-            </Text>
+            <Text style={[T.rowMeta, s.empty, { color: c.muted, backgroundColor: c.panel }]}>команд нет</Text>
           )}
           {visible.map((e, i) => (
             <View key={e.key}>
-              {visible[i - 1]?.date !== e.date && <Text style={[t(13, c.muted, fonts.sans600), s.caption, s.date]}>{e.label}</Text>}
+              {visible[i - 1]?.date !== e.date && (
+                <View style={[s.date, { backgroundColor: c.bg, borderColor: c.hair }]}><Text style={[T.section, { color: c.muted }]}>{e.label}</Text></View>
+              )}
               <Pressable
                 accessibilityRole="button"
                 accessibilityHint="Открыть подробности команды"
                 onPress={() => setSheet(e)}
-                style={[s.entry, { borderColor: c.hair }]}
+                style={[s.entry, { borderColor: c.hair, backgroundColor: c.panel }]}
               >
-                <View style={s.flex}>
-                  <Text numberOfLines={1} style={t(14)}>
+                <View style={s.copy}>
+                  <Text numberOfLines={1} style={[T.rowTitle, { color: c.text }]}>
                     {e.title}
                   </Text>
-                  <Text style={[t(12, c.muted), s.entryTime]}>
+                  <Text style={[T.rowMeta, { color: c.muted }]}>
                     {e.time} мск
-                    {e.charged === false ? ' · Без списания' : ''}
+                    {e.charged === false ? ' · без списания' : ''}
                   </Text>
                 </View>
                 <View style={s.tokens}>
-                  <Text style={t(14, c.text, fonts.sans600)}>{thousands(e.tokens)}</Text>
-                  <Text style={t(12, c.muted)}>{tokenWord(e.tokens)}</Text>
+                  <Text style={[T.rowValue, { color: c.text }]}>{thousands(e.tokens)}</Text>
+                  <Text style={[T.rowMeta, { color: c.muted }]}>{tokenWord(e.tokens)}</Text>
                 </View>
-                <Icon name="forward" size={15} color={c.muted} />
+                <Icon name="chevronRight" size={12} color={c.muted} strokeWidth={2.2} />
               </Pressable>
             </View>
           ))}
           {shown.length > visible.length && (
-            <Pressable accessibilityRole="button" onPress={() => setExpanded(true)} style={[s.link, s.more]}>
-              <Text style={t(14, c.accent)}>Ещё записи · {shown.length - visible.length}</Text>
-            </Pressable>
+            <MenuRow label={`Ещё записи · ${shown.length - visible.length}`} onPress={() => setExpanded(true)} arrow={false} />
           )}
-          <Text style={[t(12, c.muted), s.footnote]}>
-            Время московское. Среднее учитывает все дни периода, в том числе без команд. В истории доступны только 30 последних записей.
-          </Text>
+          </SectionBox>
         </>
       )}
 
@@ -486,115 +380,61 @@ export function VoiceUsageScreen({ insets, onBack, quota, period, onPeriod, days
         <HelpSheet quota={quota} bottom={insets.bottom} onClose={() => setSheet(null)} />
       )}
       {entry && (
-        <Sheet title={entry.title} bottom={insets.bottom} onClose={() => setSheet(null)}>
-          <Text style={[t(14, c.muted), s.entryDate]}>
-            {fullDate(entry.date, entry.label)} · {entry.time} мск
-          </Text>
-          <Text style={[t(16, c.text, fonts.sans600), s.status]}>
-            {entry.charged === null ? 'Нет данных о списании' : entry.charged ? 'Списана 1 команда' : 'Без списания'}
-          </Text>
-          {!!entry.meta && <Text style={[t(14, c.muted), s.entryNote]}>{entry.meta}</Text>}
+        <ModalSheet title={entry.title} bottom={insets.bottom} onClose={() => setSheet(null)}>
+          <SectionBox title={`${fullDate(entry.date, entry.label)} · ${entry.time} мск`} style={s.fit}>
+            <MenuRow label={entry.charged === null ? 'Нет данных о списании' : entry.charged ? 'Списана 1 команда' : 'Без списания'} />
+            {entryRows.map(([label, value]) => <MenuRow key={label} label={label} value={value} />)}
+          </SectionBox>
+          {!!entry.meta && <Text style={[s.note, { color: c.muted }]}>{entry.meta}</Text>}
           {entryNotes.map((note) => (
-            <Text key={note} style={[t(14, c.muted), s.entryNote]}>
+            <Text key={note} style={[s.note, { color: c.muted }]}>
               {note}
             </Text>
           ))}
-          <View style={[s.rows, { borderColor: c.hair }]}>
-            {entryRows.map(([label, value]) => (
-              <View key={label} style={[s.between, s.row]}>
-                <Text style={t(14, c.muted)}>{label}</Text>
-                <Text style={t(14, c.text, fonts.sans600)}>{value}</Text>
-              </View>
-            ))}
-          </View>
-          <View style={[s.dayTotal, { backgroundColor: c.alt }]}>
-            <Text style={[t(13), s.dayTotalText]}>{entryTotal}</Text>
-          </View>
-          <SheetButton primary label="К истории" onPress={() => setSheet(null)} />
-        </Sheet>
+          <Text style={[s.note, { color: c.text }]}>{entryTotal}</Text>
+          <PushButton kind="primary" label="К истории" onPress={() => setSheet(null)} />
+        </ModalSheet>
       )}
 
-      <Pressable accessibilityRole="link" onPress={onSpend} style={[s.between, s.spend]}>
-        <Text style={t(14, c.accent, fonts.sans500)}>Расходы на ИИ</Text>
-        <Icon name="forward" size={16} color={c.accent} />
-      </Pressable>
+      <MenuCard><MenuRow first label="Расходы на ИИ" onPress={onSpend} /></MenuCard>
     </AccountPage>
   );
 }
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
+  fit: { flexShrink: 0 },
   flex: { flex: 1, minWidth: 0 },
-  between: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8) },
-  notice: { flexDirection: 'row', alignItems: 'center', gap: px(12), paddingHorizontal: px(12), marginBottom: px(12) },
-  link: { minHeight: hit(44), justifyContent: 'center' },
-  loader: { marginBottom: px(12) },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8) },
+  notice: { borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(10), padding: px(10) },
+  loader: { marginBottom: px(4) },
   loaderBig: { marginVertical: px(48) },
-  caption: { lineHeight: 17 },
-  quotaLabels: { marginTop: px(5) },
-  quota: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: px(8), marginTop: px(4), marginBottom: px(10) },
-  big: { lineHeight: 34.56, letterSpacing: -1.15 },
-  large: { lineHeight: 36.72 },
-  of: { lineHeight: 18, letterSpacing: -0.5 },
-  track: { height: px(9), overflow: 'hidden', marginBottom: px(8) },
-  fill: { height: '100%',},
-  update: { flexDirection: 'row', alignItems: 'center', gap: px(6), minHeight: hit(44), marginTop: px(2), marginBottom: px(13) },
-  clock: { width: 14, height: 14, borderWidth: 1.2 },
-  clockHour: { position: 'absolute', left: 5.2, top: 2.2, width: 1.2, height: 4.2 },
-  clockMinute: { position: 'absolute', left: 5.2, top: 5.4, width: 3.6, height: 1.2 },
-  help: { lineHeight: 18, marginBottom: px(12) },
-  stats: { flexDirection: 'row', gap: px(6), marginTop: px(17), marginBottom: px(4) },
-  statNext: { borderLeftWidth: StyleSheet.hairlineWidth, paddingLeft: px(12) },
-  statNarrow: { paddingLeft: px(8) },
-  statLast: { flex: 1.23 },
-  right: { alignItems: 'flex-end' },
-  statLabel: { lineHeight: 15, marginTop: px(3) },
-  heading: { minHeight: px(40), alignContent: 'center', marginTop: px(16) },
-  historyHead: { marginBottom: px(4) },
-  headingText: { letterSpacing: -0.45 },
-  chart: { flexDirection: 'row', height: px(124), marginTop: px(5) },
-  line: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
-  line1: { top: px(19) },
-  line2: { top: px(58) },
-  line3: { top: px(98) },
+  meter: { gap: px(8), paddingHorizontal: px(8), paddingVertical: px(10) },
+  note: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
+  strong: { fontFamily: fonts.sans600 },
+  phrase: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 22 },
+  stats: { flexDirection: 'row', borderWidth: S.border },
+  stat: { flex: 1, minWidth: 0, gap: px(4), paddingVertical: px(10), paddingHorizontal: px(8) },
+  statNext: { borderLeftWidth: S.hairline },
+  statValue: { fontFamily: fonts.mono600, fontSize: 20, lineHeight: 24, letterSpacing: -0.6 },
+  chart: { flexDirection: 'row', height: px(132), paddingTop: px(5), paddingHorizontal: px(8) },
+  line: { position: 'absolute', left: 0, right: 0, height: S.hairline },
+  line1: { top: px(24) },
+  line2: { top: px(63) },
+  line3: { top: px(103) },
   column: { height: px(98), justifyContent: 'flex-end', alignItems: 'center' },
-  selected: { position: 'absolute', left: '5%', right: '5%', top: px(16), bottom: px(-2), opacity: 0.1 },
-  bar: { maxWidth: px(31),},
-  tick: { position: 'absolute', top: px(103), left: 0, right: 0, textAlign: 'center' },
+  bar: { maxWidth: px(31) },
+  tick: { position: 'absolute', top: px(105), left: 0, right: 0, textAlign: 'center' },
   tickWide: { left: px(-20), right: px(-20) },
   tickFirst: { right: px(-40), textAlign: 'left' },
   tickLast: { left: px(-40), textAlign: 'right' },
-  nav: { flexDirection: 'row', alignItems: 'center', minHeight: px(47), marginTop: px(8) },
-  arrow: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
-  center: { flex: 1, minWidth: 0, minHeight: hit(44), alignItems: 'center', justifyContent: 'center' },
-  empty: { textAlign: 'center', paddingVertical: px(14) },
-  date: { marginTop: px(18), marginBottom: px(5) },
-  entry: { flexDirection: 'row', alignItems: 'center', gap: px(6), minHeight: px(56), paddingVertical: px(8), borderBottomWidth: StyleSheet.hairlineWidth },
-  entryTime: { marginTop: px(3) },
-  tokens: { alignItems: 'flex-end' },
-  more: { alignItems: 'center' },
-  footnote: { lineHeight: 17, marginTop: px(14) },
-  overlay: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-  sheet: { flexGrow: 0, flexShrink: 1, maxHeight: '94%',},
-  sheetBody: { paddingTop: px(18), paddingHorizontal: px(18) },
-  sheetNarrow: { paddingHorizontal: px(13) },
-  sheetHead: { flexDirection: 'row', alignItems: 'flex-start', gap: px(8), minHeight: px(32), marginBottom: px(8) },
-  sheetTitle: { lineHeight: 24, letterSpacing: -0.55, paddingVertical: px(4) },
-  close: { width: hit(44), height: hit(44), marginVertical: px(-6), marginRight: px(-8), alignItems: 'center', justifyContent: 'center' },
-  actions: { marginTop: px(10) },
-  action: { flexDirection: 'row', gap: px(8), minHeight: hit(45), marginTop: px(8), alignItems: 'center', justifyContent: 'center' },
-  helpMeter: { marginTop: px(14), marginBottom: px(4) },
-  helpClock: { marginTop: px(12) },
-  resetNote: { lineHeight: 18, marginBottom: px(6) },
-  divider: { borderBottomWidth: StyleSheet.hairlineWidth, marginTop: px(12) },
-  phrase: { lineHeight: 22, marginTop: px(12) },
-  paragraph: { lineHeight: 19.88, marginTop: px(12), letterSpacing: -0.09 },
-  entryDate: { lineHeight: 19.88, letterSpacing: -0.09 },
-  entryNote: { lineHeight: 19.88, marginTop: px(12), letterSpacing: -0.09 },
-  status: { lineHeight: 20, marginTop: px(13) },
-  rows: { marginVertical: px(12), paddingVertical: px(5), borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
-  row: { minHeight: px(30), paddingVertical: px(5) },
-  dayTotal: { paddingVertical: px(10), paddingHorizontal: px(12),},
-  dayTotalText: { lineHeight: 18 },
-  spend: { minHeight: hit(44), marginTop: px(8) },
+  nav: { flexDirection: 'row', alignItems: 'stretch', minHeight: hit(S.row), borderTopWidth: S.border },
+  arrow: { width: hit(44), alignItems: 'center', justifyContent: 'center' },
+  arrowLeft: { borderRightWidth: S.border },
+  arrowRight: { borderLeftWidth: S.border },
+  center: { flex: 1, minWidth: 0, minHeight: hit(44), gap: px(2), alignItems: 'center', justifyContent: 'center' },
+  empty: { textAlign: 'center', paddingVertical: px(16) },
+  date: { minHeight: px(24), paddingHorizontal: px(8), borderTopWidth: S.hairline, justifyContent: 'center' },
+  entry: { flexDirection: 'row', alignItems: 'center', gap: px(8), minHeight: hit(S.row), paddingVertical: px(6), paddingLeft: px(8), paddingRight: px(10), borderTopWidth: S.hairline },
+  copy: { flex: 1, minWidth: 0, gap: px(2) },
+  tokens: { alignItems: 'flex-end', gap: px(2) },
 }));

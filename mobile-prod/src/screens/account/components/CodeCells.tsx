@@ -1,5 +1,5 @@
-import { forwardRef, useEffect, useState } from 'react';
-import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { forwardRef, useEffect } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { fonts, size as S, useTheme } from '@/ui';
@@ -25,8 +25,7 @@ const NOT_CODE = /[^0-9A-Za-zА-Яа-яЁё]/g;
 const SHAKE_STEP = 50;
 
 /**
- * Код из письма (digits): отдельные равные ячейки, активная в фокусе — с синей рамкой и чертой.
- * Код группы (text): ячейки 60px в общей рамке, пустые — «·», следующая — красная черта.
+ * Код из письма (digits) и код группы (text): ячейки 60px в общей рамке, пустые — «·», следующая — красная черта.
  * Ввод идёт в одно прозрачное поле поверх ячеек: так работают вставка целого кода,
  * подсказка кода с клавиатуры (one-time-code / sms-otp) и стирание.
  */
@@ -35,8 +34,6 @@ export const CodeCells = forwardRef<TextInput, Props>(function CodeCells(
   ref,
 ) {
   const { c } = useTheme();
-  const compact = useWindowDimensions().width <= 355;
-  const [focused, setFocused] = useState(false);
   const shake = useSharedValue(0);
 
   useEffect(() => {
@@ -58,25 +55,9 @@ export const CodeCells = forwardRef<TextInput, Props>(function CodeCells(
   const clean = (t: string) => (text ? t.replace(NOT_CODE, '') : t.replace(/\D/g, '')).slice(0, length);
 
   return (
-    <Animated.View style={[text ? styles.row : styles.digitRow, { borderColor: c.border }, shakeStyle]}>
+    <Animated.View style={[styles.row, { borderColor: error ? c.red : c.border }, shakeStyle]}>
       {Array.from({ length }, (_, i) => {
         const digit = value[i];
-        if (!text) {
-          const active = focused && i === current;
-          return (
-            <View
-              key={i}
-              style={[
-                styles.digitCell,
-                compact && styles.digitCellCompact,
-                { backgroundColor: c.panel, borderWidth: active ? 2 : 1, borderColor: error ? c.red : active ? c.accent : c.border },
-              ]}
-            >
-              {digit ? <Text style={[styles.mailDigit, compact && styles.mailDigitCompact, { color: ink }]}>{digit}</Text> : null}
-              {active ? <View style={[styles.digitCaret, { backgroundColor: error ? c.red : c.accent }]} /> : null}
-            </View>
-          );
-        }
         return (
           <View
             key={i}
@@ -99,8 +80,6 @@ export const CodeCells = forwardRef<TextInput, Props>(function CodeCells(
               }
             : undefined
         }
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
         keyboardType={text ? 'default' : 'number-pad'}
         autoComplete={text ? 'off' : Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
         textContentType={text ? 'none' : 'oneTimeCode'}
@@ -120,12 +99,6 @@ export const CodeCells = forwardRef<TextInput, Props>(function CodeCells(
 });
 
 const styles = StyleSheet.create({
-  digitRow: { flexDirection: 'row', gap: 6 },
-  digitCell: { flex: 1, minWidth: 0, minHeight: 59, alignItems: 'center', justifyContent: 'center' },
-  digitCellCompact: { minHeight: 51 },
-  mailDigit: { fontFamily: fonts.sans500, fontSize: 25 },
-  mailDigitCompact: { fontSize: 23 },
-  digitCaret: { width: 2, height: 24 },
   row: { flexDirection: 'row', borderWidth: S.border },
   cell: { height: 60, alignItems: 'center', justifyContent: 'center' },
   digit: { fontFamily: fonts.mono600, fontSize: 28 },

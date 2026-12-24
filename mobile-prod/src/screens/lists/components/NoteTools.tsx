@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { numberOf, parseLine } from '@/lib/note';
 import { inlineToHtml, stripInline } from '@/lib/noteHtml';
-import { fonts, useTheme } from '@/ui';
+import { fonts, Icon, PushButton, SheetHead, size as S, type as T, useTheme } from '@/ui';
 import { Text, TextInput } from '@/ui/ScaledText';
 import { NOTE_TYPE } from './NoteEditor';
 import { NoteTable } from './NoteTable';
@@ -130,7 +130,7 @@ export function NoteTools({ editor, onClose, onSketch, canSketch }: Props) {
               onPress={() => setFolded((f) => (closed ? f.filter((n) => n !== i) : [...f, i]))} style={s.arrow}
               accessibilityRole="button" accessibilityLabel={`${closed ? 'Развернуть' : 'Свернуть'} раздел «${name}»`} aria-expanded={!closed}
             >
-              <Text style={[s.h2, { color: c.accent }]}>{closed ? '▸' : '▾'}</Text>
+              <Icon name={closed ? 'chevronDown' : 'chevronUp'} size={14} color={c.text} strokeWidth={2.5} />
             </Pressable>
           </View>
         );
@@ -200,31 +200,24 @@ export function NoteTools({ editor, onClose, onSketch, canSketch }: Props) {
   const back = () => (view === 'menu' ? onClose() : setView('menu'));
 
   const button = (title: string, onPress: () => void, disabled = false, primary = false) => (
-    <Pressable
-      key={title} onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title}
-      accessibilityState={{ disabled }}
-      style={({ pressed }) => [s.button, { backgroundColor: primary ? c.accent : c.alt, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
-    >
-      <Text style={[s.label, { color: primary ? c.bg : c.text }]}>{title}</Text>
-    </Pressable>
+    <PushButton key={title} label={title} onPress={onPress} disabled={disabled} kind={primary ? 'primary' : 'plain'} style={s.button} />
   );
-  const input = [s.input, { color: c.text, backgroundColor: c.alt, borderColor: c.muted }];
+  const input = [s.input, { color: c.text, backgroundColor: c.panel, borderColor: c.border }];
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={back}>
       <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Закрыть панель" />
-        <View style={[s.sheet, view === 'sections' && s.tall, { backgroundColor: c.bg }]} accessibilityViewIsModal>
+        <View style={[s.sheet, view === 'sections' && s.tall, { backgroundColor: c.bg, borderTopColor: c.border }]} accessibilityViewIsModal>
           {view === 'table' ? (
             <NoteTable text={editor.read()} onSave={(text: string) => { editor.replace(text); onClose(); }} onCancel={() => setView('menu')} />
           ) : (
             <>
-              <View style={s.head}>
-                <Text style={[s.title, { color: c.text }]} accessibilityRole="header">{view === 'link' ? 'Вставить ссылку' : view === 'sections' ? 'Разделы' : 'Форматирование'}</Text>
-                <Pressable onPress={back} style={s.close} accessibilityRole="button">
-                  <Text style={[s.label, { color: c.accent }]}>{view === 'menu' ? 'Закрыть' : 'Назад'}</Text>
-                </Pressable>
-              </View>
+              <SheetHead
+                title={view === 'link' ? 'Вставить ссылку' : view === 'sections' ? 'Разделы' : 'Форматирование'}
+                closeLabel={view === 'menu' ? 'Закрыть' : 'Назад'}
+                onClose={back}
+              />
               <ScrollView key={view} keyboardShouldPersistTaps="handled" contentContainerStyle={view === 'sections' ? undefined : s.grid}>
                 {view === 'sections' ? outline() : view === 'link' ? (
                   <>
@@ -249,10 +242,7 @@ export function NoteTools({ editor, onClose, onSketch, canSketch }: Props) {
                     {button('Ссылка', openLink)}
                     {button('Таблица', () => setView('table'))}
                     {button('Зарисовка', onSketch, !canSketch)}
-                    <Text style={[s.note, { color: c.muted }]}>
-                      {checks.length ? `Отмечено: ${checks.filter((b) => b.checked).length} из ${checks.length}` : 'Галочек пока нет'}
-                      {noMark ? '. Для маркера сначала выделите текст.' : '. Маркер не ставится там, где собьёт ссылку или стиль.'}
-                    </Text>
+                    {checks.length ? <Text style={[T.caption, s.note, { color: c.muted }]}>{`Отмечено ${checks.filter((b) => b.checked).length} из ${checks.length}`}</Text> : null}
                   </>
                 )}
               </ScrollView>
@@ -277,13 +267,9 @@ const s = StyleSheet.create({
   bold: { fontFamily: fonts.sans700 },
   mono: { fontFamily: fonts.mono400, fontSize: NOTE_TYPE.mono },
   quote: { borderLeftWidth: 2, paddingLeft: 12 },
-  sheet: { width: '100%', maxWidth: 560, maxHeight: '85%', alignSelf: 'center', padding: 16, paddingBottom: 28 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  title: { flex: 1, fontSize: 18, fontWeight: '700' },
-  close: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
+  sheet: { width: '100%', maxWidth: 560, maxHeight: '85%', alignSelf: 'center', borderTopWidth: S.border, padding: 16, paddingBottom: 28, gap: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  button: { flexGrow: 1, flexBasis: '45%', minHeight: 48, alignItems: 'center', justifyContent: 'center', padding: 8 },
-  label: { fontSize: 15, fontWeight: '600', textAlign: 'center' },
-  input: { width: '100%', minHeight: 48, borderWidth: 1, paddingHorizontal: 12, fontSize: 16 },
+  button: { flexGrow: 1, flexBasis: '45%' },
+  input: { width: '100%', minHeight: 48, borderWidth: S.border, paddingHorizontal: 12, fontSize: 16 },
   note: { width: '100%', fontSize: 14, paddingVertical: 4 },
 });

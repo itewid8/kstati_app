@@ -1,11 +1,11 @@
 // Вставка зарисовки как вложения заметки.
 import { useEffect, useRef, useState } from 'react';
 import {
-  Modal, Platform, Pressable, StyleSheet, View, useColorScheme, useWindowDimensions,
+  Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions,
   type GestureResponderEvent, type ViewStyle,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { useTheme } from '@/ui';
+import { fonts, PushButton, size as S, type as T, useTheme } from '@/ui';
 import { Text } from '@/ui/ScaledText';
 
 type Stroke = { color: string; d: string };
@@ -18,18 +18,6 @@ const SIZES = [[720, 0.8], [480, 0.6], [320, 0.5]] as const;
 const COLORS = [['#000000', 'Чёрный'], ['#1565C0', 'Синий'], ['#D32F2F', 'Красный']] as const;
 const webCanvas = Platform.OS === 'web'
   ? ({ touchAction: 'none', userSelect: 'none', cursor: 'crosshair' } as unknown as ViewStyle) : null;
-
-/** Фон и текст берём только парой, чтобы не потерять контраст. */
-function palette(theme: unknown, dark: boolean) {
-  const root = (theme ?? {}) as Record<string, unknown>;
-  const source = (root.colors ?? root.c ?? root) as Record<string, unknown>;
-  const find = (keys: string[]) =>
-    keys.map((key) => source[key]).find((v): v is string => typeof v === 'string');
-  const bg = find(['surface', 'card', 'bg', 'background']);
-  const fg = find(['text', 'ink', 'foreground', 'fg']);
-  if (bg && fg) return { bg, fg };
-  return dark ? { bg: '#1C1C1E', fg: '#FFFFFF' } : { bg: '#FFFFFF', fg: '#1C1C1E' };
-}
 
 function renderWeb(strokes: Stroke[], width: number, quality: number): string {
   const canvas = document.createElement('canvas');
@@ -51,7 +39,8 @@ function renderWeb(strokes: Stroke[], width: number, quality: number): string {
 }
 
 export function NoteSketch({ onSave, onCancel }: { onSave: (jpeg: string) => void; onCancel: () => void }) {
-  const { bg, fg } = palette(useTheme(), useColorScheme() === 'dark');
+  const { c } = useTheme();
+  const { bg, text: fg } = c;
   const win = useWindowDimensions();
   const width = Math.round(Math.max(160, Math.min(win.width - 58, 480, ((win.height - 260) * W) / H)));
   const height = Math.round((width * H) / W);
@@ -122,21 +111,16 @@ export function NoteSketch({ onSave, onCancel }: { onSave: (jpeg: string) => voi
   };
 
   const button = (label: string, onPress: () => void, disabled = false, primary = false) => (
-    <Pressable
-      accessibilityRole='button' accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-      style={[styles.button, primary && { backgroundColor: fg }, disabled && styles.disabled]}
-    >
-      <Text style={[styles.label, { color: primary ? bg : fg }]}>{label}</Text>
-    </Pressable>
+    <PushButton label={label} onPress={onPress} disabled={disabled} kind={primary ? 'primary' : 'plain'} style={styles.button} />
   );
   const locked = busy || !strokes.length;
 
   return (
     <Modal visible transparent animationType='fade' statusBarTranslucent onRequestClose={onCancel}>
       <View style={styles.backdrop}>
-        <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: bg, width: width + 34 }]}>
-          <Text accessibilityRole='header' style={[styles.title, { color: fg }]}>Рисунок</Text>
-          <View style={styles.frame}>
+        <View accessibilityViewIsModal style={[styles.sheet, { backgroundColor: bg, borderColor: c.border, width: width + 35 }]}>
+          <Text accessibilityRole='header' style={[T.h2, { color: fg }]}>Рисунок</Text>
+          <View style={[styles.frame, { borderColor: c.border }]}>
             <View
               ref={field} collapsable={false} accessibilityLabel='Поле для рисования'
               style={[{ width, height, backgroundColor: '#FFFFFF' }, webCanvas]}
@@ -183,14 +167,12 @@ export function NoteSketch({ onSave, onCancel }: { onSave: (jpeg: string) => voi
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
-  sheet: { padding: 16, gap: 10 },
-  title: { fontSize: 18, fontWeight: '600' },
-  frame: { borderWidth: 1, borderColor: '#8E8E93', alignSelf: 'center' },
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
-  actions: { justifyContent: 'flex-end' },
+  sheet: { padding: 14.5, gap: 10, borderWidth: S.border },
+  frame: { borderWidth: S.border, alignSelf: 'center' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  actions: {},
   swatch: { width: 44, height: 44, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 28, height: 28, borderWidth: 1, borderColor: '#8E8E93' },
-  button: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
-  label: { fontSize: 15 },
-  disabled: { opacity: 0.4 },
+  dot: { width: 28, height: 28 },
+  button: { flexGrow: 1 },
+  label: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
 });

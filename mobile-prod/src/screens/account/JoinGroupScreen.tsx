@@ -4,11 +4,11 @@
  */
 import { createDensityStyles } from '@/ui/density';
 import { memo, useState } from 'react';
-import { Platform, StyleSheet, View, useWindowDimensions, type TextStyle } from 'react-native';
-import { fonts, useTheme } from '@/ui';
+import { Platform, StyleSheet, View, type TextStyle } from 'react-native';
+import { fonts, size as S, useTheme } from '@/ui';
 import { Text, TextInput } from '@/ui/ScaledText';
 import type { PageInsets } from './components/AccountPage';
-import { GroupFrame, GroupLead } from './GroupFrame';
+import { GroupFrame } from './GroupFrame';
 
 export const GROUP_CODE_LENGTH = 6;
 
@@ -47,7 +47,6 @@ const NO_INSETS: PageInsets = { top: 0, bottom: 0 };
 export const JoinGroupScreen = memo(function JoinGroupScreen(props: JoinGroupScreenProps) {
   const { c } = useTheme();
   const styles = useStyles();
-  const narrow = useWindowDimensions().width <= 365;
   const [focused, setFocused] = useState(false);
   // Родитель может отбросить кириллицу из code, поэтому помним и последний ввод
   const [typedCyrillic, setTypedCyrillic] = useState(false);
@@ -75,33 +74,23 @@ export const JoinGroupScreen = memo(function JoinGroupScreen(props: JoinGroupScr
       disabled={!ready}
       busy={busy}
     >
-      <GroupLead>
-        Введите шесть символов из приглашения. Сначала вы увидите группу и выберете, какие дела ей показать.
-      </GroupLead>
       <View>
         <View
           pointerEvents="none"
           aria-hidden
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={styles.cells}
+          style={[styles.cells, { backgroundColor: c.panel, borderColor: invalid ? c.red : c.border }]}
         >
           {CELLS.map((index) => {
             const active = index === activeIndex;
             return (
               <View
                 key={index}
-                style={[
-                  styles.cell,
-                  narrow && styles.cellNarrow,
-                  {
-                    backgroundColor: c.panel,
-                    borderColor: invalid ? c.red : active ? c.accent : c.border,
-                    borderWidth: active ? 2 : 1,
-                  },
-                ]}
+                style={[styles.cell, index > 0 && { borderLeftWidth: S.border, borderLeftColor: c.border }]}
               >
-                <Text style={[styles.symbol, narrow && styles.symbolNarrow, { color: c.text }]}>{value[index] ?? '·'}</Text>
+                <Text style={[styles.symbol, { color: value[index] ? c.text : c.muted }]}>{value[index] ?? '·'}</Text>
+                {active ? <View style={[styles.caret, { backgroundColor: c.red }]} /> : null}
               </View>
             );
           })}
@@ -127,7 +116,6 @@ export const JoinGroupScreen = memo(function JoinGroupScreen(props: JoinGroupScr
           style={[styles.input, WEB_INPUT]}
         />
       </View>
-      <Text style={[styles.note, { color: c.muted }]}>Латинские буквы и цифры. Можно вставить весь код.</Text>
       {wrongLayout ? (
         <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.note, { color: c.red }]}>
           Проверьте раскладку. В коде только латинские буквы и цифры.
@@ -143,11 +131,10 @@ export const JoinGroupScreen = memo(function JoinGroupScreen(props: JoinGroupScr
 });
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
-  cells: { paddingTop: px(2), flexDirection: 'row', gap: px(6) },
-  cell: { flex: 1, height: px(58), alignItems: 'center', justifyContent: 'center' },
-  cellNarrow: { height: px(50) },
-  symbol: { fontFamily: fonts.mono600, fontSize: 25 },
-  symbolNarrow: { fontSize: 22 },
+  cells: { flexDirection: 'row', borderWidth: S.border },
+  cell: { flex: 1, height: px(60), alignItems: 'center', justifyContent: 'center' },
+  symbol: { fontFamily: fonts.mono600, fontSize: 26 },
+  caret: { position: 'absolute', left: 9, right: 9, bottom: 10, height: 3 },
   /** Прозрачное поле поверх ячеек принимает ввод, нажатия и вставку */
   input: {
     position: 'absolute',
@@ -161,5 +148,5 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
     color: 'transparent',
     fontSize: 16,
   },
-  note: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, marginTop: px(8) },
+  note: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
 }));

@@ -4,10 +4,14 @@
  * Презентационный экран: код, отсчёт и ошибка — пропсами, проверка и отправка — у вызывающего.
  */
 import { memo } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { Icon, fonts, useTheme } from '@/ui';
+import { fonts, PushButton, useTheme } from '@/ui';
+import { BrandTile } from './components/AccountIcons';
+import { AccountPage } from './components/AccountPage';
 import { CodeCells } from './components/CodeCells';
+import { ErrorLine } from './components/ErrorLine';
+import { TextLink } from './components/TextLink';
 
 export type CodeScreenProps = {
   /** Куда ушло письмо */
@@ -42,7 +46,6 @@ const NO_INSETS = { top: 0, bottom: 0 };
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
 export const CodeScreen = memo(function CodeScreen(props: CodeScreenProps) {
-  const compact = useWindowDimensions().width <= 355;
   const {
     email,
     code,
@@ -64,96 +67,28 @@ export const CodeScreen = memo(function CodeScreen(props: CodeScreenProps) {
   const canResend = !waiting && !busy && !!onResend;
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.screen, { backgroundColor: c.bg, paddingTop: insets.top }]}
+    <AccountPage
+      caption={`${mode === 'reset' ? 'Восстановление' : 'Регистрация'} · 2 из 3`}
+      title="Код из письма"
+      insets={insets}
+      onBack={onBack}
+      headerRight={<BrandTile />}
+      footer={<TextLink label="Вернуться ко входу" disabled={busy} onPress={onLogin} />}
     >
-      <ScrollView
-        style={styles.screen}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ flexGrow: 1, paddingHorizontal: compact ? 18 : 24, paddingBottom: insets.bottom + 18 }}
-      >
-        <View style={[styles.top, compact && styles.topCompact]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Назад" onPress={onBack} style={styles.back}>
-            <Icon name="back" color={c.text} size={20} />
-            <Text style={[styles.backText, { color: c.text }]}>Назад</Text>
-          </Pressable>
-          <View style={styles.step}>
-            <Text style={[styles.stepText, { color: c.muted }]}>{mode === 'reset' ? 'Восстановление' : 'Регистрация'}</Text>
-            <Text style={[styles.stepCount, { color: c.muted }]}>2 из 3</Text>
-          </View>
-        </View>
-
-        <Text accessibilityRole="header" style={[styles.title, compact && styles.titleCompact, { color: c.text }]}>
-          Код из письма
-        </Text>
-        <Text style={[styles.description, compact && styles.descriptionCompact, { color: c.muted }]}>
-          {`Введите ${length} цифр из письма на адрес`}
-        </Text>
-        <Text style={[styles.email, { color: c.text }]}>{email}</Text>
-        <Pressable accessibilityRole="button" onPress={onBack} style={styles.change}>
-          <Text style={[styles.changeText, { color: c.accent }]}>Изменить почту</Text>
-        </Pressable>
-
-        <View style={styles.code}>
-          <CodeCells value={code} onChange={onChangeCode} length={length} error={error} editable={!busy} autoFocus={autoFocus} />
-        </View>
-
-        {errorText ? (
-          <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.error, { color: c.red }]}>
-            {errorText}
-          </Text>
-        ) : null}
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={waiting ? `Отправить ещё раз через ${resendIn} с` : 'Отправить ещё раз'}
-          accessibilityState={{ disabled: !canResend }}
-          disabled={!canResend}
-          onPress={onResend}
-          style={styles.resend}
-        >
-          <Text style={[styles.resendText, { color: canResend ? c.accent : c.muted }]}>
-            {waiting ? `Отправить ещё раз через ${clock(resendIn)}` : 'Отправить ещё раз'}
-          </Text>
-        </Pressable>
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: busy }}
-          onPress={onLogin}
-          disabled={busy}
-          style={styles.login}
-        >
-          <Text style={[styles.loginText, { color: c.accent }]}>Вернуться ко входу</Text>
-        </Pressable>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <Text style={[styles.email, { color: c.text }]}>{email}</Text>
+      <CodeCells value={code} onChange={onChangeCode} length={length} error={error} editable={!busy} autoFocus={autoFocus} />
+      <ErrorLine text={errorText} />
+      <PushButton
+        label={waiting ? `Отправить ещё раз · ${clock(resendIn)}` : 'Отправить ещё раз'}
+        name={waiting ? `Отправить ещё раз через ${resendIn} с` : 'Отправить ещё раз'}
+        disabled={!canResend}
+        onPress={onResend}
+      />
+      <PushButton label="Изменить почту" onPress={onBack} />
+    </AccountPage>
   );
 });
 
-/** Варианты Compact — для ширины до 355 */
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  top: { marginTop: 6, minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  topCompact: { marginTop: 1, minHeight: 52 },
-  back: { minHeight: 44, marginLeft: -6, paddingRight: 9, flexDirection: 'row', alignItems: 'center', gap: 2 },
-  backText: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20 },
-  step: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepText: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
-  stepCount: { fontFamily: fonts.mono500, fontSize: 12 },
-  title: { marginTop: 12, fontFamily: fonts.sans600, fontSize: 32, lineHeight: 36, letterSpacing: -1.2 },
-  titleCompact: { fontSize: 28, lineHeight: 31 },
-  description: { marginTop: 10, fontFamily: fonts.sans500, fontSize: 15, lineHeight: 22, letterSpacing: -0.19 },
-  descriptionCompact: { fontSize: 14, lineHeight: 20 },
-  email: { marginTop: 4, fontFamily: fonts.sans600, fontSize: 15, lineHeight: 21, letterSpacing: -0.19 },
-  change: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
-  changeText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
-  code: { marginTop: 12 },
-  error: { marginTop: 12, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
-  resend: { marginTop: 10, minHeight: 46, alignSelf: 'flex-start', justifyContent: 'center' },
-  resendText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20, letterSpacing: -0.19, fontVariant: ['tabular-nums'] },
-  login: { marginTop: 8, minHeight: 44, alignSelf: 'center', justifyContent: 'center' },
-  loginText: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 20, letterSpacing: -0.19 },
+  email: { fontFamily: fonts.mono500, fontSize: 12, lineHeight: 17 },
 });

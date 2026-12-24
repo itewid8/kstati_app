@@ -51,7 +51,9 @@ const bothTexts = (live: string, mine: string) => {
 /** «20 дек 2026 · 10:24» */
 const stampText = (stamp: string) => {
   const day = dateOfStamp(stamp);
-  return `${dayMonthShort(day).toLowerCase()} ${day.slice(0, 4)} · ${timeOfStamp(stamp)}`;
+  // Год нужен только у прошлогодних заметок
+  const year = day.slice(0, 4) === String(new Date().getFullYear()) ? '' : ` ${day.slice(0, 4)}`;
+  return `${dayMonthShort(day).toLowerCase()}${year}, ${timeOfStamp(stamp)}`;
 };
 
 export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: routeTopic }: { id: ID; topicId: ID | null }) {

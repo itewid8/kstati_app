@@ -8,7 +8,7 @@ import { createDensityStyles } from '@/ui/density';
 import { memo, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { Icon, IconButton, SectionBox, fonts, size as S, space, useTheme } from '@/ui';
+import { Icon, IconButton, SectionBox, fonts, size as S, space, type as T, useTheme } from '@/ui';
 import { AccountHeader } from '../account/components/AccountHeader';
 import { Loading, PhoneNotice, Tick } from '../phone/PhoneParts';
 
@@ -78,7 +78,7 @@ export const NoteImportScreen = memo(function NoteImportScreen(props: NoteImport
     <View style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView
         style={[styles.screen, { backgroundColor: c.bg }]}
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + S.topBarTop, paddingBottom: insets.bottom + (ready ? 170 : 24) }]}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + S.innerTop, paddingBottom: insets.bottom + (ready ? 170 : 24) }]}
         showsVerticalScrollIndicator={false}
       >
         <AccountHeader
@@ -193,30 +193,30 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
   content: { paddingHorizontal: px(space.side) },
-  body: { marginTop: px(12), gap: px(8) },
-  box: { borderWidth: S.hairline,},
+  body: { marginTop: px(12), gap: px(10) },
+  box: { borderWidth: S.border },
   pick: { padding: px(12), gap: px(12) },
-  formats: { fontFamily: fonts.sans400, fontSize: 11 },
+  formats: T.rowMeta,
   source: { minHeight: hit(52), paddingLeft: px(10), paddingRight: px(8), flexDirection: 'row', alignItems: 'center', gap: px(10) },
   text: { flex: 1, minWidth: 0, gap: px(3) },
-  title: { fontFamily: fonts.sans500, fontSize: 14 },
-  meta: { fontFamily: fonts.sans400, fontSize: 11 },
-  small: { height: 32, paddingHorizontal: px(10), borderWidth: S.hairline, justifyContent: 'center' },
-  smallText: { fontFamily: fonts.sans400, fontSize: 11 },
+  title: { ...T.rowTitle },
+  meta: T.rowMeta,
+  small: { height: 32, paddingHorizontal: px(10), borderWidth: S.border, justifyContent: 'center' },
+  smallText: T.small,
   step: { paddingHorizontal: px(10), paddingVertical: px(10), flexDirection: 'row', gap: px(10) },
   num: { width: 20, fontFamily: fonts.mono600, fontSize: 11, lineHeight: 19 },
   stepText: { flex: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
   more: { height: hit(S.row), paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline },
   head: { height: hit(S.sectionHeader), paddingHorizontal: px(8), flexDirection: 'row', alignItems: 'center', gap: px(8) },
-  headText: { fontFamily: fonts.sans600, fontSize: 11 },
+  headText: T.section,
   row: { minHeight: hit(56), paddingHorizontal: px(10), paddingVertical: px(6), flexDirection: 'row', alignItems: 'center', gap: px(10), borderTopWidth: S.hairline },
   faded: { opacity: 0.4 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: px(12), paddingHorizontal: px(space.side), gap: px(10), borderTopWidth: S.hairline },
-  dest: { height: hit(40), paddingHorizontal: px(10), borderWidth: S.hairline, flexDirection: 'row', alignItems: 'center', gap: px(10) },
-  destLabel: { fontFamily: fonts.sans400, fontSize: 11 },
-  destValue: { flex: 1, fontFamily: fonts.sans600, fontSize: 13 },
+  dest: { height: hit(40), paddingHorizontal: px(10), borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  destLabel: T.fieldLabel,
+  destValue: { flex: 1, ...T.rowTitle },
   buttons: { flexDirection: 'row', gap: px(8) },
-  button: { height: hit(44), borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
+  button: { height: hit(44), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   main: { flex: 2 },
-  buttonText: { fontFamily: fonts.sans600, fontSize: 13 },
+  buttonText: T.action,
 }));

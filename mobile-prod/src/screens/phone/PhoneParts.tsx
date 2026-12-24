@@ -4,7 +4,7 @@ import { memo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import type { PhoneAccess } from '@/lib/phoneCalendarNative';
-import { fonts, size as S, useTheme } from '@/ui';
+import { Icon, fonts, size as S, type as T, useTheme } from '@/ui';
 
 /** Нет доступа, нет модуля в сборке или пусто — строка и (если есть) одна кнопка */
 export const PhoneNotice = memo(function PhoneNotice({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) {
@@ -48,23 +48,22 @@ export const Loading = memo(function Loading() {
   );
 });
 
-/** Квадрат-галочка 20px */
+/** Отметка 18px: выбрано — залита цветом текста */
 export const Tick = memo(function Tick({ on }: { on: boolean }) {
   const styles = useStyles();
   const { c } = useTheme();
   return (
-    <View style={[styles.tick, { borderColor: c.border, backgroundColor: on ? c.text : c.bg }]}>
-      {on ? <View style={[styles.tickMark, { borderColor: c.bg }]} /> : null}
+    <View style={[styles.tick, { borderColor: c.text, backgroundColor: on ? c.text : 'transparent' }]}>
+      {on ? <Icon name="check" size={12} color={c.bg} /> : null}
     </View>
   );
 });
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  box: { borderWidth: S.hairline, padding: px(12), gap: px(12) },
+  box: { borderWidth: S.border, padding: px(12), gap: px(12) },
   text: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
-  button: { height: hit(44), borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { fontFamily: fonts.sans600, fontSize: 13 },
+  button: { height: hit(44), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  buttonText: T.action,
   loading: { height: 80, alignItems: 'center', justifyContent: 'center' },
-  tick: { width: 20, height: 20, borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
-  tickMark: { width: 10, height: 6, borderLeftWidth: 2, borderBottomWidth: 2, transform: [{ rotate: '-45deg' }], marginTop: -2 },
+  tick: { width: S.checkbox, height: S.checkbox, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
 }));

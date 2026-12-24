@@ -9,7 +9,7 @@ import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useEffect, useRef, useState, type Ref, type ReactNode } from 'react';
 import { BackHandler, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { fonts, Icon, TopBar, size as S, space, useTheme, type TopBarAction } from '@/ui';
+import { Icon, TopBar, size as S, space, type as T, useTheme, type TopBarAction } from '@/ui';
 import { NO_FORMAT, NoteEditor, NoteToolbar, type NoteEditorHandle, type NoteFormat, type NoteTool } from './components/NoteEditor';
 import { useNoteKeyboard } from './components/NoteLines';
 import { NoteSketch } from './components/NoteSketch';
@@ -61,10 +61,8 @@ export type NoteScreenProps = {
 
 const NO_INSETS = { top: 0, bottom: 0 };
 /** Текст — под верхней панелью */
-const TOP = S.topBarTop + S.topBarHeight + 8;
-/** Панель: отступы сверху и снизу 8, над клавиатурой — 4 */
-const BAR_PAD = 8;
-const KB_GAP = 4;
+const TOP = S.innerTop + S.topBarHeight + 14;
+const LINKS_PAD = 8;
 
 export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
   const styles = useStyles();
@@ -187,37 +185,43 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
 
   // Панель — только пока пишут (как на iPhone): над клавиатурой или над нижним краем
   const tools = editable && focused;
-  const barBottom = noteBarBottom(keyboard, KB_GAP, insets.bottom + BAR_PAD);
-  const barHeight = noteTool + (stylesOpen ? notePanel : 0);
+  const barBottom = noteBarBottom(keyboard, 0, insets.bottom);
+  const barHeight = noteTool + (stylesOpen ? notePanel : 0) + S.border;
   const showLinks = !!links && !tools && !keyboard.visible;
-  const bottom = tools ? barBottom + barHeight + BAR_PAD : showLinks ? linksH + insets.bottom + BAR_PAD : keyboard.overlap;
+  const bottom = tools ? barBottom + barHeight : showLinks ? linksH + insets.bottom + LINKS_PAD : keyboard.overlap;
 
   return (
     <View ref={root} style={[styles.screen, { backgroundColor: c.bg }]}>
-      <TopBar lead={{ kind: 'back', label: caption, onBack, onLabel: props.onTopic, labelHint: 'Тема:' }} actions={actions} style={[styles.side, { top: insets.top + S.topBarTop }]} />
-      <View pointerEvents="none" style={[styles.headLine, { top: insets.top + TOP - 6, backgroundColor: c.hair }]} />
+      <TopBar lead={{ kind: 'back', label: caption, onBack, onLabel: props.onTopic, labelHint: 'Тема:' }} actions={actions} style={[styles.side, { top: insets.top + S.innerTop }]} />
       <View style={[styles.body, { top: insets.top + TOP, bottom }]}>
         {props.stamp || props.access ? (
           <View style={styles.metaRow}>
             <Text style={[styles.stamp, { color: c.muted }]}>{props.stamp}</Text>
             {props.access ? (
-              <View style={styles.metaAccess}>
-                <Icon name={props.access.shared ? 'people' : 'lock'} size={14} color={c.muted} />
-                <Text numberOfLines={1} style={[styles.metaText, { color: c.muted }]}>{props.access.label}</Text>
-              </View>
+              <Pressable
+                accessibilityRole={props.onTopic ? 'button' : 'text'}
+                accessibilityLabel={`Кто видит: ${props.access.label}`}
+                disabled={!props.onTopic}
+                onPress={props.onTopic}
+                hitSlop={9}
+                style={[styles.metaAccess, { borderColor: c.border, backgroundColor: c.panel }]}
+              >
+                <Icon name={props.access.shared ? 'people' : 'lock'} size={12} color={c.text} strokeWidth={2.4} />
+                <Text numberOfLines={1} style={[T.sectionTitle, styles.metaText, { color: c.text }]}>{props.access.label}</Text>
+              </Pressable>
             ) : null}
           </View>
         ) : null}
         {props.photos?.length ? (
           <View {...keepFocus} style={styles.photos}>
             {props.photos.map((photo, index) => (
-              <View key={index} style={props.photos?.length === 1 ? styles.single : styles.thumbnail}>
+              <View key={index} style={[props.photos?.length === 1 ? styles.single : styles.thumbnail, { borderColor: c.border }]}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Открыть фото ${index + 1}`} onPress={() => setPreview(photo)} style={StyleSheet.absoluteFill}>
                   <Image source={{ uri: 'data:image/jpeg;base64,' + photo }} style={styles.photo} />
                 </Pressable>
                 {editable && props.onRemovePhoto ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Удалить фото ${index + 1}`} onPress={() => props.onRemovePhoto?.(index)} hitSlop={8} style={styles.remove}>
-                    <Icon name="close" color="#fff" size={17} />
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Удалить фото ${index + 1}`} onPress={() => props.onRemovePhoto?.(index)} hitSlop={4} style={[styles.remove, { backgroundColor: c.text }]}>
+                    <Icon name="close" color={c.bg} size={16} />
                   </Pressable>
                 ) : null}
               </View>
@@ -226,11 +230,11 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
               <Modal transparent animationType="fade" onRequestClose={() => setPreview(null)}>
                 <Pressable accessibilityRole="button" accessibilityLabel="Закрыть фото" onPress={() => setPreview(null)} style={styles.full}>
                   <Image resizeMode="contain" style={StyleSheet.absoluteFill} source={{ uri: 'data:image/jpeg;base64,' + preview }} />
-                  <View style={[styles.remove, { top: insets.top + 12, right: 12, height: 44, width: 44 }]}><Icon name="close" color="#fff" size={23} /></View>
+                  <View style={[styles.remove, { top: insets.top + 12, right: 12, height: 44, width: 44, backgroundColor: c.text }]}><Icon name="close" color={c.bg} size={23} /></View>
                 </Pressable>
                 {editable && props.onReplacePhoto ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel="Заменить фото" onPress={() => props.onReplacePhoto?.(props.photos?.indexOf(preview) ?? -1)} style={[styles.replace, { bottom: insets.bottom + 16 }]}>
-                    <Text style={[styles.photoLabel, { color: '#fff' }]}>Заменить фото</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Заменить фото" onPress={() => props.onReplacePhoto?.(props.photos?.indexOf(preview) ?? -1)} style={[styles.replace, { bottom: insets.bottom + 16, backgroundColor: c.panel, borderColor: c.border }]}>
+                    <Text style={[T.action, { color: c.text }]}>Заменить фото</Text>
                   </Pressable>
                 ) : null}
               </Modal>
@@ -241,12 +245,12 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
           <View {...keepFocus} style={styles.photoSteps}>
             {props.onUndoPhoto ? (
               <Pressable accessibilityRole="button" accessibilityLabel="Отменить удаление фото" onPress={props.onUndoPhoto} style={styles.photoStep}>
-                <Text style={[styles.photoLabel, { color: c.accent }]}>Вернуть фото</Text>
+                <Text style={[T.action, { color: c.text }]}>Вернуть фото</Text>
               </Pressable>
             ) : null}
             {props.onRedoPhoto ? (
               <Pressable accessibilityRole="button" accessibilityLabel="Повторить удаление фото" onPress={props.onRedoPhoto} style={styles.photoStep}>
-                <Text style={[styles.photoLabel, { color: c.accent }]}>Удалить снова</Text>
+                <Text style={[T.action, { color: c.text }]}>Удалить снова</Text>
               </Pressable>
             ) : null}
           </View>
@@ -268,14 +272,14 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
         />
       </View>
       {showLinks ? (
-        <View style={[styles.side, styles.links, { borderTopColor: c.hair, bottom: insets.bottom + BAR_PAD }]} onLayout={(e) => setLinksH(e.nativeEvent.layout.height)}>
+        <View style={[styles.side, styles.links, { borderTopColor: c.hair, bottom: insets.bottom + LINKS_PAD }]} onLayout={(e) => setLinksH(e.nativeEvent.layout.height)}>
           <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled>{links}</ScrollView>
         </View>
       ) : null}
       {tools ? (
         <>
-          <View style={[styles.bar, { height: barBottom + barHeight + BAR_PAD + S.hairline, backgroundColor: c.bg, borderTopColor: c.hair }]} />
-          <View {...barEvents} style={[styles.side, { bottom: barBottom }]}>
+          <View style={[styles.bar, { height: barBottom + barHeight, backgroundColor: c.bg }]} />
+          <View {...barEvents} style={[styles.tools, { bottom: barBottom }]}>
             <NoteToolbar format={format} stylesOpen={stylesOpen} onToggleStyles={toggleStyles} onTool={onTool} onDone={done} onExtras={openExtras} onPhoto={props.onAddPhoto} />
           </View>
         </>
@@ -296,25 +300,24 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
 });
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
-  headLine: { position: 'absolute', left: 0, right: 0, height: S.hairline },
-  metaRow: { minHeight: px(24), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(12), marginBottom: px(2) },
-  stamp: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: 12, lineHeight: 16 },
-  metaAccess: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: px(5) },
-  metaText: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
+  metaRow: { minHeight: px(26), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(12), marginBottom: px(6) },
+  stamp: { flexShrink: 0, ...T.caption, letterSpacing: 0.6 },
+  metaAccess: { height: px(26), paddingHorizontal: px(8), borderWidth: S.border, flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  metaText: { flexShrink: 1 },
   photos: { flexDirection: 'row', gap: px(8), paddingBottom: px(10) },
   // Одно фото — во всю ширину
-  single: { flex: 1, aspectRatio: 16 / 9 },
-  thumbnail: { width: '30%', maxWidth: px(100), aspectRatio: 1 },
-  photo: { width: '100%', height: '100%',},
+  single: { flex: 1, aspectRatio: 358 / 172, borderWidth: S.border },
+  thumbnail: { width: '30%', maxWidth: px(100), aspectRatio: 1, borderWidth: S.border },
+  photo: { width: '100%', height: '100%' },
   photoSteps: { flexDirection: 'row', flexWrap: 'wrap', columnGap: px(20) },
   photoStep: { minHeight: 44, justifyContent: 'center' },
-  photoLabel: { fontFamily: fonts.sans600, fontSize: 15 },
-  replace: { position: 'absolute', alignSelf: 'center', minHeight: 44, paddingHorizontal: 20, justifyContent: 'center', backgroundColor: 'rgba(60,60,60,0.9)' },
+  replace: { position: 'absolute', alignSelf: 'center', minHeight: 44, borderWidth: S.border, paddingHorizontal: 20, justifyContent: 'center' },
   full: { flex: 1, backgroundColor: 'rgba(0,0,0,0.94)' },
-  remove: { position: 'absolute', right: 3, top: 3, width: 28, height: 28, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', alignItems: 'center' },
+  remove: { position: 'absolute', right: -S.border, top: -S.border, width: 36, height: 36, justifyContent: 'center', alignItems: 'center' },
   screen: { flex: 1 },
   side: { position: 'absolute', left: px(space.side), right: px(space.side) },
   body: { position: 'absolute', left: px(space.side), right: px(space.side) },
-  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.hairline },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  tools: { position: 'absolute', left: 0, right: 0 },
   links: { maxHeight: 220, borderTopWidth: S.hairline },
 }));

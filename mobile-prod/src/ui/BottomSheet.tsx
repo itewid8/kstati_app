@@ -48,7 +48,7 @@ export const BottomSheet = memo(function BottomSheet({ visible, onClose, bottomI
           style,
         ]}
       >
-        <View style={[styles.grabber, { backgroundColor: c.hair }]} />
+        <View style={[styles.grabber, { backgroundColor: c.hairStrong }]} />
         {children}
       </View>
     </View>
