@@ -4,7 +4,7 @@ import { activityProps } from '@/adapters/lists/activity';
 import { isFreshEvent } from '@/lib/activity';
 import { useStore } from '@/lib/store';
 import { ActivityBanner } from '@/screens/lists/components/ActivityBanner';
-import { feedAvatar, useTheme } from '@/ui/useTheme';
+import { personTile, useTheme } from '@/ui/useTheme';
 import { useClock, usePersonColors, useSnapshot } from '../common';
 import { useBottomSpace } from '../common/layout';
 import { openEvent } from '../HomeContainer';
@@ -52,7 +52,7 @@ function Notification({ id, hide }: { id: string; hide: () => void }) {
     openEvent(useStore.getState(), router, id, edit);
   };
   return <ActivityBanner bottom={bottom} onDismiss={hide} row={{
-    ...feedAvatar(e.person.color, theme), letter: e.person.letter, name: e.person.name, text: e.action ?? e.text,
+    ...personTile(e.person.color, theme), letter: e.person.letter, name: e.person.name, text: e.action ?? e.text,
     target: e.target, info: e.info, meta: 'сейчас', gone: e.gone, onPress: () => open(false), onLongPress: () => open(true),
   }} />;
 }

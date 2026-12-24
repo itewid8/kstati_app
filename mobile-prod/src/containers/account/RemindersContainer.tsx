@@ -194,7 +194,7 @@ type CustomRuleSheetProps = {
 
 /** Своё время напоминания: за часы и минуты до начала или по дням */
 function CustomRuleSheet({ kind, rule, replace, rules, bottom, onApply, onClose }: CustomRuleSheetProps) {
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   const { width } = useWindowDimensions();
   const [initial] = useState(() => initialRule(kind, rule, rules, replace));
   const [mode, setMode] = useState<CustomRule>(initial.mode);
@@ -228,7 +228,7 @@ function CustomRuleSheet({ kind, rule, replace, rules, bottom, onApply, onClose 
           accessibilityRole="button"
           accessibilityLabel="Закрыть"
           onPress={onClose}
-          style={[StyleSheet.absoluteFill, { backgroundColor: dark ? '#00000099' : '#12141159' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}
         />
         <ScrollView
           bounces={false}
@@ -256,7 +256,7 @@ function CustomRuleSheet({ kind, rule, replace, rules, bottom, onApply, onClose 
                 accessibilityState={{ disabled: day.days <= 0 }}
                 disabled={day.days <= 0}
                 onPress={() => shiftDays(-1)}
-                style={[styles.dayButton, { backgroundColor: dark ? '#2c2e2e' : '#e7e7e0' }, day.days <= 0 && styles.disabled]}
+                style={[styles.dayButton, { backgroundColor: c.panel }, day.days <= 0 && styles.disabled]}
               >
                 <Text style={[styles.icon, { color: c.text, fontFamily: fonts.sans500 }]}>−</Text>
               </Pressable>
@@ -267,7 +267,7 @@ function CustomRuleSheet({ kind, rule, replace, rules, bottom, onApply, onClose 
                 accessibilityState={{ disabled: day.days >= MAX_DAYS }}
                 disabled={day.days >= MAX_DAYS}
                 onPress={() => shiftDays(1)}
-                style={[styles.dayButton, { backgroundColor: dark ? '#2c2e2e' : '#e7e7e0' }, day.days >= MAX_DAYS && styles.disabled]}
+                style={[styles.dayButton, { backgroundColor: c.panel }, day.days >= MAX_DAYS && styles.disabled]}
               >
                 <Text style={[styles.icon, { color: c.text, fontFamily: fonts.sans500 }]}>+</Text>
               </Pressable>
@@ -290,7 +290,7 @@ function CustomRuleSheet({ kind, rule, replace, rules, bottom, onApply, onClose 
 
           <Text style={[styles.note, { color: duplicate || late ? c.red : c.muted, fontFamily: fonts.sans500 }]}>{note}</Text>
           <WideButton
-            style={{ minHeight: 45, borderRadius: 6 }}
+            style={{ minHeight: 45,}}
             label={replace ? 'Применить' : 'Добавить'}
             disabled={unchanged || duplicate}
             onPress={() => onApply(spec)}
@@ -304,14 +304,14 @@ function CustomRuleSheet({ kind, rule, replace, rules, bottom, onApply, onClose 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { flexGrow: 0, maxHeight: '94%', borderTopLeftRadius: 16, borderTopRightRadius: 16 },
+  sheet: { flexGrow: 0, maxHeight: '94%',},
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 },
   title: { flex: 1, fontSize: 21, letterSpacing: -0.55 },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   icon: { fontSize: 18 },
   disabled: { opacity: 0.35 },
   days: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, gap: 10 },
-  dayButton: { flex: 1, minHeight: 45, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  dayButton: { flex: 1, minHeight: 45, alignItems: 'center', justifyContent: 'center' },
   daysLabel: { minWidth: 105, fontSize: 14, textAlign: 'center' },
   caption: { fontSize: 14, lineHeight: 18, marginTop: 16, marginBottom: 6 },
   note: { fontSize: 13, lineHeight: 20, textAlign: 'center', marginVertical: 12 },

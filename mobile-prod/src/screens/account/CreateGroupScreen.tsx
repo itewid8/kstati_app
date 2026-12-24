@@ -94,7 +94,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     paddingHorizontal: px(12),
     paddingVertical: 0,
     borderWidth: 1,
-    borderRadius: px(6),
+
     fontFamily: fonts.sans500,
     fontSize: 16,
     lineHeight: 21,
@@ -103,7 +103,6 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   option: {
     minHeight: hit(44),
     paddingHorizontal: px(14),
-    borderRadius: px(6),
     alignItems: 'center',
     justifyContent: 'center',
   },

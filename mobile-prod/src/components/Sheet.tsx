@@ -37,7 +37,7 @@ type Props = {
   inset?: boolean;
   /** Поверх открыто другое окно (полное окно дела): смахивание не закрывает это */
   locked?: boolean;
-  /** Компактная шторка: скругление и тень вместо рамки, без жука; поля задаёт содержимое */
+  /** Без жука; поля задаёт содержимое */
   compact?: boolean;
   /** Окно полностью снято: можно открывать следующий Modal (iOS не показывает два сразу) */
   onClosed?: () => void;
@@ -49,7 +49,7 @@ type Props = {
  * Смахнуть вниз из любого места — закрыть (если содержимое не прокручено вниз). Выезжает за 220 мс без пружин.
  */
 export function Sheet({ visible, onClose, children, header, footer, inset = false, locked = false, compact = false, onClosed }: Props) {
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const desktop = useDesktop();
@@ -164,13 +164,12 @@ export function Sheet({ visible, onClose, children, header, footer, inset = fals
   const translateY = Animated.add(y.interpolate({ inputRange: [0, 1], outputRange: [0, height * 0.6] }), drag);
   const opacity = y.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   const bottom = (compact ? 0 : 18) + insets.bottom;
-  const scrim = compact ? (dark ? '#00000088' : '#171b243e') : c.scrim;
 
   return (
     <Modal transparent visible={!dismissing} onDismiss={onDismiss} statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
       <ModalShot>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: scrim, opacity }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim, opacity }]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" style={styles.fill} onPress={onClose} />
         </Animated.View>
         <View style={styles.fill} pointerEvents="box-none" />
@@ -181,15 +180,14 @@ export function Sheet({ visible, onClose, children, header, footer, inset = fals
             styles.sheet,
             {
               backgroundColor: c.bg,
+              borderTopColor: c.border,
               maxHeight: header ? Math.max(0, height - insets.top - 36) : height * 0.9,
               paddingBottom: footer ? bottom : 0,
               transform: [{ translateY }],
             },
-            compact && styles.compact,
-            compact && (Platform.OS === 'web' ? ({ boxShadow: `0 -5px 22px ${dark ? '#0006' : '#0002'}` } as object) : styles.compactShadow),
           ]}
         >
-          {compact && header ? null : <View style={[styles.grabber, { backgroundColor: compact ? c.border : c.hair }, compact && styles.compactGrabber]} />}
+          <View style={[styles.grabber, { backgroundColor: c.hairStrong }]} />
           {header ? <View style={inset ? styles.footerInset : undefined}>{header}</View> : null}
           <ScrollView
             bounces={false}
@@ -212,16 +210,8 @@ export function Sheet({ visible, onClose, children, header, footer, inset = fals
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  sheet: { paddingTop: 8, borderTopLeftRadius: 17, borderTopRightRadius: 17 },
-  grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: 10 },
-  compact: {
-    borderTopWidth: 0, paddingTop: 9, borderTopLeftRadius: 17, borderTopRightRadius: 17,
-  },
-  /** Только натив: в web тень задаёт boxShadow */
-  compactShadow: {
-    shadowColor: '#000', shadowOffset: { width: 0, height: -8 }, shadowOpacity: 0.16, shadowRadius: 24, elevation: 16,
-  },
-  compactGrabber: { width: 38, height: 4, borderRadius: 2, marginBottom: 3 },
+  sheet: { paddingTop: 8, borderTopWidth: S.border },
+  grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: 12 },
   inset: { paddingHorizontal: space.side, gap: 10 },
   footerInset: { paddingHorizontal: space.side },
   center: { alignItems: 'center', justifyContent: 'center' },

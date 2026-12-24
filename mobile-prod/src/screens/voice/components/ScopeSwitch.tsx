@@ -47,12 +47,11 @@ function ScopeSwitchImpl<K extends string>({ options, value, onChange }: Props<K
 export const ScopeSwitch = memo(ScopeSwitchImpl) as typeof ScopeSwitchImpl;
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  row: { flexDirection: 'row', borderRadius: 10, padding: px(2), gap: px(2) },
+  row: { flexDirection: 'row', padding: px(2), gap: px(2) },
   option: {
     flex: 1,
     minHeight: hit(44),
     borderWidth: 1,
-    borderRadius: 8,
     paddingHorizontal: px(4),
     alignItems: 'center',
     justifyContent: 'center',

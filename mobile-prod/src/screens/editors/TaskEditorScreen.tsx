@@ -281,9 +281,9 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
 
 const MOVES = [['today', 'Сегодня'], ['tomorrow', 'Завтра'], ['hour', '+1 час']] as const;
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  notice: { minHeight: hit(44), borderRadius: 7, flexDirection: 'row', alignItems: 'center', gap: px(6), paddingHorizontal: px(10), marginVertical: px(6) },
+  notice: { minHeight: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(6), paddingHorizontal: px(10), marginVertical: px(6) },
   noticeT: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
   moves: { flexDirection: 'row', gap: px(6), paddingBottom: px(8) },
-  move: { flex: 1, minHeight: hit(44), alignItems: 'center', justifyContent: 'center', borderRadius: 6, borderWidth: S.hairline },
+  move: { flex: 1, minHeight: hit(44), alignItems: 'center', justifyContent: 'center', borderWidth: S.hairline },
   label: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
 }));

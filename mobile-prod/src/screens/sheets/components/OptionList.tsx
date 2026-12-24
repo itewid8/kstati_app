@@ -74,7 +74,7 @@ export const OptionEmpty = memo(function OptionEmpty({ text }: { text: string })
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  box: { borderWidth: S.hairline, borderRadius: 10, overflow: 'hidden' },
+  box: { borderWidth: S.hairline, overflow: 'hidden' },
   label: { fontFamily: fonts.sans500, fontSize: 14 },
   meta: { fontFamily: fonts.sans500, fontSize: 13 },
   mark: { fontFamily: fonts.sans600, fontSize: 14 },

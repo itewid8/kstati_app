@@ -11,7 +11,7 @@ import { Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEven
 import { Text } from '@/ui/ScaledText';
 import { GRID, type ViewFrame } from '@/lib/calendarLayout';
 import { BottomNav, Icon, fonts, KnitWatermark, SagGarland, SnowCap, Snowfall, WIN, WINTER, size as S, type as T, space, useDesktop, useTheme } from '@/ui';
-import { feedAvatar } from '@/ui/useTheme';
+import { personTile } from '@/ui/useTheme';
 import type { CalendarChromeProps, CalendarView } from '../types';
 import { PeriodSlots, type PeriodSlot } from './PeriodBar';
 import { HEADER_SIDE, ViewSwitch, type TasksSwitchValue } from './ViewSwitch';
@@ -76,7 +76,7 @@ type TopProps = Pick<CalendarChromeProps, 'me' | 'groupLabel' | 'hasNews' | 'onO
 export const CalendarTop = memo(function CalendarTop({ top, groupLabel, me, hasNews, onOpenGroup, onOpenFeed, onOpenSettings, onAdd }: TopProps) {
   const theme = useTheme();
   const { c } = theme;
-  const avatar = feedAvatar(me.color, theme);
+  const avatar = personTile(me.color, theme);
   const { width } = useWindowDimensions();
   const desktop = useDesktop();
   const fromGroup = useContext(GroupReturn) !== null;
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   group: { minHeight: 44, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, paddingRight: 8 },
   groupLabel: { ...T.group, flexShrink: 1 },
   target: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  news: { position: 'absolute', top: 10, right: 10, width: 9, height: 9, borderRadius: 5, borderWidth: 1 },
-  profile: { width: 34, height: 34, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
+  news: { position: 'absolute', top: 10, right: 10, width: 9, height: 9, borderWidth: 1 },
+  profile: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   period: { height: CAL.periodHeight, flexDirection: 'row', alignItems: 'center', gap: PERIOD_GAP },
 });

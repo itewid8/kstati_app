@@ -352,7 +352,7 @@ type WheelProps = TimeValue & {
 const hourLabel = (h: number) => pad2(h);
 
 export const TimeWheel = memo(function TimeWheel({ hour, minute, step = 5, onChange, dimmed, sheet }: WheelProps) {
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   const count = Math.round(60 / step);
   // Минуты не кратны шагу (07:03) — держим «фазу», лента 03, 08, 13…
   const phase = mod(minute, step);
@@ -370,7 +370,7 @@ export const TimeWheel = memo(function TimeWheel({ hour, minute, step = 5, onCha
 
   return (
     <View style={[sheet ? styles.sheetWheel : [styles.wheel, { borderColor: c.border, backgroundColor: c.panel }], dimmed && styles.dimmed]}>
-      <View pointerEvents="none" style={sheet ? [styles.sheetBand, { backgroundColor: dark ? '#2c2e2e' : '#e7e7e0' }] : [styles.band, { borderColor: c.hair }]} />
+      <View pointerEvents="none" style={sheet ? [styles.sheetBand, { backgroundColor: c.panel }] : [styles.band, { borderColor: c.hair }]} />
       <View style={[styles.columns, sheet && styles.sheetColumns]}>
         <WheelColumn
           count={24}
@@ -421,7 +421,7 @@ const styles = StyleSheet.create({
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   wheel: { flex: 1, borderWidth: S.border },
   sheetWheel: { height: 86, alignItems: 'center', justifyContent: 'center' },
-  sheetBand: { position: 'absolute', top: 27, height: 32, left: 0, right: 0, borderRadius: 5 },
+  sheetBand: { position: 'absolute', top: 27, height: 32, left: 0, right: 0,},
   sheetColumns: { width: 160, transform: [{ scale: 20 / SIZE_MID }] },
   dimmed: { opacity: 0.4 },
   band: {

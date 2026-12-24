@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   weekday: { flex: 1, minWidth: 0, textAlign: 'center', fontFamily: fonts.mono500, fontSize: 11, lineHeight: 16 },
   day: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center' },
   /** Квадрат выбранной даты по центру ячейки */
-  mark: { borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
+  mark: { alignItems: 'center', justifyContent: 'center' },
   dayText: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20 },
   dayStrong: { fontFamily: fonts.sans600 },
   dot: { position: 'absolute', alignSelf: 'center', width: 4, height: 4, borderRadius: 2 },

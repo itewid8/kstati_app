@@ -76,15 +76,14 @@ function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilte
 export const FilterTabs = memo(FilterTabsInner) as typeof FilterTabsInner;
 
 const useStyles = createDensityStyles(({ tab, px }) => StyleSheet.create({
-  row: { height: tab, flexDirection: 'row', padding: 3, borderRadius: 9 },
+  row: { height: tab, flexDirection: 'row', padding: 3,},
   tabs: { flex: 1, minWidth: 0, flexDirection: 'row' },
   /** Поля 6 как у кнопки в макете: при весах колонок они входят в ширину до деления остатка */
-  tab: { minWidth: 0, paddingHorizontal: px(2), borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  tab: { minWidth: 0, paddingHorizontal: px(2), alignItems: 'center', justifyContent: 'center' },
   overlap: { marginLeft: px(1) },
   filter: {
     width: 44,
     marginLeft: px(1),
-    borderRadius: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },

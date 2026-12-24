@@ -105,7 +105,7 @@ function ConfirmSheet({ visible, insets, title, text, action, dismiss, busy = fa
           >
             <Text style={[styles.actionText, narrow && styles.rowTitleNarrow, { color: c.bg }]}>{action}</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={onClose} style={[styles.action, narrow && styles.actionNarrow, { backgroundColor: scheme === 'dark' ? '#2c2e2e' : '#e7e7e0' }]}>
+          <Pressable accessibilityRole="button" onPress={onClose} style={[styles.action, narrow && styles.actionNarrow, { backgroundColor: c.panel }]}>
             <Text style={[styles.actionText, narrow && styles.rowTitleNarrow, { color: c.text }]}>{dismiss}</Text>
           </Pressable>
         </ScrollView>
@@ -517,7 +517,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     paddingTop: px(9), paddingBottom: px(18), borderBottomWidth: 1,
   },
   editGroupNarrow: { gap: px(11), paddingTop: px(4), paddingBottom: px(11) },
-  editFlag: { width: px(54), height: px(54), borderRadius: 9 },
+  editFlag: { width: px(54), height: px(54),},
   editFlagNarrow: { width: px(46), height: px(46) },
   editName: { fontSize: 22, lineHeight: 24.86, letterSpacing: -0.65 },
   editNameNarrow: { fontSize: 19, lineHeight: 21.47, letterSpacing: -0.5 },
@@ -536,7 +536,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   editHint: { marginTop: px(4), lineHeight: 17.55 },
   editSelection: {
     flexDirection: 'row', alignItems: 'center', gap: px(11), minHeight: hit(62),
-    marginTop: px(10), paddingVertical: px(10), paddingHorizontal: px(12), borderWidth: 1, borderRadius: 7,
+    marginTop: px(10), paddingVertical: px(10), paddingHorizontal: px(12), borderWidth: 1,
   },
   editSelectionNarrow: { marginTop: px(6), gap: px(7), minHeight: hit(56), paddingVertical: px(8), paddingHorizontal: px(10) },
   editCount: { letterSpacing: -0.55, fontFamily: fonts.mono500, fontSize: 13, lineHeight: 18 },
@@ -560,10 +560,10 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   pickerName: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 19.84, letterSpacing: -0.25 },
   group: {
     flexDirection: 'row', alignItems: 'center', gap: px(12),
-    marginTop: px(5), padding: px(12), borderRadius: 8,
+    marginTop: px(5), padding: px(12),
   },
   groupNarrow: { padding: px(10), marginTop: px(2) },
-  flag: { width: px(44), height: px(44), borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  flag: { width: px(44), height: px(44), alignItems: 'center', justifyContent: 'center' },
   groupName: { fontFamily: fonts.sans600, fontSize: 19, lineHeight: 23.18, letterSpacing: -0.54 },
   meta: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18.07, letterSpacing: -0.05 },
   question: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 20.4, letterSpacing: -0.38, marginTop: px(23), marginBottom: px(8) },
@@ -574,12 +574,12 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   rowTitleNarrow: { fontSize: 14, lineHeight: 18.2 },
   hint: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18.07, letterSpacing: -0.05, marginTop: px(3) },
   hintNarrow: { fontSize: 12.5, lineHeight: 17.375 },
-  radio: { width: 22, height: 22, borderRadius: 11, marginTop: 1, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  box: { width: 22, height: 22, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  radio: { width: 22, height: 22, marginTop: 1, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 10, height: 10,},
+  box: { width: 22, height: 22, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   selection: {
     flexDirection: 'row', alignItems: 'center', gap: px(12), minHeight: hit(56),
-    marginTop: px(7), paddingHorizontal: px(12), paddingVertical: px(11), borderWidth: 1, borderRadius: 7,
+    marginTop: px(7), paddingHorizontal: px(12), paddingVertical: px(11), borderWidth: 1,
   },
   selectionNarrow: { marginTop: px(5), paddingHorizontal: px(10), gap: px(10) },
   note: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18.07, letterSpacing: -0.05, marginTop: px(10) },
@@ -595,14 +595,14 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   bulkText: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18 },
   first: { marginTop: px(6) },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(18,20,24,0.33)' },
-  dialog: { flexGrow: 0, width: '100%', maxHeight: '92%', borderTopLeftRadius: 16, borderTopRightRadius: 16 },
+  dialog: { flexGrow: 0, width: '100%', maxHeight: '92%',},
   sheetBody: { paddingTop: px(20), paddingHorizontal: px(17) },
   sheetNarrow: { paddingHorizontal: px(14) },
   dialogTitle: { fontFamily: fonts.sans600, fontSize: 21, lineHeight: 26, letterSpacing: -0.6 },
   dialogText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20, marginTop: px(10) },
   action: {
     alignItems: 'center', justifyContent: 'center', minHeight: hit(47),
-    marginTop: px(8), paddingHorizontal: px(12), borderRadius: 6,
+    marginTop: px(8), paddingHorizontal: px(12),
   },
   actionNarrow: { minHeight: hit(45) },
   actionFirst: { marginTop: px(12) },

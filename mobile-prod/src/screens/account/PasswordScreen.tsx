@@ -4,7 +4,7 @@
  */
 import { memo, useCallback, useRef } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
-import { fonts, useTheme } from '@/ui';
+import { fonts, type as T, useTheme } from '@/ui';
 import { createDensityStyles } from '@/ui/density';
 import { Text } from '@/ui/ScaledText';
 import { AccountPage } from './components/AccountMenu';
@@ -93,13 +93,11 @@ export const PasswordScreen = memo(function PasswordScreen(props: PasswordScreen
         onBack={onBack}
         footer={<SaveBar canSave={canSave} busy={busy} onCancel={onCancel} onSave={onSave} bottomInset={insets.bottom} />}
       >
-        <Text style={[styles.note, styles.noteTop, { color: c.muted }]}>Используйте не меньше 8 символов. Избегайте простых сочетаний и повторов.</Text>
 
         {hasOld ? (
           <View style={fieldStyle}>
             <FieldHead label="Текущий пароль" />
             <Field
-              personal
               framed
               accessibilityLabel="Текущий пароль"
               value={old}
@@ -119,7 +117,6 @@ export const PasswordScreen = memo(function PasswordScreen(props: PasswordScreen
           <FieldHead label="Новый пароль" hint={password ? STRENGTH_LABEL[strength] : undefined} hintColor={strengthColor} />
           <Field
             ref={newRef}
-            personal
             framed
             accessibilityLabel="Новый пароль"
             value={password}
@@ -146,7 +143,6 @@ export const PasswordScreen = memo(function PasswordScreen(props: PasswordScreen
           <FieldHead label="Повторите пароль" hint={mismatch ? 'Не совпадает' : undefined} hintColor={c.red} />
           <Field
             ref={repeatRef}
-            personal
             framed
             accessibilityLabel="Повторите пароль"
             value={repeat}
@@ -160,10 +156,6 @@ export const PasswordScreen = memo(function PasswordScreen(props: PasswordScreen
             onSubmitEditing={canSave && !busy ? onSave : undefined}
           />
         </View>
-
-        <Text style={[styles.note, styles.noteBottom, { color: c.muted }]}>
-          После сохранения на других устройствах понадобится повторный вход.
-        </Text>
         <ErrorLine text={error} />
       </AccountPage>
     </KeyboardAvoidingView>
@@ -172,11 +164,8 @@ export const PasswordScreen = memo(function PasswordScreen(props: PasswordScreen
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   root: { flex: 1 },
-  note: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, letterSpacing: -0.09 },
-  noteTop: { marginTop: px(16) },
-  noteBottom: { marginTop: px(15) },
-  field: { marginTop: px(14) },
-  fieldNarrow: { marginTop: px(9) },
+  field: { marginTop: px(4) },
+  fieldNarrow: { marginTop: 0 },
   head: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -186,8 +175,8 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
     marginBottom: px(6),
   },
   headNarrow: { marginBottom: px(4) },
-  label: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 14, lineHeight: 20, letterSpacing: -0.2 },
-  hint: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 12.5, lineHeight: 17 },
-  track: { height: 4, borderRadius: 3, marginTop: px(8), overflow: 'hidden' },
-  fill: { height: 4, borderRadius: 3 },
+  label: { ...T.fieldLabel, flexShrink: 1 },
+  hint: { flexShrink: 1, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13 },
+  track: { height: 4, marginTop: px(8) },
+  fill: { height: 4 },
 }));

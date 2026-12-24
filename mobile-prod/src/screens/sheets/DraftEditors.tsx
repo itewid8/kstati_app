@@ -200,7 +200,7 @@ function WatchSection<K extends string>({ label, items, columns, stretch, fluidP
   fluidPadding?: number;
   onPress?: (key: K) => void;
 }) {
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   const sizes = typeof columns === 'number' ? [columns] : columns;
   const rows: WatchChoice<K>[][] = [];
   for (let i = 0; i < items.length; ) {
@@ -228,7 +228,7 @@ function WatchSection<K extends string>({ label, items, columns, stretch, fluidP
                   style={[
                     watchStyles.button,
                     fluidPadding === undefined ? watchStyles.equal : [watchStyles.fluid, { paddingHorizontal: fluidPadding }],
-                    { backgroundColor: item.selected ? c.text : dark ? '#2C2E2E' : '#E7E7E0' },
+                    { backgroundColor: item.selected ? c.text : c.panel },
                     item.disabled ? watchStyles.dimmed : null,
                   ]}
                 >
@@ -253,7 +253,7 @@ const watchStyles = StyleSheet.create({
   label: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
   rows: { gap: 5 },
   row: { flexDirection: 'row', gap: 5 },
-  button: { minWidth: 0, minHeight: 44, borderRadius: 6, paddingHorizontal: 4, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
+  button: { minWidth: 0, minHeight: 44, paddingHorizontal: 4, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
   equal: { flex: 1 },
   fluid: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
   buttonText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16, letterSpacing: -0.08, textAlign: 'center' },
@@ -261,7 +261,7 @@ const watchStyles = StyleSheet.create({
   spacer: { flex: 1, minWidth: 0 },
   yearSection: { paddingTop: 1, paddingBottom: 11, gap: 4 },
   yearRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  year: { width: 96, height: 47, borderWidth: 1, borderRadius: 7, paddingHorizontal: 8, paddingVertical: 0, textAlign: 'center', fontFamily: fonts.sans400, fontSize: 16, lineHeight: 21 },
+  year: { width: 96, height: 47, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 0, textAlign: 'center', fontFamily: fonts.sans400, fontSize: 16, lineHeight: 21 },
   yearError: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16, textAlign: 'right' },
 });
 

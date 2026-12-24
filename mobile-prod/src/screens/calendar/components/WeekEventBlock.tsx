@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.sans600, fontSize: TITLE_SIZE, lineHeight: LINE.title, letterSpacing: TITLE_TRACKING },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: CHECK_GAP },
   check: { width: CHECK, height: LINE.title, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  checkBox: { alignItems: 'center', justifyContent: 'center', borderRadius: 2, backgroundColor: CHECK_BG },
+  checkBox: { alignItems: 'center', justifyContent: 'center', backgroundColor: CHECK_BG },
   timeRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', gap: MARK_GAP },
   /** Время не шире колонки: при нехватке — многоточие, а не наезд */
   time: { flexShrink: 1, minWidth: 0, fontFamily: fonts.mono400, fontSize: MONO_SIZE, lineHeight: LINE.mono, letterSpacing: MONO_TRACKING, fontVariant: ['tabular-nums'] },

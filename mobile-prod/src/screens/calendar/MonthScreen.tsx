@@ -528,7 +528,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   /** Рамка поверх ячейки: содержимое не сдвигается */
   selected: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderWidth: 1 },
   outside: { opacity: 0.55 },
-  number: { width: 24, height: 23, borderRadius: 4, justifyContent: 'center', alignItems: 'center' },
+  number: { width: 24, height: 23, justifyContent: 'center', alignItems: 'center' },
   /** Место для «+N» справа */
   numberAside: { alignSelf: 'flex-start', marginLeft: 4 },
   numberSmall: { width: 21, height: 17 },
@@ -540,7 +540,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   item: { paddingLeft: px(3), overflow: 'hidden' },
   itemLine: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   itemTitle: { flex: 1, minWidth: 0 },
-  itemDone: { width: 6, height: 6, borderRadius: 1, alignItems: 'center', justifyContent: 'center' },
+  itemDone: { width: 6, height: 6, alignItems: 'center', justifyContent: 'center' },
   phoneItem: { borderWidth: 0.5, borderStyle: 'dashed', paddingLeft: px(2) },
   /** Название обрезается краем ячейки без многоточия (как в макете), не влезает — бегущая строка */
   itemText: { fontFamily: fonts.sans600, fontSize: 6.5, lineHeight: 9, letterSpacing: -0.065 },
@@ -560,5 +560,5 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   agendaTitle: { fontFamily: fonts.sans500, fontSize: 12, lineHeight: 15 },
   agendaMeta: { fontFamily: fonts.sans400, fontSize: 11, lineHeight: 14 },
   hit: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
-  check: { width: 19, height: 19, borderWidth: 1.5, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  check: { width: 19, height: 19, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 }));

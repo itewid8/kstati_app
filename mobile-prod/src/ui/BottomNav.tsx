@@ -10,7 +10,7 @@ import { Icon } from './Icon';
 import { size as S } from './tokens';
 import { useTheme } from './useTheme';
 import { useDesktop } from './desktop';
-import { SnowCap } from './winter/Winter';
+import { SnowCap, SunkSprite } from './winter/Winter';
 
 export type NavTab = 'home' | 'tasks' | 'wishes' | 'watch' | 'ideas';
 
@@ -24,7 +24,7 @@ const GLYPHS = {
   film: 'M5 4.25h14a2.5 2.5 0 0 1 2.5 2.5v10.5a2.5 2.5 0 0 1-2.5 2.5H5a2.5 2.5 0 0 1-2.5-2.5V6.75A2.5 2.5 0 0 1 5 4.25ZM10 8.6v6.8l5.5-3.4Z',
   note: 'M5 3h14a2 2 0 0 1 2 2v10.5L15.5 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM15 21v-6h6M7.5 8h9m-9 4h5.5',
 } as const;
-type GlyphName = keyof typeof GLYPHS;
+export type GlyphName = keyof typeof GLYPHS;
 
 const TABS: ReadonlyArray<{ key: NavTab; label: string; icon: GlyphName }> = [
   { key: 'home', label: 'Домой', icon: 'home' },
@@ -35,7 +35,7 @@ const TABS: ReadonlyArray<{ key: NavTab; label: string; icon: GlyphName }> = [
 ];
 
 /** Пиктограмма панели */
-const Glyph = ({ name, color }: { name: GlyphName; color: string }) => {
+export const Glyph = ({ name, color }: { name: GlyphName; color: string }) => {
   const { px } = useDensity();
   const side = px(ICON);
   return (
@@ -79,6 +79,9 @@ type Props = {
   addLabel?: string;
   /** REC нажатым, как при удержании (превью окна записи) */
   recHeld?: boolean;
+  /** Зимой (веб) кто стоит в сугробе на панели: снеговик справа, ёлки по отступам слева */
+  trees?: readonly number[];
+  man?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -243,7 +246,7 @@ export const BottomNav = memo(function BottomNav(props: Props) {
   return useDesktop() ? null : <BottomNavView {...props} />;
 });
 
-const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onAdd, addLabel = 'Добавить', recHeld, style }: Props) {
+const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onAdd, addLabel = 'Добавить', recHeld, trees, man, style }: Props) {
   const styles = useStyles();
   const { c } = useTheme();
   const recording = useContext(RecordingContext);
@@ -289,6 +292,8 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
         <RecButton onRec={onRec} recHeld={recHeld} dock style={styles.fill} />
       </View>
       <SnowCap seed={7} inset={S.border} />
+      {trees?.map((x) => <SunkSprite key={x} kind="tree" cell={1.5} frac={0.25} lip={3} seed={x} side="left" x={x} />)}
+      {man ? <SunkSprite kind="man" cell={1.5} frac={0.25} lip={3} seed={70} side="right" x={16} /> : null}
     </View>
   );
 });

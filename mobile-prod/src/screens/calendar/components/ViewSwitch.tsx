@@ -91,8 +91,8 @@ export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, o
 });
 
 const styles = StyleSheet.create({
-  row: { height: VIEW_HEIGHT, flexDirection: 'row', padding: 3, borderRadius: 9 },
+  row: { height: VIEW_HEIGHT, flexDirection: 'row', padding: 3,},
   rowDesktop: { height: 40 },
-  button: { minWidth: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 6 },
+  button: { minWidth: 0, alignItems: 'center', justifyContent: 'center',},
   icon: { width: 40 },
 });

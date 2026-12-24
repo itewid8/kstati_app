@@ -66,6 +66,6 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   symbol: { fontFamily: fonts.sans600, fontSize: 13 },
   main: { flex: 1, gap: px(1) },
   name: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 16 },
-  role: { height: 23, paddingHorizontal: px(6), borderRadius: 6, borderWidth: S.hairline, justifyContent: 'center' },
+  role: { height: 23, paddingHorizontal: px(6), borderWidth: S.hairline, justifyContent: 'center' },
   roleText: { fontFamily: fonts.sans500, fontSize: 11, lineHeight: 17 },
 }));

@@ -121,7 +121,7 @@ export const CodeCells = forwardRef<TextInput, Props>(function CodeCells(
 
 const styles = StyleSheet.create({
   digitRow: { flexDirection: 'row', gap: 6 },
-  digitCell: { flex: 1, minWidth: 0, minHeight: 59, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  digitCell: { flex: 1, minWidth: 0, minHeight: 59, alignItems: 'center', justifyContent: 'center' },
   digitCellCompact: { minHeight: 51 },
   mailDigit: { fontFamily: fonts.sans500, fontSize: 25 },
   mailDigitCompact: { fontSize: 23 },

@@ -2,7 +2,7 @@
  * «Смотреть» (C-Watch): очередь фильмов и сериалов. Открыта одна секция, она занимает
  * всё место; свёрнутая «Посмотрели» прижата к низу. Прокрутка у каждой секции своя. Галочка в строке — быстрая отметка «посмотрели».
  */
-import { feedAvatar } from '@/ui/useTheme';
+import { personTile } from '@/ui/useTheme';
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -236,7 +236,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
   } = props;
   const theme = useTheme();
   const { c } = theme;
-  const avatar = useMemo(() => feedAvatar(me.color, theme), [me.color, theme]);
+  const avatar = useMemo(() => personTile(me.color, theme), [me.color, theme]);
 
   const density = useDensity();
 
@@ -414,7 +414,7 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   tags: { height: 40, flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(8) },
   tagScroll: { flex: 1, minWidth: 0 },
   tagList: { alignItems: 'center', gap: px(6) },
-  tag: { height: 32, borderRadius: 8, paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  tag: { height: 32, paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', gap: px(6) },
   tagText: { fontSize: 13 },
   reset: { height: 40, justifyContent: 'center', paddingLeft: px(4) },
 }));

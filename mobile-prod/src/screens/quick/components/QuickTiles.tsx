@@ -195,11 +195,11 @@ const QuickDropdown = memo(function QuickDropdown({ section, current, onSegment 
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  row: { flexDirection: 'row', borderWidth: S.hairline, borderRadius: 10 },
-  dropHead: { height: hit(44), borderWidth: S.hairline, borderRadius: 10, paddingHorizontal: px(12), flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  row: { flexDirection: 'row', borderWidth: S.hairline,},
+  dropHead: { height: hit(44), borderWidth: S.hairline, paddingHorizontal: px(12), flexDirection: 'row', alignItems: 'center', gap: px(8) },
   dropLabel: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14 },
   flip: { transform: [{ rotate: '180deg' }] },
-  dropList: { maxHeight: 220, borderWidth: S.hairline, borderRadius: 10 },
+  dropList: { maxHeight: 220, borderWidth: S.hairline,},
   dropItem: { height: hit(44), paddingHorizontal: px(12), justifyContent: 'center' },
   /** Колонка сетки; кнопка в ней — на всю ширину */
   cell: { flex: 1, minWidth: 0, flexDirection: 'row' },

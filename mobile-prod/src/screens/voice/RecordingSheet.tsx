@@ -58,9 +58,6 @@ const BAR_MIN = 3;
 const BAR_MAX = 42;
 const TRACK = 80;
 const THUMB = 9;
-const METER_FILL = '#3c76e4';
-
-const tileColor = (dark: boolean) => (dark ? '#2c2e2e' : '#e7e7e0');
 
 function useNarrow() {
   return useWindowDimensions().width <= NARROW;
@@ -68,7 +65,7 @@ function useNarrow() {
 
 /** Шторка на телефоне, окно по центру на компьютере */
 export function VoicePanel({ title, onClose, bottomInset = 0, live = false, children }: VoicePanelProps) {
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   const desktop = useDesktop();
   const narrow = useNarrow();
   const { nav } = useDensity();
@@ -81,7 +78,7 @@ export function VoicePanel({ title, onClose, bottomInset = 0, live = false, chil
         accessibilityRole="button"
         accessible={false}
         onPress={onClose}
-        style={[StyleSheet.absoluteFill, { backgroundColor: dark ? '#00000088' : '#171b243e' }]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}
       />
       <View
         style={[
@@ -116,7 +113,7 @@ export function VoicePanel({ title, onClose, bottomInset = 0, live = false, chil
 
 /** Остаток голосовых команд на сегодня */
 export const VoiceMeter = memo(function VoiceMeter({ quota, top }: { quota?: VoiceQuota | null; top?: number }) {
-  const { dark, c } = useTheme();
+  const { c } = useTheme();
   let status = '';
   let percent = 0;
   if (quota) {
@@ -131,8 +128,8 @@ export const VoiceMeter = memo(function VoiceMeter({ quota, top }: { quota?: Voi
         <Text style={[styles.meterLabel, { color: c.muted }]}>{quota ? 'Команды на сегодня' : 'Остаток неизвестен'}</Text>
         {quota ? <Text style={[styles.meterValue, { color: c.accent }]}>{status}</Text> : null}
       </View>
-      <View style={[styles.meterTrack, { backgroundColor: tileColor(dark) }]}>
-        <View style={[styles.meterFill, { width: `${percent}%` }]} />
+      <View style={[styles.meterTrack, { backgroundColor: c.panel }]}>
+        <View style={[styles.meterFill, { width: `${percent}%`, backgroundColor: c.text }]} />
       </View>
     </View>
   );
@@ -140,9 +137,9 @@ export const VoiceMeter = memo(function VoiceMeter({ quota, top }: { quota?: Voi
 
 /** Кнопка голосовых экранов */
 export const VoiceAction = memo(function VoiceAction({ label, onPress, tone = 'default', row = false }: VoiceActionProps) {
-  const { dark, c } = useTheme();
+  const { c } = useTheme();
   const narrow = useNarrow();
-  const backgroundColor = tone === 'primary' ? c.text : tone === 'subtle' ? 'transparent' : tileColor(dark);
+  const backgroundColor = tone === 'primary' ? c.text : tone === 'subtle' ? 'transparent' : c.panel;
   const color = tone === 'primary' ? c.bg : tone === 'subtle' ? c.accent : tone === 'danger' ? c.red : c.text;
   return (
     <Pressable
@@ -177,7 +174,7 @@ const Wave = memo(function Wave({ levels, color }: { levels: readonly number[]; 
 
 /** Подсказки при удержании REC и прогресс жеста отмены */
 const HoldHint = memo(function HoldHint({ drag, ready }: { drag?: RecDrag | null; ready: boolean }) {
-  const { dark, c } = useTheme();
+  const { c } = useTheme();
   const calm = useAnimatedStyle(() => {
     const p = drag ? dragProgress(drag.x.value, drag.y.value) : 0;
     return { opacity: p > 0.5 ? 0 : 1 };
@@ -213,7 +210,7 @@ const HoldHint = memo(function HoldHint({ drag, ready }: { drag?: RecDrag | null
         </Animated.View>
       </View>
       <View style={styles.gesture}>
-        <View style={[styles.gestureTrack, { backgroundColor: tileColor(dark) }]}>
+        <View style={[styles.gestureTrack, { backgroundColor: c.panel }]}>
           <Animated.View style={[styles.gestureFill, { backgroundColor: c.red }, fill]} />
         </View>
         <Animated.View style={[styles.thumb, { backgroundColor: c.red }, thumb]} />
@@ -259,8 +256,8 @@ const styles = StyleSheet.create({
   end: { justifyContent: 'flex-end' },
   center: { alignItems: 'center', justifyContent: 'center' },
   panel: { maxHeight: '94%', paddingTop: 10, overflow: 'hidden' },
-  sheet: { width: '100%', borderTopLeftRadius: 17, borderTopRightRadius: 17 },
-  dialog: { width: DIALOG_WIDTH, maxWidth: '92%', borderRadius: 17 },
+  sheet: { width: '100%',},
+  dialog: { width: DIALOG_WIDTH, maxWidth: '92%',},
   head: { minHeight: 45, flexDirection: 'row', alignItems: 'center' },
   title: { flex: 1, minWidth: 0, fontFamily: fonts.sans700, fontSize: 22, lineHeight: 26, letterSpacing: -0.6 },
   titleNarrow: { fontSize: 20 },
@@ -272,9 +269,9 @@ const styles = StyleSheet.create({
   meterRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 4, columnGap: 7 },
   meterLabel: { fontFamily: fonts.sans400, fontSize: 12.5, lineHeight: 17 },
   meterValue: { fontFamily: fonts.sans500, fontSize: 12.5, lineHeight: 17 },
-  meterTrack: { height: 4, marginTop: 9, borderRadius: 3, overflow: 'hidden' },
-  meterFill: { height: 4, borderRadius: 3, backgroundColor: METER_FILL },
-  action: { borderRadius: 7, paddingHorizontal: 10, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
+  meterTrack: { height: 4, marginTop: 9, overflow: 'hidden' },
+  meterFill: { height: 4 },
+  action: { paddingHorizontal: 10, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
   actionRow: { flex: 1 },
   actionFull: { width: '100%', marginTop: 10 },
   actionText: { fontFamily: fonts.sans500, fontSize: 15, textAlign: 'center' },
@@ -282,7 +279,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 8, marginTop: 10 },
   sound: { height: 52, marginTop: 3, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 14 },
   wave: { flex: 1, minWidth: 0, height: BAR_MAX, flexDirection: 'row', alignItems: 'center', gap: 2 },
-  bar: { flex: 1, maxWidth: 5, borderRadius: 2 },
+  bar: { flex: 1, maxWidth: 5,},
   duration: { fontFamily: fonts.mono500, fontSize: 16, lineHeight: 21, letterSpacing: -0.5 },
   hold: { alignItems: 'center', gap: 8, paddingTop: 7, paddingBottom: 3 },
   prompt: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 20, textAlign: 'center' },
@@ -290,7 +287,7 @@ const styles = StyleSheet.create({
   hintOver: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'center' },
   hint: { fontFamily: fonts.sans400, fontSize: 13, textAlign: 'center' },
   gesture: { width: TRACK, height: THUMB, justifyContent: 'center' },
-  gestureTrack: { width: TRACK, height: 3, borderRadius: 2, overflow: 'hidden' },
+  gestureTrack: { width: TRACK, height: 3, overflow: 'hidden' },
   gestureFill: { position: 'absolute', right: 0, top: 0, bottom: 0 },
-  thumb: { position: 'absolute', right: 0, top: 0, width: THUMB, height: THUMB, borderRadius: THUMB / 2 },
+  thumb: { position: 'absolute', right: 0, top: 0, width: THUMB, height: THUMB,},
 });

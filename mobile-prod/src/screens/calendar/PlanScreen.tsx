@@ -16,7 +16,7 @@ import { dayNo, hourRange, layoutDayLanes, type DayMinute, type IsoDate, type La
 import type { ID, PersonColor } from '@/lib/types';
 import { SagGarland, Snowfall, WINTER, useDesktop, BottomNav, Icon, IconButton, WIN, LONG_PRESS_MS, Marquee, fonts, size as S, space, tint, useLift, useTheme, type LiftTarget, type NavTab } from '@/ui';
 import { MONTH_SHORT } from '@/lib/recur';
-import { feedAvatar } from '@/ui/useTheme';
+import { personTile } from '@/ui/useTheme';
 import { NO_INSETS, useScreenSize } from './components/CalendarScaffold';
 import { useLongPressId } from './components/longPress';
 import { WEEKDAYS, addDays, parts, timeRange, weekday } from './format';
@@ -409,10 +409,10 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
           </View>
           <View accessible accessibilityLabel={`Участники: ${ownerLabel}`} style={styles.owners}>
             {(owners ?? []).slice(0, 4).map((o, i) => {
-              const a = o.color === 'pink' ? { color: tint(person(o.color), theme.dark ? 0.32 : 0.2), ink: person(o.color) } : feedAvatar(o.color, theme);
+              const a = o.color === 'pink' ? { color: tint(person(o.color), theme.dark ? 0.32 : 0.2), ink: person(o.color) } : personTile(o.color, theme);
               return (
                 <View key={i} style={[styles.owner, i > 0 && styles.ownerNext, { backgroundColor: c.bg, borderColor: c.bg }]}>
-                  <View style={[StyleSheet.absoluteFill, { borderRadius: 6, backgroundColor: a.color }]} />
+                  <View style={[StyleSheet.absoluteFill, { backgroundColor: a.color }]} />
                   <Text style={[styles.ownerText, { color: a.ink }]}>{o.letter}</Text>
                 </View>
               );
@@ -516,19 +516,19 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
   meta: { marginTop: 2, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
   owners: { flexDirection: 'row' },
-  owner: { width: 30, height: 30, borderRadius: 7, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  owner: { width: 30, height: 30, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   ownerNext: { marginLeft: -6 },
   ownerText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
   progress: { marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  progressTrack: { flex: 1, height: 5, borderRadius: 3, overflow: 'hidden' },
-  progressFill: { height: 5, borderRadius: 3 },
+  progressTrack: { flex: 1, height: 5, overflow: 'hidden' },
+  progressFill: { height: 5,},
   progressText: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'] },
   modes: { marginTop: 6, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 4 },
   tabs: { flexDirection: 'row' },
   mode: { height: P.toggleHit, justifyContent: 'center' },
   modePill: { height: P.toggle, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  pillLeft: { borderTopLeftRadius: 7, borderBottomLeftRadius: 7 },
-  pillRight: { borderTopRightRadius: 7, borderBottomRightRadius: 7 },
+  pillLeft: {},
+  pillRight: {},
   modeText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
   add: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   addText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
@@ -544,14 +544,14 @@ const styles = StyleSheet.create({
   scrollBody: { paddingBottom: 12 },
   dayHead: { height: P.dayHead, flexDirection: 'row', alignItems: 'center', gap: P.colGap, paddingHorizontal: P.gridSide, borderTopWidth: S.hairline, borderBottomWidth: S.hairline },
   dayLabel: { textAlign: 'center', fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
-  track: { position: 'absolute', top: 4, bottom: 0, borderRadius: 5 },
-  step: { position: 'absolute', overflow: 'hidden', borderRadius: 5, paddingTop: 7, paddingLeft: 9, paddingRight: 6 },
+  track: { position: 'absolute', top: 4, bottom: 0,},
+  step: { position: 'absolute', overflow: 'hidden', paddingTop: 7, paddingLeft: 9, paddingRight: 6 },
   tip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 2 },
   stepTitle: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },
   stepTime: { position: 'absolute', left: 9, bottom: 7, fontFamily: fonts.mono400, fontSize: 12, lineHeight: 15 },
   stepBox: { position: 'absolute', right: 7, bottom: 8 },
   stepCheckHit: { position: 'absolute', width: P.checkHit, height: P.checkHit },
-  box: { width: 20, height: 20, borderRadius: 5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  box: { width: 20, height: 20, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   sectionHead: { minHeight: 30, paddingHorizontal: P.gridSide, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline, borderBottomWidth: S.hairline },
   sectionText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 17 },
   sectionRows: { paddingHorizontal: P.gridSide },
@@ -559,7 +559,7 @@ const styles = StyleSheet.create({
   rowBody: { flex: 1, minHeight: 50, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 10 },
   rowWhen: { width: 50 },
   rowDay: { fontFamily: fonts.mono400, fontSize: 12, lineHeight: 16 },
-  rowStripe: { width: 3, alignSelf: 'stretch', borderRadius: 2 },
+  rowStripe: { width: 3, alignSelf: 'stretch',},
   rowTitle: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
   rowMeta: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
   rowCheck: { width: 44, height: 48, alignItems: 'flex-end', justifyContent: 'center' },

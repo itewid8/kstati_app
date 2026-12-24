@@ -17,7 +17,7 @@ import { problemSheet, type ProblemCard } from '@/adapters/voice/problem';
 import { shortDate, voiceDay } from '@/lib/dates';
 import { shiftIso } from '@/lib/span';
 import { useStore } from '@/lib/store';
-import { AddSheet } from '@/screens/home/HomeScreen';
+import { AddSheet } from '@/screens/home/AddSheet';
 import { MIN_HOLD_MS, recButtons, type RecButton, type RecMode } from '@/adapters/voice/recording';
 import type { PlansAnswer } from '@/lib/plans';
 import type { ChangeDraft, DraftItem } from '@/lib/types';

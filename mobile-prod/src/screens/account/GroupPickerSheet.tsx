@@ -74,7 +74,7 @@ export const GroupPickerSheet = memo(function GroupPickerSheet(props: GroupPicke
   const narrow = width <= NARROW;
   const hasGroups = groups.length > 0;
   const selected = dark ? '#6cd5aa' : '#007c50';
-  const buttonStyle = [styles.button, narrow ? styles.buttonNarrow : null, { backgroundColor: dark ? '#2c2e2e' : '#e7e7e0' }];
+  const buttonStyle = [styles.button, narrow ? styles.buttonNarrow : null, { backgroundColor: c.panel }];
   const buttonTextStyle = [styles.buttonText, narrow ? styles.buttonTextNarrow : null, { color: c.text }];
   const noteStyle = [styles.note, { color: c.muted }];
 
@@ -85,7 +85,7 @@ export const GroupPickerSheet = memo(function GroupPickerSheet(props: GroupPicke
         focusable={false}
         importantForAccessibility="no"
         onPress={onClose}
-        style={[StyleSheet.absoluteFill, { backgroundColor: dark ? '#00000088' : '#12141140' }]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}
       />
       <View accessibilityViewIsModal style={[styles.sheet, narrow ? styles.sheetNarrow : null, { backgroundColor: c.bg }]}>
         <View style={styles.header}>
@@ -136,8 +136,6 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
     maxHeight: '94%',
     paddingTop: px(8),
     paddingHorizontal: px(17),
-    borderTopLeftRadius: px(17),
-    borderTopRightRadius: px(17),
   },
   sheetNarrow: { paddingHorizontal: px(13) },
   header: { minHeight: px(46), marginBottom: px(7), flexDirection: 'row', alignItems: 'center' },
@@ -154,7 +152,6 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
     marginTop: px(10),
     paddingVertical: px(6),
     paddingHorizontal: px(12),
-    borderRadius: px(7),
     alignItems: 'center',
     justifyContent: 'center',
   },

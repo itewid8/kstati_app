@@ -226,7 +226,7 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
     symbolInvalid = false,
     leave,
   } = props;
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   const narrow = useNarrow();
   const [dragHue, setDragHue] = useState<number | null>(null);
   const custom = color?.startsWith('#') ? color : null;
@@ -297,7 +297,6 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
           >
             <Field
               framed
-              personal
               value={name}
               onChangeText={personal.onChangeName}
               placeholder="Имя"
@@ -318,7 +317,6 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
           >
             <Field
               framed
-              personal
               value={personal.nick}
               onChangeText={personal.onChangeNick}
               prefix="@"
@@ -363,7 +361,6 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
       >
         <Field
           framed
-          personal
           value={symbol}
           onChangeText={onChangeSymbol}
           placeholder="Первая буква имени"
@@ -382,7 +379,7 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
             <View key={index} style={[styles.swatchRow, narrow && styles.swatchesNarrow]}>
               {row.map((key) => {
                 const on = color === key;
-                const tone = key === null ? { fill: dark ? '#2c2e2e' : '#e7e7e0', ink: c.text } : avatarTone(profileColor(key), c);
+                const tone = key === null ? { fill: c.panel, ink: c.text } : avatarTone(profileColor(key), c);
                 return (
                   <Pressable
                     key={key ?? 'auto'}
@@ -438,7 +435,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   pinnedNameNarrow: { fontSize: 18, lineHeight: 21 },
   pinnedNick: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },
   pinnedNickNarrow: { fontSize: 12, lineHeight: 15 },
-  previewSmall: { width: px(60), height: px(60), borderRadius: 8 },
+  previewSmall: { width: px(60), height: px(60),},
   previewSmallNarrow: { width: px(48), height: px(48) },
   letterSmall: { fontSize: 28, lineHeight: 34, letterSpacing: -1 },
   letterSmallNarrow: { fontSize: 23, lineHeight: 27 },
@@ -456,7 +453,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   avatarTitle: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 23, letterSpacing: -0.5, marginBottom: px(10) },
   avatarTitleNarrow: { marginBottom: px(6) },
   identity: { flexDirection: 'row', alignItems: 'center', gap: px(12), marginBottom: px(6) },
-  preview: { width: 64, height: hit(64), borderRadius: 12, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  preview: { width: 64, height: hit(64), alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   letter: { fontFamily: fonts.sans600, fontSize: 30, letterSpacing: -1.2 },
   name: { flex: 1, fontFamily: fonts.sans600, fontSize: 32, lineHeight: 34, letterSpacing: -1.6 },
   swatches: { gap: px(8) },
@@ -466,7 +463,6 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     flex: 1,
     minWidth: 0,
     height: hit(44),
-    borderRadius: 7,
     overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
@@ -475,20 +471,19 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   },
   autoText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
   smallTextNarrow: { fontSize: 13 },
-  dot: { width: 16, height: 16, borderRadius: 8 },
-  ring: { borderWidth: 2, borderRadius: 7 },
+  dot: { width: 16, height: 16,},
+  ring: { borderWidth: 2,},
   hueRow: { minHeight: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(15), marginTop: px(10) },
   hueLabel: { flexShrink: 0, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
   /** Зона касания 44, сама полоска тонкая */
   stripZone: { flex: 1, minWidth: 0, height: hit(44), justifyContent: 'center' },
-  strip: { height: 9, borderRadius: 4.5, overflow: 'hidden' },
+  strip: { height: 9, overflow: 'hidden' },
   thumb: {
     position: 'absolute',
     top: '50%',
     marginTop: -THUMB / 2,
     width: THUMB,
     height: THUMB,
-    borderRadius: THUMB / 2,
     borderWidth: 3,
     shadowColor: '#000000',
     shadowOpacity: 0.17,

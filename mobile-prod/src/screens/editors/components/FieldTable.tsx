@@ -265,7 +265,7 @@ export const PanelLabel = memo(function PanelLabel({ text }: { text: string }) {
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  personDot: { width: 9, height: 9, borderRadius: 2, flexShrink: 0 },
+  personDot: { width: 9, height: 9, flexShrink: 0 },
   icon: { width: 16, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   labelText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, letterSpacing: 0 },
   /** Подпись строки: обычное начертание берётся из ET.description */

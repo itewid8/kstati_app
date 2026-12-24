@@ -154,7 +154,7 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     borderWidth: 1,
-    borderRadius: 15,
+
     boxShadow: '0 7px 25px rgba(0,0,0,0.22)',
   },
   bannerRow: { flex: 1, minWidth: 0, paddingVertical: px(13), paddingLeft: 12 },

@@ -44,7 +44,7 @@ export const ActivityContainer = signedInOnly(function Activity() {
         onMarkAllSeen={(ids) => setUndo({ ids, stamp: useStore.getState().markActivitySeen(ids), user: s.me.id })} />
       {undo && undo.user === s.me.id ? (
         <View accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 11,
-          paddingHorizontal: 12, minHeight: 52, borderRadius: 7, backgroundColor: c.text,
+          paddingHorizontal: 12, minHeight: 52, backgroundColor: c.text,
           flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={{ color: c.bg, fontFamily: fonts.sans500, fontSize: 14 }}>Прочитано · {undo.ids.length}</Text>
           <Pressable accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => {

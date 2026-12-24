@@ -5,6 +5,10 @@ export type HomeKind = 'task' | 'wish' | 'watch' | 'note';
 export type HomeHit = {
   key: string; kind: HomeKind; id: string; occ?: string; title: string; sub?: string;
   time?: string; done?: boolean; color?: PersonColor;
+  /** Общее дело двоих: верх и низ полоски */
+  colors?: readonly PersonColor[];
+  /** Поиск: у дела без повтора можно поставить отметку прямо в строке */
+  canToggle?: boolean;
   /** Поиск: совпадение не только в названии, sub содержит фрагмент текста */
   inText?: boolean;
   /** Поиск: подпись раздела, место записи, фрагмент и слова для подсветки */
@@ -17,7 +21,7 @@ export type HomeEvent = {
 };
 export type HomeProps = {
   insets: { top: number; bottom: number };
-  dateLabel: string; tomorrowLabel: string;
+  tomorrowLabel: string;
   groupLabel: string; hasGroups: boolean;
   me: { letter: string; color: PersonColor }; hasNews: boolean;
   today: HomeHit[]; tomorrow: HomeHit[]; activity: HomeEvent[];

@@ -182,6 +182,8 @@ export function SettingsContainer({ section = 'options' }: { section?: Section |
   const [draft, setDraft] = useState<Draft>({});
   const savedScale = useStore((s) => s.uiScale);
   const uiScale = draft.uiScale ?? savedScale;
+  const compact = useStore((s) => s.compactLists);
+  const setCompact = useStore((s) => s.setCompactLists);
   const bugButton = useStore((s) => s.bugButton);
   const toggleBugButton = useStore((s) => s.setBugButton);
   const session = useStore((s) => s.session);
@@ -197,7 +199,6 @@ export function SettingsContainer({ section = 'options' }: { section?: Section |
     uiScale !== savedScale;
 
   const { permission } = useReminderPermission(section === 'options');
-  const quota = useAccountQuota(section === 'options');
   const back = section === 'options' ? backToProfile : backToSettings;
 
   const navigation = useNavigation();
@@ -223,10 +224,17 @@ export function SettingsContainer({ section = 'options' }: { section?: Section |
       navigation.setOptions({ gestureEnabled: true });
     };
   }, [navigation, canSave]);
-  const onChangeTheme = useCallback((theme: ThemePref) => setDraft((d) => ({ ...d, theme })), []);
-  const onChangeUiScale = useCallback((next: UiScale) => setDraft((d) => ({ ...d, uiScale: next })), []);
-  const onChangeMicMode = useCallback((micMode: MicMode) => setDraft((d) => ({ ...d, micMode })), []);
-  const onChangeLanguage = useCallback((language: RecognitionLang) => setDraft((d) => ({ ...d, language })), []);
+  // На корневой странице выбор применяется сразу, на вложенных — черновик до «Сохранить»
+  const root = section === 'options';
+  const onChangeTheme = useCallback((theme: ThemePref) => root ? useStore.getState().setTheme(theme) : setDraft((d) => ({ ...d, theme })), [root]);
+  const onChangeUiScale = useCallback((next: UiScale) => root ? useStore.getState().setUiScale(next) : setDraft((d) => ({ ...d, uiScale: next })), [root]);
+  const onChangeMicMode = useCallback((micMode: MicMode) => root ? useStore.getState().setMicMode(micMode) : setDraft((d) => ({ ...d, micMode })), [root]);
+  const onChangeLanguage = useCallback((language: RecognitionLang) => root ? useStore.getState().setVoiceLang(voiceLangOf(language)) : setDraft((d) => ({ ...d, language })), [root]);
+  const toggleReminders = useCallback((enabled: boolean) => {
+    // Без доступа к уведомлениям включать нечего: доступ запрашивает страница напоминаний
+    if (enabled && Platform.OS !== 'web' && permission !== 'allow') router.push(nav.reminders());
+    else useStore.getState().setReminders({ enabled });
+  }, [permission]);
   const save = (go: () => void) => {
     const store = useStore.getState();
     if (data.theme !== saved.theme) store.setTheme(data.theme);
@@ -245,7 +253,6 @@ export function SettingsContainer({ section = 'options' }: { section?: Section |
         insets={insets}
         onContactSupport={contactSupport}
         onOpenPrivacy={openPrivacy}
-        onUsage={() => router.push('/settings/usage')}
         onOpenSpend={openSpend}
         onOpenPractice={openPractice}
         canSave={canSave}
@@ -257,14 +264,15 @@ export function SettingsContainer({ section = 'options' }: { section?: Section |
         }}
         status={accountStatus(st.net === 'ok', syncStatus.pending + syncStatus.rejected)}
         onSync={openSync}
-        quota={quota}
         onBack={() => canSave ? setPendingExit(() => back) : exit(back)}
         onChangeTheme={onChangeTheme}
         onChangeUiScale={onChangeUiScale}
         onChangeMicMode={onChangeMicMode}
         onChangeLanguage={onChangeLanguage}
         reminderPermission={permission}
-        hasRules={!!(st.reminders.timed.length || st.reminders.allDay.length)}
+        onToggleReminders={toggleReminders}
+        compact={compact}
+        onCompact={setCompact}
         onOpenWidget={OPEN_WIDGET}
         onOpenPhoneCalendars={Platform.OS === 'web' ? undefined : openPhoneCalendars}
         onOpenNoteImport={Platform.OS === 'web' ? undefined : openNoteImport}

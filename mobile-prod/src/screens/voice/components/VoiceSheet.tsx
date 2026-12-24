@@ -60,7 +60,7 @@ export const VoiceSheet = memo(function VoiceSheet({
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   phrase: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 22, letterSpacing: -0.36 },
-  spend: { gap: px(2), paddingHorizontal: px(12), paddingVertical: px(10), borderRadius: 10 },
+  spend: { gap: px(2), paddingHorizontal: px(12), paddingVertical: px(10),},
   spendTitle: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
   spendText: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
 }));

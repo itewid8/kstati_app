@@ -78,7 +78,7 @@ export function ImportTabs({ initial = 'events' }: { initial?: ImportTab }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   hidden: { display: 'none' },
-  tabs: { marginTop: 12, flexDirection: 'row', padding: 3, borderRadius: 9 },
-  tab: { flex: 1, height: 40, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  tabs: { marginTop: 12, flexDirection: 'row', padding: 3,},
+  tab: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center' },
   label: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
 });

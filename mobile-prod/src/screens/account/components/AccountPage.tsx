@@ -27,8 +27,6 @@ type Props = {
   onBack?: () => void;
   /** Справа в шапке (знак приложения в регистрации и сбросе пароля) */
   headerRight?: ReactNode;
-  /** Баннер над заголовком вместо шапки; только для страниц без «Назад» */
-  banner?: ReactNode;
   pinned?: ReactNode;
   /** Нижняя плашка ОТМЕНА / СОХРАНИТЬ; нет — страница без неё */
   save?: PageSave;
@@ -44,7 +42,7 @@ type Props = {
  */
 export const AccountPage = memo(function AccountPage(props: Props) {
   const styles = useStyles();
-  const { caption, title, insets, back = true, onBack, headerRight, banner, save, footer, children } = props;
+  const { caption, title, insets, back = true, onBack, headerRight, save, footer, children } = props;
   const { c } = useTheme();
   const saveBar = save ? (
     <SaveBar
@@ -67,7 +65,7 @@ export const AccountPage = memo(function AccountPage(props: Props) {
           <ScrollView
             // Непрозрачный фон: на web прозрачный слой прокрутки выключает субпиксельное сглаживание текста
             style={[styles.screen, { backgroundColor: c.bg }]}
-            contentContainerStyle={[styles.content, { paddingTop: banner ? 0 : insets.top + S.topBarTop, paddingBottom: save ? 24 : insets.bottom + 18 }]}
+            contentContainerStyle={[styles.content, { paddingTop: insets.top + S.innerTop, paddingBottom: save ? 24 : insets.bottom + 18 }]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
@@ -75,7 +73,7 @@ export const AccountPage = memo(function AccountPage(props: Props) {
               <AccountHeader caption={caption} title={title} onBack={onBack} right={headerRight} />
             ) : (
               <>
-                {banner ?? <AccountHeader caption={caption} back={false} right={headerRight} />}
+                {caption || headerRight ? <AccountHeader caption={caption} back={false} right={headerRight} /> : null}
                 <ScreenTitle title={title} style={styles.title} />
               </>
             )}
@@ -93,6 +91,6 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   screen: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: px(space.side) },
   title: { marginTop: px(14) },
-  body: { marginTop: px(12), gap: px(8) },
+  body: { marginTop: px(14), gap: px(10) },
   footer: { marginTop: 'auto', paddingTop: px(24) },
 }));

@@ -158,6 +158,8 @@ export const size = {
   strip: 1.5,
 
   topBarTop: 8,
+  /** Внутренние экраны: «Назад» и название */
+  innerTop: 16,
   topBarHeight: 40,
   iconButton: 40,
   /** Иконки верхней панели (в List и EditDate — 16) */

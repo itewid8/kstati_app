@@ -77,8 +77,7 @@ export const PersonTabs = memo(function PersonTabs({ people, hiddenPeople, onTog
 const styles = StyleSheet.create({
   rail: { position: 'absolute', right: 0, width: PERSON_TAB.width },
   tab: {
-    borderTopLeftRadius: 5,
-    borderBottomLeftRadius: 5,
+
     width: PERSON_TAB.width,
     height: PERSON_TAB.height,
     overflow: 'hidden',

@@ -138,9 +138,9 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   content: { paddingHorizontal: px(space.side) },
   body: { marginTop: px(12), gap: px(8) },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: px(6) },
-  chip: { height: hit(38), paddingHorizontal: px(10), borderWidth: S.hairline, borderRadius: 8, justifyContent: 'center' },
+  chip: { height: hit(38), paddingHorizontal: px(10), borderWidth: S.hairline, justifyContent: 'center' },
   chipText: { fontFamily: fonts.sans500, fontSize: 11 },
-  empty: { borderWidth: S.hairline, borderRadius: 8, padding: px(12), gap: px(4) },
+  empty: { borderWidth: S.hairline, padding: px(12), gap: px(4) },
   // зона нажатия 36 при видимой полосе 26: низ прозрачно заходит на строку, вёрстка не сдвигается
   dayHit: { height: 36, marginBottom: -10, zIndex: 1 },
   day: { height: 26, paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline },
@@ -150,7 +150,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   title: { fontFamily: fonts.sans500, fontSize: 14 },
   meta: { fontFamily: fonts.sans400, fontSize: 11 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: px(16), paddingHorizontal: px(space.side), flexDirection: 'row', gap: px(8), borderTopWidth: S.hairline },
-  button: { flex: 1, height: hit(44), borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  button: { flex: 1, height: hit(44), borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontFamily: fonts.sans600, fontSize: 13 },
   disabled: { opacity: 0.4 },
 }));

@@ -80,9 +80,9 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   timer: { flexDirection: 'row', alignItems: 'center', gap: px(7) },
   dot: { width: 8, height: 8, borderRadius: 4 },
   time: { fontFamily: fonts.sans500, fontSize: 13, fontVariant: ['tabular-nums'] },
-  badge: { minHeight: 28, flexShrink: 1, paddingHorizontal: px(8), borderRadius: 8, justifyContent: 'center' },
+  badge: { minHeight: 28, flexShrink: 1, paddingHorizontal: px(8), justifyContent: 'center' },
   badgeText: { fontFamily: fonts.sans500, fontSize: 13 },
   note: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 13 },
   rate: { flexDirection: 'row', marginRight: -8 },
-  rateBtn: { width: hit(44), height: hit(44), borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  rateBtn: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
 }));

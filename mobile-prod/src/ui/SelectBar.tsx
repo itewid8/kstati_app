@@ -186,14 +186,14 @@ export const SelectBar = memo(function SelectBar({ actions, onCancel, style, cou
 
 const useStyles = createDensityStyles(({ nav, px, hit }) => StyleSheet.create({
   bar: { height: Math.max(40, nav + WIN.nav - 10), marginBottom: px(6), flexDirection: 'row', gap: px(6), alignItems: 'stretch' },
-  cancel: { width: hit(44), borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  cancel: { width: hit(44), alignItems: 'center', justifyContent: 'center' },
   counter: { width: 36, alignItems: 'center', justifyContent: 'center' },
   countText: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 21 },
   grow: { flex: 1 },
   // Ширина по тексту: три действия помещаются на экране 320
   fit: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
   contentFit: { width: 'auto' },
-  button: { minWidth: 0, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: px(2) },
+  button: { minWidth: 0, alignItems: 'center', justifyContent: 'center', paddingHorizontal: px(2) },
   // Счётчик — отдельный элемент: при нехватке ширины целиком уходит на вторую строку
   content: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: px(3) },
   text: { maxWidth: '100%', fontFamily: fonts.sans500, fontSize: 11, lineHeight: 14, textAlign: 'center' },
@@ -204,10 +204,10 @@ const useStyles = createDensityStyles(({ nav, px, hit }) => StyleSheet.create({
   /** Та же зона, что у галочки ListRow */
   mark: { width: hit(S.rowAction), height: 44, marginRight: -3, alignItems: 'center', justifyContent: 'center' },
   markBox: { width: 22, height: 22 },
-  circle: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  circle: { width: 22, height: 22, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   order: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 16, letterSpacing: -0.25, fontVariant: ['tabular-nums'], textAlign: 'center' },
   /** Три цифры в 13 px шире круга */
   orderSmall: { fontSize: 10 },
   /** Внутри 13×13 с радиусом 3, вокруг обводка 2 px цвета фона */
-  mini: { position: 'absolute', right: -9, bottom: -9, width: 17, height: 17, borderRadius: 5, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  mini: { position: 'absolute', right: -9, bottom: -9, width: 17, height: 17, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 }));

@@ -65,16 +65,14 @@ const styles = StyleSheet.create({
     right: 0,
     top: (AREA - TRACK) / 2,
     height: TRACK,
-    borderRadius: 4,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  fill: { position: 'absolute', left: 0, top: (AREA - TRACK) / 2, height: TRACK, borderRadius: 4, backgroundColor: BLUE },
+  fill: { position: 'absolute', left: 0, top: (AREA - TRACK) / 2, height: TRACK, backgroundColor: BLUE },
   thumb: {
     position: 'absolute',
     top: (AREA - THUMB) / 2,
     width: THUMB,
     height: THUMB,
-    borderRadius: THUMB / 2,
     backgroundColor: BLUE,
   },
 });

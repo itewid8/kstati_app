@@ -4,7 +4,7 @@
  * она занимает всё место; свёрнутая «Подарено» прижата к низу над навигацией.
  * Прокрутка у каждой секции своя, шапка остаётся на месте.
  */
-import { feedAvatar } from '@/ui/useTheme';
+import { personTile } from '@/ui/useTheme';
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -262,7 +262,7 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
   } = props;
   const theme = useTheme();
   const { c, person } = theme;
-  const avatar = useMemo(() => feedAvatar(me.color, theme), [me.color, theme]);
+  const avatar = useMemo(() => personTile(me.color, theme), [me.color, theme]);
 
   // «＋» на телефоне — в нижней навигации перед микрофоном; на компьютере нижней навигации нет, он остаётся в шапке
   const density = useDensity();

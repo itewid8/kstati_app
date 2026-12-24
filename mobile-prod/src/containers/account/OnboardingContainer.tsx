@@ -48,7 +48,7 @@ function LoadingSkeleton() {
       >
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           {[0, 1, 2, 3].map((i) => (
-            <View key={i} style={{ width: '19%', height: 51, borderRadius: 8, backgroundColor: c.hair }} />
+            <View key={i} style={{ width: '19%', height: 51, backgroundColor: c.hair }} />
           ))}
         </View>
         <View style={{ marginTop: 31, gap: 23 }}>
@@ -56,8 +56,8 @@ function LoadingSkeleton() {
             const short = n % 2 === 1;
             return (
               <View key={n} style={{ gap: 9 }}>
-                <View style={{ width: short ? '65.5%' : '84%', height: 13, borderRadius: 5, backgroundColor: c.hair }} />
-                <View style={{ width: short ? '32.8%' : '42%', height: 10, borderRadius: 5, backgroundColor: c.alt }} />
+                <View style={{ width: short ? '65.5%' : '84%', height: 13, backgroundColor: c.hair }} />
+                <View style={{ width: short ? '32.8%' : '42%', height: 10, backgroundColor: c.alt }} />
               </View>
             );
           })}
@@ -164,7 +164,6 @@ export const OnboardingContainer = signedInOnly(function Onboarding() {
                   width: '100%',
                   maxWidth: 217,
                   minHeight: 47,
-                  borderRadius: 7,
                   backgroundColor: c.text,
                   flexDirection: 'row',
                   alignItems: 'center',

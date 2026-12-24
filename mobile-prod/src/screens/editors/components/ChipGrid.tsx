@@ -79,6 +79,6 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   row: { flexDirection: 'row', gap: px(6) },
   text: { fontFamily: fonts.sans500, fontSize: 11, letterSpacing: 0 },
   textStrong: { fontFamily: fonts.sans600, fontSize: 11, letterSpacing: 0 },
-  chip: { flex: 1, minWidth: 0, height: hit(44), borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  chip: { flex: 1, minWidth: 0, height: hit(44), borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
   empty: { flex: 1 },
 }));

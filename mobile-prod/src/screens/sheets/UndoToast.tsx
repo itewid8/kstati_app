@@ -38,7 +38,6 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   toast: {
     minHeight: hit(S.row),
     borderWidth: S.hairline,
-    borderRadius: 10,
     paddingLeft: px(12),
     paddingRight: px(6),
     flexDirection: 'row',
@@ -46,7 +45,7 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
     gap: px(10),
   },
   label: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14 },
-  film: { minHeight: hit(52), borderWidth: 0, borderRadius: 7, paddingRight: px(12), gap: px(8) },
+  film: { minHeight: hit(52), borderWidth: 0, paddingRight: px(12), gap: px(8) },
   filmText: { lineHeight: 18 },
   filmAction: { paddingHorizontal: 0 },
   button: { height: hit(44), paddingHorizontal: px(10), alignItems: 'center', justifyContent: 'center' },

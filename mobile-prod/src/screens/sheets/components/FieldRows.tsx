@@ -193,7 +193,7 @@ export const RecognizedRows = memo(function RecognizedRows({ fields, faded, onRe
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  table: { borderWidth: S.hairline, borderRadius: 10, overflow: 'hidden' },
+  table: { borderWidth: S.hairline, overflow: 'hidden' },
   faded: { opacity: 0.5 },
   row: { flexDirection: 'row', alignItems: 'stretch', minHeight: hit(44) },
   /** 44 + разделитель 1 */

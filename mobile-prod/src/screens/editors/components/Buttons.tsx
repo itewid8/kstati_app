@@ -88,14 +88,13 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   text: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18, letterSpacing: 0 },
   link: {
     borderWidth: S.hairline,
-    borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   linkValue: { height: hit(44), paddingHorizontal: px(10) },
   linkAction: { height: hit(44), paddingHorizontal: px(12) },
-  stepper: { flexDirection: 'row', height: hit(44), borderWidth: S.hairline, borderRadius: 8, overflow: 'hidden' },
+  stepper: { flexDirection: 'row', height: hit(44), borderWidth: S.hairline, overflow: 'hidden' },
   stepButton: { width: hit(40), alignItems: 'center', justifyContent: 'center' },
   stepValue: {
     width: 28,
@@ -104,5 +103,5 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  noTime: { width: 104, height: hit(44), borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  noTime: { width: 104, height: hit(44), borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
 }));

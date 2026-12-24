@@ -29,7 +29,7 @@ type Lead =
   /** Подпись слева «ВИШЛИСТЫ · 4 ЧЕЛОВЕКА» */
   | { kind: 'caption'; text: string }
   /** Выбор группы со стрелкой вниз */
-  | { kind: 'group'; label: string; onPress?: () => void }
+  | { kind: 'group'; label: string; /** Имя для чтения с экрана */ name?: string; onPress?: () => void }
   /** Назад, тип записи и название группы */
   | { kind: 'back'; label: string; onBack?: () => void; /** Подпись нажимается: выбор темы */ onLabel?: () => void; labelHint?: string }
   /** Название экрана крупно — вместо отдельной строки заголовка (Заметки, Хочу) */
@@ -86,7 +86,7 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
       ) : lead.kind === 'group' ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={lead.label}
+          accessibilityLabel={lead.name ?? lead.label}
           onPress={lead.onPress}
           style={[styles.group, { borderColor: c.border, backgroundColor: c.panel }]}
         >

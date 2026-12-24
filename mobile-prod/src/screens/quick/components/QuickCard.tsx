@@ -32,7 +32,7 @@ export const QuickCard = memo(function QuickCard({ card }: { card: Card }) {
 });
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
-  card: { borderWidth: S.hairline, borderRadius: 10, overflow: 'hidden', paddingTop: px(9), paddingBottom: px(9), paddingLeft: px(12), paddingRight: px(10), gap: px(3) },
+  card: { borderWidth: S.hairline, overflow: 'hidden', paddingTop: px(9), paddingBottom: px(9), paddingLeft: px(12), paddingRight: px(10), gap: px(3) },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8) },
   title: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 15 },
   tag: { flexShrink: 1, maxWidth: '50%', fontFamily: fonts.sans500, fontSize: 13 },

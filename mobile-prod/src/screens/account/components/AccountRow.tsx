@@ -25,7 +25,7 @@ type Props = {
   onPress?: () => void;
 };
 
-/** Строка настроек 44px: название, значение, шеврон */
+/** Строка настроек 46px: название, значение, шеврон */
 export const AccountRow = memo(function AccountRow({
   label,
   meta,
@@ -70,13 +70,13 @@ export const AccountRow = memo(function AccountRow({
         </Marquee>
       ) : null}
       {right}
-      {chevron ? <Icon name="chevronRight" size={12} color={c.muted} strokeWidth={2} /> : null}
+      {chevron ? <Icon name="chevronRight" size={12} color={c.muted} strokeWidth={2.2} /> : null}
     </Pressable>
   );
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  row: { minHeight: hit(S.row), paddingVertical: px(4), paddingHorizontal: px(12), flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  row: { minHeight: hit(S.row), paddingVertical: px(4), paddingLeft: px(8), paddingRight: px(10), flexDirection: 'row', alignItems: 'center', gap: px(8) },
   label: { flex: 1, minWidth: 0 },
   main: { flex: 1, minWidth: 0, gap: px(2) },
   /** Длинное значение не вытесняет название */

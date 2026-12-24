@@ -18,21 +18,19 @@ type Props = {
 };
 
 /**
- * Верхняя панель вложенных экранов: «Назад» 40×40 и рядом — название 22/28 с подписью 12/16 над ним
- * (или только подпись 14/19, если названия нет — вход, первая группа)
+ * Верхняя панель вложенных экранов: «Назад» 40×40 и рядом — название 24/28 с подписью над ним
+ * (или только подпись, если названия нет — вход, первая группа)
  */
 export const AccountHeader = memo(function AccountHeader({ caption, title, onPressTitle, back = true, onBack, right, style }: Props) {
   const { c } = useTheme();
   const name = title ? (
     <View style={styles.names}>
       {caption ? (
-        <View style={styles.captionRow}>
-          <Marquee style={[styles.small, { color: c.muted }]}>{caption}</Marquee>
-        </View>
+        <Marquee style={[T.backLabel, styles.small, { color: c.muted }]}>{caption}</Marquee>
       ) : null}
-      <Marquee style={[styles.title, { color: c.text }]}>
-        {title}
-      </Marquee>
+      <View accessible accessibilityRole="header" accessibilityLabel={title}>
+        <Marquee style={[styles.title, { color: c.text }]}>{title}</Marquee>
+      </View>
     </View>
   ) : null;
   return (
@@ -61,10 +59,8 @@ export const AccountHeader = memo(function AccountHeader({ caption, title, onPre
 const styles = StyleSheet.create({
   bar: { height: S.topBarHeight, flexDirection: 'row', alignItems: 'center', gap: space.barGap + 2 },
   flex: { flex: 1, minWidth: 0 },
-  names: { gap: 0 },
-  /** 16 + 28 − 4 = 40: подпись и название помещаются в высоту панели */
-  captionRow: { marginBottom: -4 },
-  caption: T.secondary,
-  small: T.rowMeta,
+  names: { gap: 1 },
+  caption: T.caption,
+  small: { lineHeight: 11 },
   title: T.innerTitle,
 });

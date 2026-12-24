@@ -30,11 +30,11 @@ export function AccountDialog(props: Props) {
         <Pressable
           accessible={false}
           onPress={onStay}
-          style={[StyleSheet.absoluteFill, { backgroundColor: dark ? '#00000099' : '#12141159' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}
         />
         <ScrollView
           accessibilityViewIsModal
-          style={{ flexGrow: 0, maxHeight: '94%', backgroundColor: c.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16 }}
+          style={{ flexGrow: 0, maxHeight: '94%', backgroundColor: c.bg,}}
           contentContainerStyle={[styles.sheet, narrow && { paddingHorizontal: 13 }, { paddingBottom: bottom + 17 }]}
           keyboardShouldPersistTaps="handled"
         >
@@ -52,7 +52,7 @@ export function AccountDialog(props: Props) {
           {confirm ? button(props.label, props.onConfirm, c.bg, props.danger === false ? c.text : danger) : (
             <>
               {props.canSave ? button('Сохранить', props.onSave, c.bg, c.text) : null}
-              {button('Выйти без сохранения', props.onDiscard, danger, dark ? '#2c2e2e' : '#e7e7e0')}
+              {button('Выйти без сохранения', props.onDiscard, danger, c.panel)}
             </>
           )}
           {(!confirm || !props.info) && button(confirm ? 'Отмена' : 'Продолжить редактирование', onStay, c.text)}
@@ -69,6 +69,6 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   close: { width: 44, height: 44, marginVertical: -6, alignItems: 'center', justifyContent: 'center' },
   sheetTitle: { flex: 1, fontFamily: fonts.sans600, fontSize: 21, lineHeight: 24, letterSpacing: -0.55 },
   sheetText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19.6, letterSpacing: -0.09, marginBottom: px(10) },
-  sheetButton: { minHeight: hit(45), borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  sheetButton: { minHeight: hit(45), alignItems: 'center', justifyContent: 'center' },
   sheetButtonText: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18 },
 }));

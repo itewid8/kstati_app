@@ -61,7 +61,7 @@ function FilmSheet({ film, deletable, bottomInset = 0, onTile, onClose, onDelete
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <Animated.View entering={FadeIn.duration(SCRIM_MS)} style={[StyleSheet.absoluteFill, { backgroundColor: dark ? c.scrim : 'rgba(20,20,20,0.23)' }]}>
+      <Animated.View entering={FadeIn.duration(SCRIM_MS)} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={StyleSheet.absoluteFill} />
       </Animated.View>
       <Animated.View
@@ -118,7 +118,7 @@ function WishSheet({ wish, card, tiles, deletable, bottomInset = 0, onTile, onCl
   const links = card.links ?? [];
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <Animated.View entering={FadeIn.duration(SCRIM_MS)} style={[StyleSheet.absoluteFill, { backgroundColor: dark ? c.scrim : 'rgba(20,20,20,0.23)' }]}>
+      <Animated.View entering={FadeIn.duration(SCRIM_MS)} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={StyleSheet.absoluteFill} />
       </Animated.View>
       <Animated.View entering={SlideInDown.duration(SHEET_MS)} accessibilityViewIsModal
@@ -203,7 +203,7 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <Animated.View entering={FadeIn.duration(SCRIM_MS)} style={[StyleSheet.absoluteFill, { backgroundColor: dark ? c.scrim : 'rgba(20,20,20,0.23)' }]}>
+      <Animated.View entering={FadeIn.duration(SCRIM_MS)} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={StyleSheet.absoluteFill} />
       </Animated.View>
       <Animated.View
@@ -441,32 +441,30 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     right: 0,
     bottom: 0,
     borderTopWidth: S.hairline,
-    borderTopLeftRadius: 10,
-    borderTopRightRadius: 10,
+
     paddingTop: px(8),
     paddingHorizontal: px(space.side),
     gap: px(10),
   },
-  menu: { position: 'absolute', width: MENU_WIDTH, borderWidth: S.hairline, borderRadius: 10, padding: px(10), gap: px(10) },
+  menu: { position: 'absolute', width: MENU_WIDTH, borderWidth: S.hairline, padding: px(10), gap: px(10) },
   menuDelete: { flexGrow: 0, flexBasis: 'auto', height: hit(44) },
-  grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, borderRadius: S.grabberHeight / 2 },
+  grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight,},
   actions: { flexDirection: 'row', gap: px(8), height: hit(44) },
-  button: { flex: 1, borderWidth: S.hairline, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  button: { flex: 1, borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
   buttonLabel: { fontFamily: fonts.sans500, fontSize: 14 },
   filmSheet: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
+
     paddingTop: px(10),
     paddingHorizontal: px(17),
   },
   filmNarrow: { paddingHorizontal: px(13) },
   filmFactsNarrow: { marginTop: px(12), paddingVertical: px(5) },
   filmFactNarrow: { minHeight: px(27), paddingVertical: px(4) },
-  filmGrabber: { alignSelf: 'center', width: 38, height: 4, borderRadius: 2, marginBottom: 3 },
+  filmGrabber: { alignSelf: 'center', width: 38, height: 4, marginBottom: 3 },
   filmHeader: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: px(8) },
   filmKind: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
   filmClose: { width: 44, height: 44, marginRight: -9, alignItems: 'center', justifyContent: 'center' },
@@ -476,36 +474,36 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   filmFactText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
   filmFactValue: { flex: 1, minWidth: 0, textAlign: 'right' },
   filmActions: { flexDirection: 'row', gap: px(8), marginTop: px(16) },
-  filmButton: { flex: 1, flexDirection: 'row', gap: px(5), minHeight: hit(46), borderRadius: 7, paddingHorizontal: px(6), alignItems: 'center', justifyContent: 'center' },
+  filmButton: { flex: 1, flexDirection: 'row', gap: px(5), minHeight: hit(46), paddingHorizontal: px(6), alignItems: 'center', justifyContent: 'center' },
   filmButtonLabel: { flexShrink: 1, textAlign: 'center', fontFamily: fonts.sans500, fontSize: 15, lineHeight: 19 },
   filmDelete: { marginTop: px(5), minHeight: 46, alignItems: 'center', justifyContent: 'center' },
-  wishMark: { width: 8, height: 8, borderRadius: 2, marginRight: 8 },
+  wishMark: { width: 8, height: 8, marginRight: 8 },
   wishLabel: { marginTop: px(16), marginBottom: px(4), fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
   wishText: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
   taskKind: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28 },
   taskFoot: { flexDirection: 'row', marginTop: px(5) },
   taskFootButton: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
   taskMore: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: px(12) },
-  taskMoreButton: { flexGrow: 1, minHeight: 44, borderRadius: 7, paddingHorizontal: 12, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
+  taskMoreButton: { flexGrow: 1, minHeight: 44, paddingHorizontal: 12, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
   taskTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
   taskMeta: { marginTop: px(4), fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
   taskNote: { marginTop: px(10), fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
   taskLocked: { marginTop: px(14), paddingTop: px(12), borderTopWidth: S.hairline, flexDirection: 'row', gap: px(8) },
   taskLockedT: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
-  taskUnsent: { marginTop: px(12), borderRadius: 8, paddingHorizontal: px(12), paddingVertical: px(9), flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  taskUnsent: { marginTop: px(12), paddingHorizontal: px(12), paddingVertical: px(9), flexDirection: 'row', alignItems: 'center', gap: px(8) },
   taskUnsentText: { flex: 1, minWidth: 0, gap: px(2) },
   taskRemind: { marginTop: px(12), minHeight: hit(48), borderTopWidth: S.hairline, borderBottomWidth: S.hairline, flexDirection: 'row', alignItems: 'center', gap: px(10) },
   taskRemindV: { marginTop: 0, flexShrink: 1 },
   taskRemindT: { flexGrow: 1, flexShrink: 0, fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
   taskActions: { flexDirection: 'row', gap: 8, marginTop: px(16) },
-  taskButton: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', gap: 5, minHeight: 54, borderRadius: 7, paddingHorizontal: 6, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
+  taskButton: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', gap: 5, minHeight: 54, paddingHorizontal: 6, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
   taskDone: { flexGrow: 1.35 },
   taskDisabled: { opacity: 0.4 },
   taskMoveHeader: { minHeight: 44, marginTop: px(8), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   taskMoveTitle: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
   taskUndo: { minHeight: 44, paddingLeft: 12, justifyContent: 'center' },
   taskMoves: { flexDirection: 'row', gap: 8 },
-  taskMove: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 44, borderRadius: 7, paddingHorizontal: 4, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
+  taskMove: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 44, paddingHorizontal: 4, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
   taskMoveWide: { flexGrow: 1.7 },
   taskSmallLabel: { textAlign: 'center', fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
   taskLinks: { marginTop: px(16), paddingTop: px(4), borderTopWidth: S.hairline },

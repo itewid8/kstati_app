@@ -1,6 +1,7 @@
 // Домой: даты, дела на сегодня и завтра, три последних события, поиск без сети
 import { eventLines, isFreshEvent } from '@/lib/activity';
 import { plainLine } from '@/lib/note';
+import { peopleOf } from '@/lib/span';
 import { addDays as shiftDate, fromISODate, toISODate } from '@/lib/dates';
 import { KIND_LABEL } from '@/lib/types';
 import type { Activity, ID, Task, User } from '@/lib/types';
@@ -12,21 +13,15 @@ import { genitive } from './common/ru';
 import { instancesIn } from './common/tasks';
 import { dateOfStamp, timeOfStamp } from './common/when';
 import type { Snapshot } from './snapshot';
+import { colorsOf } from './voice/labels';
 
-export type HomeData = Pick<HomeProps, 'dateLabel' | 'tomorrowLabel' | 'today' | 'tomorrow' | 'activity' | 'search' | 'scopes' | 'recall'>;
+export type HomeData = Pick<HomeProps, 'tomorrowLabel' | 'today' | 'tomorrow' | 'activity' | 'search' | 'scopes' | 'recall'>;
 
-const WEEKDAYS = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 const MON = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 /** Не больше результатов поиска — для производительности списка */
 const LIMIT = 60;
 const addDays = (iso: string, n: number) => toISODate(shiftDate(fromISODate(iso), n));
 
-/** «Вс, 20 декабря» */
-const longLabel = (iso: string) => {
-  const d = fromISODate(iso);
-  return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
-};
 /** «21 дек» */
 const shortLabel = (iso: string) => {
   const d = fromISODate(iso);
@@ -38,8 +33,8 @@ const norm = (s: string) => s.toLowerCase().replace(/ё/g, 'е');
 const linesOf = (...texts: (string | null | undefined)[]) => texts.flatMap((t) => (t ?? '').split('\n').map(plainLine).filter(Boolean));
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Дело дня: ключ не зависит от отметки, описание в sub, цвет автора */
-function taskHit(t: Task, day: string, colors: ColorMap): HomeHit {
+/** Дело дня: ключ не зависит от отметки, описание в sub, цвета участников */
+function taskHit(s: Snapshot, t: Task, day: string, colors: ColorMap): HomeHit {
   const hit: HomeHit = {
     key: t.occ ? `task:${t.id}@${t.occ}` : `task:${t.id}`,
     kind: 'task',
@@ -47,6 +42,7 @@ function taskHit(t: Task, day: string, colors: ColorMap): HomeHit {
     title: t.title,
     done: !!t.doneAt,
     color: colorOf(colors, t.createdBy),
+    colors: colorsOf(s, colors, peopleOf(t)).slice(0, 2),
   };
   const sub = linesOf(t.note)[0];
   // Многодневное, начатое раньше, — без времени начала; в последний день — «до 15:00»
@@ -136,8 +132,8 @@ function records(s: Snapshot, colors: ColorMap): Rec[] {
   for (const t of s.tasks) {
     if (t.createdBy !== me && !taskGroups(t, s.groups, me).length) continue;
     const shown = taskGroups(t, s.groups, me);
-    const when = t.date ? `${shortLabel(t.date)}${t.time ? ` · ${t.time}` : ''}` : 'без даты';
-    add({ key: `task:${t.id}`, kind: 'task', id: t.id, title: t.title, done: !t.repeat && !!t.doneAt, color: colorOf(colors, t.createdBy) }, 'Дело', linesOf(t.note), [groupName(shown.includes(t.groupId) ? t.groupId : shown[0]), when].filter(Boolean).join(' · '), shown.length ? shown : [PERSONAL]);
+    const when = t.date ? `${shortLabel(t.date)}${t.time ? ` ${t.time}` : ''}` : undefined;
+    add({ key: `task:${t.id}`, kind: 'task', id: t.id, title: t.title, done: !t.repeat && !!t.doneAt, color: colorOf(colors, t.createdBy), time: when, canToggle: !t.repeat }, 'Дело', linesOf(t.note), groupName(shown.includes(t.groupId) ? t.groupId : shown[0]), shown.length ? shown : [PERSONAL]);
   }
   for (const w of s.wishes) {
     if (!people.has(w.ownerId)) continue;
@@ -146,7 +142,7 @@ function records(s: Snapshot, colors: ColorMap): Rec[] {
   }
   for (const w of s.watch) {
     if (!groups.has(w.groupId)) continue;
-    add({ key: `watch:${w.id}`, kind: 'watch', id: w.id, title: w.title, done: !!w.watchedAt, color: colorOf(colors, w.addedBy) }, cap((w.kind && KIND_LABEL[w.kind]) || 'фильм'), linesOf(w.description), [groupName(w.groupId), w.year ? String(w.year) : ''].filter(Boolean).join(' · '), [w.groupId]);
+    add({ key: `watch:${w.id}`, kind: 'watch', id: w.id, title: w.title, done: !!w.watchedAt, color: colorOf(colors, w.addedBy), time: w.year ? String(w.year) : undefined }, cap((w.kind && KIND_LABEL[w.kind]) || 'фильм'), linesOf(w.description), groupName(w.groupId), [w.groupId]);
   }
   for (const t of s.topics) {
     if (t.ownerId !== me && !t.groupIds.some((g) => groups.has(g))) continue;
@@ -175,7 +171,7 @@ function searchIn(recs: readonly Rec[], query: string, kind?: HomeKind, limit = 
   if (!tokens.length) return [];
   const byTitle: HomeHit[] = [];
   const byText: HomeHit[] = [];
-  const hit = (r: Rec, ctx: string): HomeHit => ({ ...r.hit, sub: [r.type, ctx].filter(Boolean).join(' · '), label: r.type, context: r.meta, words: tokens });
+  const hit = (r: Rec, ctx: string): HomeHit => ({ ...r.hit, sub: [r.type, ctx].filter(Boolean).join(', '), label: r.type, context: r.meta, words: tokens });
   for (const r of recs) {
     if (kind && r.hit.kind !== kind) continue;
     if (scope && !r.scopes.includes(scope)) continue;
@@ -194,10 +190,9 @@ function searchIn(recs: readonly Rec[], query: string, kind?: HomeKind, limit = 
 export function homeData(s: Snapshot, colors: ColorMap, today: string): HomeData {
   const tomorrow = addDays(today, 1);
   const scope = scopeFilter({ viewId: listViewId(s) ?? s.groups[0]?.id ?? null, groups: s.groups, meId: s.me.id });
-  const day = (iso: string) => instancesIn(s.tasks, scope, iso, iso).map((t) => taskHit(t, iso, colors));
+  const day = (iso: string) => instancesIn(s.tasks, scope, iso, iso).map((t) => taskHit(s, t, iso, colors));
   let recs: Rec[] | null = null;
   return {
-    dateLabel: longLabel(today),
     tomorrowLabel: shortLabel(tomorrow),
     today: day(today),
     tomorrow: day(tomorrow),

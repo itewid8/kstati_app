@@ -11,22 +11,20 @@ type Props = {
   onPress?: () => void;
   onRemove?: () => void;
   right?: ReactNode;
-  last?: boolean;
+  first?: boolean;
   /** Действие нажатия для скринридера: «Открыть», «Связать с» */
   pressLabel?: string;
 };
 
-export const LinkRowView = memo(function LinkRowView({ row, onPress, onRemove, right, last, pressLabel }: Props) {
+export const LinkRowView = memo(function LinkRowView({ row, onPress, onRemove, right, first, pressLabel }: Props) {
   const styles = useStyles();
   const { c } = useTheme();
   const label = `${row.kind}: ${row.title}${row.meta ? `, ${row.match === 'meta' ? 'в подписи: ' : ''}${row.meta}` : ''}${row.snippet ? `, в описании: ${row.snippet}` : ''}`;
   return (
-    <FoundRow kind={row.ref.type} label={row.kind} title={row.title} context={row.meta} snippet={row.snippet} words={row.words} last={last}
+    <FoundRow kind={row.ref.type} label={row.kind} title={row.title} context={row.meta} snippet={row.snippet} words={row.words} first={first}
       onPress={onPress} accessibilityLabel={onPress && pressLabel ? `${pressLabel}: ${label}` : label}
       right={right ?? (onRemove ? (
         <View style={styles.side}>
-          <Icon name="chevronRight" size={15} color={c.muted} />
-          <View style={[styles.rule, { backgroundColor: c.hair }]} />
           <Pressable accessibilityRole="button" accessibilityLabel={`Убрать связь с «${row.title}»`} onPress={onRemove} style={styles.remove}>
             <Icon name="close" size={14} color={c.muted} />
           </Pressable>
@@ -35,8 +33,7 @@ export const LinkRowView = memo(function LinkRowView({ row, onPress, onRemove, r
   );
 });
 
-const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
+const useStyles = createDensityStyles(({ hit }) => StyleSheet.create({
   side: { flexDirection: 'row', alignItems: 'center' },
-  rule: { width: StyleSheet.hairlineWidth, height: px(22), marginLeft: px(12) },
-  remove: { width: hit(44), height: hit(44), marginRight: -px(4), alignItems: 'center', justifyContent: 'center' },
+  remove: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
 }));

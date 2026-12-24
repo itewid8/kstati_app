@@ -183,14 +183,14 @@ export function NoteSketch({ onSave, onCancel }: { onSave: (jpeg: string) => voi
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
-  sheet: { borderRadius: 20, padding: 16, gap: 10 },
+  sheet: { padding: 16, gap: 10 },
   title: { fontSize: 18, fontWeight: '600' },
   frame: { borderWidth: 1, borderColor: '#8E8E93', alignSelf: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   actions: { justifyContent: 'flex-end' },
-  swatch: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: '#8E8E93' },
-  button: { minHeight: 44, paddingHorizontal: 12, borderRadius: 12, justifyContent: 'center' },
+  swatch: { width: 44, height: 44, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 28, height: 28, borderWidth: 1, borderColor: '#8E8E93' },
+  button: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
   label: { fontSize: 15 },
   disabled: { opacity: 0.4 },
 });

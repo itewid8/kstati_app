@@ -54,7 +54,7 @@ const NO_OUTLINE = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown 
 
 function Sheet({ title, insets, onClose, children }: { title: string; insets: PageInsets; onClose: () => void; children: ReactNode }) {
   const styles = useStyles();
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   return (
     <Modal visible transparent statusBarTranslucent animationType="fade" onRequestClose={onClose}>
       <View style={styles.sheetRoot}>
@@ -62,7 +62,7 @@ function Sheet({ title, insets, onClose, children }: { title: string; insets: Pa
           accessibilityRole="button"
           accessibilityLabel="Закрыть окно"
           onPress={onClose}
-          style={[StyleSheet.absoluteFill, { backgroundColor: dark ? '#00000099' : '#12141159' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]}
         />
         <ScrollView
           accessibilityViewIsModal
@@ -220,16 +220,16 @@ export const FeedbackScreen = memo(function FeedbackScreen(props: FeedbackScreen
           </View>
         </View>
         <View style={styles.info}>
-          <MenuRow first icon="info" label="Что получит поддержка" meta={`Профиль · ${PLATFORM}`} onPress={() => openSheet('info')} />
+          <MenuRow first label="Что получит поддержка" meta={`Профиль · ${PLATFORM}`} onPress={() => openSheet('info')} />
         </View>
       </AccountPage>
 
       {sheet === 'info' ? (
         <Sheet title="Что получит поддержка" insets={insets} onClose={closeSheet}>
           <View>
-            <MenuRow first icon="feedback" label="Отзыв" meta={hasText ? `${kindLabel} · Текст` : kindLabel} />
-            <MenuRow first icon="people" label="Профиль" meta="Идентификатор, имя и почта, если она указана." />
-            <MenuRow first icon="phone" label="Устройство" meta={props.device ?? PLATFORM} />
+            <MenuRow first label="Отзыв" meta={hasText ? `${kindLabel} · Текст` : kindLabel} />
+            <MenuRow first label="Профиль" meta="Идентификатор, имя и почта, если она указана." />
+            <MenuRow first label="Устройство" meta={props.device ?? PLATFORM} />
           </View>
           <Text style={[styles.note, { color: c.muted }]}>Снимок, журнал и состояние приложения не передаются.</Text>
           <ActionButton label="Закрыть сведения" color={c.bg} backgroundColor={c.text} onPress={closeSheet} />
@@ -269,7 +269,7 @@ const makeStyles = (narrow: boolean) => createDensityStyles(({ hit }) => {
   return StyleSheet.create({
     root: { flex: 1 },
     kinds: { marginTop: 5 },
-    panel: { marginTop: size(16, 12), borderWidth: 1, borderRadius: 9, overflow: 'hidden' },
+    panel: { marginTop: size(16, 12), borderWidth: 1, overflow: 'hidden' },
     input: { height: size(178, 118), padding: 13, fontFamily: fonts.sans500, fontSize: 16, lineHeight: 22.72 },
     tools: { marginHorizontal: size(13, 10), borderTopWidth: 1, minHeight: hit(47), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     counter: { fontFamily: fonts.mono500, fontSize: size(12, 11) },
@@ -281,10 +281,10 @@ const makeStyles = (narrow: boolean) => createDensityStyles(({ hit }) => {
     footer: { borderTopWidth: 1, paddingTop: 12, paddingHorizontal: size(18, 13), gap: 8 },
     draftNote: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19.6, marginBottom: 8 },
     note: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
-    button: { minHeight: hit(45), borderRadius: 6, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+    button: { minHeight: hit(45), paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
     buttonText: { fontFamily: fonts.sans600, fontSize: size(14, 13), textAlign: 'center' },
     sheetRoot: { flex: 1, justifyContent: 'flex-end' },
-    sheet: { flexGrow: 0, maxHeight: '94%', borderTopLeftRadius: 16, borderTopRightRadius: 16 },
+    sheet: { flexGrow: 0, maxHeight: '94%',},
     sheetContent: { paddingTop: 18, paddingHorizontal: size(18, 13), gap: 8 },
     sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     sheetTitle: { flex: 1, fontFamily: fonts.sans600, fontSize: 21, lineHeight: 24, letterSpacing: -0.55 },

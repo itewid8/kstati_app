@@ -117,7 +117,7 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   text: { fontFamily: fonts.sans500, letterSpacing: 0 },
   textStrong: { fontFamily: fonts.sans600, letterSpacing: 0 },
   cell: { flex: 1, minWidth: 0 },
-  button: { flex: 1, borderWidth: S.hairline, borderRadius: 8, overflow: 'hidden' },
+  button: { flex: 1, borderWidth: S.hairline, overflow: 'hidden' },
   plain: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: px(2) },
   tall: { alignItems: 'flex-start', justifyContent: 'center', paddingHorizontal: px(8), gap: px(2) },
   caption: { opacity: 0.7, fontFamily: fonts.sans500, letterSpacing: 0 },

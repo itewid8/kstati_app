@@ -239,7 +239,7 @@ export const WelcomeBanner = memo(function WelcomeBanner() {
       {WINTER ? <Snowfall /> : null}
       <View style={{ position: 'absolute', top: 26, left: width <= 355 ? 18 : 24, flexDirection: 'row', alignItems: 'flex-end' }}>
         <Text style={{ color: c.text, fontFamily: fonts.sans600, fontSize: 29, lineHeight: 31, letterSpacing: -1 }}>Кстати</Text>
-        <View style={{ width: 5, height: 5, marginLeft: 3, marginBottom: 6, borderRadius: 1, backgroundColor: dark ? '#ff816e' : '#df513e' }} />
+        <View style={{ width: 5, height: 5, marginLeft: 3, marginBottom: 6, backgroundColor: dark ? '#ff816e' : '#df513e' }} />
       </View>
     </View>
   );

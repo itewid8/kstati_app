@@ -52,5 +52,5 @@ const styles = StyleSheet.create({
   live: { height: 32, justifyContent: 'center' },
   muted: { height: 24 },
   /** На узком экране столбики сжимаются, чтобы края волны не обрезались */
-  bar: { width: 3, minWidth: 1, flexShrink: 1, borderRadius: 1.5 },
+  bar: { width: 3, minWidth: 1, flexShrink: 1,},
 });

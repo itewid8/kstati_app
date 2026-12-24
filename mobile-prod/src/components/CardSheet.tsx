@@ -404,7 +404,7 @@ const filmStyles = StyleSheet.create({
   header: { minHeight: 44, marginLeft: 1, marginRight: -8, marginTop: 1, marginBottom: 6, gap: 2, flexDirection: 'row', alignItems: 'center' },
   title: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 18, letterSpacing: -0.38, lineHeight: 22 },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  save: { minHeight: 46, borderRadius: 7, marginBottom: 10, alignItems: 'center', justifyContent: 'center' },
+  save: { minHeight: 46, marginBottom: 10, alignItems: 'center', justifyContent: 'center' },
   footer: { borderTopWidth: 1, paddingTop: 9, marginHorizontal: 1 },
   saveLabel: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 18 },
 });

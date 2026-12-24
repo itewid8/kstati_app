@@ -13,7 +13,7 @@ const NARROW_WIDTH = 365;
 
 export function GroupFrame(props: FrameProps) {
   const { title, insets, onBack, onCancel, submit, onSubmit, disabled = false, busy = false, status, children } = props;
-  const { c, scheme } = useTheme();
+  const { c } = useTheme();
   const styles = useStyles();
   const narrow = useWindowDimensions().width <= NARROW_WIDTH;
   const side = narrow ? styles.sideNarrow : styles.side;
@@ -71,7 +71,7 @@ export function GroupFrame(props: FrameProps) {
               disabled={busy || !onCancel}
               accessibilityRole="button"
               accessibilityState={{ disabled: busy || !onCancel }}
-              style={[styles.secondary, styles.button, { backgroundColor: scheme === 'dark' ? '#2c2e2e' : '#e7e7e0' }, narrow && styles.buttonNarrow, busy && styles.dimmed]}
+              style={[styles.secondary, styles.button, { backgroundColor: c.panel }, narrow && styles.buttonNarrow, busy && styles.dimmed]}
             >
               <Text style={[styles.buttonText, narrow && styles.buttonTextNarrow, { color: c.text }]}>Отмена</Text>
             </Pressable>
@@ -145,7 +145,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   statusBox: { flex: 1 },
   fit: { minWidth: px(105), paddingHorizontal: px(12) },
   status: { fontFamily: fonts.sans600, letterSpacing: -0.1, fontSize: 14, lineHeight: 18 },
-  button: { minHeight: hit(47), alignItems: 'center', justifyContent: 'center', borderRadius: px(6) },
+  button: { minHeight: hit(47), alignItems: 'center', justifyContent: 'center',},
   buttonNarrow: { minHeight: hit(45) },
   primary: { flex: 1, paddingHorizontal: px(10) },
   buttonText: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 18.6, letterSpacing: -0.2, textAlign: 'center' },

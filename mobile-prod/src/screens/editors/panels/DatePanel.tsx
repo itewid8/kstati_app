@@ -106,10 +106,10 @@ export const DatePicker = memo(function DatePicker(p: DatePickerProps) {
 
 const styles = StyleSheet.create({
   /** −8 гасит горизонтальный padding ExpandedPanel, чтобы отступ не удваивался */
-  panel: { marginHorizontal: -8, borderWidth: 1, borderRadius: 10 },
+  panel: { marginHorizontal: -8, borderWidth: 1,},
   divider: { height: 1 },
   timeRow: { flexDirection: 'row', alignItems: 'center' },
   wheel: { flex: 1, minWidth: 0 },
-  noTime: { height: 44, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  noTime: { height: 44, alignItems: 'center', justifyContent: 'center' },
   noTimeText: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
 });

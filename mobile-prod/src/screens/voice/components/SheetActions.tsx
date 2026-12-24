@@ -40,6 +40,6 @@ export const SheetActions = memo(function SheetActions({ actions }: Props) {
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   row: { flexDirection: 'row', gap: px(8), height: hit(44) },
-  button: { borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: px(6) },
+  button: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: px(6) },
   label: { fontFamily: fonts.sans500, fontSize: 14 },
 }));

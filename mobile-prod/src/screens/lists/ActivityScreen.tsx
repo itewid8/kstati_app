@@ -9,7 +9,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
 import { Icon, fonts, useTheme } from '@/ui';
-import { feedAvatar } from '@/ui/useTheme';
+import { personTile } from '@/ui/useTheme';
 import { FeedRow } from './components/FeedRow';
 
 export type FeedPerson = {
@@ -165,7 +165,7 @@ const EventRow = memo(function EventRow({ event, markPersonal, separator, onUnav
   return (
     <FeedRow
       letter={event.person.letter}
-      {...feedAvatar(event.person.color, theme)}
+      {...personTile(event.person.color, theme)}
       name={event.person.name}
       text={event.action ?? event.text}
       target={event.target}
@@ -574,12 +574,12 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   scopeText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
   scopeTextCompact: { fontSize: 13, lineHeight: 17 },
 
-  filters: { height: hit(44), marginTop: px(5), flexDirection: 'row', borderRadius: 9, paddingHorizontal: 2, gap: 1 },
+  filters: { height: hit(44), marginTop: px(5), flexDirection: 'row', paddingHorizontal: 2, gap: 1 },
   filter: { minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: px(5) },
-  filterFill: { position: 'absolute', top: 3, bottom: 3, left: 1, right: 1, borderRadius: 7 },
+  filterFill: { position: 'absolute', top: 3, bottom: 3, left: 1, right: 1,},
   filterText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 17, letterSpacing: -0.17 },
   filterTextNarrow: { fontSize: 13, lineHeight: 16 },
-  badge: { minWidth: 19, flexShrink: 0, borderRadius: 6, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
+  badge: { minWidth: 19, flexShrink: 0, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontFamily: fonts.sans600, fontSize: 12, lineHeight: 19, fontVariant: ['tabular-nums'] },
 
   summary: { minHeight: hit(45), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: px(5), borderBottomWidth: 1 },
@@ -598,18 +598,18 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   empty: { alignItems: 'center', paddingTop: px(48), paddingHorizontal: px(12) },
   emptyTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22, textAlign: 'center' },
   emptyHint: { marginTop: px(6), fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19, textAlign: 'center' },
-  emptyButton: { minHeight: hit(44), marginTop: px(18), paddingHorizontal: px(16), borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  emptyButton: { minHeight: hit(44), marginTop: px(18), paddingHorizontal: px(16), alignItems: 'center', justifyContent: 'center' },
   emptyButtonText: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18, textAlign: 'center' },
 
   noticeHeader: { flexShrink: 1 },
   notice: { paddingTop: 20, paddingBottom: px(20), rowGap: px(6) },
   noticeTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
   noticeHint: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21 },
-  noticeButton: { minHeight: hit(50), borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  noticeButton: { minHeight: hit(50), alignItems: 'center', justifyContent: 'center' },
   noticeButtonText: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 20, textAlign: 'center' },
 
   scrim: { backgroundColor: 'rgba(0,0,0,0.32)' },
-  menu: { position: 'absolute', borderWidth: 1, borderRadius: 12, overflow: 'hidden' },
+  menu: { position: 'absolute', borderWidth: 1, overflow: 'hidden' },
   menuScroll: { flexGrow: 0, flexShrink: 1 },
   option: { minHeight: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(10), paddingHorizontal: px(14), paddingVertical: px(8) },
   optionText: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 15, lineHeight: 20 },

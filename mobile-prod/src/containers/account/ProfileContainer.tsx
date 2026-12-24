@@ -6,32 +6,26 @@ import { openSync, useAccountQuota, accountStatus } from './SettingsContainer';
 import { backToProfile } from './back';
 import { roleOf } from '@/adapters/account/group';
 import { profileProps } from '@/adapters/account/profile';
+import { remindersSummary } from '@/adapters/account/settings';
 import type { Op } from '@/lib/ops';
 import { supersedeKey } from '@/lib/quarantine';
 import { flushStorage, storageFailed } from '@/lib/storage';
 import { undoHoldLeft, useStore } from '@/lib/store';
 import { syncNow } from '@/lib/sync';
-import type { ID, PaletteKey } from '@/lib/types';
+import type { ID } from '@/lib/types';
 import { ProfileScreen } from '@/screens/account/ProfileScreen';
-import { NO_ME, backOrTab, nav, resetTo, signedInOnly, useInsets, usePersonColors, type ProfileField, type StoreState } from '../common';
+import { NO_ME, backOrTab, nav, resetTo, signedInOnly, useInsets, usePersonColors, type StoreState } from '../common';
 import { accountRoutes } from './routes';
 import { openSyncIssues } from './syncIssues';
 
 
 const back = () => backOrTab('tasks');
-const editAvatar = () => router.push(accountRoutes.avatar());
-const edit = (field: ProfileField) => () => router.push(nav.profileEdit(field));
-const editName = edit('name');
-const editNick = edit('nick');
-const editGender = edit('gender');
-const changePassword = edit('password');
+const changePassword = () => router.push(nav.profileEdit('password'));
+const openReminders = () => router.push(nav.reminders());
 const openGroup = (id: ID) => router.push(nav.group(id));
 const createGroup = () => router.push(accountRoutes.createGroup());
 const joinGroup = () => router.push(accountRoutes.joinGroup());
 const openAppSettings = () => router.push(nav.appSettings());
-
-/** Цвет в профиле не сохраняется сразу: открывается «Иконка» с ним в черновике (там ОТМЕНА / СОХРАНИТЬ) */
-const pickColor = (color: PaletteKey) => router.push(accountRoutes.avatar(color));
 
 /**
  * Выход стирает данные с телефона (они на сервере и вернутся при входе). Вход — с чистого стека: под ним не остаются вкладки.
@@ -359,7 +353,7 @@ async function checkAccess() {
 /** C-Profile: имя, ник, пол и пароль — страницы settings/edit.tsx?field=, цвет и символ — settings/avatar.tsx, группы — group/* */
 const pickProfile = (s: StoreState) => ({ me: s.me ?? NO_ME, users: s.users, groups: s.groups });
 
-export const ProfileContainer = signedInOnly(function Profile({ section = 'profile' }: { section?: 'profile' | 'details' | 'security' | 'groups' }) {
+export const ProfileContainer = signedInOnly(function Profile({ section = 'profile' }: { section?: 'profile' | 'groups' }) {
   const s = useStore(useShallow(pickProfile));
   const insets = useInsets();
   const colors = usePersonColors(s);
@@ -377,8 +371,7 @@ export const ProfileContainer = signedInOnly(function Profile({ section = 'profi
       }).slice(0,4),
     })) };
   }, [s, colors]);
-  const compact = useStore((state) => state.compactLists);
-  const onCompact = useStore((state) => state.setCompactLists);
+  const reminders = useStore((state) => state.reminders.enabled ? remindersSummary(state.reminders.timed).toLocaleLowerCase('ru-RU') : 'выключены');
   const trashCount = useStore((state) => state.trash.length);
   const online = useStore((state) => state.net === 'ok');
   const quota = useAccountQuota(section === 'profile');
@@ -392,21 +385,14 @@ export const ProfileContainer = signedInOnly(function Profile({ section = 'profi
       section={section}
       onBack={section === 'profile' ? back : backToProfile}
       onDetails={() => router.push('/settings/details')}
-      onSecurity={() => router.push('/settings/security')}
       onOpenTrash={() => router.push('/settings/trash')}
       trashCount={trashCount}
-      compact={compact}
-      onCompact={onCompact}
+      reminders={reminders}
+      onOpenReminders={openReminders}
       status={accountStatus(online, syncIssues)}
       onSync={openSync}
       quota={quota}
       onOpenSpend={() => router.push('/settings/usage')}
-      onEditAvatar={editAvatar}
-      onEditName={editName}
-      onEditNick={editNick}
-      onEditGender={editGender}
-      onPickColor={pickColor}
-      onPickCustomColor={editAvatar}
       onOpenGroup={openGroup}
       onCreateGroup={createGroup}
       onJoinGroup={joinGroup}

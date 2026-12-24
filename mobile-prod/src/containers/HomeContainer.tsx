@@ -292,7 +292,6 @@ export const HomeContainer = signedInOnly(function HomeContainer() {
   return (
     <HomeScreen
       insets={insets}
-      dateLabel={data.dateLabel}
       tomorrowLabel={data.tomorrowLabel}
       today={data.today}
       tomorrow={data.tomorrow}

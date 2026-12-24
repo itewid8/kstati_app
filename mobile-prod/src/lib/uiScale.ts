@@ -1,5 +1,5 @@
 /** Проценты от базового размера интерфейса. Настройка локальная, доступность ОС остаётся поверх неё. */
-export const UI_SCALES = [75, 80, 85, 90, 95, 100, 110] as const;
+export const UI_SCALES = [75, 80, 85, 90, 95, 100, 105, 110] as const;
 export type UiScale = (typeof UI_SCALES)[number];
 
 export const readUiScale = (value: unknown): UiScale => UI_SCALES.find((s) => s === value) ?? 100;

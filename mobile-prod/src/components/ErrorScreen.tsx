@@ -57,6 +57,6 @@ const styles = StyleSheet.create({
   brand: { fontFamily: fonts.sans600, fontSize: 26, lineHeight: 32, marginLeft: 20 },
   title: { fontFamily: fonts.sans600, fontSize: 26, lineHeight: 32 },
   message: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 20, marginTop: 9, marginBottom: 22 },
-  button: { minHeight: 48, borderRadius: 7, marginBottom: 9, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
+  button: { minHeight: 48, marginBottom: 9, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
   buttonText: { fontFamily: fonts.sans500, fontSize: 16, lineHeight: 21 },
 });

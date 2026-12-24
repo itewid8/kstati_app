@@ -1,6 +1,6 @@
 import { createDensityStyles } from '@/ui/density';
 import { forwardRef, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Text, TextInput } from '@/ui/ScaledText';
 import { fonts, size as S, useInputColors, useTheme } from '@/ui';
@@ -14,10 +14,8 @@ type Props = {
   prefix?: string;
   /** Поле в своей рамке; внутри SectionBox — без рамки и с разделителем сверху, как строки секций */
   framed?: boolean;
-  /** Вид формы входа: высота 51, рамка 1, у пароля — кнопка «показать» */
+  /** Форма входа: у пароля — кнопка «показать» */
   auth?: boolean;
-  /** Вид «Личных данных»: высота 46 (44 на узком экране), рамка 1, скругление 6 */
-  personal?: boolean;
   divider?: boolean;
   /** Неверно: красная полоса слева */
   invalid?: boolean;
@@ -36,16 +34,14 @@ type Props = {
   accessibilityLabel?: string;
 };
 
-/** Поле ввода 44px: Geist 16 (меньше — Safari на iOS увеличивает страницу при фокусе), тонкая рамка */
+/** Поле ввода 46px: Geist 16 (меньше — Safari на iOS увеличивает страницу при фокусе), рамка 1.5 */
 export const Field = forwardRef<TextInput, Props>(function Field(
-  { value, onChangeText, placeholder, prefix, framed = true, auth = false, personal = false, divider = !framed, invalid = false, secureTextEntry, onSubmitEditing, onBlur, accessibilityLabel, ...input },
+  { value, onChangeText, placeholder, prefix, framed = true, auth = false, divider = !framed, invalid = false, secureTextEntry, onSubmitEditing, onBlur, accessibilityLabel, ...input },
   ref,
 ) {
   const styles = useStyles();
   const { c } = useTheme();
   const ic = useInputColors();
-  const narrow = useWindowDimensions().width <= 365;
-  const [focused, setFocused] = useState(false);
   const [shown, setShown] = useState(false);
   const eye = auth && !!secureTextEntry;
   return (
@@ -54,28 +50,24 @@ export const Field = forwardRef<TextInput, Props>(function Field(
         styles.box,
         { backgroundColor: c.panel },
         framed && styles.framed,
-        auth && styles.auth,
-        personal && styles.personal,
-        personal && narrow && styles.personalNarrow,
-        framed && { borderColor: invalid ? c.red : focused ? c.accent : auth ? c.border : c.hair },
+        framed && { borderColor: invalid ? c.red : c.border },
         divider && { borderTopWidth: S.hairline, borderTopColor: c.hair },
       ]}
     >
-      {invalid && !auth ? <View style={[styles.strip, { backgroundColor: c.red }]} /> : null}
-      {prefix ? <Text style={[styles.text, styles.prefix, personal && styles.personalText, personal && styles.personalPrefix, { color: c.muted }]}>{prefix}</Text> : null}
+      {invalid ? <View style={[styles.strip, { backgroundColor: c.red }]} /> : null}
+      {prefix ? <Text style={[styles.text, styles.prefix, { color: c.muted }]}>{prefix}</Text> : null}
       <TextInput
         ref={ref}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={auth ? c.muted + 'd6' : c.muted}
+        placeholderTextColor={c.muted}
         selectionColor={ic.selectionColor}
         cursorColor={ic.cursorColor}
-        onFocus={() => setFocused(true)}
-        onBlur={() => { setFocused(false); onBlur?.(); }}
+        onBlur={onBlur}
         onSubmitEditing={onSubmitEditing ? () => onSubmitEditing() : undefined}
         accessibilityLabel={accessibilityLabel ?? placeholder}
-        style={[styles.text, styles.input, auth && styles.authText, personal && styles.personalText, personal && styles.personalInput, { color: c.text }]}
+        style={[styles.text, styles.input, { color: c.text }]}
         secureTextEntry={secureTextEntry && !(eye && shown)}
         autoCapitalize={eye ? 'none' : undefined}
         autoCorrect={eye ? false : undefined}
@@ -102,16 +94,9 @@ export const Field = forwardRef<TextInput, Props>(function Field(
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   box: { minHeight: hit(S.row), flexDirection: 'row', alignItems: 'center', paddingHorizontal: px(12) },
-  framed: { borderWidth: S.hairline, borderRadius: 10, overflow: 'hidden' },
-  auth: { minHeight: hit(51), borderWidth: 1, borderRadius: 9 },
-  authText: { lineHeight: 21 },
-  personal: { minHeight: hit(46), borderWidth: 1, borderRadius: 6, paddingHorizontal: px(11) },
-  personalNarrow: { minHeight: hit(44) },
-  personalText: { fontFamily: fonts.sans500, lineHeight: 21 },
-  personalPrefix: { marginRight: px(5) },
-  personalInput: { paddingVertical: px(8) },
+  framed: { borderWidth: S.border },
   eye: { width: 44, height: 44, marginRight: -px(10), alignItems: 'center', justifyContent: 'center' },
-  strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
+  strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
   text: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
   prefix: { marginRight: px(2) },
   /** outlineWidth 0 — без рамки фокуса браузера (стенд сверки); рамка поля — у обёртки */

@@ -59,5 +59,5 @@ export const SheetButtons = memo(function SheetButtons({ buttons }: Props) {
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   row: { flexDirection: 'row', gap: px(8), minHeight: hit(S.row) },
   label: { fontFamily: fonts.sans500, fontSize: 14, textAlign: 'center' },
-  button: { minWidth: 0, minHeight: hit(S.row), borderWidth: S.hairline, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: px(8), paddingVertical: px(4) },
+  button: { minWidth: 0, minHeight: hit(S.row), borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center', paddingHorizontal: px(8), paddingVertical: px(4) },
 }));

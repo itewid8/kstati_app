@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
   scroll: { position: 'absolute', left: 0, right: 0 },
   scrollContent: { paddingHorizontal: space.side },
   gridRow: { flexDirection: 'row', gap: Y.gap },
-  card: { borderRadius: 8, paddingTop: Y.pad, paddingHorizontal: Y.pad, gap: Y.headGap },
+  card: { paddingTop: Y.pad, paddingHorizontal: Y.pad, gap: Y.headGap },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: HEAD_GAP, height: Y.head },
   cardName: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 12, lineHeight: Y.head },
   cardCount: { flexShrink: 0, fontFamily: fonts.sans500, fontSize: 11, lineHeight: Y.head, fontVariant: ['tabular-nums'] },

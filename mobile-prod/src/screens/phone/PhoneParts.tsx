@@ -60,11 +60,11 @@ export const Tick = memo(function Tick({ on }: { on: boolean }) {
 });
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  box: { borderWidth: S.hairline, borderRadius: 8, padding: px(12), gap: px(12) },
+  box: { borderWidth: S.hairline, padding: px(12), gap: px(12) },
   text: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
-  button: { height: hit(44), borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  button: { height: hit(44), borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontFamily: fonts.sans600, fontSize: 13 },
   loading: { height: 80, alignItems: 'center', justifyContent: 'center' },
-  tick: { width: 20, height: 20, borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  tick: { width: 20, height: 20, borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
   tickMark: { width: 10, height: 6, borderLeftWidth: 2, borderBottomWidth: 2, transform: [{ rotate: '-45deg' }], marginTop: -2 },
 }));

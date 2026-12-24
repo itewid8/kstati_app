@@ -40,6 +40,6 @@ export const KindPicker = memo(function KindPicker({ value, onChange }: { value:
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   row: { flexDirection: 'row', gap: px(6) },
-  tile: { flex: 1, height: hit(56), borderWidth: S.hairline, borderRadius: 8, alignItems: 'center', justifyContent: 'center', gap: px(4), paddingHorizontal: px(2) },
+  tile: { flex: 1, height: hit(56), borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center', gap: px(4), paddingHorizontal: px(2) },
   label: { fontFamily: fonts.sans500, fontSize: 11, textAlign: 'center', lineHeight: 13 },
 }));

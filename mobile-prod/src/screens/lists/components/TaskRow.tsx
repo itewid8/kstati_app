@@ -165,13 +165,13 @@ export const TaskRow = memo(function TaskRow(props: Props) {
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   row: { minHeight: hit(46), borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', alignItems: 'center', paddingRight: 0 },
-  strip: { position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderRadius: 2, overflow: 'hidden' },
+  strip: { position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, overflow: 'hidden' },
   half: { flex: 1 },
   // Поле списка + 10 + колонка = название на x81 (390) и x71 (320) при масштабе 100%.
   when: { width: Math.max(44, px(59)), paddingRight: px(4), justifyContent: 'center' },
   whenNarrow: { width: Math.max(44, px(53)), paddingRight: px(4), justifyContent: 'center' },
   time: { fontFamily: fonts.sans500, fontSize: 12, fontVariant: ['tabular-nums'] },
-  order: { width: px(22), height: px(22), borderRadius: px(11), borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  order: { width: px(22), height: px(22), borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   orderText: { fontFamily: fonts.sans600, fontSize: 11 },
   copy: { flex: 1, minWidth: 0, paddingVertical: px(8) },
   titleBox: { flexDirection: 'row', alignItems: 'center', gap: px(4) },
@@ -179,7 +179,7 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   names: { fontFamily: fonts.sans400, fontSize: 12, lineHeight: 16 },
   // Ширина общая для обоих режимов: галочка 14 + просвет 4 + круг 22 + поле 4.
   target: { width: Math.max(44, px(46)), height: Math.max(40, hit(44)), paddingRight: px(4), gap: px(4), flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
-  doneMark: { width: px(13), height: px(13), borderRadius: 3, justifyContent: 'center', alignItems: 'center' },
-  check: { width: px(19), height: px(19), borderRadius: 4, borderWidth: 1.5, justifyContent: 'center', alignItems: 'center' },
+  doneMark: { width: px(13), height: px(13), justifyContent: 'center', alignItems: 'center' },
+  check: { width: px(19), height: px(19), borderWidth: 1.5, justifyContent: 'center', alignItems: 'center' },
   expand: { width: 40, height: Math.max(40, hit(44)), justifyContent: 'center', alignItems: 'center' },
 }));

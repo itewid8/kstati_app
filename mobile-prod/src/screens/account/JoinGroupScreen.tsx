@@ -144,7 +144,7 @@ export const JoinGroupScreen = memo(function JoinGroupScreen(props: JoinGroupScr
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   cells: { paddingTop: px(2), flexDirection: 'row', gap: px(6) },
-  cell: { flex: 1, height: px(58), borderRadius: px(6), alignItems: 'center', justifyContent: 'center' },
+  cell: { flex: 1, height: px(58), alignItems: 'center', justifyContent: 'center' },
   cellNarrow: { height: px(50) },
   symbol: { fontFamily: fonts.mono600, fontSize: 25 },
   symbolNarrow: { fontSize: 22 },

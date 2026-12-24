@@ -36,7 +36,7 @@ import {
   WIN,
 } from '@/ui';
 import { IconButton } from '@/ui/IconButton';
-import { feedAvatar } from '@/ui/useTheme';
+import { personTile } from '@/ui/useTheme';
 import { NOTE_TOOL, NoteLines, NoteTools, useNoteKeyboard, type NoteHandlers } from '../lists/components/NoteLines';
 import { TitleField } from '../lists/components/TitleField';
 import { SwipeDelete } from './components/SwipeDelete';
@@ -266,7 +266,7 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
   const { me, hasNews, onOpenFeed, onOpenSettings } = props;
   const common = useMemo<TopBarAction[] | null>(() => {
     if (desktop || !me) return null;
-    const avatar = feedAvatar(me.color, theme);
+    const avatar = personTile(me.color, theme);
     return [
       { key: 'feed', icon: 'bell', accessibilityLabel: 'Лента', onPress: onOpenFeed, badge: hasNews },
       { key: 'me', letter: me.letter, fill: avatar.color, ink: avatar.ink, accessibilityLabel: 'Настройки', onPress: onOpenSettings },
@@ -407,7 +407,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   more: { position: 'absolute', right: -8, bottom: 0 },
   title: { height: px(S.titleHeight), justifyContent: 'flex-end' },
   titleText: { fontFamily: fonts.sans600, fontSize: 22, lineHeight: 28 },
-  box: { borderRadius: 9 },
+  box: {},
   headTitle: { fontSize: 17, lineHeight: 22 },
   headAction: { marginLeft: 'auto', height: hit(44), justifyContent: 'center' },
   headActionText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
@@ -428,9 +428,9 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   row: { borderTopWidth: S.hairline, paddingVertical: px(9), },
   dateSlot: { flexShrink: 0, minWidth: 20, alignItems: 'flex-end', justifyContent: 'center' },
   hidden: { opacity: 0 },
-  rowPick: { flexDirection: 'row', alignItems: 'center', gap: px(8), marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 8 },
-  selCircle: { flexShrink: 0, width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  thumb: { width: 40, height: 40, borderRadius: 6 },
+  rowPick: { flexDirection: 'row', alignItems: 'center', gap: px(8), marginHorizontal: -8, paddingHorizontal: 8,},
+  selCircle: { flexShrink: 0, width: 20, height: 20, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: 40, height: 40,},
   rowText: { flex: 1, minWidth: 0, gap: px(3) },
   rowLine: { flexDirection: 'row', alignItems: 'center', gap: px(8) },
   noteTitle: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 16, lineHeight: 21 },

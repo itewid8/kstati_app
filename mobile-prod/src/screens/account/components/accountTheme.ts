@@ -3,7 +3,7 @@
  * Кандидаты в tokens: danger (деструктивные действия), ok (статус «в сети»), meterEmpty, fieldHair.
  */
 import { StyleSheet } from 'react-native';
-import { fonts, useTheme, type Scheme } from '@/ui';
+import { fonts, type as T, useTheme, type Scheme } from '@/ui';
 
 export type AccountPalette = {
   /** «Удалить аккаунт», «Покинуть группу» — глубже, чем red (запись/«сегодня») */
@@ -17,8 +17,8 @@ export type AccountPalette = {
 };
 
 const PALETTES: Record<Scheme, AccountPalette> = {
-  light: { danger: '#C8231A', ok: '#1F9D57', meterEmpty: '#E2E1DB', fieldHair: '#B9B8B2' },
-  dark: { danger: '#FF453A', ok: '#3DBE76', meterEmpty: '#222222', fieldHair: '#2E2E2E' },
+  light: { danger: '#C8231A', ok: '#1F9D57', meterEmpty: '#CFCEC8', fieldHair: '#B9B8B2' },
+  dark: { danger: '#FF453A', ok: '#3DBE76', meterEmpty: '#2A2A2A', fieldHair: '#2E2E2E' },
 };
 
 export function useAccountPalette(): AccountPalette {
@@ -35,19 +35,16 @@ export const BRAND = { tile: '#1E1E1E', bar: '#E6E6E6', accent: '#D13438' } as c
 export const gridColumn = (n: number): `${number}%` => `${100 / n}%`;
 
 export const accountText = StyleSheet.create({
-  /** Название строки 14/20 */
-  rowLabel: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20 },
-  /** Название строки с подписью 14/18 */
-  rowLabelTight: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18 },
-  /** Значение справа «САНЯ», «ПАРА · 2» */
-  rowValue: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
+  /** Название строки 14/17 */
+  rowLabel: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 17 },
+  /** Название строки с подписью */
+  rowLabelTight: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 17 },
+  /** Значение справа «3 участника», «за 1 ч» */
+  rowValue: { fontFamily: fonts.mono400, fontSize: 11, lineHeight: 14 },
   /** Второстепенное значение справа («1.0.3 (42)») */
-  rowValueSmall: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
-  /** Подпись под названием 13/16 */
-  rowMeta: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 16 },
-  /** Варианты в сетке выбора («Система») */
-  option: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
-  optionActive: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 18 },
+  rowValueSmall: { fontFamily: fonts.mono400, fontSize: 11, lineHeight: 14 },
+  /** Подпись под названием 10/12 */
+  rowMeta: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 12 },
   /** Кнопка во всю ширину «Покинуть группу» */
-  wideAction: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20 },
+  wideAction: T.action,
 });

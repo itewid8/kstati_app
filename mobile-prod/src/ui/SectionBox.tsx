@@ -20,8 +20,10 @@ type Props = {
   /** Есть onToggle — шапка нажимается и показывает шеврон */
   collapsed?: boolean;
   onToggle?: () => void;
+  /** Нажатие на шапку открывает страницу секции, справа стрелка */
+  open?: { label: string; onPress: () => void };
   /** Текстовая кнопка в шапке справа («ВЫБРАТЬ», «ВЫБРАТЬ ВСЕ») */
-  action?: { label: string; onPress: () => void };
+  action?: { label: string; accessibilityLabel?: string; onPress: () => void };
   /** Второе действие, слева от action; hidden — не видно и не нажимается, но место сохраняется */
   secondaryAction?: { label: string; accessibilityLabel?: string; onPress: () => void; hidden?: boolean };
   /** Тело прокручивается внутри рамки, шапка остаётся на месте (секции во flex-колонке) */
@@ -43,6 +45,7 @@ export const SectionBox = memo(function SectionBox({
   variant = 'inverted',
   collapsed = false,
   onToggle,
+  open,
   action,
   secondaryAction,
   scrollable = false,
@@ -74,12 +77,17 @@ export const SectionBox = memo(function SectionBox({
         >
           {heading}
         </Pressable>
+      ) : open ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={open.label} hitSlop={{ top: 10 }} onPress={open.onPress} style={styles.toggle}>
+          {heading}
+          <Icon name="chevronRight" size={11} color={ink} />
+        </Pressable>
       ) : (
         <View style={styles.toggle}>{heading}</View>
       )}
       <View style={styles.right}>
         {action ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={action.label} hitSlop={{ top: 10, bottom: 10, left: 8, right: 4 }} onPress={action.onPress} style={[styles.action, { borderColor: ink }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={action.accessibilityLabel ?? action.label} hitSlop={{ top: 10, bottom: 10, left: 8, right: 4 }} onPress={action.onPress} style={[styles.action, { borderColor: ink }]}>
             <Text style={[T.section, { color: ink }]}>{action.label}</Text>
           </Pressable>
         ) : null}

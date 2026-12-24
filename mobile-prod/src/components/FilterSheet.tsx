@@ -175,10 +175,10 @@ const styles = StyleSheet.create({
   section: { paddingVertical: 8, gap: 5 },
   label: { fontFamily: fonts.sans400, fontSize: 13, marginBottom: 3 },
   row: { flexDirection: 'row', gap: 5 },
-  option: { flex: 1, minHeight: 44, borderRadius: 7, paddingHorizontal: 4, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
+  option: { flex: 1, minHeight: 44, paddingHorizontal: 4, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
   optionText: { fontFamily: fonts.sans400, fontSize: 13, textAlign: 'center' },
   footer: { paddingHorizontal: 17, paddingTop: 10, paddingBottom: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth },
   empty: { fontFamily: fonts.sans400, fontSize: 13, textAlign: 'center' },
-  action: { height: 46, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  action: { height: 46, alignItems: 'center', justifyContent: 'center' },
   actionText: { fontFamily: fonts.sans500, fontSize: 13 },
 });

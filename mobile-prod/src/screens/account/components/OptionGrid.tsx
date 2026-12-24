@@ -1,8 +1,8 @@
-import { createDensityStyles } from '@/ui/density';
+import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { fonts, useTheme } from '@/ui';
+import { size as S, type as T, useTheme } from '@/ui';
 
 export type Option<K extends string> = { key: K; label: string };
 
@@ -10,49 +10,39 @@ type Props<K extends string> = {
   options: ReadonlyArray<Option<K>>;
   value: K;
   onChange?: (key: K) => void;
+  /** Внутри секции: поля 7 от её рамки */
+  inset?: boolean;
 };
 
-/** Семь вариантов не помещаются в один ряд на узком экране: делим их на 4 + 3 */
-const TWO_ROW_COUNT = 7;
-const FIRST_ROW_COUNT = 4;
-
-/** Выбор одного варианта: строка 46px на фоне alt, сегменты по 40px, выбранный залит цветом текста */
-function OptionGridInner<K extends string>({ options, value, onChange }: Props<K>) {
+/** Выбор одного варианта: ячейки встык в общей рамке, выбранная залита цветом текста */
+function OptionGridInner<K extends string>({ options, value, onChange, inset = false }: Props<K>) {
   const styles = useStyles();
   const { c } = useTheme();
+  const { tab } = useDensity();
   const narrow = useWindowDimensions().width <= 365;
-  const renderOption = (o: Option<K>) => {
-    const on = o.key === value;
-    return (
-      <Pressable
-        key={o.key}
-        accessibilityRole="radio"
-        aria-checked={on}
-        accessibilityState={{ checked: on }}
-        accessibilityLabel={o.label}
-        onPress={onChange ? () => onChange(o.key) : undefined}
-        style={[styles.option, { backgroundColor: on ? c.text : 'transparent' }]}
-      >
-        <Text numberOfLines={1} style={[styles.label, narrow && styles.labelNarrow, { color: on ? c.bg : c.text }]}>
-          {o.label}
-        </Text>
-      </Pressable>
-    );
-  };
-  const twoRows = options.length === TWO_ROW_COUNT;
   return (
-    <View
-      accessibilityRole="radiogroup"
-      style={[styles.grid, twoRows && styles.gridTwoRows, { backgroundColor: c.alt }]}
-    >
-      {twoRows ? (
-        <>
-          <View style={styles.row}>{options.slice(0, FIRST_ROW_COUNT).map(renderOption)}</View>
-          <View style={styles.row}>{options.slice(FIRST_ROW_COUNT).map(renderOption)}</View>
-        </>
-      ) : (
-        options.map(renderOption)
-      )}
+    <View style={inset ? styles.inset : null}>
+      <View accessibilityRole="radiogroup" style={[styles.grid, { height: tab, borderColor: c.border, backgroundColor: c.panel }]}>
+        {options.map((o, i) => {
+          const on = o.key === value;
+          return (
+            <Pressable
+              key={o.key}
+              accessibilityRole="radio"
+              aria-checked={on}
+              accessibilityState={{ checked: on }}
+              accessibilityLabel={o.label}
+              onPress={onChange ? () => onChange(o.key) : undefined}
+              hitSlop={{ top: 6, bottom: 6 }}
+              style={[styles.option, i > 0 && [styles.next, { borderLeftColor: c.border }], on && { backgroundColor: c.text }]}
+            >
+              <Text numberOfLines={1} style={[on ? T.tabActive : T.tab, narrow && options.length > 3 && styles.small, { color: on ? c.bg : c.text }]}>
+                {o.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -60,18 +50,9 @@ function OptionGridInner<K extends string>({ options, value, onChange }: Props<K
 export const OptionGrid = memo(OptionGridInner) as typeof OptionGridInner;
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
-  grid: { flexDirection: 'row', padding: 3, gap: 2, borderRadius: 7 },
-  gridTwoRows: { flexDirection: 'column' },
-  row: { flexDirection: 'row', gap: 2 },
-  option: {
-    flex: 1,
-    flexBasis: 0,
-    minWidth: 0,
-    height: Math.max(40, px(40)),
-    borderRadius: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  label: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18, letterSpacing: -0.15 },
-  labelNarrow: { fontSize: 12.5, lineHeight: 16 },
+  inset: { padding: px(7) },
+  grid: { flexDirection: 'row', borderWidth: S.border },
+  option: { flex: 1, flexBasis: 0, minWidth: 0, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center' },
+  next: { borderLeftWidth: S.border },
+  small: { fontSize: 9, letterSpacing: 0 },
 }));

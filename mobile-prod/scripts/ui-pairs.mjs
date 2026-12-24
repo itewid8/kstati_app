@@ -173,7 +173,7 @@ const headphones = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
 const jpeg = await (async () => { const p = await browser.newPage(); const data = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d');
   g.fillStyle = '#bcd3e6'; g.fillRect(0, 0, 320, 130); g.fillStyle = '#5f7f6e'; g.beginPath(); g.moveTo(0, 130); g.lineTo(90, 60); g.lineTo(180, 125); g.lineTo(250, 80); g.lineTo(320, 130); g.fill(); g.fillStyle = '#7fa3bd'; g.fillRect(0, 130, 320, 110); return c.toDataURL('image/jpeg', 0.8).split(',')[1]; }); await p.close(); return data; })();
 async function shoot(id, scene, width, theme) {
-  const page = await browser.newPage({ viewport: { width, height: width === 390 ? 740 : 640 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce', colorScheme: theme, timezoneId: 'Europe/Moscow', locale: 'ru-RU', serviceWorkers: 'block',
+  const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 640 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce', colorScheme: theme, timezoneId: 'Europe/Moscow', locale: 'ru-RU', serviceWorkers: 'block',
     userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/132.0.0.0 Mobile Safari/537.36' });
   page.setDefaultTimeout(3500);
   const errors = [];

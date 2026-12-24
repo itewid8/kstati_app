@@ -221,6 +221,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   corner: { width: 48, paddingRight: 4 },
   column: { width: 132, paddingHorizontal: 2, paddingBottom: 4 },
-  button: { minHeight: 44, minWidth: 44, maxWidth: '100%', paddingHorizontal: 10, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 44, minWidth: 44, maxWidth: '100%', paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
   cell: { width: 132, minHeight: 44, paddingHorizontal: 8, paddingVertical: 8, borderWidth: 1, fontSize: 16 },
 });

@@ -376,7 +376,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   content: { paddingHorizontal: px(space.side), paddingBottom: px(16), gap: px(12) },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.hairline },
   actions: { height: BUTTON, flexDirection: 'row', gap: px(8) },
-  button: { borderWidth: S.hairline, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  button: { borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
   /** Основное действие вдвое шире удаления */
   delete: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   save: { flexGrow: 2, flexShrink: 1, flexBasis: 0 },
@@ -387,7 +387,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   toggleInner: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: px(8), paddingHorizontal: px(6) },
   toggleInnerSmall: { gap: px(6), paddingHorizontal: px(2) },
   saveCompact: { flexGrow: 1 },
-  checkBox: { width: 22, height: 22, flexShrink: 0, borderRadius: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: DONE_GREEN },
+  checkBox: { width: 22, height: 22, flexShrink: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: DONE_GREEN },
   check: {
     width: 7,
     height: 12,
@@ -405,7 +405,6 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   noticeText: { fontFamily: fonts.sans500, letterSpacing: 0 },
   notice: {
     minHeight: hit(40),
-    borderRadius: 8,
     overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',

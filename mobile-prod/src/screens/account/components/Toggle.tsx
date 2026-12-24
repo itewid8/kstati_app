@@ -1,6 +1,16 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useTheme } from '@/ui';
+import { size as S, useTheme } from '@/ui';
+
+/** Переключатель 44×24: включён — залит цветом текста, квадрат справа */
+export function ToggleFace({ value }: { value: boolean }) {
+  const { c } = useTheme();
+  return (
+    <View style={[styles.track, { borderColor: c.border, backgroundColor: value ? c.text : c.panel }, !value && styles.off]}>
+      <View style={[styles.knob, { backgroundColor: value ? c.bg : c.muted }]} />
+    </View>
+  );
+}
 
 type Props = {
   value: boolean;
@@ -9,31 +19,32 @@ type Props = {
 };
 
 export const Toggle = memo(function Toggle({ value, onChange, accessibilityLabel }: Props) {
-  const { c } = useTheme();
   return (
     <Pressable
       accessibilityRole="switch"
       accessibilityState={{ checked: value }}
+      aria-checked={value}
       accessibilityLabel={accessibilityLabel}
       onPress={onChange ? () => onChange(!value) : undefined}
-      hitSlop={9}
+      hitSlop={10}
       disabled={!onChange}
-      style={[styles.track, { backgroundColor: value ? c.success : c.muted }, !value && styles.off]}
     >
-      <View style={[styles.knob, { backgroundColor: c.bg }]} />
+      <ToggleFace value={value} />
     </Pressable>
   );
 });
 
 const styles = StyleSheet.create({
   track: {
-    width: 48,
-    height: 26,
-    borderRadius: 13, padding: 2,
+    width: 44,
+    height: 24,
+    borderWidth: S.border,
+    padding: 2.5,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
+    flexShrink: 0,
   },
   off: { justifyContent: 'flex-start' },
-  knob: { width: 22, height: 22, borderRadius: 11 },
+  knob: { width: 16, height: 16 },
 });

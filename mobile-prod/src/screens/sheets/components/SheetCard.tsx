@@ -91,7 +91,7 @@ export const SheetCard = memo(function SheetCard({ title, tag, meta, colors = NO
 });
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  card: { borderWidth: S.hairline, borderRadius: 10, paddingVertical: px(10), paddingHorizontal: px(12), gap: px(4) },
+  card: { borderWidth: S.hairline, paddingVertical: px(10), paddingHorizontal: px(12), gap: px(4) },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8) },
   title: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 15 },
   input: { padding: 0, minHeight: 20 },

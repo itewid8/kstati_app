@@ -370,7 +370,7 @@ function DragLayer(p: { card: ArmCard; pv: Pv; view: ZoomView; date: string; top
   return (
     <View pointerEvents="none" style={[styles.abs, { left: -p.org.x, top: -p.org.y, width, height }]}>
       {p.view !== 'month' && col >= 0 && col < 7 ? (
-        <View style={[styles.abs, { left: GRID.left + col * colW, top: top + 136, width: colW, height: wk ? mid - 136 : 48, backgroundColor: c.accent, opacity: 0.18, borderRadius: 6 }]} />
+        <View style={[styles.abs, { left: GRID.left + col * colW, top: top + 136, width: colW, height: wk ? mid - 136 : 48, backgroundColor: c.accent, opacity: 0.18,}]} />
       ) : null}
       {pv.edge ? (
         <View style={[styles.abs, styles.edge, { top, height: mid, left: pv.edge < 0 ? 0 : width - 28, backgroundColor: c.panel, borderColor: c.hair }]}>
@@ -388,7 +388,7 @@ function DragLayer(p: { card: ArmCard; pv: Pv; view: ZoomView; date: string; top
       <View
         style={[
           styles.abs,
-          { left: pv.x, top: pv.y, width: card.w, height: Math.max(card.h, 20), borderRadius: 6, borderWidth: 2 },
+          { left: pv.x, top: pv.y, width: card.w, height: Math.max(card.h, 20), borderWidth: 2 },
           { borderColor: pv.cancel ? c.muted : c.text, backgroundColor: c.panel, opacity: pv.cancel ? 0.4 : 0.9 },
         ]}
       />
@@ -415,5 +415,5 @@ const styles = StyleSheet.create({
   abs: { position: 'absolute' },
   edge: { width: 28, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   cancel: { left: 0, alignItems: 'center', justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth },
-  plate: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, borderWidth: 1 },
+  plate: { paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1 },
 });

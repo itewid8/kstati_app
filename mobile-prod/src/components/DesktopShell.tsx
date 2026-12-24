@@ -216,5 +216,5 @@ const styles = StyleSheet.create({
   avatar: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontFamily: fonts.mono600, fontSize: 11 },
   rec: { height: 52, borderWidth: S.border, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
-  recDot: { width: 16, height: 16, borderRadius: 8 },
+  recDot: { width: 16, height: 16,},
 });

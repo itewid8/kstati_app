@@ -9,7 +9,7 @@ import Svg, { Path } from 'react-native-svg';
 import { Text } from '@/ui/ScaledText';
 import { plural } from '@/lib/plans';
 import { CATEGORY_LABEL, type GroupCategory, type ID, type PersonColor } from '@/lib/types';
-import { feedAvatar } from '@/ui/useTheme';
+import { personTile } from '@/ui/useTheme';
 import { fonts, useTheme } from '@/ui';
 
 export type GroupRole = 'owner' | 'admin' | 'member';
@@ -178,7 +178,7 @@ function SheetButton({ label, tone = 'alt', half, accessibilityLabel, disabled, 
   const styles = useStyles();
   const { c, dark } = useTheme();
   const backgroundColor = tone === 'main' ? c.text : tone === 'danger' ? (dark ? '#ff8b80' : '#b32c22')
-    : tone === 'link' ? 'transparent' : dark ? '#2c2e2e' : '#e7e7e0';
+    : tone === 'link' ? 'transparent' : c.panel;
   return (
     <Pressable
       accessibilityRole="button"
@@ -541,7 +541,7 @@ export const GroupScreen = memo(function GroupScreen(props: GroupScreenProps) {
                   ? (theme.dark ? { color: '#482935', ink: '#ff9bc5' } : { color: '#fbdce8', ink: '#a31f54' })
                   : m.color === 'green'
                     ? (theme.dark ? { color: '#1d4030', ink: '#7be1ae' } : { color: '#cdeedb', ink: '#00724a' })
-                    : m.isMe && m.color === 'blue' && !theme.dark ? { color: '#cfdcf1', ink: '#24447b' } : feedAvatar(m.color, theme);
+                    : m.isMe && m.color === 'blue' && !theme.dark ? { color: '#cfdcf1', ink: '#24447b' } : personTile(m.color, theme);
                 const content = (
                   <>
                     <View style={[styles.avatar, { backgroundColor: fill }]}>
@@ -615,20 +615,19 @@ const makeStyles = (narrow: boolean) => {
     header: { minHeight: hit(v(62, 54)), paddingTop: v(6, 3), paddingBottom: px(v(12, 7)), paddingHorizontal: px(v(17, 13)), flexDirection: 'row', alignItems: 'center', gap: px(6) },
     back: { width: 44, height: 44, marginLeft: v(6, 1) - px(v(17, 13)), marginRight: v(-2, -1), alignItems: 'center', justifyContent: 'center' },
     noticeArea: { flex: 1, alignItems: 'center' },
-    notice: { flexDirection: 'row', alignItems: 'center', gap: px(6), paddingVertical: px(8), paddingHorizontal: px(10), borderRadius: 7 },
+    notice: { flexDirection: 'row', alignItems: 'center', gap: px(6), paddingVertical: px(8), paddingHorizontal: px(10),},
     noticeText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
     headerTitle: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: v(24, 22), lineHeight: v(28, 25), letterSpacing: -0.84 },
     edit: { width: hit(44), height: hit(44), marginRight: -9, alignItems: 'center', justifyContent: 'center' },
 
     hero: { paddingTop: px(v(9, 4)), paddingBottom: px(v(18, 11)), borderBottomWidth: 1, flexDirection: 'row', alignItems: 'center', gap: px(v(14, 11)) },
-    heroIcon: { width: v(54, 46), height: v(54, 46), borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+    heroIcon: { width: v(54, 46), height: v(54, 46), alignItems: 'center', justifyContent: 'center' },
     heroName: { fontFamily: fonts.sans600, fontSize: v(22, 19), lineHeight: v(24.86, 21.47), letterSpacing: v(-0.65, -0.5) },
     heroMeta: { marginTop: px(v(5, 3)), fontFamily: fonts.sans500, fontSize: v(14, 13), lineHeight: v(17.5, 16) },
     invite: {
       marginTop: px(13),
       minHeight: hit(45),
       paddingHorizontal: px(12),
-      borderRadius: 6,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
@@ -647,7 +646,6 @@ const makeStyles = (narrow: boolean) => {
       minHeight: hit(v(62, 56)),
       paddingVertical: px(v(10, 8)),
       paddingHorizontal: px(v(12, 10)),
-      borderRadius: 7,
       borderWidth: 1,
       flexDirection: 'row',
       alignItems: 'center',
@@ -656,14 +654,14 @@ const makeStyles = (narrow: boolean) => {
     shareTitle: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 19.5, letterSpacing: -0.16 },
     shareMeta: { marginTop: px(3) },
 
-    lists: { marginTop: px(9), flexDirection: 'row', borderRadius: 8 },
+    lists: { marginTop: px(9), flexDirection: 'row',},
     list: { flex: 1, minWidth: 0, minHeight: hit(v(66, 61)), paddingHorizontal: px(2), alignItems: 'center', justifyContent: 'center', gap: px(5) },
     listLabel: { fontFamily: fonts.sans500, fontSize: v(12, 11.5), lineHeight: 16 },
 
     members: { marginTop: px(5) },
     member: { minHeight: hit(v(57, 54)), paddingVertical: px(v(9, 8)), flexDirection: 'row', alignItems: 'center', gap: px(10) },
     memberDivider: { borderTopWidth: 1 },
-    avatar: { width: 35, height: 35, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+    avatar: { width: 35, height: 35, alignItems: 'center', justifyContent: 'center' },
     avatarText: { fontFamily: fonts.sans600, fontSize: 15 },
     memberNameRow: { flexDirection: 'row', alignItems: 'center' },
     memberName: { fontFamily: fonts.sans500, fontSize: v(15, 14), lineHeight: v(19.5, 18) },
@@ -673,14 +671,13 @@ const makeStyles = (narrow: boolean) => {
       marginTop: px(14),
       minHeight: hit(v(47, 45)),
       paddingHorizontal: px(12),
-      borderRadius: 6,
       alignItems: 'center',
       justifyContent: 'center',
     },
 
     overlay: { flex: 1, justifyContent: 'flex-end' },
     backdrop: { backgroundColor: 'rgba(18,20,24,0.33)' },
-    sheet: { maxHeight: '92%', borderTopLeftRadius: 16, borderTopRightRadius: 16, overflow: 'hidden' },
+    sheet: { maxHeight: '92%', overflow: 'hidden' },
     sheetScroll: { flexGrow: 0, flexShrink: 1 },
     sheetContent: { paddingTop: px(20), paddingHorizontal: px(v(17, 13)) },
     sheetTitle: { letterSpacing: -0.6, fontFamily: fonts.sans600, fontSize: 21, lineHeight: 26 },
@@ -692,7 +689,6 @@ const makeStyles = (narrow: boolean) => {
       minHeight: hit(v(47, 45)),
       paddingVertical: px(8),
       paddingHorizontal: px(12),
-      borderRadius: 6,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -701,7 +697,7 @@ const makeStyles = (narrow: boolean) => {
     sheetButtonText: { letterSpacing: -0.2, textAlign: 'center', fontFamily: fonts.sans600, fontSize: v(15, 14) },
 
     codeHint: { marginTop: px(10) },
-    code: { marginTop: px(18), paddingVertical: px(11), paddingHorizontal: px(12), borderRadius: 7, borderWidth: 1, alignItems: 'center' },
+    code: { marginTop: px(18), paddingVertical: px(11), paddingHorizontal: px(12), borderWidth: 1, alignItems: 'center' },
     // Отступ слева уравновешивает трекинг после последнего знака
     codeText: { paddingLeft: 6, textAlign: 'center', fontFamily: fonts.mono600, fontSize: 24, lineHeight: 31.2, letterSpacing: 6 },
   }));

@@ -3,7 +3,7 @@
  * (top 150), «Архив» — к низу (bottom 98); обе секции сворачиваются по шапке.
  * Строка темы: когда и последняя запись, число записей; у общей темы — значок «люди».
  */
-import { feedAvatar } from '@/ui/useTheme';
+import { personTile } from '@/ui/useTheme';
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -277,7 +277,7 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
   } = props;
   const theme = useTheme();
   const { c, person } = theme;
-  const avatar = useMemo(() => feedAvatar(me.color, theme), [me.color, theme]);
+  const avatar = useMemo(() => personTile(me.color, theme), [me.color, theme]);
   const selecting = !!props.selected;
   // Без других авторов «Все» и «Я» показывают одно и то же
   const hasTabs = people.length > 1;
@@ -428,10 +428,10 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   beforeCheck: { marginRight: hit(S.checkTap) + px(4) },
   check: { position: 'absolute', right: px(8), top: 0, bottom: 0, justifyContent: 'center' },
   /** Центр круга совпадает с центром флажка */
-  circle: { marginRight: (hit(S.checkTap) - 22) / 2, width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  circle: { marginRight: (hit(S.checkTap) - 22) / 2, width: 22, height: 22, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   tick: { fontSize: 13, lineHeight: 17 },
   empty: { padding: px(20), gap: px(12) },
-  emptyButton: { minHeight: 44, borderWidth: 1, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  emptyButton: { minHeight: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
   /** Зимой между секциями лежит снег */
   spacer: { flexGrow: 1, flexShrink: 0, minHeight: 12 },

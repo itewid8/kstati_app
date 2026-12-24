@@ -37,7 +37,6 @@ export const WEEK_BAR: AllDayBarSize = { height: 29, fontSize: 9.5, letterSpacin
 export const DAY_BAR: AllDayBarSize = { height: 22, fontSize: 11, paddingLeft: 8, lineHeight: 15 };
 
 const TIP = 3;
-const RADIUS = 4;
 const PAD_RIGHT = 4;
 /** Белая галочка на тёмно-зелёном: контраст около 5:1 в обеих темах */
 const CHECK_BG = palettes.light.success;
@@ -176,11 +175,11 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
 });
 
 const styles = StyleSheet.create({
-  bar: { position: 'absolute', overflow: 'hidden', borderRadius: RADIUS, paddingRight: PAD_RIGHT },
+  bar: { position: 'absolute', overflow: 'hidden', paddingRight: PAD_RIGHT },
   phone: { borderWidth: 1, borderStyle: 'dashed' },
   /** Место значка высотой в первую строку названия */
   check: { flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
-  checkBox: { alignItems: 'center', justifyContent: 'center', borderRadius: 2, backgroundColor: CHECK_BG },
+  checkBox: { alignItems: 'center', justifyContent: 'center', backgroundColor: CHECK_BG },
   title: { fontFamily: fonts.sans600 },
   medium: { fontFamily: fonts.sans500 },
   rowTop: { alignItems: 'flex-start' },

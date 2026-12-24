@@ -92,13 +92,13 @@ function QuotaMeter({ quota, label = 'Использовано сегодня', 
 
 function SheetButton({ label, onPress, primary = false, waves = false }: { label: string; waves?: boolean; onPress: () => void; primary?: boolean }) {
   const s = useStyles();
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   const narrow = useWindowDimensions().width <= 365;
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={[s.action, { backgroundColor: primary ? c.text : dark ? '#2c2e2e' : '#e7e7e0' }]}
+      style={[s.action, { backgroundColor: primary ? c.text : c.panel }]}
     >
       {waves && <Mark name="waves" color={c.text} size={17} strokeWidth={2.1} />}
       <Text style={textStyle(narrow ? 13 : 14, primary ? c.bg : c.text, fonts.sans600)}>{label}</Text>
@@ -110,12 +110,12 @@ type SheetProps = { title: string; bottom: number; onClose: () => void; children
 
 function Sheet({ title, bottom, onClose, children }: SheetProps) {
   const s = useStyles();
-  const { c, dark } = useTheme();
+  const { c } = useTheme();
   const narrow = useWindowDimensions().width <= 365;
   return (
     <Modal visible transparent statusBarTranslucent animationType="fade" onRequestClose={onClose}>
       <View style={s.overlay}>
-        <Pressable accessible={false} focusable={false} onPress={onClose} style={[s.backdrop, { backgroundColor: dark ? '#00000099' : '#12141159' }]} />
+        <Pressable accessible={false} focusable={false} onPress={onClose} style={[s.backdrop, { backgroundColor: c.scrim }]} />
         {/* key сбрасывает прокрутку при смене экрана внутри окна */}
         <ScrollView
           key={title}
@@ -525,7 +525,7 @@ export function VoiceUsageScreen({ insets, onBack, quota, period, onPeriod, days
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   between: { flexWrap: 'wrap', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8) },
-  notice: { flexDirection: 'row', alignItems: 'center', gap: px(12), paddingHorizontal: px(12), borderRadius: 12, marginBottom: px(12) },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: px(12), paddingHorizontal: px(12), marginBottom: px(12) },
   link: { minHeight: hit(44), justifyContent: 'center' },
   loader: { marginBottom: px(12) },
   loaderBig: { marginVertical: px(48) },
@@ -535,10 +535,10 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   big: { lineHeight: 34.56, letterSpacing: -1.15 },
   large: { lineHeight: 36.72 },
   of: { lineHeight: 18, letterSpacing: -0.5 },
-  track: { height: px(9), borderRadius: px(5), overflow: 'hidden', marginBottom: px(8) },
-  fill: { height: '100%', borderRadius: px(5) },
+  track: { height: px(9), overflow: 'hidden', marginBottom: px(8) },
+  fill: { height: '100%',},
   update: { flexDirection: 'row', alignItems: 'center', gap: px(6), minHeight: hit(44), marginTop: px(2), marginBottom: px(13) },
-  clock: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.2 },
+  clock: { width: 14, height: 14, borderWidth: 1.2 },
   clockHour: { position: 'absolute', left: 5.2, top: 2.2, width: 1.2, height: 4.2 },
   clockMinute: { position: 'absolute', left: 5.2, top: 5.4, width: 3.6, height: 1.2 },
   help: { lineHeight: 18, marginBottom: px(12) },
@@ -557,13 +557,13 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   line2: { top: px(58) },
   line3: { top: px(98) },
   column: { height: px(98), justifyContent: 'flex-end', alignItems: 'center' },
-  selected: { position: 'absolute', left: '5%', right: '5%', top: px(16), bottom: px(-2), borderRadius: 3, opacity: 0.1 },
-  bar: { maxWidth: px(31), borderTopLeftRadius: 3, borderTopRightRadius: 3 },
+  selected: { position: 'absolute', left: '5%', right: '5%', top: px(16), bottom: px(-2), opacity: 0.1 },
+  bar: { maxWidth: px(31),},
   tick: { position: 'absolute', top: px(103), left: 0, right: 0, textAlign: 'center' },
   tickWide: { left: px(-20), right: px(-20) },
   tickFirst: { right: px(-40), textAlign: 'left' },
   tickLast: { left: px(-40), textAlign: 'right' },
-  nav: { flexDirection: 'row', alignItems: 'center', minHeight: px(47), borderRadius: 7, marginTop: px(8) },
+  nav: { flexDirection: 'row', alignItems: 'center', minHeight: px(47), marginTop: px(8) },
   arrow: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, minWidth: 0, minHeight: hit(44), alignItems: 'center', justifyContent: 'center' },
   empty: { textAlign: 'center', paddingVertical: px(14) },
@@ -575,14 +575,14 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   footnote: { lineHeight: 17, marginTop: px(14) },
   overlay: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-  sheet: { flexGrow: 0, flexShrink: 1, maxHeight: '94%', borderTopLeftRadius: 16, borderTopRightRadius: 16 },
+  sheet: { flexGrow: 0, flexShrink: 1, maxHeight: '94%',},
   sheetBody: { paddingTop: px(18), paddingHorizontal: px(18) },
   sheetNarrow: { paddingHorizontal: px(13) },
   sheetHead: { flexDirection: 'row', alignItems: 'flex-start', gap: px(8), minHeight: px(32), marginBottom: px(8) },
   sheetTitle: { lineHeight: 24, letterSpacing: -0.55, paddingVertical: px(4) },
   close: { width: hit(44), height: hit(44), marginVertical: px(-6), marginRight: px(-8), alignItems: 'center', justifyContent: 'center' },
   actions: { marginTop: px(10) },
-  action: { flexDirection: 'row', gap: px(8), minHeight: hit(45), marginTop: px(8), borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  action: { flexDirection: 'row', gap: px(8), minHeight: hit(45), marginTop: px(8), alignItems: 'center', justifyContent: 'center' },
   helpMeter: { marginTop: px(14), marginBottom: px(4) },
   helpClock: { marginTop: px(12) },
   resetNote: { lineHeight: 18, marginBottom: px(6) },
@@ -594,7 +594,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   status: { lineHeight: 20, marginTop: px(13) },
   rows: { marginVertical: px(12), paddingVertical: px(5), borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
   row: { minHeight: px(30), paddingVertical: px(5) },
-  dayTotal: { paddingVertical: px(10), paddingHorizontal: px(12), borderRadius: 6 },
+  dayTotal: { paddingVertical: px(10), paddingHorizontal: px(12),},
   dayTotalText: { lineHeight: 18 },
   spend: { minHeight: hit(44), marginTop: px(8) },
 }));
