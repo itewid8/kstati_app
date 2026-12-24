@@ -69,7 +69,7 @@ async function check(width, theme, create) {
       const css = getComputedStyle(el);
       return [css.fontFamily,parseFloat(css.fontSize),parseFloat(css.lineHeight),el.getBoundingClientRect().x];
     });
-    assert.match(actual[0],new RegExp('Geist_'+weight),label);
+    assert.match(actual[0],new RegExp(weight),label);
     assert.deepEqual(actual.slice(1,3),[size,line],label);
     if (x!==undefined) assert.ok(Math.abs(actual[3]-x)<=1, label+' x='+actual[3]);
   };
@@ -90,7 +90,7 @@ async function check(width, theme, create) {
     await txt(start).click();
     await field.waitFor();
     await capture(create?'create':'code');
-    await typography(title,600,width===320?22:24,width===320?25:28,width===320?50:54);
+    await typography(title,'Geist_700',24,28,66);
     const name = width===390?'Выходные':'Длинное название группы для прогулок';
     if (create) {
       assert.ok(await btn('Далее').isDisabled());
@@ -109,7 +109,7 @@ async function check(width, theme, create) {
     }
     await txt(create?'Доступ к делам':'Приглашение').waitFor();
     await capture('access-'+(create?'new':'join'));
-    await typography('Только выбранные',create?500:600,width===320?14:15,width===320?18.2:19.5,width===320?45:51);
+    await typography('Только выбранные','Geist_600',14,17);
     assert.equal(await role('radio',/^Только выбранные/).getAttribute('aria-checked'),'true');
     if (width===390 && theme==='light') {
       await btn('Отмена').click();
@@ -126,7 +126,7 @@ async function check(width, theme, create) {
     await btn(create?'Далее':'Проверить код').click();
     await txt(create?'Доступ к делам':'Приглашение').waitFor();
     if (!empty) {
-      await (create?txt('Выбрано 0 из 3 дел'):txt('Выбрать дела')).click();
+      await txt('Выбрать дела').click();
       await txt('Выбор дел').waitFor();
       await capture('picker');
       await btn('Выбрать все доступные').click();
@@ -137,12 +137,12 @@ async function check(width, theme, create) {
       await btn('Снять все отметки').click();
       await txt('Забрать заказ').click();
       await btn('Применить').click();
-      await txt(create?'Выбрано 1 из 3 дел':'1 из 3').waitFor();
+      await txt('1 из 3').waitFor();
       await btn('Назад').click();
       await btn(create?'Далее':'Проверить код').click();
-      await txt(create?'Выбрано 1 из 3 дел':'1 из 3').waitFor();
+      await txt('1 из 3').waitFor();
     } else {
-      await txt(create?'Дел пока нет. Пометка «Только я» всегда скроет дело от группы.':'Дел пока нет. Это правило для будущих дел.').waitFor();
+      await txt('дел пока нет').waitFor();
       await txt('Все, кроме скрытых').click();
       await btn(submit).click();
       await txt('Открыть доступ к делам?').waitFor();
@@ -162,7 +162,7 @@ async function check(width, theme, create) {
       const box = await alert.boundingBox();
       assert.ok(box && box.y+box.height < (await btn(submit).boundingBox()).y);
       assert.equal(ops.length,0);
-      await txt(create?'Выбрано 1 из 3 дел':'1 из 3').waitFor();
+      await txt('1 из 3').waitFor();
       await btn(submit).click();
     }
     for (let i=0; i<40 && !ops.length; i++) await page.waitForTimeout(100);

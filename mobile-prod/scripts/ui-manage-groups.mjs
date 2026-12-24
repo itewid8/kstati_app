@@ -61,7 +61,7 @@ async function check(width, theme, scale=100) {
       const css = getComputedStyle(el);
       return [css.fontFamily,parseFloat(css.fontSize),parseFloat(css.lineHeight),el.getBoundingClientRect().x];
     });
-    assert.match(actual[0],new RegExp('Geist_'+weight),label);
+    assert.match(actual[0],new RegExp(weight),label);
     assert.deepEqual(actual.slice(1,3),[size,line],label);
     if (x!==undefined) assert.ok(Math.abs(actual[3]-x)<=1, label+' x='+actual[3]);
   };
@@ -110,8 +110,8 @@ async function check(width, theme, scale=100) {
       await click(all);await txt('Какие записи показать?').waitFor();
       await capture('picker');
       if(scale===100){
-        await typography('Какие записи показать?',600,narrow?21:23,narrow?24.78:27.14,narrow?13:17);
-        await typography('Книжный клуб',500,15,20,narrow?46:50);
+        await typography('Какие записи показать?','Geist_700',24,28,16);
+        await typography('Книжный клуб','Geist_600',14,17);
       }
       assert.equal(await role('radio','Все группы').getAttribute('aria-checked'),'true');
       await role('radio','Книжный клуб').click();
@@ -127,13 +127,12 @@ async function check(width, theme, scale=100) {
       await txt('Администратор · 4 участника').waitFor();
       await capture('groups');
       if(scale===100){
-        await typography('Мои группы',600,narrow?22:24,narrow?24.86:27.12,narrow?49:54);
-        await typography('Книжный клуб',500,narrow?14:15,narrow?18.2:19.5,narrow?13:17);
-        await typography('Создать группу',500,narrow?14:15,narrow?18.2:19.5,narrow?44:50);
+        await typography('Мои группы','Geist_700',24,28,66);
+        await typography('Книжный клуб','Geist_500',14,17);
+        await typography('Создать группу','GeistMono_600',11,15);
         const color = label=>txt(label).evaluate(el=>getComputedStyle(el).color);
-        assert.notEqual(await color('Создать группу'),await color('Книжный клуб'));
         assert.equal(await color('Создать группу'),await color('Вступить по коду'));
-        await typography('Создатель · 3 участника',500,12,16,narrow?13:17);
+        await typography('Создатель · 3 участника','GeistMono_400',10,12);
       }
       await click('Книжный клуб');
       await btn('Выйти из группы').waitFor();

@@ -158,6 +158,8 @@ Object.assign(scenes, {
   's-activity-all': { ...home, run: h => h.btn(/^Вся лента/).tap() },
   's-register': { ...scenes.auth, run: h => h.btn(/^Создать аккаунт/).tap() }, 's-forgot': { ...scenes.auth, run: h => h.btn(/^Забыли пароль/).tap() },
   's-create-group': { ...scenes.welcome, run: h => h.btn(/^Создать группу/).tap() },
+  's-widget': { path: '/settings/widget' }, 's-widget-look': { path: '/settings/widget', run: h => h.tab('Оформление') },
+  's-widget-tone': { path: '/settings/widget', run: async h => { await h.tab('Оформление'); await h.btn('Цвет фона').tap(); } },
   's-search-empty': { ...scenes.search, run: h => h.page.locator('input').last().fill('щщщ') },
 });
 

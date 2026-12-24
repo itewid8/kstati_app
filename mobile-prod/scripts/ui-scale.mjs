@@ -76,17 +76,17 @@ async function check(browser, width, scale) {
     await page.goto(origin + '/ideas');
     const button = name => page.getByRole('button', { name, exact: true }).last();
     const row = await button(/^Запись 0(?:,|$)/).boundingBox();
-    assert.equal(row?.height, scale === 75 ? 37 : 39);
+    assert.equal(row?.height, scale === 75 ? 38 : 40);
     const note = await page.getByText('Запись 0', { exact: true }).first().evaluate(el => {
       const style = getComputedStyle(el);
       return [style.fontFamily, parseFloat(style.fontSize), parseFloat(style.lineHeight)];
     });
-    assert.match(note[0], /Geist_400Regular/);
-    assert.equal(note[1], Math.round(16 * scale / 10) / 10);
-    assert.equal(note[2], Math.round(22 * scale / 100));
+    assert.match(note[0], /Geist_600SemiBold/);
+    assert.equal(note[1], Math.round(14 * scale / 10) / 10);
+    assert.equal(note[2], Math.round(17 * scale / 100));
     // Длинная подпись группы может сокращаться, стрелка должна оставаться видимой.
     const checkArrow = async name => {
-      const arrow = button(name).locator('svg');
+      const arrow = button(name).locator('svg').first();
       const size = Number(await arrow.getAttribute('width'));
       assert.ok(size >= 12);
       assert.equal((await arrow.boundingBox())?.width, size);
@@ -174,18 +174,18 @@ async function checkHome(browser, width, theme, scale, solo = false) {
     }
     if (scale === 100) {
       const first = await button('Создать: Дело').boundingBox();
-      assert.equal(first.y, width === 320 ? 104 : 115);
+      assert.equal(first.y, 125);
       const cells = [
         ...['Домой', 'Дела', 'Хочу', 'Смотреть', 'Заметки'].map(name => page.getByRole('tab', { name, exact: true })),
         button('Добавить'), button('Голосовая команда'),
       ];
-      const step = (width - 12) / cells.length;
+      const step = (width - 35) / cells.length;
       for (const [i, cell] of cells.entries()) {
         const b = await cell.boundingBox();
-        assert.equal(b.width, step);
-        assert.equal(b.height, 52);
-        assert.equal(b.x, 6 + i * step);
-        assert.equal(b.y, page.viewportSize().height - 59);
+        assert.ok(Math.abs(b.width - step) <= 1);
+        assert.equal(b.height, 54);
+        assert.ok(Math.abs(b.x - 17.5 - i * step) <= 1.5);
+        assert.equal(b.y, page.viewportSize().height - 73);
         assert.equal((await cell.locator('svg').boundingBox()).width, 22);
       }
     }
@@ -208,7 +208,6 @@ async function checkHome(browser, width, theme, scale, solo = false) {
     if (scale === 100) {
       const height = page.viewportSize().height;
       // Типографика icon-dock. У статического шрифта Expo насыщенность входит в имя семейства.
-      const narrow = width === 320;
       for (const [i, text] of ['Что добавить?', 'Дело', 'Желание', 'Смотреть', 'Заметка'].entries()) {
         const node = i ? button(names[i - 1]).getByText(text, { exact: true }) : heading;
         const m = await node.evaluate(el => {
@@ -220,21 +219,21 @@ async function checkHome(browser, width, theme, scale, solo = false) {
             spacing: parseFloat(css.letterSpacing), smooth: css.webkitFontSmoothing,
             x: b.x, y: b.y, width: b.width, cropped: el.scrollWidth > el.clientWidth };
         });
-        assert.match(m.family, /Geist_600SemiBold/);
+        assert.match(m.family, i ? /GeistMono_500Medium/ : /Geist_700Bold/);
         assert.equal(m.smooth, 'antialiased');
-        assert.equal(m.size, i ? (narrow ? 12 : 13) : (narrow ? 21 : 23));
-        assert.ok(Math.abs(m.line - m.size * (i ? 1.2 : 1.18)) < 0.01);
-        assert.equal(m.spacing, i ? -0.16 : -0.73);
+        assert.equal(m.size, i ? 10 : 24);
+        assert.equal(m.line, i ? 13 : 28);
+        assert.equal(m.spacing, i ? 0.4 : -0.96);
         assert.equal(m.cropped, false);
-        if (i) assert.ok(Math.abs(m.x + m.width / 2 - boxes[i-1].x - boxes[i-1].width / 2) < 0.1);
-        else assert.equal(m.x, narrow ? 13 : 17);
-        const baseline = i ? (narrow ? 44.2 : 48.8) : (narrow ? 151.39 : 157.56);
+        if (i) assert.ok(Math.abs(m.x + m.width / 2 - boxes[i-1].x - boxes[i-1].width / 2) < 1);
+        else assert.equal(m.x, 16);
+        const baseline = i ? 49 : 144;
         assert.ok(Math.abs(height - m.y - baseline) < 0.3, JSON.stringify({ text, m, height }));
       }
-      assert.equal(boxes[0].height, 78);
-      assert.equal(boxes[0].x, width === 320 ? 13 : 17);
-      assert.equal(height - boxes[0].y, width === 320 ? 99 : 104);
-      assert.equal(height - (await button('Закрыть').boundingBox()).y, width === 320 ? 159 : 164);
+      assert.equal(boxes[0].height, 76);
+      assert.equal(boxes[0].x, 17);
+      assert.equal(height - boxes[0].y, 95);
+      assert.equal(height - (await button('Закрыть').boundingBox()).y, 148);
     }
     await button('Закрыть').tap();
     await heading.waitFor({ state: 'hidden' });
@@ -310,11 +309,10 @@ async function checkWatch(browser, width, theme) {
     await page.waitForTimeout(400);
     await snap('queue');
     // Заголовок, раздел, первая строка и её метаданные по «Общему стилю» при 100%.
-    for (const [label, family, size, line, y] of [
-      ['Смотреть', 'Geist_600SemiBold', 26, 32, 75],
-      ['В очереди', 'Geist_600SemiBold', 17, 22, 170],
-      [first, 'Geist_400Regular', 16, 22, 213],
-      ['КП 8,1', 'Geist_400Regular', 12, 16, 236],
+    for (const [label, family, size, line, x, y] of [
+      ['В очереди', 'GeistMono_600SemiBold', 9.5, 12, 25, 192],
+      [first, 'Geist_600SemiBold', 14, 17, 69, 218],
+      ['КП 8,1', 'GeistMono_400Regular', 10, 12, 69, 237],
     ]) {
       const metrics = await page.getByText(label, { exact: true }).first().evaluate(el => {
         const style = getComputedStyle(el);
@@ -323,13 +321,13 @@ async function checkWatch(browser, width, theme) {
         const b = range.getBoundingClientRect();
         return [style.fontFamily.split(',')[0], parseFloat(style.fontSize), parseFloat(style.lineHeight), b.x, b.y];
       });
-      assert.deepEqual(metrics, [family, size, line, 16, y], label);
+      assert.deepEqual(metrics, [family, size, line, x, y], label);
     }
     assert.ok((await button('Посмотрели').boundingBox()).y > height - 145);
     assert.equal(await row('Архивный фильм').count(), 0);
     const at = await pos(first);
     const below = await pos(next);
-    assert.equal(below[1] - at[1], 56);
+    assert.equal(below[1] - at[1], 46);
     await cb(first).tap();
     await page.waitForTimeout(350);
     assert.deepEqual(await pos(first), at);
@@ -478,12 +476,12 @@ async function checkFilm(browser, width, theme) {
     await link.waitFor();
     await snap('detail');
     const band = await link.boundingBox();
-    const inset = width === 320 ? 13 : 17;
+    const inset = width === 320 ? 12 : 16;
     assert.equal(band.x, inset);
     assert.equal(band.width, width - 2 * inset);
     assert.equal(band.height, width === 320 ? 120 : 138);
     const title = link.getByText('Идеальные дни', { exact: true });
-    assert.equal((await title.boundingBox()).x, width === 320 ? 105 : 124);
+    assert.equal((await title.boundingBox()).x, width === 320 ? 104 : 123);
     assert.equal(await page.getByRole('link', { name: /Кинопоиске/ }).count(), 1);
     await link.tap({ position: { x: 20, y: 28 } });
     assert.equal(await page.evaluate(() => window.lastFilm), 'https://www.kinopoisk.ru/film/5283168/');

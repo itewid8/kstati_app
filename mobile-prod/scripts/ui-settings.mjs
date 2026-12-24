@@ -71,7 +71,7 @@ async function check(width, theme, scale=100) {
       const css = getComputedStyle(el);
       return [css.fontFamily,parseFloat(css.fontSize),parseFloat(css.lineHeight),el.getBoundingClientRect().x];
     });
-    assert.match(actual[0],new RegExp('Geist_'+weight),label);
+    assert.match(actual[0],new RegExp(weight),label);
     assert.deepEqual(actual.slice(1,3),[size,line],label);
     if (x!==undefined) assert.ok(Math.abs(actual[3]-x)<=1, label+' x='+actual[3]);
   };
@@ -90,12 +90,11 @@ async function check(width, theme, scale=100) {
   const css=async name=>txt(name).evaluate(el=>getComputedStyle(el).color);
   try {
     await page.goto(origin+'/settings/app');
-    await txt('Статистика и история').waitFor();
-    await txt('Осталось 18').waitFor();
+    await txt('Кнопка записи').waitFor();
     await capture('menu');
-    if(scale===100) await typography('Голосовой ввод',500,width===320?14:15,width===320?17.92:19.2,width===320?45:53);
+    if(scale===100) await typography('Кнопка записи','GeistMono_600',9.5,12,26);
     const checkTitle=async name=>{
-      if(scale===100) await typography(name,600,width===320?22:24,width===320?24.86:27.12,width===320?49:54);
+      if(scale===100) await typography(name,'Geist_700',24,28,66);
     };
     await checkTitle('Настройки');
     if(!process.env.ONLY_USAGE) {
@@ -112,7 +111,7 @@ async function check(width, theme, scale=100) {
       await click('Отмена');
       await click('Тема');
       assert.equal(await css('Оформление приложения'),color);
-      await radio(target);await save();await txt(target).waitFor();
+      await radio(target);await save();await page.getByRole('radio',{name:target,checked:true}).last().waitFor();
       await click('Тема');await radio('Системная');await save();
       await click('Масштаб интерфейса');
       await role('radio','110%').waitFor();
@@ -129,12 +128,14 @@ async function check(width, theme, scale=100) {
       await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
       await page.mouse.down(); await btn('Отпустите REC').waitFor(); await page.mouse.up();
       await txt('Запись завершена. Команда не списана.').waitFor();
-      await radio('Английский');await save();await txt('Удержание · EN').waitFor();
+      await radio('Английский');await save();for (const name of ['Удерживать','Английский']) await page.getByRole('radio',{name,checked:true}).last().waitFor();
       await click('Напоминания');await txt('Напоминания на телефоне').waitFor();await capture('reminders');
       await click('Закрыть');
       await click('О приложении');await txt('Кстати').waitFor();await capture('about');await back();
     }
     if(!process.env.NO_USAGE) {
+      await back();
+      await txt('осталось 18').waitFor();
       await click('Голосовые команды');
       if(offline) {
         await btn('Повторить').waitFor();await capture('offline');
@@ -156,6 +157,7 @@ async function check(width, theme, scale=100) {
       await click('Все дни');await radio('30 дней');
       await btn(/21 ноя/).waitFor();await capture('month');
       await back();
+      await click('Настройки приложения');
     }
     if(!process.env.ONLY_USAGE) {
       const toggle=role('switch','Кнопка отзыва');
@@ -168,8 +170,8 @@ async function check(width, theme, scale=100) {
           const c=getComputedStyle(e);
           return [c.fontFamily,c.fontSize,c.lineHeight];
         });
-        assert.match(font[0],/Geist_500/);
-        assert.deepEqual(font.slice(1),['16px','22.72px']);
+        assert.match(font[0],/Geist_400/);
+        assert.deepEqual(font.slice(1),['16px','22px']);
       }
       await click('Что получит поддержка');await btn('Закрыть сведения').waitFor();await capture('meta');
       await click('Закрыть сведения');await radio('Предложение');await message.fill('Проверка формы');

@@ -141,9 +141,9 @@ async function check(width, theme, uiScale, combined = false) {
       return [r.x,r.y,r.height,style.fontSize,style.lineHeight,style.fontFamily];
     });
     const before = await position();
-    assert.equal(before[3], Math.round(16*uiScale/10)/10+'px');
-    assert.match(before[5],/Geist_400Regular/);
-    if(uiScale===100)assert.equal(before[0],width===390?81:71);
+    assert.equal(before[3], Math.round(14*uiScale/10)/10+'px');
+    assert.match(before[5],/Geist_600SemiBold/);
+    if(uiScale===100)assert.equal(before[0],61);
     await txt('Я и Коллега').waitFor();
     await tap('Выбрать');
     await choose(meet).tap();

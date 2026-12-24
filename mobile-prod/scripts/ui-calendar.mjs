@@ -145,7 +145,7 @@ async function check(width, theme, uiScale, gestures = false) {
       assert.match(family,new RegExp('Geist(Mono)?_'+weight));
       assert.equal(px,Math.round(size*uiScale/10)/10);
     };
-    await expectFont(txt('21–27'),26,600);
+    await expectFont(txt('21—27'),width===390?34:25,700);
     await expectFont(txt('Почта'),8,600);
     await expectFont(btn(/^Вс, 27/).getByText('27',{exact:true}),15,600);
     const buttonBox = async name => {
@@ -195,12 +195,12 @@ async function check(width, theme, uiScale, gestures = false) {
     await snap('day');
     await checkSwitch();
     assert.equal(await halves.count(),0);
-    await expectFont(txt('декабря'),15,500);
+    await expectFont(txt(/^декабря\s+2026$/),10,400);
     await checkNight();
     await expectFont(txt('Парк'),12,600);
     await view('Месяц');
     await snap('month');
-    await expectFont(txt('Декабрь'),25,600);
+    await expectFont(txt('Декабрь'),width===390?34:25,700);
     await expectFont(txt('Зал'),6.5,600);
     await checkSwitch();
     const dinner = await buttonBox(/20:15 Ужин/);

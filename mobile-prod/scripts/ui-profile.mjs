@@ -75,7 +75,7 @@ async function check(width, theme, scale=100) {
       const css = getComputedStyle(el);
       return [css.fontFamily,parseFloat(css.fontSize),parseFloat(css.lineHeight),el.getBoundingClientRect().x];
     });
-    assert.match(actual[0],new RegExp('Geist_'+weight),label);
+    assert.match(actual[0],new RegExp(weight),label);
     assert.deepEqual(actual.slice(1,3),[size,line],label);
     if (x!==undefined) assert.ok(Math.abs(actual[3]-x)<=1, label+' x='+actual[3]);
   };
@@ -92,24 +92,27 @@ async function check(width, theme, scale=100) {
   const narrow=width===320;
   const save=btn('Сохранить');
   const field=name=>role('textbox',name);
-  await txt('Осталось '+(scale===110?1:scale===75?0:18)).waitFor();
+  await txt('осталось '+(scale===110?1:scale===75?0:18)).waitFor();
   await capture('main');
   if(scale===100) {
     const near = async (target,y) => {
       const box = await target.boundingBox();
       assert.ok(box && Math.abs(box.y-y)<1.5, 'y='+box?.y+', expected '+y);
     };
-    await near(txt('Саня'),narrow?64:73);
-    await near(btn('Настройки приложения'),narrow?240:271);
-    await typography('Саня',600,narrow?22:26,narrow?25.5:30.2,narrow?88:110);
-    await typography('Настройки приложения',500,narrow?14:15,narrow?17.92:19.2,narrow?55:66);
-    await typography('Тема, напоминания и голос',500,narrow?12:12.5,narrow?15.84:16.5,narrow?55:66);
+    await near(btn('Назад'),28);
+    await near(btn('Настройки приложения'),432);
+    await typography('Саня','Geist_700',34,38,66);
+    await typography('Настройки','Geist_500',14,17);
+    await typography('тема, масштаб, голос','GeistMono_400',11,14);
   }
-  if(scale===75) await txt('Создайте группу или попросите у участников код приглашения.').waitFor();
-  const compact=role('switch','Компактные списки');
+  if(scale===75) await txt('Групп пока нет').waitFor();
+  await btn('Настройки приложения').click();
+  const compact=role('switch','Компактные строки');
   await compact.click();
   assert.equal(await compact.getAttribute('aria-checked'),'false');
   await compact.click();
+  await btn('Назад').click();
+  await btn('Изменить профиль').waitFor();
   await btn('Выйти из аккаунта').scrollIntoViewIfNeeded();
   await capture('bottom');
   if (scale===100) {
@@ -123,7 +126,7 @@ async function check(width, theme, scale=100) {
   await capture('edit');
   if (scale===100) {
     const blue=await role('radio','Синий').boundingBox();
-    assert.ok(blue && Math.abs(blue.y-(narrow?506:592))<1.5, 'y='+blue?.y);
+    assert.ok(blue && Math.abs(blue.y-(narrow?523:590))<1.5, 'y='+blue?.y);
   }
   assert.ok(await save.isDisabled());
   const pin=await txt('Личные данные').boundingBox();
@@ -170,12 +173,11 @@ async function check(width, theme, scale=100) {
     assert.equal(ops[0].name,'Саша');
     assert.equal(ops[0].gender,null);
     assert.equal(ops[1].color,'green');
-    await txt('@newnick').waitFor();
+    await page.getByText(/^@newnick,/).last().waitFor();
   } else {
     await btn('Отмена').click();
   }
   if (theme==='light' || scale===100) {
-    await btn('Пароль и удаление аккаунта').click();
     const label=me.hasPassword?'Сменить пароль':'Задать пароль';
     await btn(label).waitFor();
     await capture('security');
@@ -196,7 +198,6 @@ async function check(width, theme, scale=100) {
     await save.click();
     await btn('Сменить пароль').waitFor();
     assert.equal(changes,1);
-    await btn('Назад').click();
   }
   if(scale===100) {
     await btn('Друзья').click();

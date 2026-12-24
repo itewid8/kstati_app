@@ -70,7 +70,7 @@ async function check(width, theme, rights, scale=100) {
       const css = getComputedStyle(el);
       return [css.fontFamily,parseFloat(css.fontSize),parseFloat(css.lineHeight),el.getBoundingClientRect().x];
     });
-    assert.match(actual[0],new RegExp('Geist_'+weight),label);
+    assert.match(actual[0],new RegExp(weight),label);
     assert.deepEqual(actual.slice(1,3),[size,line],label);
     if (x!==undefined) assert.ok(Math.abs(actual[3]-x)<=1, label+' x='+actual[3]);
   };
@@ -94,18 +94,18 @@ async function check(width, theme, rights, scale=100) {
     await page.goto(origin+'/group/g');
     await card();
     const originBack=await btn('Назад').boundingBox();
-    assert.deepEqual([originBack.x,originBack.y,originBack.width,originBack.height],width===320?[1,3,44,44]:[6,6,44,44]);
+    assert.deepEqual([originBack.x,originBack.y,originBack.width,originBack.height],[16,16,40,40]);
     if (scale!==100) {
       await capture('large-'+scale);
       await btn(/^Смотреть,/).click();
       const button=btn('Назад в группу «'+group.name+'»');
       await button.waitFor();
       await capture('large-watch-'+scale);
-      assert.equal((await button.boundingBox()).x,1);
+      assert.equal((await button.boundingBox()).x,scale<100?12:16);
       await button.click();
       await card();
       await btn(/^Видимость моих дел/).click();
-      await txt('Какие дела увидит группа').waitFor();
+      await role('radiogroup','Какие дела увидит группа').waitFor();
       await capture('large-access-'+scale);
       await btn('Назад').click();
       await card();
@@ -127,9 +127,8 @@ async function check(width, theme, rights, scale=100) {
       return;
     }
     await capture(owner?'main':rights);
-    await typography('Группа',600,width===320?22:24,width===320?25:28,width===320?50:54);
-    await typography('Друзья',600,width===320?19:22,width===320?21.47:24.86,width===320?70:85);
-    await typography('Общие списки',600,width===320?16:17,width===320?20:21.25,width===320?13:17);
+    await typography('Друзья','Geist_700',24,28,66);
+    await typography('Общие списки','GeistMono_600',9.5,12,26);
     const invite = btn('Пригласить по коду'), pencil=btn('Название и тип группы');
     assert.equal(await invite.count(),member?0:1);
     assert.equal(await pencil.count(),member?0:1);
@@ -186,9 +185,9 @@ async function check(width, theme, rights, scale=100) {
           await back.waitFor();
           await capture(name==='Смотреть'?'watch':name);
           const rect=await back.boundingBox();
-          assert.deepEqual([rect.x,rect.y],width===320?[1,3]:[6,6],name);
-          assert.equal(rect.width,44);
-          assert.equal(rect.height,44);
+          assert.deepEqual([rect.x,rect.y],[16,24],name);
+          assert.equal(rect.width,40);
+          assert.equal(rect.height,40);
           assert.ok(rect.x>=0 && rect.y>=0);
           if(name==='Смотреть') {
             await role('tab','Хочу').click();
@@ -202,7 +201,7 @@ async function check(width, theme, rights, scale=100) {
       }
       const access=btn(/^Видимость моих дел/);
       await access.click();
-      await txt('Какие дела увидит группа').waitFor();
+      await role('radiogroup','Какие дела увидит группа').waitFor();
       await capture('access');
       assert.ok(await btn('Сохранить').isDisabled());
       await txt('Выбрать дела').click();
@@ -239,7 +238,7 @@ async function check(width, theme, rights, scale=100) {
       const op=await received('group.access',width===320?2:1);
       assert.deepEqual(op.previous,{selectOnly:true,marks:{}});
       assert.deepEqual(op.access,{selectOnly:false,marks:{t0:false}});
-      await txt('Видно группе — 1 из 3 дел').waitFor();
+      await txt('видно 1 из 3').waitFor();
       const notice=await txt('Доступ сохранён').boundingBox();
       assert.ok(notice && notice.y+notice.height<63);
       await btn('Лена, Администратор').click();

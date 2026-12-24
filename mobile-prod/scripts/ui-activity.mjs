@@ -72,7 +72,7 @@ async function check(width, theme, banner) {
       const css = getComputedStyle(el);
       return [css.fontFamily,parseFloat(css.fontSize),parseFloat(css.lineHeight),el.getBoundingClientRect().x];
     });
-    assert.match(actual[0],new RegExp('Geist_'+weight),label);
+    assert.match(actual[0],new RegExp(weight),label);
     assert.deepEqual(actual.slice(1,3),[size,line],label);
     if (x!==undefined) assert.ok(Math.abs(actual[3]-x)<=1, label+' x='+actual[3]);
   };
@@ -114,10 +114,10 @@ async function check(width, theme, banner) {
     await btn('Уведомления, есть новые').waitFor();
     await page.evaluate(() => document.fonts.ready);
     await snap('feed-home');
-    await typography('Домой',600,26,32,width===390?17:13);
-    await typography('Сегодня',600,17,22,width===390?17:13);
-    await typography('Забрать заказ',400,16,22,width===390?88:undefined);
-    await typography('Пункт выдачи',400,12,16,width===390?88:undefined);
+    assert.equal(await txt('Домой').count(),0);
+    await typography('Сегодня','GeistMono_600',9.5,12,26);
+    await typography('Забрать заказ','Geist_600',14,17,60);
+    await typography('Пункт выдачи','GeistMono_400',10,12,60);
     const task = role('checkbox','Выполнено: Каток в парке');
     const pos = await task.boundingBox();
     await task.click();
@@ -131,9 +131,9 @@ async function check(width, theme, banner) {
     await tab('Новые 3').waitFor();
     await page.waitForTimeout(350);
     await snap('feed-all');
-    await typography('Активность',600,width===390?24:21,width===390?28:25,width===390?51:47);
-    await typography('Каток в парке',600,width===390?15:14,width===390?19:18,width===390?56:50);
-    await typography('Шерлок',500,width===390?15:14,width===390?19:18,width===390?56:50);
+    await typography('Активность','Geist_700',24,28,66);
+    await typography('Каток в парке','Geist_600',14,17,64);
+    await typography('Шерлок','Geist_600',14,17,64);
     assert.equal(await page.getByText('Скрытая запись').count(),0);
     await tab('Мои').click();
     await txt('Маршрут по Карелии').waitFor();
