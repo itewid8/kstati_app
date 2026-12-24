@@ -36,7 +36,7 @@ export const PeriodTitle = memo(function PeriodTitle({ text, onPress }: { text: 
       numberOfLines={1}
       adjustsFontSizeToFit
       minimumFontScale={0.6}
-      style={[styles.title, narrow && styles.titleNarrow, narrow && scale > 100 && styles.titleTight, { color: c.text }]}
+      style={[styles.title, narrow && styles.titleNarrow, narrow && scale > 100 && (/\d/.test(text) || text.length > 7) && styles.titleTight, { color: c.text }]}
     >
       {text}
     </Text>

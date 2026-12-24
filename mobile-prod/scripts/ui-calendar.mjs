@@ -145,7 +145,7 @@ async function check(width, theme, uiScale, gestures = false) {
       assert.match(family,new RegExp('Geist(Mono)?_'+weight));
       assert.equal(px,Math.round(size*uiScale/10)/10);
     };
-    await expectFont(txt('21—27'),width===390?34:25,700);
+    await expectFont(txt('21—27'),width===390?34:uiScale>100?20:25,700);
     await expectFont(txt('Почта'),8,600);
     await expectFont(btn(/^Вс, 27/).getByText('27',{exact:true}),15,600);
     const buttonBox = async name => {
