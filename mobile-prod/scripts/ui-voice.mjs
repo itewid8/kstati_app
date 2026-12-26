@@ -51,10 +51,11 @@ async function check(width, theme, scenario, group='@me') {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.clock.setSystemTime(new Date(stamp('14:15')));
-  await page.addInitScript(blocked=>{
+  await page.addInitScript(({blocked,slowStart})=>{
     window.requests=0;
     navigator.mediaDevices.getUserMedia=async ()=>{
       window.requests++;
+      if(slowStart && window.requests===1) await new Promise(resolve=>setTimeout(resolve,650));
       if(blocked) throw new DOMException('Denied','NotAllowedError');
       // Синтезируем тестовый сигнал разной громкости без чтения микрофона.
       const ctx=new AudioContext(), dest=ctx.createMediaStreamDestination();
@@ -65,7 +66,16 @@ async function check(width, theme, scenario, group='@me') {
       source.start();
       return dest.stream;
     };
-  },scenario==='blocked');
+  },{blocked:scenario==='blocked',slowStart:scenario==='holdArming'});
+  const restart=scenario==='holdRestart'||scenario==='holdRelease';
+  if(restart) await page.addInitScript(()=>{
+    // На телефоне предыдущая запись может ещё завершаться, когда палец уже вернулся на REC.
+    const stop=MediaRecorder.prototype.stop;
+    MediaRecorder.prototype.stop=function(){
+      MediaRecorder.prototype.stop=stop;
+      setTimeout(()=>stop.call(this),750);
+    };
+  });
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
 
@@ -117,18 +127,33 @@ async function check(width, theme, scenario, group='@me') {
     await page.evaluate(()=>document.fonts.ready);
     await page.waitForTimeout(360);
     const box=await rec.boundingBox(), x=box.x+box.width/2,y=box.y+box.height/2;
-    if(scenario==='holdAgain'){
+    if(scenario==='holdAgain'||restart||scenario==='holdArming'){
       // Отмена пальцем, затем снова запись: плавно (иконка меняется под пальцем) и рывком (палец сразу за кнопкой)
       const cdp=await page.context().newCDPSession(page);
       const touch=(type,px)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:px===undefined?[]:[{x:px,y,id:1}]});
-      for(const [far,steps] of [[150,50],[330,6],[100,8],[150,50]]){
+      const arming=scenario==='holdArming';
+      for(const [far,steps] of (restart||arming)?[[130,6]]:[[150,50],[330,6],[100,8],[150,50]]){
         await touch('touchStart',x);
-        await txt('Говорите').waitFor();
-        await page.waitForTimeout(800);
+        if(arming) await page.waitForFunction(()=>window.requests===1);
+        else {
+          await txt('Говорите').waitFor();
+          await page.waitForTimeout(800);
+        }
         for(let i=1;i<=steps;i++){await touch('touchMove',x-far*i/steps);await page.waitForTimeout(16)}
         await txt('Говорите').waitFor({state:'hidden'});
         await touch('touchEnd');
-        await page.waitForTimeout(400);
+        await page.waitForTimeout(restart||arming?40:400);
+        assert.equal(uploads.length,0);
+      }
+      if(scenario==='holdRelease'){
+        // Отпущенное за время остановки касание не должно включить микрофон в фоне.
+        const count=await page.evaluate(()=>window.requests);
+        await touch('touchStart',x);
+        await page.waitForTimeout(80);
+        await touch('touchEnd');
+        await page.waitForTimeout(850);
+        assert.equal(await page.evaluate(()=>window.requests),count);
+        assert.equal(await txt('Говорите').isVisible(),false);
         assert.equal(uploads.length,0);
       }
       await touch('touchStart',x);
@@ -392,6 +417,9 @@ const cases = [
   [390,"dark","holdShort"],
   [320,"light","holdLeft"],
   [390,"dark","holdUp"],
+  [390,"light","holdRestart"],
+  [320,"dark","holdRelease"],
+  [390,"dark","holdArming"],
   [390,"light","holdAgain"],
   [320,"dark","holdAgain"],
   [320,"light","blocked"],

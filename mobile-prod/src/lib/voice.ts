@@ -47,6 +47,20 @@ let run = 0;
  * а «Отмена» в это время увеличивает run — запись, включившись, сразу останавливается
  */
 let starting = false;
+/** Запись отменена, но микрофон ещё не освободился */
+let releasing = false;
+/** Палец снова лёг на REC, пока releasing: начнём, когда микрофон освободится, если палец не отпустят */
+let waitingHold: { run: number; session: unknown; recorder: unknown } | null = null;
+
+/** Отменённая запись завершена; free — микрофон точно свободен. Палец всё ещё на REC — начинаем новую */
+function resumeHold(free: boolean) {
+  const want = waitingHold;
+  waitingHold = null;
+  releasing = false;
+  if (!free || !want) return;
+  if (want.run !== run || want.session !== useStore.getState().session || want.recorder !== recorder) return;
+  void begin('hold');
+}
 
 /** Расход последней команды для шапки окна ответа: «1 840 ТОК · 0,37 ₽»; null — неизвестен */
 export const useVoiceSpend = create<{ note: string | null }>(() => ({ note: null }));
@@ -297,7 +311,7 @@ async function begin(mode: RecMode) {
     if (id !== run) {
       abortDeviceSpeech();
       if (res === 'denied') s.setCard({ source: 'voice', transcript: '', problem: 'micDenied' });
-      return;
+      return resumeHold(res !== 'denied');
     }
     if (res === 'denied') return s.setCard({ source: 'voice', transcript: '', problem: 'micDenied' });
     if (res === 'error') return s.setCard({ source: 'voice', transcript: '', problem: 'server', detail: 'распознавание телефона не запустилось' });
@@ -311,16 +325,18 @@ async function begin(mode: RecMode) {
       res = await mic.start();
     } catch {
       res = 'error';
-    } finally {
-      starting = false;
     }
     // Пока микрофон включался, запись отменили (или отпустили REC — системный запрос доступа снимает палец):
     // выключаем и ничего не показываем. Запрета на микрофон это не касается — без доступа запись не начнётся никогда
     if (id !== run) {
-      if (res === 'ok') void mic.stop().then(deleteRecording, () => {});
+      // starting держим до конца остановки: вторая запись не начнётся, пока микрофон занят
+      const uri = res === 'ok' ? await mic.stop().catch(() => null) : null;
+      starting = false;
+      if (uri) deleteRecording(uri);
       if (res === 'denied') s.setCard({ source: 'voice', transcript: '', problem: 'micDenied' });
-      return;
+      return resumeHold(res === 'ok' ? !!uri : res !== 'denied');
     }
+    starting = false;
     if (res === 'denied') return s.setCard({ source: 'voice', transcript: '', problem: 'micDenied' });
     if (res === 'error') return s.setCard({ source: 'voice', transcript: '', problem: 'server' });
     engine = 'mic';
@@ -356,6 +372,10 @@ export const startRecording = armRecording;
 
 /** Палец лёг на REC. Идёт запись, начатая нажатием «ЗАПИСАТЬ», — это ГОТОВО */
 export function holdStart() {
+  if (releasing) {
+    waitingHold = { run, session: useStore.getState().session, recorder };
+    return;
+  }
   dispatch({ type: 'press', mode: 'hold' });
 }
 
@@ -364,6 +384,11 @@ export function holdStart() {
  * случайное касание не запись. Вызов без аргумента — обычное отпускание
  */
 export function holdEnd(cancelled?: unknown) {
+  if (releasing) {
+    // Запись уже отменена — снимаем только ожидающее удержание
+    waitingHold = null;
+    return;
+  }
   dispatch({ type: 'release', heldMs: Date.now() - startedAt, cancelled: cancelled === true });
 }
 
@@ -372,6 +397,7 @@ export async function cancelRecording() {
   if (starting) {
     // Микрофон ещё включается — begin увидит новый run и сразу его выключит
     run++;
+    releasing = true;
     return restoreReview();
   }
   if (useStore.getState().voice !== 'recording') return;
@@ -382,19 +408,33 @@ export async function cancelRecording() {
   lastMs = 0;
   useVoiceUi.setState({ cancelling: true });
   useStore.getState().setVoice('processing');
+  let free = true;
   if (engine === 'speech') abortDeviceSpeech();
-  else if (engine === 'mic' && recorder) deleteRecording(await recorder.stop().catch(() => null));
+  else if (engine === 'mic' && recorder) {
+    releasing = true;
+    const uri = await recorder.stop().catch(() => null);
+    // null — ошибка или таймаут остановки: микрофон может быть ещё занят
+    free = !!uri;
+    deleteRecording(uri);
+  }
   useStore.getState().setVoice('idle');
   useVoiceUi.setState({ cancelling: false });
   restoreReview();
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  resumeHold(free);
 }
 
 /**
  * ОТМЕНА в окне голоса, затемнение, Android «назад»: запись — стереть, разбор — не показывать ответ,
  * окно ссылки или ответа — закрыть
  */
-export const cancelVoice = () => dispatch({ type: 'cancel' });
+export const cancelVoice = () => {
+  if (releasing) {
+    waitingHold = null;
+    return;
+  }
+  dispatch({ type: 'cancel' });
+};
 
 /** ГОТОВО в окне записи: закончить и разобрать */
 export const finishRecording = () => dispatch({ type: 'done' });

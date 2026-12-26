@@ -19,6 +19,8 @@ async function check(width, theme, uiScale, gestures = false) {
   const tasks = [
     task('first','Билеты на поезд',21,'08:45','09:30'),
     task('next','Записаться к врачу',21,'10:00','11:00'),
+    task('evening','Смена',22,'19:00','00:00',{endDate:'2026-12-23'}),
+    task('during','Перерыв',22,'20:00',null),
     task('overlap','Кофе',23,'10:00','11:30'),
     task('call','Звонок',23,'10:00','10:30',{people:['two']}),
     task('third','Курьер',23,'10:15','11:15'),
@@ -68,11 +70,29 @@ async function check(width, theme, uiScale, gestures = false) {
   };
   try {
     await page.goto(origin+'/home');
+    // Общие кнопки и поле группы сохраняют размеры и координаты даже в компактном масштабе.
+    const bar = () => btn('Поиск').evaluate(el => Array.from(el.parentElement.querySelectorAll(':scope > [role="button"]'), button => {
+      const {x,y,width,height} = button.getBoundingClientRect();
+      return [x,y,width,height];
+    }));
+    await btn('Поиск').waitFor();
+    const home = await bar();
+    assert.equal(home.length,4);
+    if(uiScale<100) {
+      for(const tab of ['Хочу','Смотреть','Заметки']){
+        await view(tab);
+        assert.deepEqual(await bar(),home,tab);
+      }
+    }
     await view('Дела');
     await view('Неделя');
     await btn('Следующая неделя').waitFor();
     await page.evaluate(()=>document.fonts.ready);
     await snap(gestures?'gestures':'week');
+    assert.deepEqual(await bar(),home,'Дела');
+    const snowman = () => role('tab','Неделя').locator('..').locator('[data-winter="sprite"]').boundingBox();
+    const initial = await snowman();
+    assert.ok(initial && Math.abs(initial.x+initial.width/2-width/2)<1);
     if (gestures) {
       const cdp=await page.context().newCDPSession(page);
       const touch=async(type,points)=>cdp.send('Input.dispatchTouchEvent',{
@@ -91,6 +111,7 @@ async function check(width, theme, uiScale, gestures = false) {
       };
       await gesture([[width*.72,440]],[[width*.19,440]]);
       await btn(/^Пн, 28 декабря/).waitFor();
+      assert.deepEqual(await snowman(),initial);
       await btn('Сегодня').tap();
       await btn(/^Пн, 21 декабря/).waitFor();
       const pinch = async (out,name) => {
@@ -165,6 +186,10 @@ async function check(width, theme, uiScale, gestures = false) {
     assert.equal(await hourly.count(),await halves.count());
     const hour = (await hourly.nth(1).boundingBox()).y - (await hourly.first().boundingBox()).y;
     assert.ok(Math.abs((await halves.first().boundingBox()).y - (await hourly.first().boundingBox()).y - hour/2)<1);
+    const shift = await buttonBox(/^Смена,/);
+    const pause = await buttonBox(/^Перерыв,/);
+    assert.ok(Math.abs(shift.height+2-5*hour)<1,'Смена длится до полуночи');
+    assert.ok(Math.abs(pause.y-shift.y-hour)<1 && shift.x+shift.width<=pause.x,'Перерыв в 20:00 рядом со сменой');
     const a = await buttonBox(/^Кофе,/);
     const b = await buttonBox(/^Звонок,/);
     const c = await buttonBox(/^Курьер,/);
@@ -185,7 +210,11 @@ async function check(width, theme, uiScale, gestures = false) {
     await btn('Следующая неделя').tap();
     await btn(/^Пн, 28 декабря/).waitFor();
     await snap('newyear');
+    assert.deepEqual(await snowman(),initial,'Неделя на стыке месяцев');
+
     await btn('Предыдущая неделя').tap();
+    await btn(/^Пн, 21 декабря/).waitFor();
+    assert.deepEqual(await snowman(),initial,'Возврат на исходную неделю');
     await btn(/^Пн, 21 декабря/).tap();
     await active('День');
     await btn('Предыдущий день').tap();

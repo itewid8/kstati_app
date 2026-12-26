@@ -59,6 +59,9 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
   const actions = desktop ? all.filter((a) => a.key !== 'feed' && a.key !== 'me') : all;
   const { width } = useWindowDimensions();
   const chrome = !desktop && actions.some((a) => a.key === 'feed');
+  // Панель основной вкладки: боковые поля одинаковы на всех вкладках и не зависят от масштаба
+  const fixedSide = chrome && lead.kind === 'group' && StyleSheet.flatten(style)?.position === 'absolute';
+  const side = fixedSide ? space.side : px(space.side);
   const Feedback = useContext(FeedbackSlot);
   const fromGroup = useContext(GroupReturn) !== null && !desktop;
   const gap = width < 346 ? 4 : px(space.barGap);
@@ -67,16 +70,16 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
   const winter = WINTER && !!snow && !desktop;
   const hooks = useMemo(() => {
     if (!winter || after || !buttons) return null;
-    const bar = width - 2 * px(space.side);
+    const bar = width - 2 * side;
     const step = S.iconButton + gap;
     const right0 = bar - buttons * step;
     const left0 = fromGroup ? S.iconButton + gap : 0;
     const rights = Array.from({ length: buttons }, (_, k) => right0 + (k + 1) * step);
     return { at: [left0, (left0 + right0) / 2, right0, ...rights], per: [2, 2, ...rights.map(() => 2)] };
-  }, [winter, after, buttons, width, px, gap, fromGroup]);
+  }, [winter, after, buttons, width, side, gap, fromGroup]);
   let cap = 22;
   return (
-    <View style={[styles.bar, style, { gap }]}>
+    <View style={[styles.bar, style, fixedSide && { left: side, right: side }, { gap }]}>
       {lead.kind === 'title' || lead.kind === 'group' ? <GroupBack /> : null}
       {lead.kind === 'back' ? (
         <IconButton icon="back" accessibilityLabel="Назад" onPress={lead.onBack} iconSize={S.iconSmall} />

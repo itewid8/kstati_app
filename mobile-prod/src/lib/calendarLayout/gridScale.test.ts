@@ -41,7 +41,35 @@ test('неделя: повтор в 20:00 стоит на одной линии 
       assert.ok(a.h - a.textInsetTop >= titleHeight - 1e-6);
       assert.equal(b.y, single.y);
       assert.equal(c.y, minuteToY(1230, opts) + 1);
-      assert.ok(a.y + a.h + 2 <= b.y + 1e-6 && b.y + b.h + 2 <= c.y + 1e-6);
+      assert.ok(Math.abs(a.h - Math.max(titleHeight, minuteToY(end, opts) - minuteToY(start, opts) - 2)) < 1e-6);
+      if (end > 1200) assert.ok(a.x + a.w < b.x && a.x + a.w < c.x);
+      else assert.ok(a.y + a.h + 2 <= b.y + 1e-6);
+      assert.ok(b.y + b.h + 2 <= c.y + 1e-6);
     }
   }
+});
+
+test('неделя: полная длительность до полуночи, дорожки в цепочке и вся ширина у смежных', () => {
+  const opts = { h0: 9, hEnd: 24, hourPx: 40, colWidth: 38, titleHeight: 9.5 };
+
+  const [late, second] = layoutWeekColumn([{ id: 'late', start: 1140, end: 1440 }, { id: 'second', start: 1200, end: 1260 }], opts);
+  assert.deepEqual([late.y, late.h, second.y, second.h], [401, 198, 441, 38]);
+  assert.ok(late.x + late.w < second.x);
+
+  const chain = [{ id: 'a', start: 600, end: 720 }, { id: 'b', start: 660, end: 780 }, { id: 'c', start: 720, end: 840 }];
+  const blocks = layoutWeekColumn(chain, opts);
+  assert.deepEqual(blocks.map((b) => [b.id, b.x, b.w, b.h]), [['a', 1, 17, 78], ['b', 20, 17, 78], ['c', 1, 17, 78]]);
+
+  const adjacent = layoutWeekColumn([{ id: 'a', start: 600, end: 660 }, { id: 'b', start: 660, end: 720 }], opts);
+  assert.deepEqual(adjacent.map((b) => [b.x, b.w, b.h]), [[1, 36, 38], [1, 36, 38]]);
+
+  const [plan, task] = layoutWeekColumn([{ id: 'task', start: 600, end: 720 }, { id: 'plan', start: 660, end: 780, plan: true }], opts);
+  assert.deepEqual([plan.id, task.id], ['plan', 'task']);
+  assert.ok(plan.x + plan.w < task.x);
+
+  const many = layoutWeekColumn(Array.from({ length: 30 }, (_, i) => ({ id: String(i), start: 600, end: 720 })), opts);
+  many.forEach((b, i) => {
+    assert.ok(b.w > 0 && b.x + b.w <= 37 + 1e-6);
+    if (i) assert.ok(many[i - 1].x + many[i - 1].w < b.x);
+  });
 });
