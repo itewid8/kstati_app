@@ -24,7 +24,6 @@ const COLUMNS = 4;
 const CELL_BORDER = 1.5;
 const CELL_TOP = 2.5;
 const ART_H = 36;
-const META_GAP = 1;
 // Часть высоты ряда, которая не зависит от масштаба текста.
 const ROW_FIXED = 2 * spacing[2] + 2 * CELL_BORDER + CELL_TOP + ART_H + spacing[7];
 const PAGER_H = 28;
@@ -64,10 +63,8 @@ export function FolderBoard(p: BoardProps) {
   const resize = useFontScaler();
   const scale = useUiScale();
   const titleH = 2 * Math.round(resize(T.desktopItemTitle.lineHeight, scale));
-  // Строка автора с отступом нужна, только если в папке есть чужие записи.
-  const metaH = p.rows.some((r) => r.owner) ? META_GAP + Math.round(resize(T.rowMeta.lineHeight, scale)) : 0;
   // Единая метрика: шаг рядов и ёмкость страницы.
-  const rowH = Math.ceil(ROW_FIXED + titleH + metaH);
+  const rowH = Math.ceil(ROW_FIXED + titleH);
   const fit = (h: number) => COLUMNS * Math.max(1, Math.floor(h / rowH));
   // box включает место индикатора, поэтому его появление не меняет замер и не вызывает дрожания.
   const paged = box.h > 0 && total > fit(box.h);
@@ -373,8 +370,7 @@ export function FolderBoard(p: BoardProps) {
     const checked = !!p.selected?.includes(row.id);
     const aim = target?.key === key ? target.edge : null;
     const title = row.title || 'Без названия';
-    const meta = [row.owner, row.time].filter(Boolean).join(' · ');
-    // «Общая» не показываем, но сообщаем скринридеру; время есть только в списке.
+    // Имя автора и отметка «Общая» остаются в озвучке. Время доступно только в списке.
     const spoken = [row.owner || (row.shared ? 'Общая' : ''), list && row.time].filter(Boolean).join(' · ');
     const disabled = selecting && row.readOnly;
     // Смена роли меняет DOM-элемент в браузере, поэтому ждём конца жеста.
@@ -411,7 +407,7 @@ export function FolderBoard(p: BoardProps) {
             <View style={s.grow}>
               <Text numberOfLines={1} style={[T.rowTitle, { color: c.text }]}>{title}</Text>
               {!!row.preview && <Text numberOfLines={1} style={[T.detail, { color: c.muted }]}>{row.preview}</Text>}
-              {!!meta && <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }]}>{meta}</Text>}
+              {!!row.time && <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }]}>{row.time}</Text>}
             </View>
             {row.folder && <Text style={[T.inlineValue, { color: c.muted }]}>{row.count}</Text>}
             {mark}
@@ -441,7 +437,6 @@ export function FolderBoard(p: BoardProps) {
             <View style={[s.full, { height: spacing[7] + titleH }]}>
               <Text numberOfLines={2} style={[s.name, { color: c.text }]}>{title}</Text>
             </View>
-            {!!row.owner && <Text numberOfLines={1} style={[T.rowMeta, s.meta, s.center, { color: c.muted }]}>{row.owner}</Text>}
             {mark && <View style={s.corner}>{mark}</View>}
           </View>
         )}
@@ -628,7 +623,6 @@ const s = StyleSheet.create({
   cell: { flex: 1, alignItems: 'center', paddingTop: CELL_TOP, borderWidth: CELL_BORDER, overflow: 'hidden' },
   art: { height: ART_H, alignItems: 'center', justifyContent: 'flex-start' },
   name: { ...T.desktopItemTitle, width: '100%', marginTop: spacing[7], textAlign: 'center' },
-  meta: { width: '100%', marginTop: META_GAP },
   plus: { width: 36, height: 36, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   plusSmall: { width: 24, height: 24, borderRadius: 6 },
   folder: { width: 44, height: 36 },

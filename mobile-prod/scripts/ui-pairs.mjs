@@ -386,7 +386,13 @@ Object.assign(scenes, {
     assert.equal(await h.btn(/^Папка Маршрут,/).count(),0);
     await h.btn('Маршрут').waitFor();
     await h.btn(/^Гид, Общая/).waitFor();
-    assert.match(await h.btn('Расписание, Лена').innerText(), /Лена/);
+    const shared = h.btn('Расписание, Лена');
+    assert.equal(await shared.innerText(), 'Расписание');
+    const height = (await shared.boundingBox()).height;
+    await h.tab('Я');
+    assert.equal((await h.btn('Маршрут').boundingBox()).height, height);
+    await h.tab('Все');
+    await shared.waitFor();
   }},
   's-notes-legacy-list': {path:'/ideas',state:legacyNotes,run:async h=>{
     await h.btn('Показать списком').tap();
@@ -394,6 +400,9 @@ Object.assign(scenes, {
     assert.match(await h.btn('Папка Поездка, записей: 3, 10:24').innerText(), /10:24/);
     await h.txt(legacyNotes.topics[0].body).waitFor();
     assert.ok(!(await h.btn(/^Гид,/).innerText()).includes('Общая'));
+    const shared = await h.btn(/^Расписание, Лена/).innerText();
+    assert.doesNotMatch(shared, /Лена|·/);
+    assert.match(shared, /08:00/);
     await h.btn(/^Папка Поездка, записей: 3/).waitFor();
   }},
   's-notes-legacy-open': {path:'/ideas',state:legacyNotes,run:async h=>{
@@ -599,6 +608,22 @@ Object.assign(scenes, {
     await h.wait(450);
     await h.btn(/^Папка Для дома \(2\)/).tap();
     await h.btn(/^Замеры для кухни/).waitFor();
+  }},
+  's-folder-owner': {path:'/ideas',run:async h=>{
+    await h.tab('Лена');
+    const folder = h.btn(/^Папка Выходные, записей: 2, Лена/);
+    assert.doesNotMatch(await folder.innerText(), /Лена/);
+    await folder.tap();
+    const notes = [h.btn(/^Лыжная прогулка, Лена/), h.btn(/^Обмен подарками, Лена/)];
+    for (const note of notes) assert.doesNotMatch(await note.innerText(), /Лена|10:00/);
+    await h.btn('Показать списком').tap();
+    for (const note of notes) {
+      const text = await note.innerText();
+      assert.doesNotMatch(text, /Лена|·/);
+      assert.match(text, /10:00/);
+    }
+    await h.btn('Показать ярлыками').tap();
+    await h.btn('Назад: Заметки').waitFor();
   }},
   's-folders-read': {path:'/ideas',run:async h=>{
     await h.btn(/^Папка Выходные/).tap();
