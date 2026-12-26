@@ -1,4 +1,5 @@
 /** Список и календарь используют одни и те же шапку и переключатель. */
+import { SectionReveal } from '@/ui/RowMotion';
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useMemo, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -212,10 +213,12 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
           time={item.range} strip={strip} fill={fill} done={!!item.done}
           expanded={item.steps.length ? open : undefined} onExpand={() => props.onTogglePlan?.(item.id)}
           {...actions(item.id, !!item.done, true)} />
-        {open ? item.steps.map((step) => (
-          <TaskRow key={step.id} kind="step" title={step.title} time={step.when}
-            strip={strip} fill={fill} done={step.done} {...actions(step.id, step.done)} />
-        )) : null}
+        <SectionReveal open={open}>
+          {item.steps.map((step) => (
+            <TaskRow key={step.id} kind="step" title={step.title} time={step.when}
+              strip={strip} fill={fill} done={step.done} {...actions(step.id, step.done)} />
+          ))}
+        </SectionReveal>
       </RowMotion>
     );
   };

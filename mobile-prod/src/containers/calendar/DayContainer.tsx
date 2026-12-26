@@ -3,7 +3,6 @@ import { useShallow } from 'zustand/react/shallow';
 import { dayProps } from '@/adapters/calendar/day';
 import { shiftDay } from '@/adapters/calendar/events';
 import { phoneBarsIn, phoneSlotsOn } from '@/adapters/calendar/phone';
-import { toISODate } from '@/lib/dates';
 import { useStore } from '@/lib/store';
 import { DayScreen } from '@/screens/calendar/DayScreen';
 import { moveTaskBy } from '../lists/bulk';
@@ -12,7 +11,7 @@ import { useClock, usePersonColors, type StoreState } from '../common';
 import { openTaskKey, togglePerson, useCalendarChrome, useCalendarSnapshot } from './useCalendar';
 import { openPhoneKey, usePhoneEvents } from './usePhone';
 
-const pickDay = (s: StoreState) => ({ date: s.calendarDate, hidden: s.calendarHidden });
+const pickDay = (s: StoreState) => ({ date: s.calendarDate, hidden: s.calendarHidden, entry: s.calendarEntry });
 
 const shift = (n: number) => () => {
   const s = useStore.getState();
@@ -20,7 +19,7 @@ const shift = (n: number) => () => {
 };
 export const prevDay = shift(-1);
 export const nextDay = shift(1);
-const goToday = () => useStore.getState().setCalendarDate(toISODate(new Date()));
+const goToday = () => useStore.getState().openToday('day');
 const selectDate = (iso: string) => useStore.getState().setCalendarDate(iso);
 
 /** C-Day: дела дня s.calendarDate; вкладки людей — s.calendarHidden */
@@ -29,7 +28,7 @@ export const DayContainer = () => {
   const snap = useCalendarSnapshot();
   const colors = usePersonColors(snap);
   const clock = useClock();
-  const { date, hidden } = useStore(useShallow(pickDay));
+  const { date, hidden, entry } = useStore(useShallow(pickDay));
   const data = useMemo(() => dayProps(snap, clock, colors, { date, hidden }), [snap, clock, colors, date, hidden]);
   const { events: phoneList } = usePhoneEvents(date, date, chrome.phoneOn);
   const layer = useMemo(
@@ -40,6 +39,7 @@ export const DayContainer = () => {
     <DayScreen
       {...chrome}
       {...data}
+      entry={entry}
       {...layer}
       onOpenPhone={openPhoneKey}
       onPrev={prevDay}

@@ -2,6 +2,7 @@
  * Блок «Связанные записи» на карточке записи: связанные дела, фильмы, хотелки и заметки; нажатие — открыть, «×» — убрать связь,
  * «Добавить» в шапке — выбрать запись. Презентационный: данные и действия — пропсами.
  */
+import { SectionReveal } from '@/ui/RowMotion';
 import { memo, useState } from 'react';
 import { plural } from '@/lib/plans';
 import { FieldRow, FieldValue } from '@/screens/editors/components/FieldTable';
@@ -30,14 +31,14 @@ export const LinksSection = memo(function LinksSection({ rows, onOpen, onUnlink,
           <FieldValue text={rows.length ? `${rows.length} ${plural(rows.length, 'запись', 'записи', 'записей')}` : 'Добавить'} muted={!rows.length} />
         </FieldRow>
       ) : null}
-      {row && !(open && rows.length) ? null : (
+      <SectionReveal open={!row || (open && rows.length > 0)}>
         <SectionBox title="Связанные записи" count={rows.length ? String(rows.length) : undefined}
           action={onAdd && !disabled ? { label: 'Добавить', accessibilityLabel: 'Связать с записью', onPress: onAdd } : undefined}>
           {rows.map((r, i) => (
             <LinkRowView key={r.key} row={r} first={i === 0} pressLabel="Открыть" onPress={onOpen ? () => onOpen(r) : undefined} onRemove={onUnlink && !disabled ? () => onUnlink(r) : undefined} />
           ))}
         </SectionBox>
-      )}
+      </SectionReveal>
     </View>
   );
 });

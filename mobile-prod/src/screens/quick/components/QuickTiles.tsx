@@ -2,6 +2,7 @@
  * Ряды кнопок окна быстрых действий: плитки 60px (значок 18 + подпись) и ряд «Перенести» / «В тему» 44px.
  * Колонки равные, ряд в общей рамке 1.5, между кнопками линия.
  */
+import { SectionReveal } from '@/ui/RowMotion';
 import { createDensityStyles } from '@/ui/density';
 import { memo, useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -169,7 +170,7 @@ const QuickDropdown = memo(function QuickDropdown({ section, current, onSegment 
           <Icon name="chevronDown" size={12} color={c.muted} />
         </View>
       </Pressable>
-      {open ? (
+      <SectionReveal open={open}>
         <ScrollView
           style={[styles.dropList, { borderColor: c.border, backgroundColor: c.panel }]}
           nestedScrollEnabled
@@ -190,7 +191,7 @@ const QuickDropdown = memo(function QuickDropdown({ section, current, onSegment 
             </Pressable>
           ))}
         </ScrollView>
-      ) : null}
+      </SectionReveal>
     </View>
   );
 });

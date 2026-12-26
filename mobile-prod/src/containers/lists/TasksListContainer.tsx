@@ -19,7 +19,8 @@ import { openQuickActions } from '../quick/quickStore';
 
 /** Из списка — в выбранный вид календаря */
 const changeView = (v: TasksView) => {
-  if (v !== 'list') useStore.getState().setTasksView(v);
+  if (v === 'day' || v === 'week') useStore.getState().openToday(v);
+  else if (v !== 'list') useStore.getState().setTasksView(v);
 };
 
 const toggleSection = (id: ID) => useStore.getState().toggleSection(id);

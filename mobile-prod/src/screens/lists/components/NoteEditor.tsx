@@ -7,6 +7,7 @@
  *                по Aa над ней — стили абзаца и начертания (Ж, К, Ч, З), цитата.
  * Основной шрифт приложения.
  */
+import { SectionReveal } from '@/ui/RowMotion';
 import { useNoteFolds } from './noteFolds';
 import { useUiScale, Text } from '@/ui/ScaledText';
 import { createDensityStyles } from '@/ui/density';
@@ -450,7 +451,7 @@ export const NoteToolbar = memo(function NoteToolbar({ format, stylesOpen: open,
   const ink = (on: boolean) => (on ? c.bg : c.text);
   return (
     <View style={[s.wrap, { borderColor: c.border }]}>
-      {open ? (
+      <SectionReveal open={open}>
         <View style={s.panel}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" style={[s.blocks, { borderColor: c.border }]} contentContainerStyle={s.blocksRow}>
             {BLOCKS.map((b, i) => {
@@ -489,7 +490,7 @@ export const NoteToolbar = memo(function NoteToolbar({ format, stylesOpen: open,
             })}
           </View>
         </View>
-      ) : null}
+      </SectionReveal>
       <View style={[s.row, { borderColor: c.border }]}>
         <Pressable
           accessibilityRole="button"

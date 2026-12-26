@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore, type Menu } from '@/lib/store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccountDialog } from '@/screens/account/components/AccountDialog';
@@ -17,12 +17,20 @@ export function ActionMenu() {
     if (menu && !menu.accountMessage) setShown(menu);
   }, [menu]);
 
+  // Следующее окно можно показать только после того, как система убрала предыдущее.
+  const pending = useRef<(() => void) | null>(null);
+  const afterClose = useCallback(() => {
+    const next = pending.current;
+    pending.current = null;
+    if (!useStore.getState().menu) next?.();
+  }, []);
   const close = useCallback(() => setMenu(null), [setMenu]);
   const run = useCallback(
     (index: number) => {
       const action = shown?.actions[index];
       setMenu(null);
-      action?.onPress();
+      if (action?.afterClose) pending.current = action.onPress;
+      else action?.onPress();
     },
     [setMenu, shown],
   );
@@ -53,7 +61,7 @@ export function ActionMenu() {
     );
   }
   return (
-    <Sheet visible={!!menu} onClose={close} inset>
+    <Sheet visible={!!menu} onClose={close} inset onClosed={shown?.actions.some((a) => a.afterClose) ? afterClose : undefined}>
       {shown ? <ActionSheet title={shown.title} actions={shown.actions} onAction={run} onClose={close} /> : null}
     </Sheet>
   );

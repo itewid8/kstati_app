@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
+import { SECTION_MOTION } from '@/ui/sectionMotion';
 
 /** Зона стрелки у правого края заголовка */
 const ARROW = 56;
@@ -46,6 +47,11 @@ export function useNoteFolds(scope: string, folds: readonly string[], onFold: ((
     const sheet = document.createElement('style');
     document.head.append(sheet);
     let frame = 0;
+    // Содержимое ProseMirror нельзя оборачивать в дополнительные узлы. Анимируем исходные блоки
+    // только при нажатии на заголовок. Первое открытие, набор текста и синхронизация мгновенны.
+    const motion = document.createElement('style');
+    document.head.append(motion);
+    let clearMotion: ReturnType<typeof setTimeout> | undefined;
     const root = () => wrap.querySelector('.tiptap');
     const render = () => {
       frame = 0;
@@ -79,6 +85,18 @@ export function useNoteFolds(scope: string, folds: readonly string[], onFold: ((
       if (!s) return;
       e.preventDefault();
       e.stopPropagation();
+      if (CSS.supports('interpolate-size', 'allow-keywords') && CSS.supports('transition-behavior', 'allow-discrete')
+          && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const blocks = `#${scope} .tiptap>:nth-child(n+${s.at + 2}):nth-child(-n+${s.end})`;
+        const { duration, curve } = SECTION_MOTION;
+        const collapsed = 'height:0!important;min-height:0!important;margin-block:0!important;padding-block:0!important;border-block-width:0!important';
+        motion.textContent = `${blocks}{interpolate-size:allow-keywords;overflow:clip;transition-property:height,min-height,margin-block,padding-block,border-block-width,display;transition-behavior:allow-discrete;transition-duration:${duration}ms;transition-timing-function:cubic-bezier(${curve.join(',')})}`
+          + `@starting-style{${blocks}{${collapsed}}}`;
+        // При закрытии размер должен меняться до того, как display станет none.
+        if (!live.current.folds.includes(s.key)) motion.textContent += `${blocks}{${collapsed}}`;
+        clearTimeout(clearMotion);
+        clearMotion = setTimeout(() => { motion.textContent = ''; }, duration + 80);
+      }
       live.current.onFold?.(s.key);
     };
     // Курсор попал в скрытые строки (Enter в свёрнутом заголовке, отмена) — раздел раскрываем
@@ -101,6 +119,8 @@ export function useNoteFolds(scope: string, folds: readonly string[], onFold: ((
       wrap.removeEventListener('mousedown', down, true);
       wrap.removeEventListener('click', click, true);
       document.removeEventListener('selectionchange', reveal);
+      clearTimeout(clearMotion);
+      motion.remove();
       sheet.remove();
     };
   }, [scope, text, font]);

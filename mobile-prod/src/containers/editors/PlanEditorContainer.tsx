@@ -15,6 +15,7 @@ import { useStore } from '@/lib/store';
 import type { ID } from '@/lib/types';
 import { PlanEditorScreen, type PlanEditorScreenProps, type PlanField } from '@/screens/editors/PlanEditorScreen';
 import type { CustomReminder } from '@/screens/editors/panels/RemindPanel';
+import { usePlanTransfer } from '../quick/usePlanTransfer';
 import { toPlanGrid } from '../common/go';
 import { nav, type PlanEditorField } from '../common/nav';
 import { signedInOnly } from '../common/signedIn';
@@ -97,10 +98,11 @@ function PlanEditor({ start, openNote }: { start: EditorState; openNote: boolean
     Keyboard.dismiss();
     router.push(nav.taskEditor({ id }));
   }, []);
+  const { choose, transferSheet } = usePlanTransfer();
   const onAddSubtask = useCallback(() => {
     Keyboard.dismiss();
-    router.push(nav.taskEditor({ parentId: planId, date: latest.current.draft.date }));
-  }, [planId, latest]);
+    choose('pickTask', planId, () => router.push(nav.taskEditor({ parentId: planId, date: latest.current.draft.date })));
+  }, [choose, planId, latest]);
   // Сетка — во вкладке «Дела»: окно закрывается, под ним уже открытые вкладки (не второй (tabs); QA-1 С3)
   const onOpenGrid = useCallback(() => {
     Keyboard.dismiss();
@@ -163,6 +165,7 @@ function PlanEditor({ start, openNote }: { start: EditorState; openNote: boolean
   return (
     <View style={styles.fill}>
       <PlanEditorScreen {...screen} />
+      {transferSheet}
       <CustomRemindSheet kind={custom} bottomInset={insets.bottom} onAdd={handlers.addReminder} onClose={closeCustom} />
     </View>
   );

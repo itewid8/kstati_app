@@ -4,7 +4,6 @@ import { mondayOf, shiftDay } from '@/adapters/calendar/events';
 import { phoneBarsIn, phoneSlotsOn } from '@/adapters/calendar/phone';
 import { weekProps } from '@/adapters/calendar/week';
 import type { IsoDate } from '@/lib/calendarLayout';
-import { toISODate } from '@/lib/dates';
 import { useStore } from '@/lib/store';
 import { WeekScreen } from '@/screens/calendar/WeekScreen';
 import { moveTaskBy } from '../lists/bulk';
@@ -13,7 +12,7 @@ import { useClock, usePersonColors, type StoreState } from '../common';
 import { openTaskKey, togglePerson, useCalendarChrome, useCalendarSnapshot } from './useCalendar';
 import { openPhoneKey, usePhoneEvents } from './usePhone';
 
-const pickWeek = (s: StoreState) => ({ date: s.calendarDate, hidden: s.calendarHidden });
+const pickWeek = (s: StoreState) => ({ date: s.calendarDate, hidden: s.calendarHidden, entry: s.calendarEntry });
 
 const shift = (n: number) => () => {
   const s = useStore.getState();
@@ -21,7 +20,7 @@ const shift = (n: number) => () => {
 };
 export const prevWeek = shift(-7);
 export const nextWeek = shift(7);
-const goToday = () => useStore.getState().setCalendarDate(toISODate(new Date()));
+const goToday = () => useStore.getState().openToday('week');
 const openDay = (date: IsoDate) => {
   const s = useStore.getState();
   s.setCalendarDate(date);
@@ -34,7 +33,7 @@ export const WeekContainer = () => {
   const snap = useCalendarSnapshot();
   const colors = usePersonColors(snap);
   const clock = useClock();
-  const { date, hidden } = useStore(useShallow(pickWeek));
+  const { date, hidden, entry } = useStore(useShallow(pickWeek));
   const data = useMemo(() => weekProps(snap, clock, colors, { date, hidden }), [snap, clock, colors, date, hidden]);
   const from = mondayOf(date);
   const to = shiftDay(from, 6);
@@ -53,6 +52,7 @@ export const WeekContainer = () => {
     <WeekScreen
       {...chrome}
       {...data}
+      entry={entry}
       {...layer}
       selectedDate={date}
       onOpenPhone={openPhoneKey}

@@ -27,6 +27,8 @@ import { useTheme } from '@/ui';
 import type { Task, User } from '@/lib/types';
 import { QuickActionsSheet, type QuickTileKey } from '@/screens/quick';
 import { nav, NO_ME, useClock, useInsets, usePersonColors, useSignedIn, type StoreState } from '../common';
+import { usePlanTransfer } from './usePlanTransfer';
+import { toPlanGrid } from '../common/go';
 import { UntilSheet } from '../editors/EditorSheets';
 import { openSyncIssues } from '../account/syncIssues';
 import { LinksContainer } from '../links/LinksContainer';
@@ -78,6 +80,7 @@ const cardWhen = (t: Task): string => {
 const nameOf = (u?: User) => (u ? genitive(u.name, u.gender) : 'участника');
 
 export const QuickActionsHost = () => {
+  const { choose, transferSheet } = usePlanTransfer();
   const target = useQuick((q) => q.target);
   const lift = useQuick((q) => q.lift);
   const moveUndo = useQuick((q) => q.moveUndo);
@@ -160,8 +163,12 @@ export const QuickActionsHost = () => {
     const t = useQuick.getState().target;
     back.current =
       key === 'edit' && t?.kind === 'task' ? { target: t, from: pathRef.current, me: meId.current, entered: false, priorUndo: useStore.getState().undo } : null;
+    if (v.kind === 'task' && key === 'plan') {
+      closeQuickActions();
+      return choose('pickPlan', v.task.id, () => runTile(v, 'plan'), toPlanGrid);
+    }
     runTile(v, key);
-  }, []);
+  }, [choose]);
   const onSegment = useCallback((key: string) => {
     const v = latest.current;
     if (!v) return;
@@ -224,6 +231,7 @@ export const QuickActionsHost = () => {
           onUndo={moveUndo && target?.kind === 'task' ? onUndo : undefined}
         />
       ) : null}
+      {transferSheet}
       <UntilSheet
         visible={open && !!pick}
         until={pick ? pick.date ?? today : null}

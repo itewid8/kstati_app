@@ -1,4 +1,5 @@
 // Панель дополнительных действий над текстом заметки.
+import { SectionReveal } from '@/ui/RowMotion';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { numberOf, parseLine } from '@/lib/note';
@@ -114,13 +115,11 @@ export function NoteTools({ editor, onClose, onSketch, canSketch }: Props) {
   const levels = now.lines.map((l, i) => (now.locked[i] ? 0 : /^(#{1,3}) +\S/.exec(l)?.[1]?.length ?? 0));
   const outline = () => {
     const blocks = now.lines.map(parseLine);
-    let hidden = 0;
-    return now.lines.map((line, i) => {
+    const rows = now.lines.map((line, i) => {
       const level = levels[i] ?? 0;
       const block = blocks[i];
-      if (!block || (hidden && (!level || level > hidden))) return null;
+      if (!block) return null;
       const closed = folded.includes(i);
-      hidden = level && closed ? level : 0;
       if (line.startsWith('```')) return null;
       if (level) {
         const name = stripInline(block.text).trim();
@@ -144,6 +143,21 @@ export function NoteTools({ editor, onClose, onSketch, canSketch }: Props) {
         <Text key={i} style={[s.body, raw && s.mono, !raw && block.bold && s.bold, quote && [s.quote, { borderColor: c.hairStrong }], { color: c.text }]}>{text || ' '}</Text>
       );
     });
+
+    // У каждого заголовка своё тело. После раскрытия родителя дочерние разделы помнят своё состояние.
+    const group = (from: number, end: number) => {
+      const result: typeof rows = [];
+      for (let i = from; i < end; i++) {
+        result.push(rows[i]);
+        if (!levels[i]) continue;
+        let next = i + 1;
+        while (next < end && (!levels[next] || levels[next] > levels[i])) next++;
+        result.push(<SectionReveal key={`body-${i}`} open={!folded.includes(i)}>{group(i + 1, next)}</SectionReveal>);
+        i = next - 1;
+      }
+      return result;
+    };
+    return group(0, rows.length);
   };
 
   const apply = (lines: string[], next: Range) => {

@@ -106,7 +106,7 @@ export type TasksView = 'list' | 'day' | 'week' | 'month' | 'year';
 
 
 /** Меню действий по долгому нажатию */
-export type MenuAction = { label: string; danger?: boolean; onPress: () => void; /** Только для выбора с подтверждением (choice) */ sub?: string; value?: string; dates?: readonly string[]; confirm?: string };
+export type MenuAction = { label: string; afterClose?: boolean; danger?: boolean; onPress: () => void; /** Только для выбора с подтверждением (choice) */ sub?: string; value?: string; dates?: readonly string[]; confirm?: string };
 export type Menu = {
   title: string; actions: MenuAction[]; accountMessage?: string;
   /** Выбор с переключателями и подтверждением вместо списка действий */
@@ -240,6 +240,8 @@ type State = {
   menu: Menu | null;
   /** Выбранный день календаря — общий для экрана «Дела» и ответа ассистента */
   calendarDate: string;
+  /** Повторный вход в ту же неделю тоже возвращает к текущему часу. */
+  calendarEntry: number;
   /** Число, запомненное при листании месяцев и лет (31 → 28 февраля → 31 марта); null — нет. Не сохраняется */
   preferredCalendarDay: number | null;
   theme: ThemePref;
@@ -434,6 +436,7 @@ type Actions = {
   notifyGroup: (groupNotice: ID, label: string) => void;
   clearUndo: () => void;
   setMenu: (m: Menu | null) => void;
+  openToday: (view: 'week' | 'day') => void;
   /** preferredDay — запомненное число при листании; без него запомненное сбрасывается */
   setCalendarDate: (iso: string, preferredDay?: number) => void;
   /** Назначить / снять админа — только создатель группы */
@@ -503,6 +506,7 @@ const initial: State = {
   noteTopicLast: null,
   menu: null,
   calendarDate: toISODate(new Date()),
+  calendarEntry: 0,
   preferredCalendarDay: null,
   voiceTopicId: null,
   voiceParentId: null,
@@ -1589,6 +1593,10 @@ export const useStore = create<State & Actions>()(
     notice: (label) => set({ undo: { label, at: Date.now() } }),
     notifyGroup: (groupNotice, label) => set({ undo: { label, groupNotice, at: Date.now() } }),
     setMenu: (menu) => set({ menu }),
+    openToday: (view) => set((s) => ({
+      calendarDate: toISODate(new Date()), calendarEntry: s.calendarEntry + 1,
+      tasksView: view, calendarView: view, preferredCalendarDay: null,
+    })),
     setCalendarDate: (calendarDate, preferredDay) => set({ calendarDate, preferredCalendarDay: preferredDay ?? null }),
     setAdmin: (groupId, userId, admin) => {
       const me = get().me;

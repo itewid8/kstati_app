@@ -10,7 +10,7 @@ import { useDensity } from '@/ui/density';
 import { memo, useCallback, useContext, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
-  fitHourGrid,
+  fullDayGrid,
   hourRange,
   layoutDayLanes,
   layoutPhoneColumn,
@@ -48,6 +48,7 @@ export type DayScreenProps = CalendarChromeProps &
     today?: IsoDate;
     /** Текущее время, минуты от полуночи */
     now?: DayMinute;
+    entry?: number;
     /** Полосы, которые задевают этот день */
     bars: readonly CalendarBar[];
     /** Дела со временем этого дня, по началу (при равном начале левее встаёт раньше идущее) */
@@ -238,6 +239,7 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
     date,
     today,
     now,
+    entry,
     bars,
     events,
     people,
@@ -307,19 +309,19 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
   const minBlock = density.px(D.minBlock);
   const baseHour = Math.min(D.maxHour, Math.max(D.minHour, (D.tightStep * 60) / tight));
   const available = viewH - gridY;
-  const range = useMemo(() => fitHourGrid(schedule, available, baseHour, density.scale), [schedule, available, baseHour, density]);
+  const range = useMemo(() => fullDayGrid(available, baseHour, density.scale), [available, baseHour, density.scale]);
   const { hourPx } = range;
   const hours = range.hEnd - range.h0;
   const lanes = useMemo(
     () => layoutDayLanes(events, { width: gw, hourPx, h0: range.h0, hEnd: range.hEnd, minHeight: minBlock }),
     [events, gw, hourPx, range, minBlock],
   );
-  const contentH = lanes.reduce((h, lane) => Math.max(h, gridY + lane.y + lane.h + 2), Math.max(viewH, gridY + hours * hourPx));
+  const contentH = lanes.reduce((h, lane) => Math.max(h, gridY + lane.y + lane.h + 2), Math.max(viewH, gridY + hours * hourPx + 8));
   const scrolls = contentH > viewH + 0.5;
   const morning = useMemo(() => morningStart(events), [events]);
   const { scrollRef, onScroll, originY } = useScheduleScroll(date, scrollTop, viewH, contentH,
     nowShown === undefined ? undefined : gridY + minuteToY(nowShown, { hourPx, h0: range.h0 }),
-    morning === undefined ? 0 : gridY + minuteToY(morning, { hourPx, h0: range.h0 }));
+    gridY + minuteToY(morning ?? schedule.h0 * 60, { hourPx, h0: range.h0 }), entry);
   const evById = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
   const phoneBlocks = useMemo(
     () => layoutPhoneColumn(phone, events, { colWidth: gw, hourPx, h0: range.h0, hEnd: range.hEnd }),

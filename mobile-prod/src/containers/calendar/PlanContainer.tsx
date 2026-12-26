@@ -5,6 +5,7 @@ import { useStore } from '@/lib/store';
 import type { ID } from '@/lib/types';
 import { PlanScreen } from '@/screens/calendar/PlanScreen';
 import { nav, openTaskEditor, signedInOnly, useChrome, useClock, useInsets, usePersonColors } from '../common';
+import { usePlanTransfer } from '../quick/usePlanTransfer';
 import { holdTask } from '../quick/quickStore';
 import { useCalendarSnapshot } from './useCalendar';
 
@@ -39,12 +40,15 @@ export const PlanContainer = signedInOnly(function Plan({ id }: PlanContainerPro
   }, [missing]);
 
   const startDate = data?.startDate;
-  const onAddStep = useCallback(() => router.push(nav.taskEditor({ parentId: id, date: startDate })), [id, startDate]);
+  const { choose, transferSheet } = usePlanTransfer();
+  const onAddStep = useCallback(() => choose('pickTask', id, () => {
+    router.push(nav.taskEditor({ parentId: id, date: startDate }));
+  }), [choose, id, startDate]);
   const onEdit = useCallback(() => router.push(nav.planEditor(id)), [id]);
   const onMore = useCallback(() => holdTask(id), [id]);
 
   if (!data) return null;
-  return (
+  const plan = (
     <PlanScreen
       {...data}
       insets={insets}
@@ -60,4 +64,5 @@ export const PlanContainer = signedInOnly(function Plan({ id }: PlanContainerPro
       onRec={onRec}
     />
   );
+  return <>{plan}{transferSheet}</>;
 });

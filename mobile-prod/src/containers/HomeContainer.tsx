@@ -266,8 +266,8 @@ export const HomeContainer = signedInOnly(function HomeContainer() {
 
   const onAllTasks = useCallback((tomorrow = false) => {
     useStore.getState().setCalendarDate(tomorrow ? toISODate(addDays(fromISODate(today), 1)) : today);
-    onNavigate('tasks');
-  }, [today, onNavigate]);
+    router.navigate(nav.tab('tasks'));
+  }, [today, router]);
 
   const onOpen = useCallback((hit: HomeHit, edit: boolean) => openHit(useStore.getState(), router, hit, edit), [router]);
 

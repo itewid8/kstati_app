@@ -1,3 +1,4 @@
+import { SectionReveal } from '@/ui/RowMotion';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon, size as S, useTheme } from '@/ui';
@@ -29,9 +30,9 @@ export function GroupInvitation({ onCreate, onJoin }: { onCreate: () => void; on
       <InvitationRow first label="Создать группу" onPress={onCreate} />
       <InvitationRow label="Вступить по коду" onPress={onJoin} />
       <InvitationRow label="Кто увидит мои записи?" open={privacy} onPress={() => setPrivacy((v) => !v)} />
-      {privacy ? (
+      <SectionReveal open={privacy}>
         <Text style={[s.text, { color: c.muted }]}>Участники увидят список «Хочу». Видимость дел вы выберете до вступления. Личные заметки останутся у вас.</Text>
-      ) : null}
+      </SectionReveal>
     </View>
   );
 }

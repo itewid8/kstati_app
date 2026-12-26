@@ -2,7 +2,7 @@
  * Год (C-Year). Презентационный экран: занятость по дням, счётчики месяцев и легенда людей приходят пропсами.
  *
  * Раскладка: строка легенды (YEAR_GRID.legendTop) — слева фильтры людей с горизонтальной прокруткой, справа число дел за год; сетка 3×4 карточек месяцев с YEAR_GRID.gridTop (yearLayout).
- * В карточке — название и число дел, под ним дни квадратами 12px по неделям (5 или 6 строк).
+ * В карточке — название и число дел, под ним дни недели и числа месяца.
  * Декабрь не уходит под навигацию: на низком экране строки карточек и квадраты дней меньше (yearLayout),
  * а если и так не влезает — сетка прокручивается.
  * День с делами — цвет человека с насыщенностью level (несколько людей — диагональ 135°), без дел — «пустой»,
@@ -105,20 +105,23 @@ type DayProps = {
   day?: YearDay;
   today: boolean;
   height: number;
+  fontSize: number;
   byId: ReadonlyMap<ID, CalendarPerson>;
 };
 
-/** Квадрат дня: ширину делит строка недели (flex), высота 12 (на низком экране меньше) */
-const YearDaySquare = memo(function YearDaySquare({ cell, day, today, height, byId }: DayProps) {
+const DAY_NAMES = ['П', 'В', 'С', 'Ч', 'П', 'С', 'В'];
+const YearDaySquare = memo(function YearDaySquare({ cell, day, today, height, fontSize, byId }: DayProps) {
   const { c } = useTheme();
   const colors = usePeopleColors(day?.people ?? NO_IDS, byId);
   const size = height === Y.dayH ? styles.day : [styles.day, { height }];
   if (!cell.inMonth) return <View style={size} />;
-  if (today) return <View style={[size, { backgroundColor: c.red, boxShadow: `0 0 6px ${c.glow}` }]} />;
-  if (!day || !day.people.length) return <View style={[size, { backgroundColor: c.alt }]} />;
+  const busy = !!day?.people.length;
   return (
-    <View style={size}>
-      <DiagonalFill colors={colors} alpha={day.level} />
+    <View style={[size, !busy && { backgroundColor: c.alt }, today && { backgroundColor: c.red, boxShadow: `0 0 6px ${c.glow}` }]}>
+      {busy && !today ? <DiagonalFill colors={colors} alpha={Math.min(day.level, 0.5)} /> : null}
+      <Text numberOfLines={1} style={[styles.number, { fontSize, color: today ? '#fff' : c.text }]}>
+        {Number(cell.date.slice(-2))}
+      </Text>
     </View>
   );
 });
@@ -141,6 +144,7 @@ const MonthCard = memo(function MonthCard({ year, month, count, selected, width,
   const { c } = useTheme();
   const weeks = useMemo(() => monthWeeks(year, month), [year, month]);
   const border = selected ? S.border : 1;
+  const fontSize = width < 102 ? 8 : 9;
   const name = monthName(month);
   // Рамка берётся по выбранному месяцу, чтобы название не менялось при выборе
   const title = cardTitle(name, count, width - 2 * (Y.pad + S.border));
@@ -158,10 +162,17 @@ const MonthCard = memo(function MonthCard({ year, month, count, selected, width,
         <Text numberOfLines={1} style={[styles.cardCount, { color: c.muted }]}>{count}</Text>
       </View>
       <View style={styles.days}>
+        <View style={styles.week}>
+          {DAY_NAMES.map((label, index) => (
+            <View key={index} style={[styles.day, { height: dayH }]}>
+              <Text style={[styles.number, { fontSize: fontSize - 1, color: c.muted }]}>{label}</Text>
+            </View>
+          ))}
+        </View>
         {weeks.map((week) => (
           <View key={week[0].date} style={styles.week}>
             {week.map((cell) => (
-              <YearDaySquare key={cell.date} cell={cell} day={days[cell.date]} today={cell.date === today} height={dayH} byId={byId} />
+              <YearDaySquare key={cell.date} cell={cell} day={days[cell.date]} today={cell.date === today} height={dayH} fontSize={fontSize} byId={byId} />
             ))}
           </View>
         ))}
@@ -351,5 +362,6 @@ const styles = StyleSheet.create({
   cardCount: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: 10, lineHeight: Y.head },
   days: { gap: Y.dayGap },
   week: { flexDirection: 'row', gap: Y.dayGap },
-  day: { flex: 1, minWidth: 0, height: Y.dayH },
+  day: { flex: 1, minWidth: 0, height: Y.dayH, alignItems: 'center', justifyContent: 'center', borderRadius: 2 },
+  number: { fontFamily: fonts.sans500, fontVariant: ['tabular-nums'], lineHeight: 10, includeFontPadding: false },
 });

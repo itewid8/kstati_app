@@ -55,3 +55,15 @@ export function fitHourGrid(range: HourRange, availablePx: number, baseHourPx: n
   const h0 = Math.min(24 - count, Math.max(0, range.h0 - Math.floor((count - hours) / 2)));
   return { h0, hEnd: h0 + count, hourPx };
 }
+
+/** Сетка на полные сутки с тем же базовым масштабом, что и у вписанной. */
+export function fullDayGrid(availablePx: number, baseHourPx: number, scale: number) {
+  return fitHourGrid({ h0: 0, hEnd: 24 }, availablePx, baseHourPx, scale);
+}
+
+/** Начальная прокрутка: текущее время на трети высоты окна от верха, без него — morningY.
+ * У начала и конца суток упираемся в край сетки. */
+export function scheduleOffset(height: number, content: number, nowY?: number, morningY = 0): number {
+  const wanted = nowY === undefined ? morningY : nowY - height / 3;
+  return Math.max(0, Math.min(content - height, wanted));
+}

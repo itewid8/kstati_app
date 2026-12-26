@@ -5,6 +5,8 @@
  * Дни планов — заливка цветом плана и полоса 2px сверху; дни соседних месяцев — фон панели и бледное число.
  */
 import { createDensityStyles } from '@/ui/density';
+import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from 'react-native-reanimated';
+import { REVEAL } from '@/ui/RowMotion';
 import { useDensity } from '@/ui/density';
 import { memo, useContext, useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -409,7 +411,14 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
   const [expandedDate, setExpandedDate] = useState<string | null>(null);
   if (expandedDate && expandedDate !== selectedDate) setExpandedDate(null);
   const expanded = !dragging && !!selectedDate && expandedDate === selectedDate;
-  const panelTop = expanded ? layout.gridTop : layout.panelTop;
+  // Панель уже видна в свёрнутом виде. Освобождаем ей место за счёт сетки.
+  const progress = useDerivedValue(() => dragging ? 0 : withTiming(expanded ? 1 : 0, REVEAL));
+  const distance = layout.panelTop - layout.gridTop;
+  const gridStyle = useAnimatedStyle(() => ({ height: (distance + S.border) * (1 - progress.value) }));
+  const panelStyle = useAnimatedStyle(() => ({
+    top: layout.panelTop - distance * progress.value,
+    height: layout.panelMax + distance * progress.value,
+  }));
 
   /** Дата → цвет плана (первый план, который её покрывает) */
   const planColor = useMemo(() => {
@@ -445,7 +454,9 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
   return (
     <CalendarScaffold view="month" period={period} onLayout={onLayout} insets={insets} {...chrome}>
       <WeekStrip top={top + MONTH_GRID.weekdaysTop} />
-      {!expanded ? <View style={[styles.grid, { top: layout.gridTop - S.border, borderTopColor: c.border, borderLeftColor: c.hair }]}>
+      <Animated.View pointerEvents={expanded ? 'none' : 'auto'} aria-hidden={expanded}
+        importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'}
+        style={[styles.grid, gridStyle, { top: layout.gridTop - S.border, borderTopColor: c.border, borderLeftColor: c.hair }]}>
         {weeks.map((week) => (
           <View key={week[0].date} style={styles.week}>
             {week.map((cell) => (
@@ -468,10 +479,10 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
             ))}
           </View>
         ))}
-      </View> : null}
+      </Animated.View>
 
       {selectedDate ? (
-        <View style={[styles.side, { top: panelTop, height: layout.panelMax + layout.panelTop - panelTop }]}>
+        <Animated.View style={[styles.side, panelStyle]}>
           <SectionBox
             title={panelTitle}
             name={`${expanded ? 'Свернуть' : 'Развернуть'} дела за ${panelDate}`}
@@ -489,7 +500,7 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
               {!agenda.length ? <Text style={[styles.empty, { color: c.muted }]}>Дел нет</Text> : null}
             </ScrollView>
           </SectionBox>
-        </View>
+        </Animated.View>
       ) : null}
     </CalendarScaffold>
   );
@@ -500,7 +511,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   periodTitle: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing[6] },
   /** Узкий экран: год под названием, чтобы оно не обрезалось */
   periodStack: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
-  grid: { position: 'absolute', left: GRID.left, right: GRID.right, borderTopWidth: S.border, borderLeftWidth: S.hairline },
+  grid: { overflow: 'hidden', position: 'absolute', left: GRID.left, right: GRID.right, borderTopWidth: S.border, borderLeftWidth: S.hairline },
   week: { flexDirection: 'row' },
   cell: { flex: 1, minWidth: 0, borderBottomWidth: S.hairline, borderRightWidth: S.hairline, overflow: 'hidden' },
   /** Рамка поверх ячейки: содержимое не сдвигается */

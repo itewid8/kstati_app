@@ -678,6 +678,316 @@ for (const used of [0, 60, 120, 125]) {
   } };
 }
 
+
+const existingTask = task('tickets','Купить билеты',today,'15:30','16:00',{note:'Два места рядом'});
+const trip = task('kazan','Поездка в Казань',today,null,null,{endDate:day(23),kind:'trip'});
+const existingPlan = [trip,task('luggage','Собрать вещи',today,'18:30',null,{parentId:trip.id})];
+const example = {tasks:[existingTask,...existingPlan],links:[]};
+const openActions= async h => {
+  await h.btn(/Купить билеты/).tap();await h.btn('Ещё').tap();await h.btn('В план').waitFor();await h.wait(400);
+};
+
+const planPicker = async h => {
+  await openActions(h);
+  await h.btn('В план').tap();
+  await h.role('radio', /^Поездка в Казань/).waitFor();
+};
+const stepPicker = async h => {
+  await h.btn('Добавить подзадачу').tap();
+  await h.role('radio', /^Купить билеты/).waitFor();
+};
+const checkTransfer = async (h, moved = true) => {
+  await h.wait(400);
+  const tasks = await h.page.evaluate(() => JSON.parse(localStorage.getItem('kstati:kstati-state')).state.tasks);
+  const copies = tasks.filter(t => t.id === 'tickets');
+  const t = copies[0];
+  if (copies.length !== 1 || t.note !== existingTask.note || t.time !== '15:30' || t.endTime !== '16:00' ||
+      t.date !== today || (t.parentId ?? null) !== (moved ? trip.id : null)) throw Error('Дело потеряно, изменено или осталось в прежнем месте');
+};
+const confirmTransfer = async (h, name) => {
+  await h.role('radio',name).tap();
+  await h.btn('Перенести').tap();
+  await checkTransfer(h);
+  await h.page.locator('[aria-label="Сделано 0 из 2"]').last().waitFor();
+};
+const fromTask = {path:'/home',state:example,run:planPicker};
+const fromPlan = {path:'/tasks/plan/kazan',state:example,run:stepPicker};
+scenes['s-pick-plan'] = fromTask;
+scenes['s-pick-step'] = fromPlan;
+scenes['s-into-plan'] = {...fromTask,run:async h=>{
+  await planPicker(h);
+  await confirmTransfer(h,/^Поездка/);
+}};
+scenes['s-add-existing'] = {...fromPlan,run:async h=>{
+  await stepPicker(h);
+  await confirmTransfer(h,/^Купить/);
+  await h.page.reload();
+  await h.page.locator('[aria-label="Сделано 0 из 2"]').last().waitFor();
+  await checkTransfer(h);
+}};
+scenes['s-first-step'] = {...fromTask,state:{...example,tasks:[existingTask,trip]},run:async h=>{
+  await planPicker(h);
+  await h.role('radio',/^Поездка/).tap();
+  await h.btn('Перенести').tap();
+  await checkTransfer(h);
+  await h.page.locator('[aria-label="Сделано 0 из 1"]').last().waitFor();
+  await h.btn('Вернуть').tap();
+  await checkTransfer(h,false);
+}};
+scenes['s-task-menu-plan'] = {path:'/edit/task/tickets',state:example,run:async h=>{
+  await h.btn('Ещё').tap();
+  await h.btn('В план').tap();
+  await confirmTransfer(h,/^Поездка/);
+}};
+scenes['s-step-cancel'] = {...fromPlan,run:async h=>{
+  await stepPicker(h);
+  await h.role('radio',/^Купить/).tap();
+  await h.btn('Отмена').tap();
+  await checkTransfer(h,false);
+  await stepPicker(h);
+  await h.btn('Новая подзадача').tap();
+  await h.page.waitForURL(/task\/new.*parentId=kazan/);
+}};
+scenes['s-step-search'] = {...fromPlan,state:{tasks:[...Array.from({length:25},(_,i)=>task('long-'+i,'Запасной вариант для выходных '+i,today,null,null)),...example.tasks]},run:async h=>{
+  await h.btn('Добавить подзадачу').tap();
+  await h.role('textbox','Поиск по названию').fill('БИЛЕТЫ');
+  await confirmTransfer(h,/^Купить/);
+}};
+
+
+
+// Проверяем положение в реальном окне сетки, включая повторный вход в ту же неделю.
+const hourGrid = async (h, edge) => h.page.getByTestId('calendar-hour').first().evaluate((line, edge) => {
+  const content = line.parentElement;
+  let box = content.parentElement;
+  while (box && !['scroll','auto'].includes(getComputedStyle(box).overflowY)) box = box.parentElement;
+  if (!box) throw Error('Нет окна сетки');
+  if (edge) box.scrollTop = edge === 'top' ? 0 : box.scrollHeight;
+  const rect = box.getBoundingClientRect();
+  const now = content.querySelector('[data-testid=calendar-now]')?.getBoundingClientRect();
+  const hours = content.querySelectorAll('[data-testid=calendar-hour]');
+  const start = hours[0].getBoundingClientRect().y;
+  return { count: hours.length, y: box.scrollTop, start, step: hours[1].getBoundingClientRect().y - start,
+    top:rect.top, height:rect.height, marker:now ? now.y + 3 - rect.top : null };
+},edge);
+const checkNow = async (h, minute) => {
+  await h.wait(220);
+  const g = await hourGrid(h);
+  assert.equal(g.count,24);
+  assert.ok(g.marker !== null && g.marker >= 0 && g.marker < g.height, JSON.stringify(g));
+  assert.ok(Math.abs(g.marker + g.top - g.start - minute / 60 * g.step) < 2, 'Линия времени');
+  if (minute > 540 && minute < 1070) assert.ok(Math.abs(g.marker - g.height/3) < 3, JSON.stringify(g));
+};
+scenes['s-calendar-return'] = cal([], 'Неделя', {now:at('16:47'),run:async h=>{
+  await checkNow(h,1007);
+  await hourGrid(h,'top');
+  await h.wait(220);
+  assert.equal((await hourGrid(h)).y,0);
+  await h.tab('Домой');
+  await h.tab('Дела');
+  await checkNow(h,1007);
+  await h.btn('Следующая неделя').tap();
+  await h.wait(240);
+  const other = await hourGrid(h);
+  assert.equal(other.count,24);
+  assert.equal(other.marker,null);
+  await h.view('Год');
+  await h.tab('Домой');
+  await h.tab('Дела');
+  await checkNow(h,1007);
+  await h.btn(/20 декабря, сегодня/).waitFor();
+}});
+for (const [id,view,edge,minute,time] of [['night','Неделя','top',15,'00:15'],['late','Неделя','end',1425,'23:45'],['day-late','День','end',1425,'23:45']]) {
+  scenes['s-calendar-'+id] = cal([],view,{now:at(edge==='top'?'00:01':'23:59'),run:async h=>{
+    await checkNow(h,edge==='top'?1:1439);
+    if (view==='Неделя') await h.btn('Следующая неделя').tap();
+    await h.wait(250);
+    const g=await hourGrid(h,edge);
+    assert.equal(g.count,24);
+    await h.wait(220);
+    await h.page.touchscreen.tap(48,g.start+g.step*minute/60);
+    await h.page.waitForURL(/edit\/task\/new/);
+    const url = new URL(h.page.url());
+    assert.equal(url.searchParams.get('time'),time);
+    assert.equal(url.searchParams.get('date'),view==='Неделя'?day(21):today);
+  }});
+}
+scenes['s-calendar-year'] = cal(agenda,'Год',{state:{uiScale:110},run:async h=>{
+  const year = await h.page.getByRole('button',{name:/^[А-Яа-я]+, \d+ дел/}).evaluateAll(els=>els.map(el=>{
+    const days = Array.from(el.children[1].querySelectorAll('[dir=auto]')).filter(x=>/^[0-9]+$/.test(x.textContent));
+    return {numbers:days.map(x=>Number(x.textContent)), overflow:days.some(x=>x.scrollWidth>x.clientWidth+1 || x.getBoundingClientRect().bottom>el.getBoundingClientRect().bottom+1)};
+  }));
+  assert.equal(year.length,12);
+  year.forEach(({numbers,overflow},i)=>{
+    assert.deepEqual(numbers,Array.from({length:new Date(2026,i+1,0).getDate()},(_,k)=>k+1));
+    assert.ok(!overflow,'Числа обрезались в месяце '+(i+1));
+  });
+  await h.btn(/^Декабрь,/).scrollIntoViewIfNeeded();
+}});
+
+
+
+// В обычном режиме видны промежуточные высоты. При сокращении движения их быть не должно.
+async function checkCollapse(h, header, item, reduced = false) {
+  const row = h.btn(item);
+  await row.evaluate(el => {
+    const panel = el.closest('[data-testid="section-body"]');
+    if (!panel) throw Error('Нет общей обёртки');
+    window.samples = [];
+    const t = performance.now();
+    function read() {
+      window.samples.push(panel.getBoundingClientRect().height);
+      if (performance.now() - t < 750) requestAnimationFrame(read);
+    }
+    read();
+  });
+  const trigger = h.btn(header);
+  await trigger.tap();
+  await h.wait(410);
+  const heights = await h.page.evaluate(()=>window.samples);
+  assert.ok(heights[0] > 20 && heights.at(-1) < 1, JSON.stringify(heights));
+  const changes = heights.filter(v=>v>1 && v<heights[0]-1);
+  assert.equal(changes.length>0,!reduced,'Высота секции '+JSON.stringify(heights));
+  assert.ok(heights.every((n,i)=>i===0 || n<=heights[i-1]+1),'Скачок высоты');
+  assert.equal(await row.count(),0);
+  // Успеваем дважды поменять направление до конца анимации.
+  for(let i=0;i<3;i++){await trigger.tap(); await h.wait(50);}
+  await h.wait(510);
+  assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+  assert.ok(await row.evaluate(el => el.closest('[data-testid="section-body"]').clientHeight >= el.clientHeight));
+}
+for (const motion of [true,false]) {
+  scenes[motion?'s-motion-tasks':'s-reduced-tasks'] = {...cal(agenda,'Список',{run:async h=>{
+    await checkCollapse(h,/^Сегодня,/,/^Встреча в кофейне/,!motion);
+    await h.btn(/^Ранее,/).tap();
+    await h.wait(300);
+    assert.ok(await h.btn('Ужин').count());
+    await h.btn(/^Ранее,/).tap();
+    await h.wait(300);
+    await h.btn(/^Без даты,/).tap();
+    await h.wait(300);
+    assert.equal(await h.btn('Вернуть книги').count(),0);
+  }}),motion};
+}
+scenes['s-motion-wishes'] = {path:'/wishes',motion:true,run:async h=>{
+  await everyone(h);
+  await checkCollapse(h,'Хочу',/^Наушники/);
+  await h.btn('Подарено').tap();
+  await h.wait(750);
+  assert.ok(await h.btn(/^Наушники/).count());
+  assert.ok(await h.btn(/^Дорожный рюкзак/).count());
+}};
+scenes['s-motion-watch'] = {path:'/watch',motion:true,run:async h=>{
+  await checkCollapse(h,'В очереди',/^Разделение/);
+  await h.btn('Посмотрели').tap();
+  await h.wait(780);
+  const recent = await h.btn(/^Амели/).boundingBox();
+  assert.ok(recent.y+recent.height < h.page.viewportSize().height-65,'История не видна');
+  await h.btn('Посмотрели').tap();
+  await h.wait(750);
+  assert.equal(await h.btn(/^Амели/).count(),0);
+  const first=await h.btn(/^Разделение/).boundingBox();
+  assert.ok(first.y > (await h.btn('В очереди').boundingBox()).y, 'Не восстановлена прокрутка');
+}};
+scenes['s-motion-month'] = {...cal(month,'Месяц',{run:async h=>{
+  const toggle=h.btn(/^Развернуть дела за/);
+  const y=(await toggle.boundingBox()).y;
+  await toggle.tap();
+  await h.wait(350);
+  const close=h.btn(/^Свернуть дела за/);
+  assert.ok((await close.boundingBox()).y < y-60);
+  await close.tap();
+  await h.wait(350);
+  assert.ok(Math.abs((await toggle.boundingBox()).y-y)<1);
+}}),motion:true};
+scenes['s-plan-editor-add'] = {path:'/edit/plan/kazan',state:example,run:async h=>{
+  await h.btn(/^\+ Подзадача/i).tap();
+  await h.role('radio',/^Купить/).tap();
+  await h.btn('Перенести').tap();
+  await checkTransfer(h);
+  await h.btn(/^Купить билеты/).waitFor();
+}};
+
+
+scenes['s-plan-back-calendar'] = {...fromPlan,run:async h=>{
+  await h.tab('Домой');
+  await h.tab('Дела');
+  await checkNow(h,855);
+}};
+scenes['s-calendar-explicit'] = {path:'/home',state:example,run:async h=>{
+  await h.btn(/^Все дела на завтра/).tap();
+  await h.btn(/21 декабря/).waitFor();
+  assert.equal((await hourGrid(h)).marker,null);
+  await h.btn('Сегодня').tap();
+  await checkNow(h,855);
+  await hourGrid(h,'top');
+  await h.wait(180);
+  const g=await hourGrid(h);
+  await h.page.touchscreen.tap(48,g.start+g.step*1.5);
+  await h.page.waitForURL(/edit\/task\/new/);
+  await h.wait(380);
+  await h.page.goBack();
+  await h.wait(550);
+  assert.ok((await hourGrid(h)).y<3,'Сброс положения после редактора');
+}};
+scenes['s-motion-steps'] = {...cal(example.tasks,'Список',{run:async h=>{
+  const toggle=h.btn('Показать подзадачи');
+  await toggle.tap();
+  await h.wait(330);
+  await h.btn('Свернуть подзадачи').tap();
+  await h.wait(330);
+  await toggle.waitFor();
+}}),motion:true};
+scenes['s-motion-quick'] = {...fromTask,motion:true,run:async h=>{
+  await openActions(h);
+  await h.btn('Ещё').tap();
+  await h.wait(350);
+  assert.equal(await h.btn('В план').count(),0);
+  await h.btn('Ещё').tap();
+  await h.wait(340);
+  await h.btn('В план').tap();
+  await confirmTransfer(h,/^Поездка/);
+}};
+scenes['s-calendar-leap'] = cal([], 'Год',{now:at('12:00','2028-02-29'),run:async h=>{
+  const feb=h.btn(/^Февраль,/);
+  const values=await feb.evaluate(el=>el.children[1].innerText.split(/\s+/));
+  assert.ok(values.includes('29')&&!values.includes('30'));
+  await feb.tap();
+  await h.btn(/Февраль 2028/).waitFor();
+}});
+
+scenes['s-motion-notes'] = {...noteOpen, motion:true, run:async h=>{
+  const heading = h.page.locator('.tiptap h2').first();
+  const tapArrow=async()=>{
+    const b=await heading.boundingBox();
+    await h.page.touchscreen.tap(b.x+b.width-9,b.y+b.height/2);
+  };
+  const before=await heading.evaluate(el=>{
+    const body=el.nextElementSibling;
+    const t=performance.now();
+    window.noteHeights=[];
+    function read(){
+      window.noteHeights.push(body.getBoundingClientRect().height);
+      if(performance.now()-t<680) requestAnimationFrame(read);
+    }
+    read();
+    return el.parentElement.textContent;
+  });
+  await tapArrow();
+  await h.wait(420);
+  const heights=await h.page.evaluate(()=>window.noteHeights);
+  assert.ok(heights[0]>20 && heights.at(-1)===0,JSON.stringify(heights));
+  assert.ok(heights.some(x=>x>1 && x<heights[0]-1),'Мгновенное закрытие '+JSON.stringify(heights));
+  await tapArrow();
+  await h.wait(380);
+  assert.ok(await heading.evaluate(el=>el.nextElementSibling.getBoundingClientRect().height)>20);
+  assert.equal(await heading.evaluate(el=>el.parentElement.textContent),before);
+}};
+scenes['s-motion-group'] = {...scenes.welcome, motion:true, run:async h=>{
+  await h.btn('Кто увидит мои записи?').tap();
+  await h.wait(330);
+  assert.equal(await h.btn('Кто увидит мои записи?').getAttribute('aria-expanded'),'true');
+}};
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 let bad = 0;
 // Данные сайтов для карточек «Хочу»: картинка нарисована здесь, сеть не нужна
@@ -690,7 +1000,7 @@ const headphones = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
 const jpeg = await (async () => { const p = await browser.newPage(); const data = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 320; c.height = 240; const g = c.getContext('2d');
   g.fillStyle = '#bcd3e6'; g.fillRect(0, 0, 320, 130); g.fillStyle = '#5f7f6e'; g.beginPath(); g.moveTo(0, 130); g.lineTo(90, 60); g.lineTo(180, 125); g.lineTo(250, 80); g.lineTo(320, 130); g.fill(); g.fillStyle = '#7fa3bd'; g.fillRect(0, 130, 320, 110); return c.toDataURL('image/jpeg', 0.8).split(',')[1]; }); await p.close(); return data; })();
 async function shoot(id, scene, width, theme) {
-  const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 640 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce', colorScheme: theme, timezoneId: 'Europe/Moscow', locale: 'ru-RU', serviceWorkers: 'block',
+  const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 640 }, isMobile: true, hasTouch: true, reducedMotion: scene.motion ? 'no-preference' : 'reduce', colorScheme: theme, timezoneId: 'Europe/Moscow', locale: 'ru-RU', serviceWorkers: 'block',
     userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/132.0.0.0 Mobile Safari/537.36' });
   page.setDefaultTimeout(3500);
   const errors = [];

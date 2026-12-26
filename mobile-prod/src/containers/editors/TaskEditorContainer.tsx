@@ -27,7 +27,8 @@ import { ET } from '@/screens/editors/components/text';
 import { TopBar, fonts, size as S, space, useTheme } from '@/ui';
 import { useDensity } from '@/ui/density';
 import { Text } from '@/ui/ScaledText';
-import { openPlanEditor } from '../common/go';
+import { usePlanTransfer } from '../quick/usePlanTransfer';
+import { openPlanEditor, toPlanGrid } from '../common/go';
 import { LinksContainer } from '../links';
 import { taskRef } from '@/lib/linked';
 import { nav, type TaskEditorField } from '../common/nav';
@@ -419,6 +420,7 @@ function TaskEditor({ start }: { start: EditorState }) {
     [navigation, askLeave, exit],
   );
 
+  const { choose, transferSheet } = usePlanTransfer();
   const onField = useCallback(
     (field: TaskField) => {
       const d = latest.current.draft;
@@ -433,12 +435,16 @@ function TaskEditor({ start }: { start: EditorState }) {
           return setSheet('end');
         case 'subtasks':
           if (d.id && kidsOf(useStore.getState().tasks, d.id).length) return openPlan(d.id);
+          if (d.id && !d.repeat && !d.parentId && !changedFields(d, origin).length) {
+            Keyboard.dismiss();
+            return choose('pickTask', d.id, makePlan, toPlanGrid);
+          }
           return makePlan();
         default:
           return dispatch({ type: 'toggle', field, today: ctx.current.today });
       }
     },
-    [dispatch, latest, makePlan, openPlan],
+    [dispatch, latest, makePlan, openPlan, origin, choose],
   );
 
   // В браузере фокус уходит до onPress — клавиатуру запоминаем в начале касания
@@ -506,7 +512,12 @@ function TaskEditor({ start }: { start: EditorState }) {
     const actions: MenuAction[] = [];
     const planId = d.parentId ?? (task && kids ? task.id : null);
     if (planId) actions.push({ label: 'Открыть план', onPress: () => openPlan(planId) });
-    else if (!d.repeat) actions.push({ label: 'Сделать планом', onPress: makePlan });
+    else if (!d.repeat) {
+      if (task && !changedFields(d, origin).length) {
+        actions.push({ label: 'В план', afterClose: true, onPress: () => choose('pickPlan', task.id, makePlan, toPlanGrid) });
+      }
+      actions.push({ label: 'Сделать планом', onPress: makePlan });
+    }
     if (d.date) actions.push({ label: 'Без даты', onPress: () => dispatch({ type: 'clearDate' }) });
     if (task?.repeat && task.date) {
       const ended = endActions(task, d.occ, ctx.current.today, base.me, () => {
@@ -517,7 +528,7 @@ function TaskEditor({ start }: { start: EditorState }) {
     }
     else if (task) actions.push({ label: 'Удалить', danger: true, onPress: () => { if (canChange(task.id, base.me)) exit(() => removeTask(task.id)); } });
     if (actions.length) st.setMenu({ title: d.title.trim() || 'Дело', actions });
-  }, [dispatch, latest, makePlan, openPlan, exit, freed, base]);
+  }, [dispatch, latest, makePlan, openPlan, exit, freed, base, origin, choose]);
 
   const onClearEnd = useCallback(() => dispatch({ type: 'clearEnd' }), [dispatch]);
   const onKind = useCallback((kind: TaskKind) => dispatch({ type: 'kind', kind }), [dispatch]);
@@ -600,6 +611,7 @@ function TaskEditor({ start }: { start: EditorState }) {
   return (
     <View style={styles.fill}>
       <TaskEditorScreen {...screen} />
+      {transferSheet}
       <EndSheet
         visible={sheet === 'end'}
         draft={draft}

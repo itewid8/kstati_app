@@ -79,14 +79,14 @@ export const YEAR_GRID = {
   gap: 6,
   cols: 3,
   rows: 4,
-  pad: 8,
+  pad: 4,
   /** Шапка карточки (название месяца) и зазор под ней */
   head: 13,
-  headGap: 6,
+  headGap: 3,
   dayH: 12,
-  dayGap: 2,
-  /** Меньше квадраты дней не становятся — дальше сетка года прокручивается */
-  minDayH: 6,
+  dayGap: 1,
+  /** Сохраняем читаемость чисел на невысоких экранах. */
+  minDayH: 10,
 } as const;
 
 export type YearLayout = {
@@ -98,10 +98,10 @@ export type YearLayout = {
   readonly gridH: number;
 };
 
-/** Карточка вмещает 6 недель квадратами dayH */
+/** Карточка вмещает подписи дней недели и до шести недель */
 const cardHeight = (dayH: number) => {
   const Y = YEAR_GRID;
-  return 2 * Y.pad + Y.head + Y.headGap + 6 * dayH + 5 * Y.dayGap;
+  return 2 * (Y.pad + 1.5) + Y.head + Y.headGap + 7 * dayH + 6 * Y.dayGap;
 };
 
 export const yearLayout = (f: ViewFrame): YearLayout => {
@@ -111,7 +111,7 @@ export const yearLayout = (f: ViewFrame): YearLayout => {
   const fitRow = Math.floor((avail - (Y.rows - 1) * Y.gap) / Y.rows);
   const minRow = cardHeight(Y.minDayH);
   const rowH = Math.max(minRow, Math.min(Y.row, fitRow));
-  const room = Math.floor((rowH - cardHeight(0)) / 6);
+  const room = Math.floor((rowH - cardHeight(0)) / 7);
   const dayH = Math.max(Y.minDayH, Math.min(Y.dayH, room));
   return { gridTop, rowH, dayH, gridH: Y.rows * rowH + (Y.rows - 1) * Y.gap };
 };

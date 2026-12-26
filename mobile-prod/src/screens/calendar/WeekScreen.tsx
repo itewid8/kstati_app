@@ -5,7 +5,7 @@ import { useDensity } from '@/ui/density';
 import { memo, useCallback, useContext, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import {
-  fitHourGrid,
+  fullDayGrid,
   hourRange,
   layoutWeekColumn,
   layoutPhoneColumn,
@@ -46,6 +46,7 @@ export type WeekScreenProps = CalendarChromeProps &
     today?: IsoDate;
     /** Текущее время, минуты от полуночи (вместе с today) */
     now?: DayMinute;
+    entry?: number;
     bars: readonly CalendarBar[];
     /** Дела со временем по дням недели */
     events: Readonly<Record<IsoDate, readonly TimedEvent[]>>;
@@ -216,6 +217,7 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
     selectedDate,
     today,
     now,
+    entry,
     bars,
     events,
     people,
@@ -265,7 +267,7 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
   );
   const baseHour = 52;
   const available = viewH - gridY;
-  const range = useMemo(() => fitHourGrid(schedule, available, baseHour, density.scale), [schedule, available, baseHour, density]);
+  const range = useMemo(() => fullDayGrid(available, baseHour, density.scale), [available, baseHour, density.scale]);
   const { hourPx } = range;
   const hours = range.hEnd - range.h0;
   const [titleHeight] = useWeekLineHeights();
@@ -279,11 +281,11 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
   );
 
   // Последний блок не всегда самый нижний: при одновременном начале он может быть короче соседа
-  const contentH = [...columns.flat(), ...phoneColumns.flat()].reduce((h, b) => Math.max(h, gridY + b.y + b.h + 2), gridY + hours * hourPx);
+  const contentH = [...columns.flat(), ...phoneColumns.flat()].reduce((h, b) => Math.max(h, gridY + b.y + b.h + 2), gridY + hours * hourPx + 8);
   const morning = useMemo(() => morningStart(days.flatMap((d) => events[d] ?? NO_EVENTS)), [days, events]);
   const { scrollRef, originY, onScroll } = useScheduleScroll(weekStart, scrollTop, viewH, contentH,
     nowShown === undefined ? undefined : gridY + minuteToY(nowShown, { hourPx, h0: range.h0 }),
-    morning === undefined ? 0 : gridY + minuteToY(morning, { hourPx, h0: range.h0 }));
+    gridY + minuteToY(morning ?? schedule.h0 * 60, { hourPx, h0: range.h0 }), entry);
   const first = parts(days[0]);
   const last = parts(days[DAYS - 1]);
   const period = (

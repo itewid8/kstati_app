@@ -4,6 +4,7 @@
  * «Закрыть» / «Удалить») и нажатый элемент, поднятый над затемнением (lift). Окно: линия 1.5 сверху,
  * поля 8 / 16 / 18 + safe area, между блоками 10.
  */
+import { SectionReveal } from '@/ui/RowMotion';
 import { createDensityStyles } from '@/ui/density';
 import { memo, useCallback, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
@@ -300,7 +301,7 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
             </View>
           ) : null}
           {task.links ? <View style={[styles.taskLinks, { borderTopColor: c.hair }]}>{task.links}</View> : null}
-        {expanded && hasMore ? (
+        <SectionReveal open={expanded && hasMore}>
           <View style={styles.taskMore}>
             {moreTiles.map((t) => (
               <Pressable
@@ -327,7 +328,7 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
               </Pressable>
             ))}
           </View>
-        ) : null}
+        </SectionReveal>
           <View style={styles.taskFoot}>
             {hasMore ? (
               <Pressable accessibilityRole="button" accessibilityLabel="Ещё" accessibilityState={{ expanded }} onPress={() => setExpanded((v) => !v)} style={[styles.taskFootButton, { borderColor: c.border, backgroundColor: c.panel }]}>

@@ -62,6 +62,7 @@ export function useChrome(active: NavTab): Chrome {
         else if (tab !== active) router.setParams({ list: tab });
         return;
       }
+      if (tab === 'tasks') useStore.getState().openToday('week');
       if (tab === active) router.dismissTo(nav.tab(tab));
       else router.navigate(nav.tab(tab));
     },

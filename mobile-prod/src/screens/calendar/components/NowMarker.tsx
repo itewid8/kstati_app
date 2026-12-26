@@ -29,6 +29,7 @@ export const NowMarker = memo(function NowMarker({ y, left, width, label, busy, 
     <>
       {!busy ? <View pointerEvents="none" style={[styles.line, { top: y, left, width, backgroundColor: c.red }]} /> : null}
       <View
+        testID="calendar-now"
         pointerEvents="none"
         style={[styles.dot, { top: y - 3, left: left - 5, backgroundColor: c.red, boxShadow: `0 0 6px ${c.glow}` }]}
       />

@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { ViewFrame } from '@/lib/calendarLayout';
+import { yearLayout, type ViewFrame } from '@/lib/calendarLayout';
 import { monthWeeks, zoomTarget, type ZoomInput } from './zoom';
 
 /** Стенд сверки: 390 × 844, навигация снизу 98; сегодня 2026-10-05 (понедельник) */
@@ -61,11 +61,13 @@ describe('zoomTarget', () => {
   });
 
   test('год → месяц: низкий экран 320 × 568, сетка прокручена', () => {
-    // Центр карточки ноября при прокрутке на 54px; без учёта прокрутки под пальцами оказывался август
+    // После прокрутки до последнего ряда под пальцами ноябрь. Без учёта прокрутки — август.
     const frame: ViewFrame = { width: 320, height: 568, top: 20, bottom: 98 };
+    const { gridTop, gridH } = yearLayout(frame);
+    const yearScroll = gridTop + gridH - (frame.height - frame.bottom);
     const pinch = { view: 'year', date: '2027-03-14', dir: -1, x: 160, y: 429.5, frame } as const;
     assert.deepEqual(at(pinch), { view: 'month', date: '2027-08-01' });
-    assert.deepEqual(at({ ...pinch, yearScroll: 54 }), { view: 'month', date: '2027-11-01' });
+    assert.deepEqual(at({ ...pinch, yearScroll }), { view: 'month', date: '2027-11-01' });
   });
 
   test('6 недель: месяц на стыке', () => {

@@ -1,9 +1,11 @@
 import { createDensityStyles } from '@/ui/density';
-import { memo, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { Text } from '@/ui/ScaledText';
 import { Icon } from './Icon';
 import { Marquee } from './Marquee';
+import { SectionReveal } from './RowMotion';
 import { radius, size as S, type as T, spacing } from './tokens';
 import { useTheme } from './useTheme';
 import { SnowCap } from './winter/Winter';
@@ -66,6 +68,13 @@ export const SectionBox = memo(function SectionBox({
 }: Props) {
   const styles = useStyles();
   const { c } = useTheme();
+  /** Запоминается: временное отсутствие onToggle не перемонтирует строки */
+  const [togglable, setTogglable] = useState(!!onToggle);
+  if (onToggle && !togglable) setTogglable(true);
+  const reveal = togglable && !keepBody && !scrollable;
+  /** Тело ещё видно: нижние углы шапки скругляются после закрытия */
+  const [shown, setShown] = useState(!collapsed);
+  if (!collapsed && !shown) setShown(true);
   const inverted = variant === 'inverted';
   const ink = inverted ? c.bg : c.muted;
   const chevron = <Icon name={collapsed ? 'chevronDown' : 'chevronUp'} size={11} color={ink} />;
@@ -135,7 +144,7 @@ export const SectionBox = memo(function SectionBox({
       </View>
     </>
   );
-  const headerStyle = [styles.header, collapsed && styles.headerClosed, inverted && { backgroundColor: c.text }];
+  const headerStyle = [styles.header, collapsed && !(reveal && shown) && styles.headerClosed, inverted && { backgroundColor: c.text }];
   return (
     <View
       style={[
@@ -146,7 +155,9 @@ export const SectionBox = memo(function SectionBox({
       ]}
     >
       {headless ? null : <View style={headerStyle}>{header}</View>}
-      {collapsed && !keepBody ? null : scrollable ? (
+      {reveal ? (
+        <SectionReveal open={!collapsed} onSettled={() => setShown(!collapsed)}>{children}</SectionReveal>
+      ) : collapsed && !keepBody ? null : scrollable ? (
         <ScrollView
           // Непрозрачный фон: на web прозрачный слой прокрутки выключает субпиксельное сглаживание текста
           style={[styles.scroll, !inverted && { backgroundColor: c.bg }]}
@@ -193,46 +204,52 @@ export function DualList({ topHead, bottomHead, top, bottom, colors: c, snow, pl
   const y = useRef(0);
   /** Позиция верхнего списка до открытия истории или сворачивания */
   const saved = useRef(0);
-  /** Куда прокрутить, когда разметка будет готова */
+  /** Куда прокрутить, когда панели остановятся */
   const goal = useRef<'bottom' | number | null>(null);
-  const sizes = useRef({ view: 0, content: 0, start: 0 });
+  /** Высота окна и естественные высоты панелей, от анимации не зависят */
+  const sizes = useRef({ view: 0, top: 0, bottom: 0 });
+  const moving = useRef({ top: false, bottom: false });
   const was = useRef({ top: topOpen, bottom: bottomOpen });
+  const reduced = useReducedMotion();
 
-  const settle = () => {
-    let to = goal.current;
-    if (to === null) return;
-    if (to === 'bottom') {
-      const { view: height, content, start } = sizes.current;
-      // Порядок onLayout и onContentSizeChange не гарантирован: нужны оба новых размера
-      if (!height || !content || !start) return;
-      if (content <= height) {
-        goal.current = null;
-        return;
-      }
-      // Над историей остаётся видна часть верхнего списка
-      to = Math.min(Math.max(0, content - height), Math.max(0, start - height * 0.35));
-    }
+  const scrollTo = (to: number) => scroll.current?.scrollTo({ y: to, animated: !reduced });
+  /** Ручная прокрутка важнее автоматической */
+  const cancel = () => {
     goal.current = null;
-    y.current = to;
-    scroll.current?.scrollTo({ y: to, animated: false });
+  };
+  const settle = () => {
+    const { view, top: upper, bottom: lower } = sizes.current;
+    if (goal.current === null || moving.current.top || moving.current.bottom || !view) return;
+    const start = upper + styles.dualGap.height;
+    // Над историей остаётся видна часть верхнего списка
+    const to = goal.current === 'bottom'
+      ? Math.min(Math.max(0, start + lower - view), Math.max(0, start - view * 0.35))
+      : goal.current;
+    goal.current = null;
+    if (Math.abs(to - y.current) > 1) scrollTo(to);
+  };
+  const settled = (panel: 'top' | 'bottom') => {
+    moving.current[panel] = false;
+    settle();
   };
 
   useLayoutEffect(() => {
     const prev = was.current;
     if (prev.top === topOpen && prev.bottom === bottomOpen) return;
     was.current = { top: topOpen, bottom: bottomOpen };
-    if (prev.top && !prev.bottom) saved.current = y.current;
+    if (prev.top !== topOpen) moving.current.top = true;
+    if (prev.bottom !== bottomOpen) moving.current.bottom = true;
+    // Незавершённый возврат не портит запомненное место
+    if (prev.top && !prev.bottom && typeof goal.current !== 'number') saved.current = y.current;
     if (prev.top && topOpen && bottomOpen) {
-      sizes.current.content = 0;
-      sizes.current.start = 0;
       goal.current = 'bottom';
       return;
     }
     const to = topOpen ? saved.current : 0;
-    // Сразу и ещё раз после пересчёта высоты содержимого
     goal.current = to;
-    y.current = to;
-    scroll.current?.scrollTo({ y: to, animated: false });
+    // Вверх можно сразу, вниз — когда высота станет окончательной
+    if (to < y.current) scrollTo(to);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [topOpen, bottomOpen]);
 
   const button = (head: DualHead) => {
@@ -291,29 +308,37 @@ export function DualList({ topHead, bottomHead, top, bottom, colors: c, snow, pl
         onScroll={(e) => {
           y.current = e.nativeEvent.contentOffset.y;
         }}
-        onScrollBeginDrag={() => {
-          goal.current = null;
-        }}
+        onScrollBeginDrag={cancel}
+        // На web onScrollBeginDrag не приходит от колеса и клавиатуры
+        {...(Platform.OS === 'web' ? { onWheel: cancel, onTouchMove: cancel, onKeyDown: cancel } : null)}
         onLayout={(e) => {
-          const { height } = e.nativeEvent.layout;
-          sizes.current.view = height;
-          if (goal.current === 'bottom') settle();
-        }}
-        onContentSizeChange={(_, height) => {
-          sizes.current.content = height;
+          sizes.current.view = e.nativeEvent.layout.height;
           settle();
         }}
       >
-        <View style={[styles.dualPanel, { backgroundColor: c.panel }, !topOpen && styles.dualHidden]}>{top}</View>
-        <View
-          style={[styles.dualPanel, { backgroundColor: c.panel }, both && styles.dualGap, !bottomOpen && styles.dualHidden]}
-          onLayout={(e) => {
-            sizes.current.start = e.nativeEvent.layout.y;
-            if (goal.current === 'bottom') settle();
-          }}
-        >
-          {bottom}
-        </View>
+        <SectionReveal open={topOpen} onSettled={() => settled('top')}>
+          <View
+            style={[styles.dualPanel, { backgroundColor: c.panel }]}
+            onLayout={(e) => {
+              sizes.current.top = e.nativeEvent.layout.height;
+            }}
+          >
+            {top}
+          </View>
+        </SectionReveal>
+        <SectionReveal open={both}>
+          <View style={styles.dualGap} />
+        </SectionReveal>
+        <SectionReveal open={bottomOpen} onSettled={() => settled('bottom')}>
+          <View
+            style={[styles.dualPanel, { backgroundColor: c.panel }]}
+            onLayout={(e) => {
+              sizes.current.bottom = e.nativeEvent.layout.height;
+            }}
+          >
+            {bottom}
+          </View>
+        </SectionReveal>
       </ScrollView>
     </View>
   );
@@ -365,6 +390,5 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   dualAction: { height: '100%', justifyContent: 'center', paddingHorizontal: px(spacing[6]) },
   dualScroll: { flex: 1, minHeight: 0 },
   dualPanel: { borderRadius: radius.section, overflow: 'hidden' },
-  dualGap: { marginTop: px(spacing[8]) },
-  dualHidden: { display: 'none' },
+  dualGap: { height: px(spacing[8]) },
 }));

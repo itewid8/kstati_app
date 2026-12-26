@@ -262,13 +262,15 @@ describe('geometry', () => {
     assert.deepEqual(yearLayout(MOCK), { gridTop: 190, rowH: 134, dayH: 12, gridH: 554 });
   });
 
-  test('год на телефоне: декабрь над навигацией', () => {
-    for (const f of [PHONE, SE]) {
-      const l = yearLayout(f);
-      assert.ok(l.gridTop + l.gridH <= f.height - f.bottom, `${f.width}×${f.height}`);
-      assert.ok(l.dayH >= 6 && l.dayH <= 12);
-    }
-    assert.equal(yearLayout(PHONE).dayH, 11);
+  test('год на телефоне: все даты читаемы, на низком экране до декабря можно прокрутить', () => {
+    const phone = yearLayout(PHONE);
+    assert.ok(phone.gridTop + phone.gridH <= PHONE.height - PHONE.bottom);
+    assert.equal(phone.dayH, 11);
+    const small = yearLayout(SE);
+    assert.equal(small.dayH, 10);
+    const scroll = small.gridTop + small.gridH - (SE.height - SE.bottom);
+    assert.ok(scroll > 0);
+    assert.equal(yearMonthAt(SE.width - 30, SE.height - SE.bottom - 20, SE, scroll), 12);
   });
 
   test('год: месяц под пальцем', () => {

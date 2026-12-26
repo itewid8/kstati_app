@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fitHourGrid } from './hourRange';
+import { fitHourGrid, fullDayGrid, scheduleOffset } from './hourRange';
 import { COLUMN, layoutWeekColumn, minuteToY, type ColumnBlock } from './dayColumn';
 import { textRoom } from './textFit';
 
@@ -10,6 +10,38 @@ function span(block: ColumnBlock, y: number) {
   assert.ok(band, block.id + ' не виден на y=' + y);
   return [block.x + band.left, block.x + band.right];
 }
+
+test('полные сутки: всегда 0–24, базовый масштаб и заполнение высокого экрана', () => {
+  for (const base of [52, 58]) {
+    for (const scale of [100, 110]) {
+      assert.deepEqual(fullDayGrid(480, base, scale), { h0: 0, hEnd: 24, hourPx: base });
+    }
+    assert.deepEqual(fullDayGrid(480, base, 75), { h0: 0, hEnd: 24, hourPx: base * 0.75 });
+  }
+  for (const available of [-30, 0, 622.5, 1400, 2400]) {
+    for (const scale of [75, 100, 110]) {
+      const grid = fullDayGrid(available, 52, scale);
+      assert.deepEqual([grid.h0, grid.hEnd], [0, 24]);
+      assert.ok(grid.hourPx >= 39 && grid.hourPx * 24 >= available - 1e-6);
+    }
+  }
+});
+
+test('начальная прокрутка: текущее время на трети окна, у краёв суток — до упора', () => {
+  assert.equal(scheduleOffset(600, 1248, 700), 500);
+  assert.equal(scheduleOffset(600, 1248, 700, 360), 500);
+  // Начало и конец суток
+  assert.equal(scheduleOffset(600, 1248, 0, 360), 0);
+  assert.equal(scheduleOffset(600, 1248, 100), 0);
+  assert.equal(scheduleOffset(600, 1248, 1248), 648);
+  // Без текущего времени
+  assert.equal(scheduleOffset(600, 1248), 0);
+  assert.equal(scheduleOffset(600, 1248, undefined, 360), 360);
+  assert.equal(scheduleOffset(600, 1248, undefined, 2000), 648);
+  // Сетка ниже окна: прокручивать нечего
+  assert.equal(scheduleOffset(600, 400, 300), 0);
+  assert.equal(scheduleOffset(600, 400, undefined, 100), 0);
+});
 
 test('компактная сетка уменьшает уже вписанный час и добавляет видимые часы', () => {
   const range = { h0: 9, hEnd: 15 };

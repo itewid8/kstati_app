@@ -1,14 +1,13 @@
 import { useCallback, useContext, useEffect, useRef } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent, ScrollView } from 'react-native';
+import { scheduleOffset } from '../../../lib/calendarLayout/hourRange';
 import { DragScroll } from './useDragMove';
 
-/** Запас под текущим временем (около часа), при котором прокрутка на старте не нужна */
-const NOW_MARGIN = 60;
-
-/** При входе показываем текущий час; если он и так виден с запасом, остаёмся вверху, где полосы и утро.
+/** При входе показываем текущее время в верхней трети окна.
  * morningY — начало утра под хвостом ночного дела: без текущего времени открываем с него.
+ * resetKey — сигнал входа: его смена заново открывает сетку на текущем времени, даже если период прежний.
  * Обновление часов и отметка дела не сбивают ручную прокрутку. */
-export function useScheduleScroll(period: string, top: number, height: number, content: number, nowY?: number, morningY = 0) {
+export function useScheduleScroll(period: string, top: number, height: number, content: number, nowY?: number, morningY = 0, resetKey?: number) {
   const scrollRef = useRef<ScrollView>(null);
   const offset = useRef(0);
   const link = useContext(DragScroll);
@@ -27,18 +26,22 @@ export function useScheduleScroll(period: string, top: number, height: number, c
   }, []);
   const originY = useCallback(() => top - offset.current, [top]);
   const start = useRef(0);
-  const wanted = nowY == null ? morningY : nowY + NOW_MARGIN <= height ? 0 : nowY - height / 3;
-  start.current = Math.max(0, Math.min(content - height, wanted));
+  start.current = scheduleOffset(height, content, nowY, morningY);
+  const lastReset = useRef(resetKey);
   const ready = height > 0;
   useEffect(() => {
     if (!ready) return;
     // Перелистывание при переносе и его отмена сохраняют позицию вместо перехода к текущему часу
     const l = link?.current;
-    const y = Math.max(0, Math.min(limit.current, l?.hold ?? start.current));
+    // Новый вход важнее позиции, оставшейся от прошлого переноса
+    const entered = lastReset.current !== resetKey;
+    lastReset.current = resetKey;
+    const hold = entered ? null : l?.hold;
+    const y = Math.max(0, Math.min(limit.current, hold ?? start.current));
     if (l) l.hold = null;
     offset.current = y;
     scrollRef.current?.scrollTo({ y, animated: false });
-  }, [period, ready, link]);
+  }, [period, ready, link, resetKey]);
   useEffect(() => {
     const l = link?.current;
     if (!l || !ready) return;
