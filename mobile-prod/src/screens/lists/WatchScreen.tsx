@@ -315,6 +315,7 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
         ) : null}
         <ListMotion key={props.listKey ?? filter}>
           <DualList
+            plainCounts
             colors={c}
             snow={WINTER ? 19 : undefined}
             selection={selecting ? { count: picked.size, ...selectHeader } : undefined}

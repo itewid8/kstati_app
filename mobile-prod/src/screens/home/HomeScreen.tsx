@@ -51,7 +51,7 @@ function TaskLine({ hit, first, onOpen, onToggle }: { hit: HomeHit; first: boole
   );
 }
 
-/** Строка-действие в секции: «Дел нет», «Ещё 3» */
+/** Строка-действие в секции: «Добавить дело», «Ещё 3» */
 function LineButton({ label, name = label, first, onPress }: { label: string; name?: string; first?: boolean; onPress?: () => void }) {
   const s = useStyles();
   const { c } = useTheme();
@@ -192,9 +192,9 @@ function Home(p: HomeProps) {
 
         <SectionBox title="Сегодня" snow={WINTER && p.hasGroups ? 5 : undefined}
           action={{ label: 'Все дела', accessibilityLabel: 'Все дела на сегодня', onPress: () => p.onAllTasks() }}
-          count={p.today.length ? `${done}/${p.today.length}` : '00'}>
+          count={p.today.length ? `${done}/${p.today.length}` : undefined}>
           {shown.map((h, i) => <TaskLine key={h.key} first={i === 0} hit={h} onOpen={p.onOpen} onToggle={p.onToggle} />)}
-          {p.today.length ? null : <LineButton first label="Дел нет" name="Дел нет. Добавить дело" onPress={() => createItem('task')} />}
+          {p.today.length ? null : <LineButton first label="Добавить дело" name="Дел нет. Добавить дело" onPress={() => createItem('task')} />}
           {p.today.length > SHORT ? <LineButton label={more ? 'Свернуть' : `Ещё ${p.today.length - SHORT}`} onPress={() => setMore(!more)} /> : null}
         </SectionBox>
 

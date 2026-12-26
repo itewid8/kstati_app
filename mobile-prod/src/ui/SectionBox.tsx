@@ -34,6 +34,8 @@ type Props = {
   scrollable?: boolean;
   /** Свёрнутое тело остаётся смонтированным, прячет его сам владелец */
   keepBody?: boolean;
+  /** Без шапки: только скруглённая панель, содержимое обрезается по её углам (snow и decor тоже) */
+  headless?: boolean;
   /** Зимой (веб) — сугроб на верхней рамке; число — зерно рисунка */
   snow?: number;
   /** Поверх рамки (снеговик в сугробе) */
@@ -56,6 +58,7 @@ export const SectionBox = memo(function SectionBox({
   secondaryAction,
   scrollable = false,
   keepBody = false,
+  headless = false,
   snow,
   decor,
   children,
@@ -138,10 +141,11 @@ export const SectionBox = memo(function SectionBox({
       style={[
         styles.box,
         inverted ? { borderColor: c.border, backgroundColor: c.panel } : { borderColor: c.border, backgroundColor: c.bg },
+        headless && styles.headless,
         style,
       ]}
     >
-      <View style={headerStyle}>{header}</View>
+      {headless ? null : <View style={headerStyle}>{header}</View>}
       {collapsed && !keepBody ? null : scrollable ? (
         <ScrollView
           // Непрозрачный фон: на web прозрачный слой прокрутки выключает субпиксельное сглаживание текста
@@ -171,6 +175,8 @@ type DualListProps = {
   colors: { text: string; bg: string; panel: string };
   /** Зерно снега над парой кнопок */
   snow?: number;
+  /** Счётчики двух секций без ведущего нуля: 2 вместо 02 */
+  plainCounts?: boolean;
   /** Идёт выделение: одна шапка вместо двух кнопок */
   selection?: { count: number } & Pick<Props, 'action' | 'secondaryAction'>;
 };
@@ -178,7 +184,7 @@ type DualListProps = {
 const twoDigits = (n: number | string) => String(n).padStart(2, '0');
 
 /** Две независимые кнопки в строку и одна прокрутка с двумя блоками; закрытый блок скрыт, но смонтирован */
-export function DualList({ topHead, bottomHead, top, bottom, colors: c, snow, selection }: DualListProps) {
+export function DualList({ topHead, bottomHead, top, bottom, colors: c, snow, plainCounts = false, selection }: DualListProps) {
   const styles = useStyles();
   const topOpen = topHead.open;
   const bottomOpen = bottomHead.open;
@@ -241,7 +247,7 @@ export function DualList({ topHead, bottomHead, top, bottom, colors: c, snow, se
         style={[styles.dualButton, { backgroundColor: head.open ? c.text : c.panel }]}
       >
         <Text numberOfLines={1} style={[styles.dualTitle, { color }]}>{head.title}</Text>
-        <Text style={[styles.dualCount, { color }]}>{twoDigits(head.count)}</Text>
+        <Text style={[styles.dualCount, { color }]}>{plainCounts ? String(head.count) : twoDigits(head.count)}</Text>
         <Icon name={head.open ? 'chevronUp' : 'chevronDown'} size={14} color={color} />
       </Pressable>
     );
@@ -327,6 +333,7 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
     /** Длинное название не наезжает на счётчик */
     gap: px(spacing[8]),
   },
+  headless: { overflow: 'hidden' },
   headerClosed: { borderBottomLeftRadius: radius.section - S.border, borderBottomRightRadius: radius.section - S.border },
   /** Длинное название сжимается до счётчика и едет */
   title: { flexShrink: 1 },

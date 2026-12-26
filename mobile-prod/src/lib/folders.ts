@@ -57,18 +57,28 @@ export function folderTree(topics: readonly Topic[], ids: Iterable<ID>, owner?: 
   return out;
 }
 
-/** Ставит ids рядом с anchor и перенумеровывает соседей */
-function arrange<T extends Topic | Idea>(all: T[], ids: ID[], anchor: ID, after: boolean, inFolder: (x: T) => boolean): T[] {
-  const moved = ids.flatMap((id) => all.filter((x) => x.id === id && inFolder(x)));
-  const row = all.filter((x) => inFolder(x) && !ids.includes(x.id)).sort(compareFolderItems);
+/** Ставит ids рядом с anchor; папки и заметки нумеруются в одном ряду, записи вне папки не меняются */
+function arrange(
+  state: FolderState,
+  ids: ID[],
+  anchor: ID,
+  after: boolean,
+  topicHere: (t: Topic) => boolean,
+  ideaHere: (x: Idea) => boolean,
+): FolderState {
+  const pool: (Topic | Idea)[] = [...state.topics.filter(topicHere), ...state.ideas.filter(ideaHere)];
+  const moved = ids.flatMap((id) => pool.filter((x) => x.id === id));
+  const row = pool.filter((x) => !ids.includes(x.id)).sort(compareFolderItems);
   const at = row.findIndex((x) => x.id === anchor);
-  if (at < 0 || !moved.length) return all;
+  if (at < 0 || !moved.length) return state;
   row.splice(after ? at + 1 : at, 0, ...moved);
-  const order = new Map<ID, number>(row.map((x, i) => [x.id, i] as const));
-  return all.map((x) => {
-    const n = inFolder(x) ? order.get(x.id) : undefined;
+  // Ключ — сам объект: у чужой записи может быть такой же id
+  const order = new Map<Topic | Idea, number>(row.map((x, i) => [x, i] as const));
+  const renumber = <T extends Topic | Idea>(x: T): T => {
+    const n = order.get(x);
     return n === undefined || x.sortOrder === n ? x : { ...x, sortOrder: n };
-  });
+  };
+  return { topics: state.topics.map((t) => renumber(t)), ideas: state.ideas.map((x) => renumber(x)) };
 }
 
 /** Прежний массив, если ничего не изменилось */
@@ -223,8 +233,9 @@ export function changeFolders(
 
   if (anchor !== undefined) {
     const after = change.before === undefined;
-    topics = arrange(topics, placed, anchor, after, topicHere);
-    ideas = arrange(ideas, placed, anchor, after, ideaHere);
+    const arranged = arrange({ topics, ideas }, placed, anchor, after, topicHere, ideaHere);
+    topics = arranged.topics;
+    ideas = arranged.ideas;
   }
   const next = { topics: keep(state.topics, topics), ideas: keep(state.ideas, ideas) };
   const first = placed[0];

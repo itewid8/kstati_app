@@ -455,6 +455,18 @@ export const IdeasContainer = signedInOnly(function Ideas() {
     else notice(inArchive ? 'В архиве нельзя создавать заметки' : 'Чужая папка доступна только для чтения');
   };
 
+  const newFolder = guard(() => setModal({ kind: 'create' }));
+  const create = () => openMenu({
+    title: 'Создать',
+    actions: [
+      { label: 'Заметку', onPress: guard(newNote) },
+      { label: 'Папку', onPress: newFolder },
+    ],
+  });
+  if (canCreate) {
+    menu.push({ label: 'Новая заметка', onPress: guard(newNote) }, { label: 'Новая папка', onPress: newFolder });
+  }
+
   const submitTitle = (text: string) => {
     const title = text.trim();
     if (!title) return notice('Введите название папки');
@@ -473,6 +485,9 @@ export const IdeasContainer = signedInOnly(function Ideas() {
     [tree, me],
   );
   const archiveCount = tree.kids.get(ARCHIVE)?.length ?? 0;
+  if (at === null && archiveCount > 0) {
+    menu.push({ label: `Архив (${archiveCount})`, onPress: guard(() => setWanted(ARCHIVE)) });
+  }
   const body = previewLine(current?.body ?? '');
 
   return (
@@ -509,12 +524,10 @@ export const IdeasContainer = signedInOnly(function Ideas() {
         onAll={() => sel.selectAll()}
         onCancel={() => sel.cancel()}
         onDrop={(ids, to, place) => transfer('move', ids, to, place)}
-        onCreate={canCreate ? () => setModal({ kind: 'create' }) : undefined}
+        onCreate={canCreate ? create : undefined}
         onMore={menu.length ? () => openMenu({ title: current?.title || 'Заметки', actions: menu }) : undefined}
         body={body || undefined}
         onBody={current ? () => router.push(nav.topic(current.id)) : undefined}
-        onArchive={at === null && archiveCount > 0 ? () => setWanted(ARCHIVE) : undefined}
-        archiveCount={archiveCount}
       />
       {modal?.kind === 'create' || modal?.kind === 'rename' ? (
         <InputSheet

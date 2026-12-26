@@ -50,6 +50,7 @@ export function FolderPicker(p: PickerProps) {
   const blocked = path.some((f) => p.ids.includes(f.id));
   const canChoose = !blocked && (p.copy || currentId !== p.from);
   const groups = current?.groupIds.length ?? 0;
+  const chooseLabel = `${p.copy ? 'Копировать' : 'Переместить'} в «${current?.title ?? ROOT_TITLE}»`;
 
   const go = (id: string | null) => {
     setError(null);
@@ -137,13 +138,14 @@ export function FolderPicker(p: PickerProps) {
       {groups > 0 && (
         <View style={[s.notice, { backgroundColor: c.panel }]}>
           <Text style={[T.rowMeta, { color: c.text }]}>
-            {`Общая папка: заметки станут видны ${groups > 1 ? 'группам' : 'группе'}. У вложенных папок свои права.`}
+            {`${groups > 1 ? 'Группы увидят' : 'Группа увидит'} заметки. Для подпапок доступ настраивается отдельно.`}
           </Text>
         </View>
       )}
 
       <Pressable
         onPress={() => p.onChoose(currentId)}
+        accessibilityLabel={chooseLabel}
         disabled={!canChoose}
         accessibilityRole='button'
         accessibilityState={{ disabled: !canChoose }}
@@ -154,8 +156,8 @@ export function FolderPicker(p: PickerProps) {
           pressed && s.pressed,
         ]}
       >
-        <Text style={[T.action, { color: c.bg }]}>
-          {p.copy ? 'Копировать сюда' : 'Переместить сюда'}
+        <Text numberOfLines={1} ellipsizeMode='tail' style={[T.action, s.shrink, { color: c.bg }]}>
+          {chooseLabel}
         </Text>
       </Pressable>
 

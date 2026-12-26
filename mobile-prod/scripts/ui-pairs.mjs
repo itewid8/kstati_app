@@ -226,11 +226,41 @@ Object.assign(scenes, {
   's-wish-select': { path:'/wishes', run:async h => {await everyone(h); await checkSelection(h, /^Наушники/, 5);} },
   's-gifted-select': { path:'/wishes', run:async h => {await everyone(h); await h.btn('Подарено').tap(); await h.btn('Хочу').tap(); await checkSelection(h, /^Дорожный рюкзак/, 1);} },
   's-watched-select': { path:'/watch', run:async h => {await h.btn('Посмотрели').tap(); await h.btn('В очереди').tap(); await checkSelection(h, /^Амели/, 2);} },
+  's-desktop-swipe': {path:'/ideas', state:{
+    topics:[topic('folder', 'Одна папка', {sortOrder:1})],
+    ideas:Array.from({length:23},(_,i)=>note('n'+i, null, '# Лист '+i, at('10:24'), {sortOrder:i===0?0:i+1})),
+  },run:async h=>{
+    const create = h.btn('Создать'), first = h.btn(/^Лист 0,/), folder = h.btn(/^Папка Одна папка/);
+    const row = await Promise.all([create, first, folder, h.btn(/^Лист 1,/)].map(x=>x.boundingBox()));
+    const width = h.page.viewportSize().width;
+    for (const [i,b] of row.entries()) {
+      assert.ok(Math.abs(b.width-row[0].width)<1 && Math.abs(b.y-row[0].y)<1 && b.x+b.width<=width);
+      if (i) assert.ok(row[i-1].x+row[i-1].width<=b.x+1);
+    }
+    const cdp = await h.page.context().newCDPSession(h.page);
+    const swipe = async forward => {
+      for(let i=0;i<=10;i++) {
+        const x = width*(0.85-0.07*(forward?i:10-i));
+        await cdp.send('Input.dispatchTouchEvent',{type:i?'touchMove':'touchStart',touchPoints:[{x,y:row[1].y+42}]});
+        await h.wait(20);
+      }
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await h.wait(700);
+      assert.equal(await h.btn('Отменить выбор').count(),0);
+    };
+    try {
+      await swipe(true);
+      assert.ok((await first.boundingBox()).x < -10);
+      await swipe(false);
+      assert.ok(Math.abs((await first.boundingBox()).x-row[1].x)<1);
+    } finally { await cdp.detach(); }
+  }},
   's-folders-list': { path:'/ideas', run:async h => {
-    await h.tab('Список');
+    await h.btn('Показать списком').tap();
+    await h.btn('Показать ярлыками').waitFor();
     await h.page.reload();
     await h.btn(/^Папка Путешествия/).waitFor();
-    assert.equal(await h.role('tab','Список').getAttribute('aria-selected'), 'true');
+    await h.btn('Показать ярлыками').waitFor();
   } },
   's-folder-open': { path:'/ideas', run:async h => {
     await h.btn(/^Папка Путешествия, записей: 3/).tap();
@@ -248,7 +278,7 @@ Object.assign(scenes, {
     await holdRow(h.page, h.btn(/^Папка Для дома/));
     await h.btn('Перенести').tap();
     await h.btn('Путешествия').tap();
-    await h.btn('Переместить сюда').tap();
+    await h.btn('Переместить в «Путешествия»').tap();
     await h.wait(450);
     await h.btn(/^Папка Путешествия, записей: 4/).tap();
     await h.btn(/^Папка Для дома/).tap();
@@ -256,7 +286,7 @@ Object.assign(scenes, {
     await h.btn(/^Назад: Путешествия/).tap();
     await holdRow(h.page, h.btn(/^Папка Для дома/));
     await h.btn('Перенести').tap();
-    await h.btn('Переместить сюда').tap();
+    await h.btn('Переместить в «Заметки»').tap();
     await h.wait(450);
     await h.btn(/^Назад: Заметки/).tap();
     await h.btn(/^Папка Для дома, записей: 1/).waitFor();
@@ -265,14 +295,27 @@ Object.assign(scenes, {
     await holdRow(h.page, h.btn(/^Идеи на праздники/));
     await h.btn('Перенести').tap();
     await h.btn(/^Книги, Общая/).tap();
+    await h.btn('Переместить в «Книги»').waitFor();
+    await h.txt('Группа увидит заметки. Для подпапок доступ настраивается отдельно.').waitFor();
   } },
+  's-picker-long': {path:'/ideas', state:{uiScale:110,
+    topics:[topic('long','Очень длинное название папки для заметок и важных документов на следующий год')],
+    ideas:[note('draft',null,'# Черновик')],
+  },run:async h=>{
+    await holdRow(h.page,h.btn(/^Черновик/));
+    await h.btn('Перенести').tap();
+    await h.btn(/^Очень длинное/).tap();
+    const b = h.btn(/^Переместить в «Очень длинное.*год»$/);
+    const rect = await b.boundingBox();
+    assert.ok(rect.width <= h.page.viewportSize().width && rect.height < 60);
+  }},
   's-folders-empty': {path:'/ideas',state:{topics:[], ideas:[]}},
   's-folders-drag': {path:'/ideas',run:async h=>{
-    const drag = async (from, to) => {
+    const drag = async (from, to, edge = 0.5) => {
       const a = await h.btn(from).boundingBox(), b = await h.btn(to).boundingBox();
       const cdp = await h.page.context().newCDPSession(h.page);
       const point = (type,t) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints:
-        type==='touchEnd'?[]:[{x:(a.x+a.width/2)*(1-t)+(b.x+b.width/2)*t,y:(a.y+a.height/2)*(1-t)+(b.y+b.height/2)*t}]});
+        type==='touchEnd'?[]:[{x:(a.x+a.width/2)*(1-t)+(b.x+b.width*edge)*t,y:(a.y+a.height/2)*(1-t)+(b.y+b.height/2)*t}]});
       try {
         await point('touchStart',0);
         await h.wait(550);
@@ -281,6 +324,14 @@ Object.assign(scenes, {
         await h.wait(250);
       } finally { await cdp.detach(); }
     };
+    // Любой тип можно поставить перед папкой. После перезагрузки порядок тот же.
+    await drag(/^Идеи на праздники/, /^Папка Для дома/, 0.12);
+    await h.page.reload();
+    await h.btn(/^Папка Для дома/).waitFor();
+    await h.wait(350);
+    const order = await h.page.locator('[aria-label]').evaluateAll(els=>els.map(el=>el.getAttribute('aria-label')).filter(x=>/^(Идеи на праздники|Папка )/.test(x)));
+    const idx = order.findIndex(x=>x.startsWith('Папка Для дома'));
+    assert.match(order[idx-1] ?? '', /^Идеи на праздники/);
     await drag(/^Папка Для дома/,/^Папка Путешествия/);
     await h.btn(/^Папка Путешествия, записей: 4/).tap();
     await h.wait(300);
@@ -290,33 +341,49 @@ Object.assign(scenes, {
   }},
   's-folders-create': {path:'/ideas',run:async h=>{
     await h.btn(/^Папка Путешествия/).tap();
-    await h.btn('Создать папку').tap();
+    await h.btn('Создать').tap();
+    await h.btn('Папку').tap();
     await h.page.getByRole('textbox').last().fill('Подробный маршрут на зимние каникулы');
     await h.btn('Создать').tap();
     await h.wait(400);
     await h.btn(/^Папка Подробный маршрут/).tap();
-    await h.btn('Новая заметка').tap();
+    await h.btn('Создать').tap();
+    await h.btn('Заметку').tap();
     await h.page.locator('[contenteditable=true]').last().waitFor();
     assert.match(h.page.url(),/topic=/);
   }},
   's-folders-copy': {path:'/ideas',run:async h=>{
     await holdRow(h.page, h.btn(/^Папка Для дома/));
     await h.btn('Копировать').tap();
-    await h.btn('Копировать сюда').tap();
+    await h.btn('Копировать в «Заметки»').tap();
     await h.wait(450);
     await h.btn(/^Папка Для дома \(2\)/).tap();
     await h.btn(/^Замеры для кухни/).waitFor();
   }},
   's-folders-read': {path:'/ideas',run:async h=>{
     await h.btn(/^Папка Выходные/).tap();
-    assert.equal(await h.btn('Создать папку').count(),0);
+    assert.equal(await h.btn('Создать').count(),0);
     assert.equal(await h.role('checkbox',/.*/).count(),0);
     await h.btn(/^Назад: Заметки/).waitFor();
   }},
   's-topic-select': { path:'/ideas', run:h => checkSelection(h, /^Папка Путешествия/, 5) },
   's-note-select': { path:'/ideas', run:h => checkSelection(h, /^Идеи на праздники/, 5) },
-  's-archive-select': { path:'/ideas', run:async h => {await h.btn(/^Архив/).tap(); await checkSelection(h, /^Папка Ремонт/, 1);} },
+  's-archive-select': { path:'/ideas', run:async h => {await h.btn('Меню').tap(); await h.btn(/^Архив/).tap(); await h.wait(400); await checkSelection(h, /^Папка Ремонт/, 1);} },
 });
+
+for (const used of [0, 60, 120, 125]) {
+  const limit = 120, left = Math.max(0, limit - used);
+  scenes['s-quota-' + used] = { path: '/settings', quota: { used, limit, left }, run: async h => {
+    await h.txt(used + ' / ' + limit).waitFor();
+    await h.txt('осталось ' + left).waitFor();
+    const track = h.page.getByTestId('voice-quota-meter').last();
+    const [width, fill] = await track.evaluate(el => [
+      el.getBoundingClientRect().width,
+      el.childElementCount === 1 ? el.firstElementChild.getBoundingClientRect().width : -10,
+    ]);
+    assert.ok(width > 0 && Math.abs(fill - width * Math.min(1, used / limit)) < 1, 'Доля расхода ' + fill + '/' + width);
+  } };
+}
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 let bad = 0;

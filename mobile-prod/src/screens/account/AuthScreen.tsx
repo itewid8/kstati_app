@@ -211,7 +211,7 @@ export const AuthScreen = memo(function AuthScreen(props: AuthScreenProps) {
       headerRight={<BrandTile />}
       footer={mode !== 'reset' || step === 'password' ? (
         <TextLink
-          label={login ? 'Нет аккаунта → создать' : first ? 'Уже есть аккаунт → войти' : 'Вернуться ко входу'}
+          label={login ? 'Создать аккаунт' : first ? 'Уже есть аккаунт → войти' : 'Вернуться ко входу'}
           name={login ? 'Создать аккаунт' : first ? 'Войти' : 'Вернуться ко входу'}
           disabled={busy}
           onPress={onSwitch}
@@ -219,7 +219,7 @@ export const AuthScreen = memo(function AuthScreen(props: AuthScreenProps) {
       ) : null}
     >
       {login || step === 'email' ? (
-        <SectionBox title={login ? 'Аккаунт' : 'Почта'}>
+        <SectionBox title="Почта" headless={login}>
           <AuthField
             // Новое поле на каждый режим, иначе autoFocus не сработает при переключении
             key={mode}

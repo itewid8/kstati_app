@@ -184,14 +184,15 @@ export function MenuSwitch({ label, name = label, meta, value, onChange, first }
   );
 }
 
-/** Шкала расхода: деление на команду, потраченные залиты */
+/** Шкала расхода: сплошная полоса, залита потраченная доля лимита */
 export function Meter({ used, limit }: { used: number; limit: number }) {
   const s = useStyles();
   const { c } = useTheme();
-  const cells = Math.min(60, Math.max(0, Math.round(limit)));
+  const valid = Number.isFinite(used) && Number.isFinite(limit) && limit > 0;
+  const percent = valid ? Math.min(100, Math.max(0, (used / limit) * 100)) : 0;
   return (
-    <View style={s.meter}>
-      {Array.from({ length: cells }, (_, i) => <View key={i} style={[s.cell, { backgroundColor: i < used ? c.text : c.hair }]} />)}
+    <View testID="voice-quota-meter" style={[s.meter, { backgroundColor: c.hair }]}>
+      <View style={[s.meterFill, { width: `${percent}%`, backgroundColor: c.text }]} />
     </View>
   );
 }
@@ -230,6 +231,6 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   copy: { flex: 1, minWidth: 0, gap: px(spacing[2]) },
   value: { maxWidth: '50%', textAlign: 'right' },
   meterBox: { paddingVertical: px(spacing[10]), borderRadius: radius.compact, paddingHorizontal: px(spacing[8]) },
-  meter: { flexDirection: 'row', gap: spacing[2], height: px(controlSize[12]) },
-  cell: { flex: 1, minWidth: 0 },
+  meter: { height: px(controlSize[12]), borderRadius: radius.compact, overflow: 'hidden' },
+  meterFill: { height: '100%' },
 }));

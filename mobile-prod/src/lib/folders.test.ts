@@ -83,3 +83,19 @@ test('удаление и восстановление дерева при со�
   assert.equal(child.lists.topics[1]?.parentId,null);
   assert.equal(child.count,2);
 });
+
+test('общий порядок заметок и папок сохраняется при переносе и копировании между типами', () => {
+  const foreign = { ...folder, id:'foreign', ownerId:'other', sortOrder:1 };
+  const rootIds = (s: {topics:Topic[];ideas:Idea[]}) =>
+    [...s.topics.filter(t=>t.ownerId==='me' && !t.parentId), ...s.ideas.filter(i=>!i.topicId)]
+      .sort(compareFolderItems).map(x=>x.id);
+  const mixed = run({...old, topics:[...old.topics,foreign]}, {kind:'move',ids:['l'],after:'a',to:null});
+  assert.deepEqual(rootIds(mixed), ['a','l',promoted.id]);
+  assert.equal(mixed.topics[2],foreign);
+  assert.equal(mixed.ideas[1],inside);
+  const reordered = run(mixed,{kind:'move',ids:[promoted.id,'a'],after:'l',to:null});
+  assert.deepEqual(rootIds(reordered), ['l',promoted.id,'a']);
+  const copy = run(reordered,{kind:'copy',ids:['a'],before:'l',to:null});
+  assert.deepEqual(rootIds(copy), [copy.id,'l',promoted.id,'a']);
+  assert.equal(copy.ideas.find(x=>x.topicId===copy.id)?.text,inside.text);
+});

@@ -93,10 +93,10 @@ async function check(width, theme, create) {
     await typography(title,'Geist_700',24,28,66);
     const name = width===390?'Выходные':'Длинное название группы для прогулок';
     if (create) {
-      assert.ok(await btn('Далее').isDisabled());
+      assert.ok(await btn('Настроить доступ').isDisabled());
       await field.fill(name);
       await txt('Друзья').click();
-      await btn('Далее').click();
+      await btn('Настроить доступ').click();
     } else {
       await field.fill('КОД123');
       await txt('Проверьте раскладку. В коде только латинские буквы и цифры.').waitFor();
@@ -118,12 +118,12 @@ async function check(width, theme, create) {
       await txt(start).click();
       await field.fill(create?name:'K7PM4X');
       if (create) await txt('Друзья').click();
-      await btn(create?'Далее':'Проверить код').click();
+      await btn(create?'Настроить доступ':'Проверить код').click();
       await txt(create?'Доступ к делам':'Приглашение').waitFor();
     }
     await btn('Назад').click();
     assert.equal(await field.inputValue(),create?name:'K7PM4X');
-    await btn(create?'Далее':'Проверить код').click();
+    await btn(create?'Настроить доступ':'Проверить код').click();
     await txt(create?'Доступ к делам':'Приглашение').waitFor();
     if (!empty) {
       await txt('Выбрать дела').click();
@@ -139,7 +139,7 @@ async function check(width, theme, create) {
       await btn('Применить').click();
       await txt('1 из 3').waitFor();
       await btn('Назад').click();
-      await btn(create?'Далее':'Проверить код').click();
+      await btn(create?'Настроить доступ':'Проверить код').click();
       await txt('1 из 3').waitFor();
     } else {
       await txt('дел пока нет').waitFor();

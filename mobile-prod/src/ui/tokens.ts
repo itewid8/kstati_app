@@ -356,6 +356,7 @@ export const type = {
   /** Время и участники дела в неделе */
   weekEventMeta: { fontFamily: fonts.mono400, fontSize: 7, lineHeight: 8.5, letterSpacing: -0.14 },
   /** Название дела в дне: в сетке и над ней */
+  desktopItemTitle: { fontFamily: fonts.sans500, fontSize: 12, lineHeight: 14 },
   dayEventTitle: { fontFamily: fonts.sans600, fontSize: 12, lineHeight: 14 },
   dayEventTime: { fontFamily: fonts.mono500, fontSize: 11, lineHeight: 14, fontVariant: tabular },
   dayEventNote: { fontFamily: fonts.sans400, fontSize: 10.5, lineHeight: 13 },

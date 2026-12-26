@@ -1,5 +1,5 @@
 /**
- * Новая группа: название и категория, снизу «Отмена» / «Далее». Презентационный экран.
+ * Новая группа: название и категория, снизу «Отмена» / «Настроить доступ». Презентационный экран.
  * С editing — изменение существующей группы: «Отмена» / «Сохранить».
  */
 import { memo } from 'react';
@@ -45,7 +45,7 @@ export const CreateGroupScreen = memo(function CreateGroupScreen(props: CreateGr
       insets={insets}
       onBack={onBack}
       onCancel={onCancel}
-      submit={editing ? 'Сохранить' : 'Далее'}
+      submit={editing ? 'Сохранить' : 'Настроить доступ'}
       onSubmit={onCreate}
       disabled={!ready}
     >

@@ -477,7 +477,7 @@ export const SettingsScreen = memo(function SettingsScreen(props: SettingsScreen
     : props.reminderPermission === 'ask' ? 'Нужен доступ' : undefined;
 
   return (
-    <AccountPage caption="Профиль" title="Настройки" insets={insets} onBack={onBack} status={props.status} onSync={props.onSync}>
+    <AccountPage title="Настройки" insets={insets} onBack={onBack} status={props.status} onSync={props.onSync}>
       <MenuSection title="Тема" open={page('theme', 'Тема')}>
         <OptionGrid inset options={THEME_CHOICES} value={theme} onChange={props.onChangeTheme} />
       </MenuSection>
