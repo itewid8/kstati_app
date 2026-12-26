@@ -94,5 +94,5 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   owner: { fontFamily: fonts.mono600 },
   checks: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(spacing[4]) },
   checksText: { fontFamily: fonts.mono600, fontSize: 10, lineHeight: 12, letterSpacing: 0.6 },
-  value: { flexShrink: 0, fontFamily: fonts.mono500, fontSize: 11, lineHeight: 14 },
+  value: { flexShrink: 0, ...T.inlineValue },
 }));

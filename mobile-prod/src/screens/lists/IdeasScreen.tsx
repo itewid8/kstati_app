@@ -6,6 +6,7 @@ import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ID, PersonColor } from '@/lib/types';
+import { selectionHeader } from './selection';
 import {
   BottomNav,
   Checkbox,
@@ -100,13 +101,10 @@ export type IdeasScreenProps = {
   onDeleteSelected?: () => void;
   /** Действия панели выбора (свои у типа) */
   selectActions?: readonly SelectAction[];
-  /** «ВЫБРАТЬ» в шапке тем — режим выбора без удержания */
-  onStartSelect?: () => void;
-  /** Выбрать все свои темы / снять выбор */
+  /** Выбираются заметки (true) или темы (false) */
   selectingNotes?: boolean;
+  /** Выбрать все свои / очистить выбор */
   onSelectAll?: () => void;
-  /** Меню панели выбора: выбрать все / снять выбор */
-  onSelectMore?: () => void;
   onNewTopic?: () => void;
   /** Все свои темы уже выбраны */
   allSelected?: boolean;
@@ -187,6 +185,8 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
   // Без других авторов «Все» и «Я» показывают одно и то же
   const hasTabs = people.length > 1;
   const picked = useMemo(() => new Set(props.selected ?? []), [props.selected]);
+  /** Основной раздел свёрнут или пуст, открыт архив — кнопки и счётчик выбора в шапке архива */
+  const selectInArchive = () => selecting && archiveOpen && archive.length > 0 && (!topicsOpen || !topics.length);
 
   // «＋» на телефоне — в нижней навигации справа от REC; на компьютере нижней навигации нет, он остаётся в шапке
   const density = useDensity();
@@ -233,13 +233,11 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
         <SectionBox
           title="Записи"
           snow={WINTER ? 19 : undefined}
-          count={selecting ? `${picked.size}/${topics.length}` : String(topics.length)}
+          count={String(selecting && !selectInArchive() ? picked.size : topics.length)}
           collapsed={!topicsOpen && topics.length > 0}
           onToggle={selecting || !topics.length ? undefined : toggleTopics}
-          secondaryAction={props.onNewTopic ? { label: '+ Тема', accessibilityLabel: 'Новая тема', onPress: props.onNewTopic, hidden: selecting } : undefined}
-          action={selecting
-            ? { label: 'Отмена', onPress: props.onCancelSelect ?? (() => {}) }
-            : props.onStartSelect && ((topicsOpen && topics.some(t => !t.readOnly)) || (archiveOpen && archive.some(a => !a.readOnly))) ? { label: 'Выбрать', onPress: props.onStartSelect } : undefined}
+          secondaryAction={!selecting && props.onNewTopic ? { label: '+ Тема', accessibilityLabel: 'Новая тема', onPress: props.onNewTopic } : undefined}
+          {...(selecting && !selectInArchive() ? selectionHeader(props) : undefined)}
           scrollable
         >
           {!topics.length ? (
@@ -265,9 +263,10 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
         {archive.length ? <SectionBox
           title="Архив"
           variant="muted"
-          count={String(archiveCount)}
+          count={String(selectInArchive() ? picked.size : archiveCount)}
           collapsed={!archiveOpen}
-          onToggle={toggleArchive}
+          onToggle={selecting ? undefined : toggleArchive}
+          {...(selectInArchive() ? selectionHeader(props) : undefined)}
           scrollable
           style={styles.archive}
         >
@@ -283,7 +282,8 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
                 value={a.month}
                 selected={!selecting ? undefined : toggle ? picked.has(a.id) : null}
                 onPress={selecting ? toggle : () => onOpenTopic?.(a.id)}
-                end={a.readOnly || !onToggleArchive ? undefined
+                onLongPress={!selecting && !a.readOnly && props.onLongPressTopic ? () => props.onLongPressTopic?.(a.id) : undefined}
+                end={selecting || a.readOnly || !onToggleArchive ? undefined
                   : <Checkbox checked onPress={() => onToggleArchive(a.id, false)} accessibilityLabel={`Вернуть из архива: ${a.title}`} tapWidth={44} tapHeight={44} style={styles.restore} />}
               />
             );
@@ -294,7 +294,6 @@ export const IdeasScreen = memo(function IdeasScreen(props: IdeasScreenProps) {
       {selecting ? (
         <SelectBar
           count={picked.size}
-          onMore={props.onSelectMore}
           onCancel={props.onCancelSelect}
           actions={props.selectActions ?? []}
           style={[styles.abs, { bottom: insets.bottom + S.navBottom }]}

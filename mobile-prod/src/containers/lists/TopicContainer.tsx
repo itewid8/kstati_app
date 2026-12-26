@@ -25,6 +25,7 @@ import { TopicScreen } from '@/screens/sheets';
 import type { LiftTarget } from '@/ui';
 import { NEW_NOTE, NO_ME, nav, signedInOnly, useChrome, useClock, useInsets, usePersonColors, type StoreState } from '../common';
 import { holdIdea } from '../quick/quickStore';
+import { useSelection } from '../common/useSelection';
 import { preloadNote } from './noteLoader';
 import { useNoteEditor } from './useNoteEditor';
 import { useUnsavedGuard } from './useUnsavedGuard';
@@ -193,11 +194,12 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
     }
     router.push(nav.note(NEW_NOTE, id));
   }, [inbox, id, ed, dirty, topic]);
-  // Выбор заметок — удалить несколько разом
-  const [selected, setSelected] = useState<ID[] | null>(null);
-  const startSelect = useCallback(() => setSelected([]), []);
-  const cancelSelect = useCallback(() => setSelected(null), []);
-  const toggleSelect = useCallback((ideaId: ID) => setSelected((cur) => (cur ? (cur.includes(ideaId) ? cur.filter((x) => x !== ideaId) : [...cur, ideaId]) : cur)), []);
+  // Выбор заметок — только в своей теме и в «Без темы»; в чужой удержание открывает просмотр
+  const hasIdeas = data.ideas.length > 0;
+  const canSelect = hasIdeas && ((own && !!topic) || inbox);
+  const pickable = useMemo<ID[]>(() => (canSelect ? data.ideas.map((x) => x.id) : []), [canSelect, data.ideas]);
+  const sel = useSelection(pickable, { resetKey: id });
+  const { selected, cancel: cancelSelect } = sel;
   const deleteSelected = useCallback(() => {
     if (!selected?.length) return;
     openConfirm({
@@ -205,14 +207,10 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
       action: 'Удалить',
       onConfirm: () => {
         useStore.getState().deleteIdeas(selected);
-        setSelected(null);
+        cancelSelect();
       },
     });
-  }, [selected]);
-  const hasIdeas = data.ideas.length > 0;
-  const allIds = useMemo(() => data.ideas.map((x) => x.id), [data.ideas]);
-  const allSelected = !!selected && !!allIds.length && allIds.every((x) => selected.includes(x));
-  const selectAll = useCallback(() => setSelected(allSelected ? [] : allIds), [allSelected, allIds]);
+  }, [selected, cancelSelect]);
   // Действия выбранного: в другую тему, скопировать текст, удалить
   const chosen = selected ?? [];
   const selectActions: SelectAction[] = [
@@ -229,7 +227,7 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
         const moveTo = (to: string | null, name: string) => {
           const move = () => {
             moveIdeasMany(chosen, to);
-            setSelected(null);
+            cancelSelect();
           };
           // Тема открыта группам — заметки станут видны их участникам
           if (to && topicProps(s, colors, to).shared) {
@@ -239,30 +237,12 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
         openMenu({ title: `В тему: ${chosen.length}`, actions: targets.map((t) => ({ label: t.title, onPress: () => moveTo(t.id, t.title) })) });
       },
     },
-    { label: 'Копировать', n: chosen.length, onPress: () => (copyIdeasMany(chosen), setSelected(null)) },
+    { label: 'Копировать', n: chosen.length, onPress: () => (copyIdeasMany(chosen), cancelSelect()) },
     { label: 'Удалить', n: chosen.length, danger: true, onPress: deleteSelected },
   ];
-  // Оба действия всегда: с одним меню превратилось бы в окно подтверждения
-  const selectMore = () =>
-    openMenu({
-      title: `Выбрано: ${chosen.length}`,
-      actions: [
-        { label: 'Выбрать все', onPress: () => setSelected(allIds) },
-        { label: 'Снять выбор', onPress: () => setSelected([]) },
-      ],
-    });
   useEffect(() => {
     preloadNote().catch(() => {});
   }, []);
-  // «Назад» Android в режиме выбора — выйти из выбора
-  useEffect(() => {
-    if (!selected) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setSelected(null);
-      return true;
-    });
-    return () => sub.remove();
-  }, [selected]);
   // Тема целиком: название, её текст и заметки внутри (в порядке списка), через пустую строку
   const copy = useCallback(() => {
     const body = ed.text();
@@ -292,12 +272,11 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
           ...(canFormat ? [{ label: 'Форматировать текст', onPress: openFormat }] : []),
           copyItem,
           linkItem,
-          { label: 'Другие действия', onPress: () => topicMenu(topic, share, hasIdeas ? startSelect : undefined) },
+          { label: 'Другие действия', onPress: () => topicMenu(topic, share) },
         ],
       });
     } else if (topic) openMenu({ title: topic.title, actions: [copyItem, linkItem] });
-    else if (inbox && hasIdeas) openMenu({ title: 'Без темы', actions: [{ label: 'Выбрать заметки', onPress: startSelect }] });
-  }, [topic, own, share, hasIdeas, startSelect, inbox, canFormat, openFormat, copy]);
+  }, [topic, own, share, canFormat, openFormat, copy]);
   const open = useCallback((ideaId: ID) => router.push(nav.note(ideaId)), []);
   // Связи — у сохранённой темы
   const linkSelf = useMemo(() => (topic ? noteRef(topic) : null), [topic]);
@@ -355,21 +334,19 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
           access={!topic ? undefined : !topic.groupIds.length ? 'Только я' : topic.groupIds.map((g) => s.groups.find((x) => x.id === g)?.name).filter(Boolean).join(', ')}
           onShare={own && topic ? share : undefined}
           onAdd={own && exists ? add : undefined}
-          onMore={topic || (inbox && hasIdeas) ? more : undefined}
+          onMore={topic ? more : undefined}
           selected={selected}
-          onToggleSelect={toggleSelect}
+          onToggleSelect={sel.toggle}
           onCancelSelect={cancelSelect}
           onDeleteSelected={deleteSelected}
           selectActions={selectActions}
-          onStartSelect={((own && topic) || inbox) && hasIdeas ? startSelect : undefined}
-          onSelectAll={selectAll}
-          onSelectMore={selectMore}
-          allSelected={allSelected}
+          onSelectAll={sel.selectAll}
+          allSelected={sel.allSelected}
           onDone={editable ? done : undefined}
           links={links}
           onCopy={data.bodyText !== null || isNew ? copy : undefined}
           onOpenIdea={open}
-          onHoldIdea={hold}
+          onHoldIdea={canSelect ? sel.start : hold}
           onDeleteIdea={own ? deleteIdea : undefined}
           groupLabel={groupLabel}
           me={me}

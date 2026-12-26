@@ -13,7 +13,7 @@ import { parseKey } from '@/adapters/common/tasks';
 import { useStore } from '@/lib/store';
 import type { ID } from '@/lib/types';
 import { TasksListScreen, type TasksView } from '@/screens/lists/TasksListScreen';
-import { NO_ME, nav, openTaskEditor, signedInOnly, toPlanGrid, useChrome, useClock, useInsets, usePersonColors, type StoreState } from '../common';
+import { NO_ME, nav, signedInOnly, toPlanGrid, useChrome, useClock, useInsets, usePersonColors, type StoreState } from '../common';
 import { groupPeople } from '@/adapters/common/people';
 import { openQuickActions } from '../quick/quickStore';
 
@@ -36,10 +36,6 @@ const openDay = (day: string) => {
   const state = useStore.getState();
   state.setCalendarDate(day);
   state.setTasksView('day');
-};
-const openTask = (key: ID) => {
-  const { id, occ } = parseKey(key);
-  openTaskEditor(id, occ);
 };
 const addTask = () => router.push(nav.taskEditor({}));
 
@@ -93,18 +89,24 @@ export const TasksListContainer = signedInOnly(function TasksList({ scroll }: { 
     anchorRef.current = { entry, anchor };
   }, [entry, anchor]);
   const data = useMemo(() => tasksListProps(s, colors, { today }, anchor, hidden, names, true), [s, colors, today, anchor, hidden, names]);
-  // Выбор: дела, которые я могу менять (свои; чужие — если я создатель или админ группы)
+  // Выбор: дела, которые я могу менять (свои; чужие — если я создатель или админ группы), и только видимые:
+  // без свёрнутых секций, шаги — лишь у раскрытых планов
   const pickable = useMemo(() => {
     const st = useStore.getState();
     const byId = new Map(st.tasks.map((t) => [t.id, t]));
     return data.sections
-      .flatMap((sec) => sec.items.flatMap((e) => (e.kind === 'plan' ? [e.id, ...e.steps.map((x) => x.id)] : [e.id])))
+      .flatMap((sec): ID[] => {
+        if (sec.collapsed) return [];
+        return sec.items.flatMap((e): ID[] =>
+          e.kind === 'plan' && expandedPlans.includes(e.id) ? [e.id, ...e.steps.map((x) => x.id)] : [e.id],
+        );
+      })
       .filter((key) => {
         const t = byId.get(parseKey(key).id);
         return !!t && canEditTask(t, st.groups, st.me?.id);
       });
-  }, [data.sections]);
-  const sel = useSelection(pickable);
+  }, [data.sections, expandedPlans]);
+  const sel = useSelection(pickable, { resetKey: scrollKey });
   const picked = sel.selected ?? [];
   const states = taskStates(picked);
   const complete = () => { setTasksDone(states.open, true); sel.cancel(); };
@@ -165,7 +167,7 @@ export const TasksListContainer = signedInOnly(function TasksList({ scroll }: { 
       onToggleTask={toggleTask}
       onOpenTask={openQuick}
       onOpenPlan={toPlanGrid}
-      onLongPressTask={openTask}
+      onLongPressTask={sel.start}
       onAdd={addTask}
       onOpenFeed={onOpenFeed}
       onOpenSettings={onOpenSettings}
@@ -173,8 +175,9 @@ export const TasksListContainer = signedInOnly(function TasksList({ scroll }: { 
       onRec={onRec}
       selected={sel.selected}
       pickable={pickable}
-      onStartSelect={sel.start}
+      allSelected={sel.allSelected}
       onToggleSelect={sel.toggle}
+      onSelectAll={sel.selectAll}
       onCancelSelect={sel.cancel}
       selectActions={selectActions}
     />

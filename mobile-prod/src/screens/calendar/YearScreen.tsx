@@ -20,7 +20,7 @@ import { DiagonalFill, DiagonalSwatch, usePeopleColors, usePeopleMap } from './c
 import { PeriodArrows, PeriodTitle, TodayButton } from './components/PeriodBar';
 import { MONTHS, addDays, daysInMonth, isoDate, parts, tasksWord, weekday } from './format';
 import type { CalendarChromeProps, CalendarPerson } from './types';
-import { spacing, radius } from '@/ui/tokens';
+import { spacing, radius, type as T } from '@/ui/tokens';
 
 /** Занятость дня: кто занят и насколько (0…1 — прозрачность цвета) */
 export type YearDay = {
@@ -337,9 +337,9 @@ const styles = StyleSheet.create({
   legend: { height: CHIP_H, flexDirection: 'row', alignItems: 'center', gap: spacing[12] },
   legendScroll: { flex: 1, minWidth: 0, height: CHIP_H },
   legendRow: { gap: spacing[4], alignItems: 'center' },
-  total: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13, letterSpacing: 0.6, textTransform: 'uppercase' },
+  total: { flexShrink: 0, ...T.filterLabel },
   chip: { height: CHIP_H, flexDirection: 'row', alignItems: 'center', gap: spacing[6], borderRadius: radius.compact, paddingRight: spacing[10] },
-  chipText: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13, letterSpacing: 0.6, textTransform: 'uppercase', maxWidth: 120 },
+  chipText: { ...T.filterLabel, maxWidth: 120 },
   swatchOff: { opacity: 0.3 },
   grid: { gap: Y.gap },
   scroll: { position: 'absolute', left: 0, right: 0 },

@@ -8,7 +8,7 @@ import { createDensityStyles } from '@/ui/density';
 import { memo, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { Icon, IconButton, SectionBox, fonts, size as S, space, type as T, useTheme } from '@/ui';
+import { Icon, IconButton, SectionBox, size as S, space, type as T, useTheme } from '@/ui';
 import { AccountHeader } from '../account/components/AccountHeader';
 import { Loading, PhoneNotice, Tick } from '../phone/PhoneParts';
 import { spacing, radius, controlSize } from '@/ui/tokens';
@@ -205,8 +205,8 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   small: { height: controlSize[32], paddingHorizontal: px(spacing[10]), borderRadius: radius.control, borderWidth: S.border, justifyContent: 'center' },
   smallText: T.small,
   step: { paddingHorizontal: px(spacing[10]), paddingVertical: px(spacing[10]), flexDirection: 'row', gap: px(spacing[10]) },
-  num: { width: controlSize[20], fontFamily: fonts.mono600, fontSize: 11, lineHeight: 19 },
-  stepText: { flex: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  num: { width: controlSize[20], ...T.ordinal },
+  stepText: { flex: 1, ...T.secondaryMedium },
   more: { height: hit(S.row), paddingHorizontal: px(spacing[10]), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline },
   head: { height: hit(S.sectionHeader), paddingHorizontal: px(spacing[8]), flexDirection: 'row', alignItems: 'center', borderRadius: radius.compact, gap: px(spacing[8]) },
   headText: T.section,

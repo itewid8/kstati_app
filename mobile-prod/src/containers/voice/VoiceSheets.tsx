@@ -6,7 +6,7 @@ import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useState, t
 import { CardTaskEditor } from '@/components/CardTaskEditor';
 import { VoiceAction, VoicePanel } from '@/screens/voice/RecordingSheet';
 import { Text } from '@/ui/ScaledText';
-import { fonts, useTheme } from '@/ui';
+import { type as T, useTheme } from '@/ui';
 import type { VoiceTaskItem } from '@/adapters/voice/view';
 import type { Clock, Snapshot } from '@/adapters/snapshot';
 import { agendaSheetProps } from '@/adapters/voice/agenda';
@@ -284,7 +284,7 @@ export function DiscardVoiceChanges({ bottomInset, onContinue }: { bottomInset: 
   const { c } = useTheme();
   return (
     <VoicePanel title="Закрыть без сохранения?" onClose={onContinue} bottomInset={bottomInset}>
-      <Text style={{ fontFamily: fonts.sans500, fontSize: 15, lineHeight: 21, color: c.muted }}>
+      <Text style={{ ...T.bodyLargeMedium, color: c.muted }}>
         Изменения в делах пропадут. Команда уже учтена.
       </Text>
       <VoiceAction label="Продолжить редактирование" tone="primary" onPress={onContinue} />

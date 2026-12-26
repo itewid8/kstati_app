@@ -5,11 +5,11 @@
 import { createDensityStyles } from '@/ui/density';
 import { memo, useState } from 'react';
 import { Platform, StyleSheet, View, type TextStyle } from 'react-native';
-import { fonts, size as S, useTheme } from '@/ui';
+import { size as S, useTheme } from '@/ui';
 import { Text, TextInput } from '@/ui/ScaledText';
 import type { PageInsets } from './components/AccountPage';
 import { GroupFrame } from './GroupFrame';
-import { radius, controlSize } from '@/ui/tokens';
+import { radius, controlSize, type as T } from '@/ui/tokens';
 
 export const GROUP_CODE_LENGTH = 6;
 
@@ -134,7 +134,7 @@ export const JoinGroupScreen = memo(function JoinGroupScreen(props: JoinGroupScr
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   cells: { flexDirection: 'row', borderRadius: radius.control, borderWidth: S.border },
   cell: { flex: 1, height: px(controlSize[60]), alignItems: 'center', borderRadius: radius.compact, justifyContent: 'center' },
-  symbol: { fontFamily: fonts.mono600, fontSize: 26 },
+  symbol: { ...T.codeLarge },
   caret: { position: 'absolute', left: 9, right: 9, bottom: 10, height: 3 },
   /** Прозрачное поле поверх ячеек принимает ввод, нажатия и вставку */
   input: {
@@ -149,5 +149,5 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
     color: 'transparent',
     fontSize: 16,
   },
-  note: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
+  note: { ...T.secondary },
 }));

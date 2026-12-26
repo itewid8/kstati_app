@@ -534,11 +534,11 @@ export const NoteToolbar = memo(function NoteToolbar({ format, stylesOpen: open,
 });
 
 const blockText = StyleSheet.create({
-  title: { fontFamily: fonts.sans600, fontSize: 14 },
-  heading: { fontFamily: fonts.sans600, fontSize: 13 },
-  subheading: { fontFamily: fonts.sans500, fontSize: 13 },
-  body: { fontFamily: fonts.sans500, fontSize: 13 },
-  mono: { fontFamily: fonts.sans500, fontSize: 13 },
+  title: { ...T.bodyStrong },
+  heading: { ...T.detailStrong },
+  subheading: { ...T.compactLabel },
+  body: { ...T.compactLabel },
+  mono: { ...T.compactLabel },
 });
 
 const markText = StyleSheet.create({

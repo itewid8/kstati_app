@@ -14,7 +14,7 @@ import { AccountRow } from '../account/components/AccountRow';
 import { Toggle } from '../account/components/Toggle';
 import { accountText } from '../account/components/accountTheme';
 import { Tick, accessNotice } from './PhoneParts';
-import { spacing, controlSize, radius } from '@/ui/tokens';
+import { spacing, controlSize, radius, type as T } from '@/ui/tokens';
 
 export type PhoneCalRow = { id: string; title: string; account: string; color: string; on: boolean; dest: string };
 
@@ -123,11 +123,11 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   calMain: { flex: 1, minHeight: hit(controlSize[52]), paddingLeft: px(spacing[8]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
   swatch: { width: 10, borderRadius: radius.compact, height: 10 },
   calText: { flex: 1, minWidth: 0, gap: px(spacing[2]) },
-  calTitle: { fontFamily: fonts.sans500, fontSize: 14 },
+  calTitle: { ...T.link },
   calMeta: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.5 },
   dest: { height: controlSize[32], maxWidth: 120, paddingHorizontal: px(spacing[8]), borderRadius: radius.control, borderWidth: S.border, justifyContent: 'center' },
   destText: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.6 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: px(spacing[16]), paddingHorizontal: px(space.side), borderTopWidth: S.hairline },
   button: { height: hit(controlSize[44]), borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: 1 },
+  buttonText: { ...T.compactAction },
 }));

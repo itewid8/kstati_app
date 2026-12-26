@@ -1,5 +1,6 @@
 // Запуск после expo export -p web. Нужны playwright-core и Chrome.
 // node scripts/topic-editor.mjs dist-web
+import { holdRow } from './hold-row.mjs';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -40,16 +41,26 @@ async function check(browser, width, colorScheme, mode) {
       await page.goto(origin + '/ideas');
       const title = page.getByText('План', { exact: true }).first();
       await title.waitFor({ timeout: 9000 });
-      const position = await title.boundingBox();
-      await page.getByText('Выбрать', { exact: true }).last().tap();
-      await page.getByRole('checkbox', { name: /^План/ }).first().tap();
-      assert.deepEqual(await title.boundingBox(), position);
-      await page.getByRole('button', { name: /^Отмена/ }).last().tap();
+      // Справа вместо даты появляется отметка. Сверяем фактические границы букв, а не ширину свободной области.
+      await page.evaluate(() => document.fonts.ready);
+      const textBox = () => title.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const {x, y, width, height} = range.getBoundingClientRect();
+        return {x, y, width, height};
+      });
+      const position = await textBox();
+      assert.equal(await page.getByRole('button', { name: 'Выбрать', exact: true }).count(), 0);
+      await holdRow(page, page.getByRole('button', { name: /^План/ }).first());
+      await page.getByRole('checkbox', { name: /^План/, checked: true }).first().waitFor();
+      assert.deepEqual(await textBox(), position);
+      await page.getByRole('button', { name: /^Отменить выбор/ }).last().tap();
       await page.getByRole('button', { name: /^План/ }).first().tap();
       const editor = page.locator('[contenteditable=true]').last();
       await editor.waitFor();
       const more = page.getByRole('button', { name: 'Ещё', exact: true }).last();
       await more.tap();
+      await page.getByText('Другие действия', { exact: true }).last().tap();
       await page.getByText('Сделать темой', { exact: true }).last().tap();
       const open = page.getByRole('button', { name: 'Открыть тему' });
       await open.waitFor();
@@ -65,7 +76,7 @@ async function check(browser, width, colorScheme, mode) {
       return;
     }
     await page.goto(origin + '/ideas/trip');
-    await page.getByText('Все темы', { exact: true }).last().waitFor({ timeout: 9000 });
+    await page.getByRole('button', { name: 'Назад', exact: true }).last().waitFor({ timeout: 9000 });
     const lines = page.locator('textarea');
     const button = name => page.getByRole('button', { name, exact: true }).last();
     const done = button('Готово');

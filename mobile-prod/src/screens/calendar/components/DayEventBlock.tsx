@@ -10,8 +10,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import { fitTextLines } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
-import { Hatch, Icon, LONG_PRESS_MS, fonts, useLift, useTheme, type LiftHandler } from '@/ui';
-import { palettes, radius, spacing } from '@/ui/tokens';
+import { Hatch, Icon, LONG_PRESS_MS, useLift, useTheme, type LiftHandler } from '@/ui';
+import { palettes, radius, spacing, type as T } from '@/ui/tokens';
 import { EventMarks } from './EventMarks';
 import { PeopleFill, PeopleTip } from './PeopleColor';
 import { useTextLines } from './useTextLines';
@@ -21,15 +21,13 @@ const TIP = 3;
 const PAD_TOP = 7;
 const PAD_TOP_MIN = 2;
 /** Отступ текста от левого края блока (вместе с кромкой); в узком блоке меньше */
-const PAD_LEFT = 10;
+export const PAD_LEFT = 10;
 const PAD_LEFT_NARROW = TIP + 4;
 const NARROW = 72;
 const PAD_RIGHT = 4;
 const HEAD_GAP = 4;
 const MARK_GAP = 3;
 const GAP = 1;
-const TIME_SIZE = 11;
-const LINE = { head: 14, note: 13, who: 11 } as const;
 /** «Сделано»: зелёный квадрат и белая галочка в нём */
 const CHECK_BOX = 12;
 const CHECK = 9;
@@ -71,14 +69,15 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
   const scaleFont = useFontScaler();
   const padLeft = width >= NARROW ? PAD_LEFT : PAD_LEFT_NARROW;
   const marksW = (done ? CHECK_BOX + MARK_GAP : 0) + (props.repeat ? MARK + MARK_GAP : 0);
-  const timeW = time.length * scaleFont(TIME_SIZE, scale) * 0.6;
-  const stack = width - padLeft - PAD_RIGHT - HEAD_GAP - marksW - timeW < Math.max(scaleFont(MIN_TITLE, scale), Math.min(title.length, 16) * scaleFont(TIME_SIZE, scale) * 0.62);
+  const timeSize = scaleFont(T.dayEventTime.fontSize, scale);
+  const timeW = time.length * timeSize * 0.6;
+  const stack = width - padLeft - PAD_RIGHT - HEAD_GAP - marksW - timeW < Math.max(scaleFont(MIN_TITLE, scale), Math.min(title.length, 16) * timeSize * 0.62);
   const lift = useLift(onLongPress, 'block', () => <DayEventBlock {...props} x={0} y={0} onPress={undefined} onLongPress={undefined} />);
-  const heights = useMemo(() => [
-    Math.round(scaleFont(LINE.head, scale)),
-    Math.round(scaleFont(LINE.note, scale)),
-    Math.round(scaleFont(LINE.who, scale)),
-  ] as const, [scale, scaleFont]);
+  const heights = useMemo(() => {
+    // Как в ScaledText: при 100% высота строки не округляется
+    const line = (px: number) => scale === 100 ? px : Math.round(scaleFont(px, scale));
+    return [line(T.dayEventTitle.lineHeight), line(T.dayEventNote.lineHeight), line(T.dayEventWho.lineHeight)] as const;
+  }, [scale, scaleFont]);
   const [headHeight, noteHeight, whoHeight] = heights;
   const padTop = Math.max(PAD_TOP_MIN, Math.min(PAD_TOP, height - headHeight * (stack ? 2 : 1)));
   const [lines, measure] = useTextLines(heights);
@@ -150,10 +149,10 @@ const styles = StyleSheet.create({
   titleRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3] },
   titleStack: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3] },
   timeRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3] },
-  check: { height: LINE.head, justifyContent: 'center', flexShrink: 0 },
+  check: { height: T.dayEventTitle.lineHeight, justifyContent: 'center', flexShrink: 0 },
   checkBox: { width: CHECK_BOX, height: CHECK_BOX, alignItems: 'center', borderRadius: radius.mark, justifyContent: 'center' },
-  title: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 12, lineHeight: LINE.head },
-  time: { flexShrink: 1, minWidth: 0, fontFamily: fonts.mono500, fontSize: TIME_SIZE, lineHeight: LINE.head, fontVariant: ['tabular-nums'] },
-  note: { flexShrink: 0, fontFamily: fonts.sans400, fontSize: 10.5, lineHeight: LINE.note },
-  who: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.36, lineHeight: LINE.who },
+  title: { ...T.dayEventTitle, flexShrink: 1 },
+  time: { ...T.dayEventTime, flexShrink: 1, minWidth: 0 },
+  note: { ...T.dayEventNote, flexShrink: 0 },
+  who: { ...T.dayEventWho, flexShrink: 0 },
 });

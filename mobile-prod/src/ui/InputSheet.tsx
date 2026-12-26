@@ -3,7 +3,7 @@ import { memo, useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
 import { BottomSheet } from './BottomSheet';
-import { size as S, fonts, type as T, spacing, radius, controlSize } from './tokens';
+import { size as S, type as T, spacing, radius, controlSize } from './tokens';
 import { useTheme } from './useTheme';
 import { useInputColors } from './inputColors';
 
@@ -98,9 +98,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     borderWidth: S.border,
     paddingHorizontal: px(spacing[12]),
     paddingVertical: px(spacing[11]),
-    fontFamily: fonts.sans400,
-    fontSize: 15,
-    lineHeight: 20,
+    ...T.input,
   },
   multiline: { minHeight: 112, maxHeight: 240 },
   actions: { flexDirection: 'row', gap: px(spacing[8]), height: hit(controlSize[44]) },

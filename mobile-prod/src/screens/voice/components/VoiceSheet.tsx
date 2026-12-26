@@ -7,11 +7,11 @@ import { createDensityStyles } from '@/ui/density';
 import { memo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { BottomSheet, fonts, size as S, useTheme } from '@/ui';
+import { BottomSheet, size as S, useTheme } from '@/ui';
 import type { SheetAction, VoiceSheetHeader } from '../types';
 import { SheetActions } from './SheetActions';
 import { VoiceHeader } from './VoiceHeader';
-import { spacing, radius } from '@/ui/tokens';
+import { spacing, radius, type as T } from '@/ui/tokens';
 
 export type VoiceSheetProps = {
   header: VoiceSheetHeader;
@@ -60,8 +60,8 @@ export const VoiceSheet = memo(function VoiceSheet({
 });
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
-  phrase: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 22, letterSpacing: -0.36 },
+  phrase: { ...T.phraseTitle },
   spend: { gap: px(spacing[2]), borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: px(spacing[12]), paddingVertical: px(spacing[10]),},
-  spendTitle: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
-  spendText: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
+  spendTitle: { ...T.detailMedium },
+  spendText: { ...T.detail },
 }));

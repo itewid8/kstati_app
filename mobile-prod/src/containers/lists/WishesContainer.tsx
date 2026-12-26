@@ -47,11 +47,6 @@ export function openWish(key: string) {
   st.setCard({ source: 'edit', editing: true, items: [{ key: w.id, id: w.id, type: 'wish', data: { title: w.title, note: w.note, link: w.link } }] });
 }
 
-/** Удержание: своя — правка, чужая — просмотр (в том числе на вкладке «Все») */
-function longPressWish(key: string) {
-  if (parseWishKey(key)?.ownerId === useStore.getState().me?.id) openWish(key);
-  else holdWish(key);
-}
 
 /** Только то, что нужно вишлистам (и цветам людей): дела, идеи и «Смотреть» экран не перерисовывают */
 const pickWishes = (s: StoreState): WishesSnapshot => ({
@@ -151,16 +146,17 @@ export const WishesContainer = signedInOnly(function Wishes() {
     [layout, historyOpen, meId],
   );
   const sel = useSelection(pickable);
-  // Другой человек — выбор снимается
-  const { cancel } = sel;
-  useLayoutEffect(() => cancel(), [ctx, cancel]);
-  // Секцию могли свернуть уже после выбора: скрытое в действиях не участвует
-  const picked = useMemo(() => (sel.selected ?? []).filter((k) => pickable.includes(k)), [sel.selected, pickable]);
-  const toggleSelect = useCallback(
+  // Другой человек или другая секция — выбор снимается
+  const { cancel, start: startSelect } = sel;
+  useLayoutEffect(() => cancel(), [ctx, historyOpen, cancel]);
+  const picked = useMemo(() => sel.selected ?? [], [sel.selected]);
+  // Удержание: своя — выбор, чужая — просмотр (в том числе на вкладке «Все»)
+  const onHoldWish = useCallback(
     (id: ID) => {
-      if (pickable.includes(id)) sel.toggle(id);
+      if (parseWishKey(id)?.ownerId === meId) startSelect(id);
+      else holdWish(id);
     },
-    [sel, pickable],
+    [meId, startSelect],
   );
   const deleteSelected = useCallback(() => {
     const ids = picked
@@ -212,18 +208,17 @@ export const WishesContainer = signedInOnly(function Wishes() {
       onToggleGift={toggleGift}
       onOpenLink={openLink}
       onOpenWish={holdWish}
-      onLongPressWish={longPressWish}
+      onLongPressWish={onHoldWish}
       onToggleSection={toggleSection}
       onAdd={onAdd}
       groupLabel={groupLabel} onPickGroup={onPickGroup} onOpenFeed={onOpenFeed}
       onOpenSettings={onOpenSettings}
       onNavigate={onNavigate}
       onRec={onRec}
-      selected={sel.selected && picked}
+      selected={sel.selected}
       pickable={pickable}
       allSelected={sel.allSelected}
-      onStartSelect={sel.start}
-      onToggleSelect={toggleSelect}
+      onToggleSelect={sel.toggle}
       onSelectAll={sel.selectAll}
       onCancelSelect={sel.cancel}
       onDeleteSelected={deleteSelected}

@@ -7,8 +7,8 @@ import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import Svg, { ClipPath, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { COLUMN, fitTextLines, textRoom, timeOptions, titlePlan, type ColumnBlock, type TimeRow } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
-import { useHatchId, HatchPattern, Icon, LONG_PRESS_MS, Marquee, fonts, useLift, useTheme, type LiftHandler } from '@/ui';
-import { palettes, radius } from '@/ui/tokens';
+import { useHatchId, HatchPattern, Icon, LONG_PRESS_MS, Marquee, useLift, useTheme, type LiftHandler } from '@/ui';
+import { palettes, radius, type as T } from '@/ui/tokens';
 import { EventMarks } from './EventMarks';
 import { hardStops, useSvgId } from './PeopleColor';
 import { useTextLines } from './useTextLines';
@@ -18,11 +18,6 @@ const EDGE_STROKE = 4;
 /** Отступ текста от правого края блока */
 const TEXT_RIGHT = 1;
 const EPS = 1e-3;
-/** Кегли до редизайна, до применения пользовательского масштаба. */
-const TITLE_SIZE = 8;
-const TITLE_TRACKING = -0.08;
-const MONO_SIZE = 7;
-const MONO_TRACKING = -0.14;
 const MARK = 7;
 const MARK_GAP = 2;
 /** Галочка «сделано» перед названием */
@@ -31,7 +26,6 @@ const CHECK_GAP = 2;
 /** Белая галочка на тёмно-зелёном: контраст около 5:1 в обеих темах */
 const CHECK_BG = palettes.light.success;
 const CHECK_INK = '#FFFFFF';
-const LINE = { title: 9.5, mono: 8.5 } as const;
 const GAP = 1;
 
 /** Одна и та же высота строки при расчёте мест для соседних дел и при выводе. */
@@ -41,7 +35,8 @@ export function useWeekLineHeights() {
   return useMemo(() => {
     // При 100% ScaledText сохраняет дробную высоту без округления.
     const line = (px: number) => scale === 100 ? px : Math.round(scaleFont(px, scale));
-    return [line(LINE.title), line(LINE.mono), line(LINE.mono)] as const;
+    const meta = line(T.weekEventMeta.lineHeight);
+    return [line(T.weekEventTitle.lineHeight), meta, meta] as const;
   }, [scale, scaleFont]);
 }
 
@@ -53,8 +48,8 @@ type TitleProps = { maxLines: number; title: string; width: number; color: strin
 
 const Title = memo(function Title({ title, width, color, onLayout, maxLines }: TitleProps) {
   const scaleFont = useFontScaler();
-  const size = scaleFont(TITLE_SIZE, useUiScale());
-  const plan = useMemo(() => titlePlan(title, width, size, TITLE_TRACKING), [title, width, size]);
+  const size = scaleFont(T.weekEventTitle.fontSize, useUiScale());
+  const plan = useMemo(() => titlePlan(title, width, size, T.weekEventTitle.letterSpacing), [title, width, size]);
   const style = [styles.title, { color }];
   if (plan.marquee)
     return (
@@ -107,13 +102,14 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
   const hid = useHatchId();
   const { x, y, w, h, bands, path, edgePath, textInsetTop, textInsetLeft } = block;
   const multi = colors.length > 1;
-  const textWidth = Math.max(0, w - textInsetLeft - TEXT_RIGHT);
+  // При пересечении участок под текст уже блока; за правый край блока текст не выходит
+  const textWidth = Math.max(0, Math.min(block.textWidth, w - textInsetLeft) - TEXT_RIGHT);
   /** Галочка «сделано» стоит перед названием и забирает у него ширину */
   const titleWidth = Math.max(0, textWidth - (done ? CHECK + CHECK_GAP : 0));
 
   const scale = useUiScale();
   const scaleFont = useFontScaler();
-  const monoSize = scaleFont(MONO_SIZE, scale);
+  const monoSize = scaleFont(T.weekEventMeta.fontSize, scale);
   const heights = useWeekLineHeights();
   const [titleHeight, monoHeight] = heights;
   // При мелком масштабе строка ниже значка — квадрат не должен обрезаться
@@ -122,7 +118,7 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
   // Значки стоят перед первой строкой времени.
   const marks = [props.kind && props.kind !== 'task', props.repeat].filter(Boolean).length;
   const marksW = marks ? marks * MARK + (marks - 1) * MARK_GAP + MARK_GAP : 0;
-  const options = useMemo(() => timeOptions(time, textWidth, marksW, monoSize, MONO_TRACKING), [time, textWidth, marksW, monoSize]);
+  const options = useMemo(() => timeOptions(time, textWidth, marksW, monoSize, T.weekEventMeta.letterSpacing), [time, textWidth, marksW, monoSize]);
   const room = textRoom(bands, textInsetTop, COLUMN.STRIP);
   // Резервируем место под время вместе с отступом между строками.
   const titleLimit = (timeN: number) => Math.max(1, Math.floor((room - timeN * monoHeight - (timeN ? GAP : 0)) / titleHeight));
@@ -252,12 +248,12 @@ const styles = StyleSheet.create({
   shift: { position: 'absolute' },
   /** Окно текста высотой в целые строки: что ниже — не видно */
   text: { overflow: 'hidden', gap: GAP },
-  title: { fontFamily: fonts.sans600, fontSize: TITLE_SIZE, lineHeight: LINE.title, letterSpacing: TITLE_TRACKING },
+  title: T.weekEventTitle,
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: CHECK_GAP },
-  check: { width: CHECK, height: LINE.title, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  check: { width: CHECK, height: T.weekEventTitle.lineHeight, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   checkBox: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.mark, backgroundColor: CHECK_BG },
   timeRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', gap: MARK_GAP },
   /** Время не шире колонки: при нехватке — многоточие, а не наезд */
-  time: { flexShrink: 1, minWidth: 0, fontFamily: fonts.mono400, fontSize: MONO_SIZE, lineHeight: LINE.mono, letterSpacing: MONO_TRACKING, fontVariant: ['tabular-nums'] },
-  mono: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: MONO_SIZE, lineHeight: LINE.mono, letterSpacing: MONO_TRACKING },
+  time: { ...T.weekEventMeta, flexShrink: 1, minWidth: 0, fontVariant: ['tabular-nums'] },
+  mono: { ...T.weekEventMeta, flexShrink: 0 },
 });

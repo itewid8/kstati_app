@@ -3,8 +3,8 @@ import { forwardRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Text, TextInput } from '@/ui/ScaledText';
-import { fonts, size as S, useInputColors, useTheme } from '@/ui';
-import { spacing, radius, controlSize } from '@/ui/tokens';
+import { size as S, useInputColors, useTheme } from '@/ui';
+import { spacing, radius, controlSize, type as T } from '@/ui/tokens';
 
 type Props = {
   value: string;
@@ -98,7 +98,7 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   framed: { borderRadius: radius.control, borderWidth: S.border },
   eye: { width: controlSize[44], height: controlSize[44], marginRight: -px(spacing[10]), alignItems: 'center', justifyContent: 'center' },
   strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
-  text: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
+  text: { ...T.fieldBody },
   prefix: { marginRight: px(spacing[2]) },
   /** outlineWidth 0 — без рамки фокуса браузера (стенд сверки); рамка поля — у обёртки */
   input: { flex: 1, minWidth: 0, paddingVertical: px(spacing[10]), paddingHorizontal: 0, outlineWidth: 0 },

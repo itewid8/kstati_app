@@ -519,7 +519,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   itemText: { fontFamily: fonts.sans600, fontSize: 6.5, lineHeight: 9, letterSpacing: -0.065 },
   more: { position: 'absolute', top: 3, right: 3, fontFamily: fonts.mono400, fontSize: 6.5, lineHeight: 8, letterSpacing: -0.4 },
   panelScroll: { flexShrink: 1 },
-  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 18, padding: px(spacing[12]) },
+  empty: { ...T.empty, padding: px(spacing[12]) },
   agenda: { minHeight: hit(S.row), flexDirection: 'row', alignItems: 'center' },
   agendaBody: { flex: 1, minWidth: 0, minHeight: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]), paddingRight: px(spacing[10]) },
   phoneAgenda: { gap: px(spacing[8]), paddingLeft: px(spacing[14]), paddingRight: px(spacing[10]) },

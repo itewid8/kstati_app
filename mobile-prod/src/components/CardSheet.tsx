@@ -35,7 +35,7 @@ import { watchRef, wishRef } from '@/lib/linked';
 import type { LinkRef } from '@/lib/types';
 import { Icon, fonts, useDesktop, useTheme } from '@/ui';
 import { Text } from '@/ui/ScaledText';
-import { controlSize, spacing, radius } from '@/ui/tokens';
+import { controlSize, spacing, radius, type as T } from '@/ui/tokens';
 
 type ItemsCard = Extract<Card, { items: DraftItem[] }>;
 type ChangesCard = Extract<Card, { changes: ChangeDraft[] }>;
@@ -407,7 +407,7 @@ const filmStyles = StyleSheet.create({
   icon: { width: controlSize[44], height: controlSize[44], alignItems: 'center', justifyContent: 'center' },
   save: { minHeight: controlSize[46], marginBottom: spacing[10], alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
   footer: { borderTopWidth: 1, paddingTop: spacing[9], marginHorizontal: spacing[1] },
-  saveLabel: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 18 },
+  saveLabel: { ...T.toolbarTitle },
 });
 
 /** Название без пробелов по краям */

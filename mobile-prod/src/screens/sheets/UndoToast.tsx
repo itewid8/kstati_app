@@ -6,7 +6,7 @@ import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { Marquee, fonts, size as S, type as T, useTheme } from '@/ui';
+import { Marquee, size as S, type as T, useTheme } from '@/ui';
 import { spacing, radius, controlSize } from '@/ui/tokens';
 
 export type UndoToastViewProps = {
@@ -46,7 +46,7 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
     alignItems: 'center',
     gap: px(spacing[10]),
   },
-  label: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14 },
+  label: { flex: 1, minWidth: 0, ...T.link },
   film: { minHeight: hit(controlSize[52]), borderWidth: 0, paddingRight: px(spacing[12]), gap: px(spacing[8]) },
   filmText: { lineHeight: 18 },
   filmAction: { paddingHorizontal: 0 },

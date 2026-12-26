@@ -1,13 +1,14 @@
 /**
- * Тема заметок (C-Topic). Тема — сама заметка: назад «Все темы», кнопки «открыть группам» / «+» (заметка внутри) / «⋯»,
+ * Тема заметок (C-Topic). Тема — сама заметка: кнопка «Назад», кнопки «открыть группам» / «+» (заметка внутри) / «⋯»,
  * название (своё правится прямо в заголовке), текст темы строками заметки (components/NoteLines — писать можно сразу,
  * ткнув в любое место), ниже — «ЗАМЕТКИ» внутри темы (новые сверху): название и дата, ниже отрывок и счёт чек-листа.
  * Пока открыта клавиатура, вместо нижней навигации — панель заметки с ГОТОВО.
  * Нажатие на заметку — открыть (чужую — только читать), смахнуть влево — удалить свою.
- * Удержание — быстрые действия над поднятой строкой. Прокрутка подменяется (PullScrollView — обновление потягиванием).
+ * Удержание — выбор нескольких заметок. Прокрутка подменяется (PullScrollView — обновление потягиванием).
  */
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { selectionHeader } from '../lists/selection';
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import type { NoteBlock } from '@/lib/note';
@@ -21,7 +22,6 @@ import {
   SectionBox,
   SelectBar,
   type SelectAction,
-  fonts,
   TopBar,
   size as S,
   space,
@@ -100,11 +100,8 @@ export type TopicScreenProps = {
   onDeleteSelected?: () => void;
   /** Действия панели выбора (свои у типа) */
   selectActions?: readonly SelectAction[];
-  /** «Выбрать» в шапке заметок; кнопки «все» на экране нет */
-  onStartSelect?: () => void;
+  /** Выбрать все свои / очистить выбор */
   onSelectAll?: () => void;
-  /** «⋯» панели выбора */
-  onSelectMore?: () => void;
   allSelected?: boolean;
   onOpenIdea?: (id: ID) => void;
   onHoldIdea?: (id: ID, lift: LiftTarget) => void;
@@ -271,11 +268,8 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
         {ideas.length ? (
           <SectionBox
             title="Заметки"
-            count={selecting ? `${picked.size}/${ideas.length}` : String(ideas.length)}
-            action={selecting
-              ? props.onSelectAll && !props.allSelected ? { label: 'Все', accessibilityLabel: 'Выбрать все', onPress: props.onSelectAll } : undefined
-              : props.onStartSelect ? { label: 'Выбрать', onPress: props.onStartSelect } : undefined}
-            secondaryAction={selecting && props.onCancelSelect ? { label: 'Отмена', onPress: props.onCancelSelect } : undefined}
+            count={String(selecting ? picked.size : ideas.length)}
+            {...selectionHeader(props)}
             style={styles.notes}
           >
             <ListMotion>
@@ -311,7 +305,6 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
         <SelectBar
           onCancel={props.onCancelSelect}
           count={picked.size}
-          onMore={props.onSelectMore}
           actions={props.selectActions ?? []}
           style={[styles.abs, { bottom: insets.bottom + S.navBottom }]}
         />
@@ -334,7 +327,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
   title: { height: px(controlSize[40]), justifyContent: 'center' },
-  titleText: { fontFamily: fonts.sans700, fontSize: 34, lineHeight: 40, letterSpacing: -1.7 },
+  titleText: { ...T.h1 },
   access: { alignSelf: 'flex-start', height: hit(controlSize[26]), marginBottom: px(spacing[12]), paddingHorizontal: px(spacing[8]), borderRadius: radius.control, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(spacing[6]) },
   accessText: { flexShrink: 1 },
   notes: { marginTop: px(spacing[12]) },

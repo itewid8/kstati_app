@@ -1,5 +1,6 @@
 // После expo export -p web, с playwright-core и Chrome: node scripts/ui-scale.mjs dist-web
 import { chromium } from 'playwright-core';
+import { holdRow } from './hold-row.mjs';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
@@ -347,8 +348,8 @@ async function checkWatch(browser, width, theme) {
     await row(first).waitFor();
     await tap('В очереди');
     assert.deepEqual(await pos(first), at);
-    await tap('Выбрать');
-    await row(first).tap();
+    assert.equal(await button('Выбрать').count(), 0);
+    await holdRow(page, row(first));
     await page.waitForTimeout(260);
     await snap('pick');
     assert.deepEqual(await pos(first), at);
@@ -358,15 +359,17 @@ async function checkWatch(browser, width, theme) {
     assert.equal(await order(next), '2');
     await row(first).tap();
     assert.equal(await order(next), '1');
-    await tap('Выбрано 1');
-    await tap('Выбрать все');
-    await tap('Выбрано 11');
+    assert.equal(await button('Снять выделение').count(), 0);
+    await tap('Выделить всё');
+    assert.equal(await button('Выделить всё').count(), 0);
+    assert.equal(await page.getByRole('checkbox',{checked:true}).count(),11);
     await tap('Снять выделение');
-    await button('Выбрано 0').waitFor();
-    await tap(/^Отмена/);
+    await button('Выделить всё').waitFor();
+    assert.equal(await page.getByRole('checkbox',{checked:true}).count(),0);
+    await tap(/^Отмен/);
     await cb(next).tap();
-    await tap('Выбрать');
-    await row(next).tap();
+    assert.equal(await button('Выбрать').count(), 0);
+    await holdRow(page, row(next));
     await row(first).tap();
     await snap('mixed');
     assert.equal(await order(next), '1');
@@ -379,8 +382,8 @@ async function checkWatch(browser, width, theme) {
     assert.equal(await cb(first).isChecked(), false);
     assert.equal(await cb(next).isChecked(), true);
     await cb(next).tap();
-    await tap('Выбрать');
-    await row(first).tap();
+    assert.equal(await button('Выбрать').count(), 0);
+    await holdRow(page, row(first));
     await tap('Удалить');
     await tap('В корзину · 1');
     assert.equal(await row(first).count(), 0);

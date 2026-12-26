@@ -10,7 +10,7 @@ import { useBug } from '@/lib/bugReport';
 import { logError } from '@/lib/diag';
 import { PushButton, fonts, useTheme } from '@/ui';
 import { BugReport } from './BugReport';
-import { spacing } from '@/ui/tokens';
+import { spacing, type as T } from '@/ui/tokens';
 
 export function ErrorScreen({ error, retry }: { error: Error; retry: () => void | Promise<void> }) {
   const { c } = useTheme();
@@ -40,5 +40,5 @@ export function ErrorScreen({ error, retry }: { error: Error; retry: () => void 
 const styles = StyleSheet.create({
   screen: { flex: 1, padding: spacing[24], justifyContent: 'center', gap: spacing[12] },
   title: { fontFamily: fonts.sans600, fontSize: 28, lineHeight: 32, letterSpacing: -1 },
-  message: { fontFamily: fonts.mono400, fontSize: 11, lineHeight: 16, marginBottom: spacing[12] },
+  message: { ...T.message, marginBottom: spacing[12] },
 });

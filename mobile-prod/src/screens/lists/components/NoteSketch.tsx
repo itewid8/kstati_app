@@ -5,7 +5,7 @@ import {
   type GestureResponderEvent, type ViewStyle,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { fonts, PushButton, size as S, type as T, useTheme } from '@/ui';
+import { PushButton, size as S, type as T, useTheme } from '@/ui';
 import { Text } from '@/ui/ScaledText';
 import { spacing, radius, controlSize } from '@/ui/tokens';
 
@@ -175,5 +175,5 @@ const styles = StyleSheet.create({
   swatch: { width: controlSize[44], height: controlSize[44], borderRadius: radius.control, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   dot: { width: controlSize[28], height: controlSize[28] },
   button: { borderRadius: radius.control, flexGrow: 1 },
-  label: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  label: { ...T.secondaryMedium },
 });

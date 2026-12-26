@@ -8,7 +8,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
 import type { PersonColor } from '@/lib/types';
-import { Icon, Marquee, fonts, size as S, type as T, useInputColors, useTheme } from '@/ui';
+import { Icon, Marquee, size as S, type as T, useInputColors, useTheme } from '@/ui';
 import { PersonStrip } from '../../voice/components/PersonStrip';
 import { spacing, radius, controlSize } from '@/ui/tokens';
 
@@ -94,7 +94,7 @@ export const SheetCard = memo(function SheetCard({ title, tag, meta, colors = NO
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   card: { borderRadius: radius.section, borderWidth: S.border, paddingVertical: px(spacing[10]), paddingHorizontal: px(spacing[12]), gap: px(spacing[4]) },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(spacing[8]) },
-  title: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 15 },
+  title: { flex: 1, minWidth: 0, ...T.itemTitle },
   input: { padding: 0, minHeight: controlSize[20] },
   multiline: { maxHeight: 132, lineHeight: 20 },
   struck: { textDecorationLine: 'line-through' },

@@ -51,7 +51,7 @@ function LoadingSkeleton() {
       <Text
         accessible
         accessibilityLiveRegion="polite"
-        style={{ marginTop: 32, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20, color: c.muted, textAlign: 'center' }}
+        style={{ marginTop: 32, ...T.body, color: c.muted, textAlign: 'center' }}
       >
         Загружаем записи…
       </Text>
@@ -131,9 +131,7 @@ export const OnboardingContainer = signedInOnly(function Onboarding() {
                 style={{
                   marginTop: spacing[10],
                   maxWidth: 285,
-                  fontFamily: fonts.sans400,
-                  fontSize: 14,
-                  lineHeight: 20,
+                  ...T.body,
                   color: c.muted,
                   textAlign: 'center',
                 }}

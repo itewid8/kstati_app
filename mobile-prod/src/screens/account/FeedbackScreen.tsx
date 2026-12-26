@@ -7,7 +7,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View, type TextStyle } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
 import type { FeedbackKind } from '@/lib/api';
-import { Icon, ModalSheet, PushButton, fonts, size as S, space, type as T, useInputColors, useTheme } from '@/ui';
+import { Icon, ModalSheet, PushButton, size as S, space, type as T, useInputColors, useTheme } from '@/ui';
 import { AccountPage, MenuCard, MenuRow } from './components/AccountMenu';
 import type { PageInsets } from './components/AccountPage';
 import { ErrorLine } from './components/ErrorLine';
@@ -213,12 +213,12 @@ export const FeedbackScreen = memo(function FeedbackScreen(props: FeedbackScreen
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   root: { flex: 1 },
   panel: { borderRadius: radius.section, borderWidth: S.border },
-  input: { height: px(178), padding: px(spacing[12]), fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
+  input: { height: px(178), padding: px(spacing[12]), ...T.fieldBody },
   tools: { marginHorizontal: px(spacing[12]), borderTopWidth: S.hairline, minHeight: hit(47), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  counter: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 12 },
+  counter: { ...T.rowMeta },
   mic: { width: hit(controlSize[44]), height: hit(controlSize[44]), marginRight: -spacing[10], alignItems: 'center', justifyContent: 'center' },
   recording: { flexDirection: 'row', gap: px(spacing[14]) },
   textButton: { minHeight: hit(controlSize[44]), justifyContent: 'center' },
   footer: { borderTopWidth: S.hairline, paddingTop: px(spacing[14]), paddingHorizontal: space.side, gap: px(spacing[8]) },
-  note: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
+  note: { ...T.body },
 }));

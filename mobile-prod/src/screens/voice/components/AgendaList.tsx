@@ -5,7 +5,7 @@ import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
 import { Marquee, SectionBox, fonts, size as S, useTheme } from '@/ui';
 import { PersonStrip } from './PersonStrip';
-import { spacing, controlSize } from '@/ui/tokens';
+import { spacing, controlSize, type as T } from '@/ui/tokens';
 
 export type AgendaItem = {
   id: ID;
@@ -87,7 +87,7 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
     justifyContent: 'space-between',
   },
   dayLabel: { fontFamily: fonts.mono600, fontSize: 8.5, letterSpacing: 0.68 },
-  dayNote: { fontFamily: fonts.mono400, fontSize: 8.5, letterSpacing: 0.68 },
+  dayNote: { ...T.dayLabel },
   /** 26 + разделитель 1 */
   row: {
     height: 27,

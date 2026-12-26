@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { fonts, Icon, size as S, useTheme } from '@/ui';
+import { Icon, size as S, useTheme } from '@/ui';
 import { createDensityStyles } from '@/ui/density';
 import { Text, useRowHeight } from '@/ui/ScaledText';
-import { spacing } from '@/ui/tokens';
+import { spacing, type as T } from '@/ui/tokens';
 
 function InvitationRow({ label, first, open, onPress }: { label: string; first?: boolean; open?: boolean; onPress: () => void }) {
   const s = useStyles();
@@ -39,6 +39,6 @@ export function GroupInvitation({ onCreate, onJoin }: { onCreate: () => void; on
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]), paddingLeft: px(spacing[8]), paddingRight: px(spacing[10]) },
   pressed: { opacity: 0.6 },
-  label: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 17 },
-  text: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18, paddingHorizontal: px(spacing[8]), paddingBottom: px(spacing[10]) },
+  label: { flex: 1, minWidth: 0, ...T.rowLabel },
+  text: { ...T.detail, paddingHorizontal: px(spacing[8]), paddingBottom: px(spacing[10]) },
 }));

@@ -3,7 +3,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { Marquee, fonts, size as S, useTheme } from '@/ui';
-import { spacing, radius, controlSize } from '@/ui/tokens';
+import { spacing, radius, controlSize, type as T } from '@/ui/tokens';
 
 type Props = {
   /** «УЖЕ ЕСТЬ», «КАРИНА ЗАНЯТА» */
@@ -43,7 +43,7 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   box: { borderRadius: radius.control, borderWidth: S.border, minHeight: 37, paddingLeft: px(spacing[11]), paddingRight: px(spacing[4]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]) },
   strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
   label: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.54, textTransform: 'uppercase' },
-  text: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 12 },
+  text: { flex: 1, minWidth: 0, ...T.footnote },
   button: { height: controlSize[26], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: px(spacing[8]), alignItems: 'center', justifyContent: 'center' },
   buttonLabel: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.72, textTransform: 'uppercase' },
 }));

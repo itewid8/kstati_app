@@ -4,7 +4,7 @@ import { createDensityStyles } from './density';
 import { DIALOG_WIDTH, useDesktop } from './desktop';
 import { SheetHead } from './SheetHead';
 import { Text } from './ScaledText';
-import { fonts, radius, size as S, space, spacing } from './tokens';
+import { type as T, radius, size as S, space, spacing } from './tokens';
 import { useTheme } from './useTheme';
 
 type Props = {
@@ -57,5 +57,5 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   scroll: { flexGrow: 0, flexShrink: 1 },
   body: { paddingTop: spacing[8], paddingHorizontal: space.side, gap: px(spacing[10]) },
   grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: px(spacing[4]) },
-  text: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20, marginBottom: px(spacing[4]) },
+  text: { ...T.body, marginBottom: px(spacing[4]) },
 }));

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
+import { holdRow } from './hold-row.mjs';
 
 const dir = path.resolve(process.argv[2] || 'dist-web');
 const origin = 'https://layout.test';
@@ -145,7 +146,16 @@ async function check(width, theme, uiScale, combined = false) {
     assert.match(before[5],/Geist_600SemiBold/);
     if(uiScale===100)assert.equal(before[0],61);
     await txt('Я и Коллега').waitFor();
-    await tap('Выбрать');
+    assert.equal(await btn('Выбрать').count(),0);
+    await holdRow(page,btn(meet));
+    await txt('Выбрано · 1').waitFor();
+    await btn('Выделить всё').waitFor();
+    await tap('Выделить всё');
+    await btn('Снять выделение').waitFor();
+    assert.equal(await btn('Выделить всё').count(),0);
+    await tap('Снять выделение');
+    await txt('Выбрано · 0').waitFor();
+    await btn('Выделить всё').waitFor();
     await choose(meet).tap();
     await choose('Забрать заказ').tap();
     await txt('Выбрано · 2').waitFor();
@@ -213,6 +223,12 @@ async function check(width, theme, uiScale, combined = false) {
     await tap('Показать подзадачи');
     await btn('Свернуть подзадачи').waitFor();
     const step = btn('Выехать из отеля');
+    for (const row of [btn(/^Поездка/), step]) {
+      await holdRow(page, row);
+      await txt('Выбрано · 1').waitFor();
+      await tap('Отменить выбор');
+      await btn('Свернуть подзадачи').waitFor();
+    }
     await step.scrollIntoViewIfNeeded();
     await snap('steps');
     const yStep = async () => (await step.boundingBox()).y;

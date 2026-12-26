@@ -9,7 +9,7 @@ import { Text } from '@/ui/ScaledText';
 import type { SpendView } from '@/adapters/account/spend';
 import { Icon, SectionBox, fonts, size as S, space, useTheme } from '@/ui';
 import { AccountHeader } from './components/AccountHeader';
-import { spacing, controlSize, radius } from '@/ui/tokens';
+import { spacing, controlSize, radius, type as T } from '@/ui/tokens';
 
 export type SpendPeriod = { key: number; label: string; on: boolean };
 
@@ -167,7 +167,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   body: { marginTop: px(spacing[12]), gap: px(spacing[8]) },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: px(spacing[6]) },
   chip: { minHeight: hit(controlSize[44]), minWidth: controlSize[44], paddingHorizontal: px(spacing[12]), borderRadius: radius.compact, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  chipText: { fontFamily: fonts.sans500, fontSize: 13 },
+  chipText: { ...T.compactLabel },
   wait: { marginTop: px(spacing[24]) },
   box: { borderRadius: radius.control, borderWidth: S.hairline, padding: px(spacing[12]), gap: px(spacing[6]) },
   total: { fontFamily: fonts.sans600, fontSize: 28, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
@@ -181,9 +181,9 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   axis: { flexDirection: 'row', justifyContent: 'space-between' },
   row: { minHeight: hit(controlSize[52]), paddingHorizontal: px(spacing[10]), paddingVertical: px(spacing[6]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
   text: { flex: 1, minWidth: 0, gap: px(spacing[3]) },
-  title: { fontFamily: fonts.sans500, fontSize: 14 },
-  meta: { fontFamily: fonts.sans500, fontSize: 13 },
-  value: { fontFamily: fonts.sans500, fontSize: 13, fontVariant: ['tabular-nums'] },
+  title: { ...T.link },
+  meta: { ...T.compactLabel },
+  value: { ...T.compactLabel, fontVariant: ['tabular-nums'] },
   rate: { flexDirection: 'row' },
   rateBtn: { width: hit(controlSize[44]), height: hit(controlSize[44]), alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
 }));

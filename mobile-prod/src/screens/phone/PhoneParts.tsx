@@ -4,7 +4,7 @@ import { memo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import type { PhoneAccess } from '@/lib/phoneCalendarNative';
-import { Icon, fonts, size as S, type as T, useTheme } from '@/ui';
+import { Icon, size as S, type as T, useTheme } from '@/ui';
 import { spacing, radius, controlSize } from '@/ui/tokens';
 
 /** Нет доступа, нет модуля в сборке или пусто — строка и (если есть) одна кнопка */
@@ -62,7 +62,7 @@ export const Tick = memo(function Tick({ on }: { on: boolean }) {
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   box: { borderRadius: radius.control, borderWidth: S.border, padding: px(spacing[12]), gap: px(spacing[12]) },
-  text: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  text: { ...T.secondaryMedium },
   button: { height: hit(controlSize[44]), borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   buttonText: T.action,
   loading: { height: 80, alignItems: 'center', justifyContent: 'center' },

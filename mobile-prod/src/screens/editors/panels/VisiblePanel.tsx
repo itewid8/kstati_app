@@ -10,7 +10,7 @@ import type { ID } from '@/lib/types';
 import { Icon, Marquee, fonts, size as S, useTheme } from '@/ui';
 import { PanelLabel } from '../components/FieldTable';
 import { ET } from '../components/text';
-import { controlSize, spacing, radius } from '@/ui/tokens';
+import { controlSize, spacing, radius, type as T } from '@/ui/tokens';
 
 export type VisibleGroup = {
   id: ID;
@@ -78,7 +78,7 @@ export const VisiblePanel = memo(function VisiblePanel({ onlyMe, groups, onToggl
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   only: { height: hit(controlSize[40]), borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: px(spacing[10]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
-  onlyText: { flex: 1, fontFamily: fonts.mono600, fontSize: 10, letterSpacing: 0.8 },
+  onlyText: { flex: 1, ...T.chip },
   box: { borderRadius: radius.control, borderWidth: S.border },
   /** Кнопка 44 вместе с разделителем (border-box) */
   group: { height: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]), paddingHorizontal: px(spacing[10]) },

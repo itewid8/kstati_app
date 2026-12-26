@@ -8,13 +8,13 @@ import { Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type 
 import { Text, useUiScale } from '@/ui/ScaledText';
 import { useStore } from '@/lib/store';
 import { Icon, type IconName } from './Icon';
-import { fonts, size as S, radius, spacing, controlSize, navEdges } from './tokens';
+import { fonts, size as S, radius, spacing, controlSize, navEdges, type as T } from './tokens';
 import { useTheme } from './useTheme';
 
 /** n — к скольким применится (нет — без числа, например «ПЕРЕНЕСТИ…» с выбором) */
 export type SelectAction = { label: string; n?: number; onPress?: () => void; danger?: boolean };
 
-/** Панель из трёх кнопок: «Выбрано N», смена статуса, «Удалить» */
+/** Панель из двух кнопок: смена статуса и «Удалить»; число выбранных стоит в шапке секции */
 export type SteadySelect = {
   /** «Посмотрели», «Уже у меня» */
   doneLabel: string;
@@ -22,11 +22,6 @@ export type SteadySelect = {
   undoLabel: string;
   /** Открыта история: без выбранных кнопка статуса показывает undoLabel */
   history?: boolean;
-  /** По умолчанию «Выбрать все» */
-  allLabel?: string;
-  allSelected?: boolean;
-  onSelectAll?: () => void;
-  onClear?: () => void;
 };
 
 type Props = { actions: readonly SelectAction[]; onCancel?: () => void; style?: StyleProp<ViewStyle>;
@@ -34,7 +29,7 @@ type Props = { actions: readonly SelectAction[]; onCancel?: () => void; style?: 
   count?: number;
   /** Ячейка «Ещё» */
   onMore?: () => void;
-  /** Вид на всю ширину с тремя кнопками; число выбранных — в count */
+  /** Вид на всю ширину с двумя кнопками; число выбранных — в count */
   steady?: SteadySelect;
 };
 
@@ -46,7 +41,7 @@ const normalCase = (label: string) =>
 const isUndo = (a: SelectAction) => /очеред|хочу|верн|списо/i.test(a.label);
 
 function SteadyBar({ actions, style, count, steady }: { actions: readonly SelectAction[]; style?: StyleProp<ViewStyle>; count: number; steady: SteadySelect }) {
-  const { doneLabel, undoLabel, history, allLabel = 'Выбрать все', allSelected, onSelectAll, onClear } = steady;
+  const { doneLabel, undoLabel, history } = steady;
   const setMenu = useStore.getState().setMenu;
   const enabled = (a: SelectAction) => count > 0 && (a.n === undefined || a.n > 0);
   const labelOf = (a: SelectAction) => (isUndo(a) ? undoLabel : doneLabel);
@@ -57,10 +52,6 @@ function SteadyBar({ actions, style, count, steady }: { actions: readonly Select
   const danger = actions.find((a) => a.danger);
   const canDelete = !!danger && enabled(danger);
 
-  const pickActions = [
-    ...(onSelectAll && !(allSelected && count > 0) ? [{ label: allLabel, onPress: () => onSelectAll() }] : []),
-    ...(onClear && count > 0 ? [{ label: 'Снять выделение', onPress: () => onClear() }] : []),
-  ];
   const changeStatus = () => {
     if (mixed) {
       setMenu({
@@ -79,11 +70,18 @@ function SteadyBar({ actions, style, count, steady }: { actions: readonly Select
   const undo = !mixed && (single ? isUndo(single) : !!history);
   return (
     <Cells style={style} cells={[
-      { key: 'count', icon: 'dots', label: `Выбрано ${count}`, off: !pickActions.length, onPress: () => setMenu({ title: 'Выбор записей', actions: pickActions }) },
       { key: 'status', icon: undo ? 'undo' : 'check', label: mixed ? 'Изменить статус' : undo ? undoLabel : doneLabel, off: !single, onPress: changeStatus },
       { key: 'delete', icon: 'trash', label: 'Удалить', danger: true, off: !canDelete, onPress: remove },
-    ]} />
+    ]}>
+      <LiveCount count={count} />
+    </Cells>
   );
+}
+
+/** Число выбранных видно в списке; здесь — объявление для чтения с экрана */
+function LiveCount({ count }: { count: number }) {
+  const styles = useStyles();
+  return <View accessible accessibilityLabel={`Выбрано: ${count}`} accessibilityLiveRegion="polite" pointerEvents="none" style={styles.live} />;
 }
 
 type Cell = { key: string; icon: IconName; label: string; off?: boolean; danger?: boolean; onPress?: () => void };
@@ -160,15 +158,13 @@ const iconOf = (a: SelectAction): IconName =>
   a.danger ? 'trash' : /копир/i.test(a.label) ? 'copy' : /тему|архив/i.test(a.label) ? 'folder' : /перенес/i.test(a.label) ? 'calendar' : isUndo(a) ? 'undo' : 'check';
 
 export const SelectBar = memo(function SelectBar({ actions, style, count, onMore, steady }: Props) {
-  const styles = useStyles();
   if (steady) return <SteadyBar actions={actions} style={style} count={count ?? 0} steady={steady} />;
   return (
     <Cells style={style} cells={[
       ...actions.map((a): Cell => ({ key: a.label, icon: iconOf(a), label: normalCase(a.label), danger: a.danger, off: a.n === 0 || count === 0, onPress: a.onPress })),
       ...(onMore ? [{ key: 'more', icon: 'dots' as const, label: 'Ещё', onPress: onMore }] : []),
     ]}>
-      {/* Число выбранных стоит в шапке секции; здесь — объявление для чтения с экрана */}
-      {count !== undefined ? <View accessible accessibilityLabel={`Выбрано: ${count}`} accessibilityLiveRegion="polite" pointerEvents="none" style={styles.live} /> : null}
+      {count !== undefined ? <LiveCount count={count} /> : null}
     </Cells>
   );
 });
@@ -185,7 +181,7 @@ const useStyles = createDensityStyles(({ nav, px, hit }) => StyleSheet.create({
   live: { position: 'absolute', width: 1, height: 1 },
   mark: { width: hit(S.checkTap), height: hit(S.checkTap), alignItems: 'center', justifyContent: 'center' },
   box: { flexShrink: 0, width: controlSize[20], height: controlSize[20], borderRadius: radius.mark, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  order: { fontFamily: fonts.mono600, fontSize: 11, lineHeight: 14 },
+  order: { ...T.badge },
   orderSmall: { fontSize: 8 },
   mini: { position: 'absolute', right: -6, bottom: -6, width: controlSize[12], height: controlSize[12], borderRadius: radius.mark, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 }));

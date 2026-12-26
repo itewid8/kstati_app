@@ -14,7 +14,7 @@ import type { ID } from '@/lib/types';
 import { Icon, fonts, size as S, useInputColors, useTheme } from '@/ui';
 import { openMenu } from './ActionMenu';
 import { Sheet } from './Sheet';
-import { spacing, controlSize, radius } from '@/ui/tokens';
+import { spacing, controlSize, radius, type as T } from '@/ui/tokens';
 
 const close = () => useStore.getState().setNoteInbox(null);
 const PREVIEW_LINES = 8;
@@ -166,13 +166,13 @@ export function NoteShareSheet() {
 const styles = StyleSheet.create({
   gap4: { gap: spacing[4] },
   gap6: { gap: spacing[6] },
-  cap: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.72 },
+  cap: { ...T.eyebrow },
   title: { height: controlSize[44], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[10], fontFamily: fonts.sans700, fontSize: 18, letterSpacing: -0.5 },
   box: { borderRadius: radius.control, borderWidth: S.border },
   preview: { paddingHorizontal: spacing[12], paddingVertical: spacing[10], gap: spacing[4] },
   line: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[8] },
   square: { width: controlSize[14], height: controlSize[14], marginTop: spacing[3], borderRadius: radius.mark, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  lineText: { flex: 1, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
+  lineText: { flex: 1, ...T.body },
   lineHead: { flex: 1, fontFamily: fonts.sans700, fontSize: 15, lineHeight: 20 },
   done: { textDecorationLine: 'line-through' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[6] },
@@ -180,9 +180,9 @@ const styles = StyleSheet.create({
   dashed: { borderStyle: 'dashed' },
   chipText: { fontFamily: fonts.mono400, fontSize: 9.5, letterSpacing: 0.6 },
   chipOn: { fontFamily: fonts.mono600, fontSize: 9.5, letterSpacing: 0.6 },
-  topicInput: { height: controlSize[40], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[10], fontFamily: fonts.sans500, fontSize: 14 },
+  topicInput: { height: controlSize[40], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[10], ...T.link },
   buttons: { flexDirection: 'row', gap: spacing[8], paddingTop: spacing[10] },
   button: { flex: 1, height: controlSize[44], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   main: { flex: 1.6 },
-  buttonText: { fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: 1 },
+  buttonText: { ...T.compactAction },
 });

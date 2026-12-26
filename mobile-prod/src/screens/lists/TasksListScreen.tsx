@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor, TaskKind } from '@/lib/types';
 import { BottomNav, ListMotion, RowMotion, SectionBox, SelectBar, Snowfall, WIN, WINTER, fonts, size as S, space, tint, type as T, useTheme, type LiftTarget, type NavTab } from '@/ui';
-import type { SelectionProps } from './selection';
+import { selectionHeader, type SelectionProps } from './selection';
 import { CAL, CalendarTop, NO_INSETS } from '@/screens/calendar/components/CalendarScaffold';
 import { PeriodDay, PeriodTitle } from '@/screens/calendar/components/PeriodBar';
 import { ViewSwitch, VIEW_HEIGHT, type TasksSwitchValue } from '@/screens/calendar/components/ViewSwitch';
@@ -97,7 +97,7 @@ export type TasksListScreenProps = SelectionProps & {
   onToggleTask?: (id: ID, done: boolean) => void;
   onOpenTask?: (id: ID) => void;
   onOpenPlan?: (id: ID) => void;
-  /** Удержание дела, плана или шага (быстрые действия): id и нажатая строка */
+  /** Удержание выбирает дело, план или шаг */
   onLongPressTask?: (id: ID, lift: LiftTarget) => void;
   onAdd?: () => void;
   onOpenFeed?: () => void;
@@ -192,10 +192,7 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
     };
   };
   const todaySection = sections.find((sec) => sec.id === 'today');
-  const count = allowed?.size ?? sections.reduce((n, sec) => n + sec.items.length, 0);
-  const selectButton = selected
-    ? props.onCancelSelect ? { label: 'Отмена', onPress: props.onCancelSelect } : undefined
-    : props.onStartSelect && count ? { label: 'Выбрать', onPress: props.onStartSelect } : undefined;
+  const selectHeader = selectionHeader(props);
   const renderEntry = (item: TaskListEntry, i: number) => {
     const first = i === 0;
     if (item.kind === 'task') {
@@ -229,7 +226,29 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
         onOpenFeed={props.onOpenFeed} onOpenSettings={props.onOpenSettings} onAdd={props.onAdd} />
       <View style={[styles.edge, styles.row, { top: top + CAL.periodTop, height: CAL.periodHeight }]}>
         {selected ? (
-          <Text numberOfLines={1} accessibilityLiveRegion="polite" style={[T.h1, { color: c.text }]}>{`Выбрано · ${selected.length}`}</Text>
+          <View style={styles.selectBar}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              accessibilityLiveRegion="polite"
+              style={[T.section, styles.selectCount, { color: c.text }]}
+            >{`Выбрано · ${selected.length}`}</Text>
+            {[selectHeader.action, selectHeader.secondaryAction].map((a, n) =>
+              a ? (
+                <Pressable
+                  key={n}
+                  onPress={a.onPress}
+                  accessibilityRole="button"
+                  accessibilityLabel={a.accessibilityLabel ?? a.label}
+                  hitSlop={{ top: 12, bottom: 12, left: 3, right: 3 }}
+                  style={({ pressed }) => [styles.selectBtn, pressed && styles.selectBtnPressed]}
+                >
+                  <Text numberOfLines={1} style={[T.section, { color: c.text }]}>{a.label}</Text>
+                </Pressable>
+              ) : null,
+            )}
+          </View>
         ) : today ? (
           <>
             <PeriodDay today day={Number(parts(today).d)} month={MONTHS_GEN[monthIndex(today)] ?? ''} year={parts(today).y}
@@ -269,7 +288,6 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
                 onCount={day ? { label: `Открыть день ${dayLabel(day)}`, onPress: () => props.onDay?.(day), disabled: !!selected } : undefined}
                 collapsed={!!sec.collapsed}
                 onToggle={() => props.onToggleSection?.(sec.id)}
-                action={i === 0 ? selectButton : undefined}
                 snow={WINTER && i === 0 ? 19 : undefined}
                 style={styles.section}
               >
@@ -280,7 +298,7 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
         </ListMotion>
       </ScrollView>
       {selected ? (
-        <SelectBar actions={props.selectActions ?? []} style={[styles.abs, { bottom: insets.bottom + S.navBottom }]} />
+        <SelectBar count={selected.length} actions={props.selectActions ?? []} style={[styles.abs, { bottom: insets.bottom + S.navBottom }]} />
       ) : (
         <BottomNav active="tasks" onSelect={props.onNavigate} onRec={props.onRec} onAdd={props.onAdd} addLabel="Добавить"
           style={[styles.abs, { bottom: insets.bottom + S.navBottom }]} />
@@ -294,6 +312,10 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   // Период и переключатель — на тех же полях при любом масштабе, как в календаре.
   edge: { position: 'absolute', left: space.side, right: space.side },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing[14] },
+  selectBar: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[14] / 2 },
+  selectCount: { flex: 1, minWidth: 0 },
+  selectBtn: { flexShrink: 0 },
+  selectBtnPressed: { opacity: 0.6 },
   /** Справа место снеговика на переключателе */
   progress: { flex: 1, minWidth: 0, marginRight: 60, gap: spacing[6] },
   progressHead: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -301,12 +323,12 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   progressCount: { fontFamily: fonts.mono600 },
   ticks: { height: controlSize[12], flexDirection: 'row', gap: spacing[2] },
   tick: { flex: 1 },
-  filter: { flex: 1, minWidth: 0, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 12 },
+  filter: { flex: 1, minWidth: 0, ...T.rowMeta },
   reset: { height: controlSize[26], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[8], justifyContent: 'center' },
   off: { opacity: 0.4 },
   scroll: { position: 'absolute', left: 0, right: 0 },
   /** Зимой сверху место под сугроб первой секции */
   list: { paddingTop: WINTER ? spacing[26] : spacing[10], paddingHorizontal: px(space.side), paddingBottom: px(spacing[10]) },
   section: { borderRadius: radius.section, marginBottom: px(spacing[9]) },
-  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 18, padding: px(spacing[12]) },
+  empty: { ...T.empty, padding: px(spacing[12]) },
 }));

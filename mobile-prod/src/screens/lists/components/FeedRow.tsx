@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { Text } from '@/ui/ScaledText';
-import { fonts, size as S, type as T, useTheme } from '@/ui';
+import { size as S, type as T, useTheme } from '@/ui';
 import { controlSize, radius, spacing } from '@/ui/tokens';
 
 const LONG_PRESS_MS = 360;
@@ -144,10 +144,10 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   compactNext: { minHeight: px(50) + S.hairline },
   pressed: { opacity: 0.6 },
   avatar: { borderRadius: radius.compact, width: controlSize[28], height: controlSize[28], flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
-  letter: { fontFamily: fonts.mono600, fontSize: 12 },
+  letter: { ...T.time },
   body: { flex: 1, minWidth: 0, gap: px(spacing[2]) },
   gone: { textDecorationLine: 'line-through' },
   side: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(spacing[6]) },
-  time: { fontFamily: fonts.mono500, fontSize: 11, lineHeight: 14 },
+  time: { ...T.inlineValue },
   dot: { width: 7, height: 7, borderRadius: 4, flexShrink: 0 },
 }));

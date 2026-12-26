@@ -14,7 +14,7 @@ import { SheetSection } from './components/ChoiceSection';
 import { Notice } from './components/Notice';
 import { OptionList, type OptionItem } from './components/OptionList';
 import { SheetCard } from './components/SheetCard';
-import { radius, controlSize, spacing } from '@/ui/tokens';
+import { radius, controlSize, spacing, type as T } from '@/ui/tokens';
 
 export type ChangeBlockProps = {
   card: VoiceTaskCard;
@@ -65,7 +65,7 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'stretch', minHeight: hit(controlSize[40]) },
   rowSep: { minHeight: hit(40) + S.hairline, borderTopWidth: S.hairline },
   labelCell: { width: 72, flexShrink: 0, justifyContent: 'center', paddingLeft: px(spacing[8]), borderRightWidth: S.hairline },
-  label: { fontFamily: fonts.mono400, fontSize: 8.5, letterSpacing: 0.68 },
+  label: { ...T.dayLabel },
   valueCell: { flex: 1, justifyContent: 'center', gap: px(spacing[2]), paddingVertical: px(spacing[4]), paddingHorizontal: px(spacing[10]) },
   was: { fontFamily: fonts.mono400, fontSize: 9.5, textDecorationLine: 'line-through' },
   now: { fontFamily: fonts.mono600, fontSize: 11.5 },

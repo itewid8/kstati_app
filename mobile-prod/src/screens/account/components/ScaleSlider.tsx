@@ -4,7 +4,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { UI_SCALES, type UiScale } from '@/lib/uiScale';
 import { fonts, size as S, useTheme } from '@/ui';
 import { Text } from '@/ui/ScaledText';
-import { spacing, controlSize, radius } from '@/ui/tokens';
+import { spacing, controlSize, radius, type as T } from '@/ui/tokens';
 
 const THUMB = 16;
 const AREA = 30;
@@ -67,5 +67,5 @@ const styles = StyleSheet.create({
   track: { position: 'absolute', left: 0, right: 0, top: (AREA - S.border) / 2, height: S.border },
   thumb: { position: 'absolute', top: (AREA - 20) / 2, width: THUMB, borderRadius: radius.mark, height: controlSize[20] },
   labels: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: -spacing[4] },
-  label: { width: controlSize[24], textAlign: 'center', fontFamily: fonts.mono400, fontSize: 10, lineHeight: 12 },
+  label: { width: controlSize[24], textAlign: 'center', ...T.rowMeta },
 });

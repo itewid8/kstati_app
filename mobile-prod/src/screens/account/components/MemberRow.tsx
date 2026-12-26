@@ -3,7 +3,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import type { PersonColor } from '@/lib/types';
-import { Icon, Marquee, fonts, size as S, type as T, useTheme } from '@/ui';
+import { Icon, Marquee, size as S, type as T, useTheme } from '@/ui';
 import { accountText } from './accountTheme';
 import { spacing, controlSize, radius } from '@/ui/tokens';
 
@@ -67,7 +67,7 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
     gap: px(spacing[10]),
   },
   avatar: { width: controlSize[28], height: controlSize[28], flexShrink: 0, alignItems: 'center', borderRadius: radius.compact, justifyContent: 'center' },
-  symbol: { fontFamily: fonts.mono600, fontSize: 13 },
+  symbol: { ...T.code },
   main: { flex: 1, gap: px(spacing[1]) },
   name: T.rowTitle,
   role: { height: controlSize[20], paddingHorizontal: px(spacing[6]), borderRadius: radius.control, borderWidth: S.border, justifyContent: 'center' },

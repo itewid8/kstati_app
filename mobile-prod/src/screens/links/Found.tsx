@@ -94,5 +94,5 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   main: { flex: 1, minWidth: 0, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]), paddingVertical: px(spacing[6]), paddingRight: px(spacing[10]) },
   text: { flex: 1, minWidth: 0, gap: px(spacing[2]) },
   doneTitle: { textDecorationLine: 'line-through' },
-  meta: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 12 },
+  meta: { ...T.rowMeta },
 }));

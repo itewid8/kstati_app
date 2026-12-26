@@ -76,6 +76,19 @@ async function check(width, theme, uiScale, gestures = false) {
       return [x,y,width,height];
     }));
     await btn('Поиск').waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    // Координаты самой надписи, а не только окружающей её кнопки.
+    const groupText = () => btn('Поиск').evaluate(search => {
+      const button = search.parentElement.querySelector(':scope > [role=button]');
+      const label = Array.from(button.querySelectorAll('*')).find(el => el.firstChild?.nodeType === 3 && el.textContent.trim());
+      const style = getComputedStyle(label);
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const { x, y, width, height } = range.getBoundingClientRect();
+      return [label.textContent,style.fontFamily,style.fontSize,style.lineHeight,style.letterSpacing,x,y,width,height];
+    });
+    const initialName = await groupText();
+    assert.equal(initialName[0],groups[0].name);
     const home = await bar();
     assert.equal(home.length,4);
     const navBoxes = () => role('tab','Домой').evaluate(el => Array.from(
@@ -89,6 +102,7 @@ async function check(width, theme, uiScale, gestures = false) {
     for(const tab of ['Хочу','Смотреть','Заметки']){
       await view(tab);
       assert.deepEqual(await bar(),home,tab);
+      assert.deepEqual(await groupText(),initialName,tab+' · надпись группы');
       assert.deepEqual(await navBoxes(),homeNav,tab+' · нижняя панель');
     }
     await view('Дела');
@@ -97,6 +111,7 @@ async function check(width, theme, uiScale, gestures = false) {
     await page.evaluate(()=>document.fonts.ready);
     await snap(gestures?'gestures':'week');
     assert.deepEqual(await bar(),home,'Дела');
+    assert.deepEqual(await groupText(),initialName,'Дела · надпись группы');
     assert.deepEqual(await navBoxes(),homeNav,'Дела · нижняя панель');
     const snowman = () => role('tab','Неделя').locator('..').locator('[data-winter="sprite"]').boundingBox();
     const initial = await snowman();
@@ -177,6 +192,13 @@ async function check(width, theme, uiScale, gestures = false) {
     const weekFont = width >= 390 ? 34 : width >= 360 ? (uiScale > 100 ? 25 : 34) : (uiScale > 100 ? 20 : 25);
     await expectFont(txt('21—27'),weekFont,700);
     await expectFont(txt('Почта'),8,600);
+    const taskTitle = name => btn(name).evaluate(button => {
+      const label = Array.from(button.querySelectorAll('*')).find(el => el.firstChild?.nodeType === 3 && el.textContent.trim());
+      const {fontFamily,fontSize,lineHeight,letterSpacing} = getComputedStyle(label);
+      const box = label.getBoundingClientRect(), cell = button.getBoundingClientRect();
+      return [fontFamily,fontSize,lineHeight,letterSpacing,Math.round(box.x-cell.x),Math.round(box.y-cell.y)];
+    });
+    assert.deepEqual(await taskTitle(/^Выбрать подарки/),await taskTitle(/^Почта,/),'Подписи дел недели');
     await expectFont(btn(/^Вс, 27/).getByText('27',{exact:true}),15,600);
     const buttonBox = async name => {
       const box = await btn(name).boundingBox();
@@ -195,10 +217,14 @@ async function check(width, theme, uiScale, gestures = false) {
     assert.equal(await hourly.count(),await halves.count());
     const hour = (await hourly.nth(1).boundingBox()).y - (await hourly.first().boundingBox()).y;
     assert.ok(Math.abs((await halves.first().boundingBox()).y - (await hourly.first().boundingBox()).y - hour/2)<1);
-    const shift = await buttonBox(/^Смена,/);
+    // При наложении у одной карточки несколько областей нажатия. Родитель задаёт весь интервал.
+    const shiftBlock = btn(/^Смена,/).locator('..');
+    const shift = await shiftBlock.boundingBox();
     const pause = await buttonBox(/^Перерыв,/);
     assert.ok(Math.abs(shift.height+2-5*hour)<1,'Смена длится до полуночи');
-    assert.ok(Math.abs(pause.y-shift.y-hour)<1 && shift.x+shift.width<=pause.x,'Перерыв в 20:00 рядом со сменой');
+    assert.ok(Math.abs(pause.y-shift.y-hour)<1,'Перерыв начинается в 20:00');
+    assert.ok(shift.width > (width-52)/7-3 && pause.width > shift.width*0.8,'Карточки на ширину дня');
+    assert.ok(pause.x > shift.x && Math.abs(pause.x+pause.width-shift.x-shift.width)<1);
     const a = await buttonBox(/^Кофе,/);
     const b = await buttonBox(/^Звонок,/);
     const c = await buttonBox(/^Курьер,/);
@@ -216,6 +242,17 @@ async function check(width, theme, uiScale, gestures = false) {
     const allDay = await buttonBox(/^Выбрать подарки/);
     assert.ok(allDay.y + allDay.height <= (await hourly.first().boundingBox()).y + 1);
     await snap('bars');
+    await shiftBlock.scrollIntoViewIfNeeded();
+    await snap('evening');
+    const resumed = await shiftBlock.boundingBox();
+    const middle = resumed.x + resumed.width / 2;
+    const hitTitle = (x,y) => page.evaluate(([x,y]) => {
+      const area = document.elementFromPoint(x,y)?.closest('[role=button]');
+      return area?.getAttribute('aria-label') ?? area?.parentElement?.querySelector('[aria-label]')?.getAttribute('aria-label');
+    },[x,y]);
+    assert.match(await hitTitle(middle,resumed.y+hour/2),/^Смена,/);
+    assert.match(await hitTitle(middle,resumed.y+hour+pause.height/2),/^Перерыв,/);
+    assert.match(await hitTitle(middle,resumed.y+4.5*hour),/^Смена,/);
     const beforeArrow = await buttonBox('Следующая неделя');
     await btn('Следующая неделя').tap();
     await btn(/^Пн, 28 декабря/).waitFor();
@@ -227,6 +264,11 @@ async function check(width, theme, uiScale, gestures = false) {
     await btn('Предыдущая неделя').tap();
     await btn(/^Пн, 21 декабря/).waitFor();
     assert.deepEqual(await snowman(),initial,'Возврат на исходную неделю');
+    await btn(/^Сб, 26 декабря/).tap();
+    await active('День');
+    await snap('day-captions');
+    assert.deepEqual((await taskTitle(/^Выбрать подарки/)).slice(0,5),(await taskTitle(/^Каток,/)).slice(0,5),'Подписи дел дня');
+    await view('Неделя');
     await btn(/^Пн, 21 декабря/).tap();
     await active('День');
     await btn('Предыдущий день').tap();

@@ -190,7 +190,7 @@ export function NoteTable({ text, onSave, onCancel }: {
 
 const styles = StyleSheet.create({
   panel: { width: '100%', minWidth: 0, gap: spacing[12] },
-  label: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  label: { ...T.secondaryMedium },
   scroll: { width: '100%', flexGrow: 0 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[8] },
   row: { flexDirection: 'row' },

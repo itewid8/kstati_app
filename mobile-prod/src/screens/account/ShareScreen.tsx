@@ -212,7 +212,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   firstRow: {},
   /** «ВСЕ ДЕЛА» — 36 вместе с разделителем */
   allRow: { height: controlSize[36], flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]), paddingLeft: px(spacing[12]), paddingRight: px(spacing[10]), borderTopWidth: S.hairline },
-  allText: { flex: 1, fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.72 },
+  allText: { flex: 1, ...T.sectionLabel },
   dash: { width: 8, height: S.border },
   strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
   stripPart: { flex: 1 },
@@ -225,8 +225,8 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   askTitle: { fontFamily: fonts.sans600, fontSize: 20, lineHeight: 24, letterSpacing: -0.4 },
   /** В макете 40 — высота содержимого (content-box); рамку 1.5 Chromium рисует в 1px — эталон 42 */
   askBox: { height: hit(controlSize[42]), borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: px(spacing[12]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
-  askLabel: { flex: 1, fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.72 },
-  askNum: { fontFamily: fonts.mono600, fontSize: 13 },
+  askLabel: { flex: 1, ...T.sectionLabel },
+  askNum: { ...T.code },
   askButtons: { flexDirection: 'row', gap: px(spacing[8]) },
   cancel: { flexGrow: 1, flexShrink: 1, flexBasis: 15 },
   confirm: { flexGrow: 1, flexShrink: 1, flexBasis: 15 },

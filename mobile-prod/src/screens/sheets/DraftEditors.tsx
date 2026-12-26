@@ -245,9 +245,9 @@ function WatchSection<K extends string>({ label, items, columns, stretch, fluidP
 }
 
 const watchStyles = StyleSheet.create({
-  title: { minHeight: controlSize[46], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[12], paddingVertical: spacing[8], marginBottom: spacing[10], fontFamily: fonts.sans600, fontSize: 16, lineHeight: 21 },
+  title: { minHeight: controlSize[46], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[12], paddingVertical: spacing[8], marginBottom: spacing[10], ...T.leadTitle },
   suggestion: { minHeight: controlSize[44], justifyContent: 'center' },
-  suggestionText: { fontFamily: fonts.mono500, fontSize: 12, lineHeight: 16 },
+  suggestionText: { ...T.suggestion },
   preview: { paddingTop: spacing[5], paddingBottom: spacing[4] },
   section: { paddingBottom: spacing[12], gap: spacing[6] },
   rows: { gap: spacing[5] },

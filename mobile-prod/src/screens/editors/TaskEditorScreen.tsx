@@ -12,7 +12,7 @@ import { Text } from '@/ui/ScaledText';
 import { createDensityStyles } from '@/ui/density';
 import type { PersonColor, TaskKind } from '@/lib/types';
 import { useStore } from '@/lib/store';
-import { Icon, KIND_LABEL, fonts, size as S, type as T, useTheme } from '@/ui';
+import { Icon, KIND_LABEL, size as S, type as T, useTheme } from '@/ui';
 import { EditorScaffold, Notice, type EditorInsets, type EditorNotice } from './components/EditorScaffold';
 import {
   ExpandedPanel,
@@ -283,7 +283,7 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
 const MOVES = [['today', 'Сегодня'], ['tomorrow', 'Завтра'], ['hour', '+1 час']] as const;
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   notice: { minHeight: hit(controlSize[44]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[6]), paddingHorizontal: px(spacing[8]), borderTopWidth: S.hairline },
-  noticeT: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17 },
+  noticeT: { flex: 1, minWidth: 0, ...T.detailCompact },
   moves: { flexDirection: 'row', gap: px(spacing[6]), padding: px(spacing[8]), borderTopWidth: S.hairline },
   move: { flex: 1, minHeight: hit(controlSize[40]), alignItems: 'center', justifyContent: 'center', borderRadius: radius.control, borderWidth: S.border },
 }));

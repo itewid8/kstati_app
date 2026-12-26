@@ -37,7 +37,7 @@ import {
   WINTER,
   fonts,
 } from '@/ui';
-import { selectAction, type SelectionProps } from './lists/selection';
+import { selectionHeader, type SelectionProps } from './lists/selection';
 import { controlSize, radius, spacing } from '@/ui/tokens';
 
 export type WishPerson = {
@@ -112,7 +112,7 @@ export type WishesScreenProps = SelectionProps & {
   onToggleGift?: (id: ID, gifted: boolean) => void;
   onOpenLink?: (wish: WishRow) => void;
   onOpenWish?: (id: ID) => void;
-  /** Удержание хотелки (быстрые действия): id и нажатая строка */
+  /** Удержание выбирает свою хотелку или открывает чужую для просмотра */
   onLongPressWish?: (id: ID, lift?: LiftTarget) => void;
   onToggleSection?: (section: WishSection) => void;
   onAdd?: () => void;
@@ -281,16 +281,10 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
   const picked = useMemo(() => new Map<ID, number>((props.selected ?? []).map((id, i) => [id, i + 1])), [props.selected]);
   const pickSet = useMemo(() => (props.pickable ? new Set(props.pickable) : null), [props.pickable]);
   const canPick = useCallback((id: ID) => !pickSet || pickSet.has(id), [pickSet]);
-  const available = [...(wishesOpen ? wishes : []), ...(giftedOpen ? gifted : [])].filter((w) => w.own !== false && canPick(w.id));
-  const allSelected = available.length > 0 && available.every((w) => picked.has(w.id));
-  const clearSelection = () => {
-    const ids = [...picked.keys()];
-    if (props.onSelectMany) props.onSelectMany(ids);
-    else ids.forEach((id) => props.onToggleSelect?.(id));
-  };
-  const headerAction = selecting
-    ? props.onCancelSelect ? { label: 'Отмена', onPress: props.onCancelSelect } : undefined
-    : selectAction(props, available.length > 0);
+  // Кнопки и счётчик выбора — в одной открытой секции: если открыты обе, в верхней
+  const selectHeader = selectionHeader(props);
+  const selectInWishes = selecting && wishesOpen;
+  const selectInGifted = selecting && giftedOpen && !wishesOpen;
   const toggleWishes = useCallback(() => onToggleSection?.('wishes'), [onToggleSection]);
   const toggleGifted = useCallback(() => onToggleSection?.('gifted'), [onToggleSection]);
 
@@ -306,10 +300,10 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
         <SteadySection
           title="Хочу"
           snow={WINTER ? 19 : undefined}
-          count={String(wishesCount)}
+          count={String(selectInWishes ? picked.size : wishesCount)}
           open={wishesOpen}
           onToggle={selecting ? undefined : toggleWishes}
-          action={wishesOpen ? headerAction : undefined}
+          {...(selectInWishes ? selectHeader : undefined)}
         >
           {!wishes.length ? <Text style={[styles.empty, { color: c.muted }]}>Желаний нет</Text> : null}
           {wishes.map((w) => (
@@ -335,10 +329,10 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
           snow={WINTER ? 7 : undefined}
           decor={WINTER && !selecting ? <SunkSprite kind="man" cell={1.5} frac={0.25} lip={3} seed={66} side="right" x={40} /> : null}
           variant="muted"
-          count={String(giftedCount)}
+          count={String(selectInGifted ? picked.size : giftedCount)}
           open={giftedOpen}
           onToggle={selecting ? undefined : toggleGifted}
-          action={giftedOpen ? headerAction : undefined}
+          {...(selectInGifted ? selectHeader : undefined)}
         >
           {gifted.map((g) => (
             <RowMotion key={g.id}>
@@ -402,10 +396,6 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
             doneLabel: 'Уже у меня',
             undoLabel: 'В «Хочу»',
             history: giftedOpen && !wishesOpen,
-            allLabel: 'Выбрать все свои',
-            allSelected,
-            onSelectAll: props.onSelectAll,
-            onClear: clearSelection,
           }}
           style={[styles.nav, { bottom: insets.bottom + S.navBottom }]}
         />
@@ -433,7 +423,7 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   /** Чужая запись: на месте галочки пусто, справа стрелка */
   lead: { width: hit(S.checkTap) },
   chevron: { width: controlSize[20], alignItems: 'center' },
-  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 18, padding: px(spacing[12]) },
+  empty: { ...T.empty, padding: px(spacing[12]) },
   /** Зимой над «Подарено» стоит снеговик в сугробе */
   spacer: { flexGrow: 1, minHeight: WINTER ? controlSize[56] : 10 },
 }));

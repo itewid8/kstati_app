@@ -9,32 +9,34 @@ import { memo } from 'react';
 import { immediatePress, type PressStart } from './useDragMove';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
-import { fitTextLines } from '@/lib/calendarLayout';
+import { COLUMN, fitTextLines } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
 import { Hatch, Icon, LONG_PRESS_MS, Marquee, fonts, tint, useLift, useTheme, type LiftHandler } from '@/ui';
-import { palettes, spacing, radius } from '@/ui/tokens';
+import { palettes, spacing, radius, type as T } from '@/ui/tokens';
+import { PAD_LEFT } from './DayEventBlock';
 import { EventMarks } from './EventMarks';
 import { PeopleFill, PeopleTip } from './PeopleColor';
 
 export type AllDayBarSize = {
   height: number;
+  /** Типографика названия — из роли в type */
+  fontFamily: string;
   fontSize: number;
   letterSpacing?: number;
+  lineHeight: number;
   paddingLeft: number;
-  /** Высота строки текста; нет — 1.2 кегля */
-  lineHeight?: number;
+  /** Базовый размер значков: от кегля названия не зависит */
+  markSize: number;
   /** Наибольшее число строк названия; нет — одна бегущая строка */
   lines?: number;
   /** Отступ текста от верха полосы; нет — текст по центру */
   paddingTop?: number;
-  /** Начертание Medium вместо SemiBold */
-  medium?: boolean;
 };
 
-/** C-Week: 29px, Geist Medium 9.5/11.5, до двух строк */
-export const WEEK_BAR: AllDayBarSize = { height: 29, fontSize: 9.5, letterSpacing: -0.15, paddingLeft: 4, paddingTop: 3, lineHeight: 11.5, lines: 2, medium: true };
-/** C-Day: 22px, Geist SemiBold 11/15 */
-export const DAY_BAR: AllDayBarSize = { height: 22, fontSize: 11, paddingLeft: 8, lineHeight: 15 };
+/** Неделя: 29px, название и отступы как у дел в сетке, до двух строк */
+export const WEEK_BAR: AllDayBarSize = { ...T.weekEventTitle, height: 29, paddingLeft: COLUMN.TEXT_LEFT, paddingTop: COLUMN.TEXT_TOP, markSize: 9.5, lines: 2 };
+/** День: 22px, название и левый отступ как у дел в сетке */
+export const DAY_BAR: AllDayBarSize = { ...T.dayEventTitle, height: 22, paddingLeft: PAD_LEFT, markSize: 11 };
 
 const TIP = 3;
 const PAD_RIGHT = 4;
@@ -46,8 +48,6 @@ const RANGE_HEIGHT = 26;
 const RANGE_LINE = 14;
 /** Кегль диапазона: на тесных ширинах чуть мельче, чтобы осталось место названию */
 const rangeFontSize = (width: number) => (width < 300 ? 10 : width < 360 ? 10.5 : 11);
-/** Без lineHeight в размере строке нужно хотя бы 1.2 кегля (line-height: normal) */
-const LINE = 1.2;
 
 type Props = {
   x: number;
@@ -78,19 +78,18 @@ type Props = {
 export const AllDayBar = memo(function AllDayBar(props: Props) {
   const { x, y, width, size, title, meta, rangeLabel, colors, onPress, onLongPress } = props;
   const { c } = useTheme();
-  const { fontSize, letterSpacing, paddingLeft } = size;
+  const { fontFamily, fontSize, letterSpacing, lineHeight, paddingLeft } = size;
   const range = !!rangeLabel;
   const height = range ? RANGE_HEIGHT : size.height;
-  const lineHeight = size.lineHeight ?? fontSize * LINE;
   const scale = useUiScale();
   const scaleFont = useFontScaler();
-  const rowHeight = Math.round(scaleFont(lineHeight, scale));
+  // Как в ScaledText: при 100% дробная высота строки сохраняется
+  const rowHeight = scale === 100 ? lineHeight : Math.round(scaleFont(lineHeight, scale));
   const paddingTop = range ? 0 : size.paddingTop ?? 0;
   const multiline = !range && (size.lines ?? 1) > 1;
   // При крупном шрифте оставляем только строки, которые помещаются целиком
   const lines = Math.max(1, Math.min(size.lines ?? 1, Math.floor((height - paddingTop) / rowHeight)));
-  const markSize = Math.round(scaleFont(fontSize, scale));
-  const checkSize = Math.min(markSize, rowHeight);
+  const markSize = Math.round(scaleFont(size.markSize, scale));
   const ink = props.done || props.phone ? c.muted : c.text;
   const a11y = [
     props.phone ? `Из телефона: ${title}` : title,
@@ -102,7 +101,7 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
     .join(', ');
   const lift = useLift(onLongPress, 'block', () => <AllDayBar {...props} x={0} y={0} onPress={undefined} onLongPress={undefined} />);
   const fits = fitTextLines(height - paddingTop, [{ lineHeight: rowHeight, lines: 1 }]).height > 0;
-  const textStyle = [styles.title, size.medium && styles.medium, { fontSize, letterSpacing, lineHeight, color: ink }];
+  const textStyle = { fontFamily, fontSize, letterSpacing, lineHeight, color: ink };
   const rowStyle = [styles.row, paddingTop > 0 && styles.rowTop];
   const label = range ? (
     <>
@@ -130,7 +129,7 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
         accessibilityRole="button"
         accessibilityLabel={a11y}
         onPress={onPress}
-        style={[styles.bar, styles.phone, { left: x, top: y, width, height, paddingLeft: Math.max(0, paddingLeft - 2), paddingTop: Math.max(0, paddingTop - 1), borderColor: c.muted, backgroundColor: tint(c.panel, 0.75) }]}
+        style={[styles.bar, styles.phone, { left: x, top: y, width, height, paddingLeft: Math.max(0, paddingLeft - 1), paddingTop: Math.max(0, paddingTop - 1), borderColor: c.muted, backgroundColor: tint(c.panel, 0.75) }]}
       >
         {fits ? (
           <View style={rowStyle}>
@@ -161,8 +160,8 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
         <View style={rowStyle}>
           {props.done ? (
             <View style={[styles.check, { width: markSize, height: rowHeight }]}>
-              <View style={[styles.checkBox, { width: checkSize, height: checkSize }]}>
-                <Icon name="check" size={checkSize} color={CHECK_INK} />
+              <View style={[styles.checkBox, { width: markSize, height: markSize }]}>
+                <Icon name="check" size={markSize} color={CHECK_INK} />
               </View>
             </View>
           ) : null}
@@ -180,8 +179,6 @@ const styles = StyleSheet.create({
   /** Место значка высотой в первую строку названия */
   check: { flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   checkBox: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.mark, backgroundColor: CHECK_BG },
-  title: { fontFamily: fonts.sans600 },
-  medium: { fontFamily: fonts.sans500 },
   rowTop: { alignItems: 'flex-start' },
   row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   flex: { flex: 1, minWidth: 0 },

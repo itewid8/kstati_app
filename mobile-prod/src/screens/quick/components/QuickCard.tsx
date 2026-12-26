@@ -3,7 +3,7 @@ import { memo } from 'react';
 import { LinkCards } from './LinkCards';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { Marquee, fonts, size as S, type as T, useTheme } from '@/ui';
+import { Marquee, size as S, type as T, useTheme } from '@/ui';
 import { PersonStrip } from '../../voice/components/PersonStrip';
 import type { QuickCard as Card } from '../types';
 import { sentence } from './QuickTiles';
@@ -24,7 +24,7 @@ export const QuickCard = memo(function QuickCard({ card }: { card: Card }) {
       <Marquee style={[styles.meta, { color: c.muted }]}>{card.meta}</Marquee>
       {card.description || card.links?.length ? (
         <ScrollView nestedScrollEnabled style={{ maxHeight: Math.min(265, height * 0.32) }}>
-          {card.description ? <Text selectable style={{ color: c.text, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20, paddingTop: spacing[5] }}>{card.description}</Text> : null}
+          {card.description ? <Text selectable style={{ color: c.text, ...T.body, paddingTop: spacing[5] }}>{card.description}</Text> : null}
           <LinkCards urls={card.links} poster={card.poster} />
         </ScrollView>
       ) : null}
@@ -35,7 +35,7 @@ export const QuickCard = memo(function QuickCard({ card }: { card: Card }) {
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   card: { borderRadius: radius.section, borderWidth: S.border, overflow: 'hidden', paddingTop: px(spacing[9]), paddingBottom: px(spacing[9]), paddingLeft: px(spacing[12]), paddingRight: px(spacing[10]), gap: px(spacing[3]) },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(spacing[8]) },
-  title: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 15 },
+  title: { flex: 1, minWidth: 0, ...T.itemTitle },
   tag: { flexShrink: 1, maxWidth: '50%', ...T.rowMeta },
   meta: T.rowMeta,
 }));

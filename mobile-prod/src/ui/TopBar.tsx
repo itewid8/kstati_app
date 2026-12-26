@@ -4,7 +4,8 @@ import { FeedbackShortcut, FeedbackSlot } from '@/ui/FeedbackShortcut';
 import { memo, useContext, useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon, type IconName } from './Icon';
-import { Text } from './ScaledText';
+import { scaleFont } from '@/lib/uiScale';
+import { FontScaleProvider, Text } from './ScaledText';
 import { GroupBack, GroupReturn } from './GroupReturn';
 import { IconButton } from './IconButton';
 import { Marquee } from './Marquee';
@@ -79,50 +80,53 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
   }, [winter, after, buttons, width, side, gap, fromGroup]);
   let cap = 22;
   return (
-    <View style={[styles.bar, style, fixedSide && { left: side, right: side }, { gap }]}>
-      {lead.kind === 'title' || lead.kind === 'group' ? <GroupBack /> : null}
-      {lead.kind === 'back' ? (
-        <IconButton icon="back" accessibilityLabel="Назад" onPress={lead.onBack} iconSize={S.iconSmall} />
-      ) : null}
-      {lead.kind === 'group' && desktop ? (
-        <View style={styles.flex} />
-      ) : lead.kind === 'group' ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={lead.name ?? lead.label}
-          onPress={lead.onPress}
-          style={[styles.group, { borderColor: c.border, backgroundColor: c.panel }]}
-        >
-          <Marquee style={[T.group, { flexShrink: 1 }, { color: c.text }]}>{lead.label}</Marquee>
-          <View style={{ width: controlSize[12], flexShrink: 0 }}>
+    // Панель общая для всех вкладок: шкала календаря на её текст не действует
+    <FontScaleProvider value={scaleFont}>
+      <View style={[styles.bar, style, fixedSide && { left: side, right: side }, { gap }]}>
+        {lead.kind === 'title' || lead.kind === 'group' ? <GroupBack /> : null}
+        {lead.kind === 'back' ? (
+          <IconButton icon="back" accessibilityLabel="Назад" onPress={lead.onBack} iconSize={S.iconSmall} />
+        ) : null}
+        {lead.kind === 'group' && desktop ? (
+          <View style={styles.flex} />
+        ) : lead.kind === 'group' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={lead.name ?? lead.label}
+            onPress={lead.onPress}
+            style={[styles.group, { borderColor: c.border, backgroundColor: c.panel }]}
+          >
+            <Marquee style={[T.group, { flexShrink: 1 }, { color: c.text }]}>{lead.label}</Marquee>
+            <View style={{ width: controlSize[12], flexShrink: 0 }}>
+              <Icon name="chevronDown" size={12} color={c.text} strokeWidth={2.5} />
+            </View>
+            {winter ? <SnowCap seed={21} inset={S.border} /> : null}
+          </Pressable>
+        ) : lead.kind === 'title' ? (
+          <Marquee style={[T.barTitle, styles.flex, styles.titleTail, { color: c.text }]}>
+            {lead.text}
+          </Marquee>
+        ) : lead.kind === 'back' && lead.onLabel ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`${lead.labelHint ?? ''} ${lead.label}`.trim()} onPress={lead.onLabel} style={[styles.group, { borderColor: c.border, backgroundColor: c.panel }]}>
+            <Text numberOfLines={1} style={[T.group, { flexShrink: 1 }, { color: c.text }]}>{lead.label}</Text>
             <Icon name="chevronDown" size={12} color={c.text} strokeWidth={2.5} />
-          </View>
-          {winter ? <SnowCap seed={21} inset={S.border} /> : null}
-        </Pressable>
-      ) : lead.kind === 'title' ? (
-        <Marquee style={[T.barTitle, styles.flex, styles.titleTail, { color: c.text }]}>
-          {lead.text}
-        </Marquee>
-      ) : lead.kind === 'back' && lead.onLabel ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`${lead.labelHint ?? ''} ${lead.label}`.trim()} onPress={lead.onLabel} style={[styles.group, { borderColor: c.border, backgroundColor: c.panel }]}>
-          <Text numberOfLines={1} style={[T.group, { flexShrink: 1 }, { color: c.text }]}>{lead.label}</Text>
-          <Icon name="chevronDown" size={12} color={c.text} strokeWidth={2.5} />
-        </Pressable>
-      ) : (
-        <Marquee style={[lead.kind === 'back' ? T.backLabel : T.caption, styles.flex, { color: c.muted }]}>
-          {lead.kind === 'caption' ? lead.text : lead.label}
-        </Marquee>
-      )}
-      {after}
-      {chrome ? <>
-        <IconButton icon="search" accessibilityLabel="Поиск" onPress={() => router.push('/search')} snow={winter ? cap++ : undefined} />
-        <FeedbackShortcut snow={winter && Feedback ? cap++ : undefined} />
-      </> : null}
-      {actions.map(({ key, ...a }) => (
-        <IconButton key={key} {...a} iconSize={iconSize} snow={winter ? cap++ : undefined} />
-      ))}
-      {hooks ? <Garland hooks={hooks.at} per={hooks.per} top={S.topBarHeight - 4} /> : null}
-    </View>
+          </Pressable>
+        ) : (
+          <Marquee style={[lead.kind === 'back' ? T.backLabel : T.caption, styles.flex, { color: c.muted }]}>
+            {lead.kind === 'caption' ? lead.text : lead.label}
+          </Marquee>
+        )}
+        {after}
+        {chrome ? <>
+          <IconButton icon="search" accessibilityLabel="Поиск" onPress={() => router.push('/search')} snow={winter ? cap++ : undefined} />
+          <FeedbackShortcut snow={winter && Feedback ? cap++ : undefined} />
+        </> : null}
+        {actions.map(({ key, ...a }) => (
+          <IconButton key={key} {...a} iconSize={iconSize} snow={winter ? cap++ : undefined} />
+        ))}
+        {hooks ? <Garland hooks={hooks.at} per={hooks.per} top={S.topBarHeight - 4} /> : null}
+      </View>
+    </FontScaleProvider>
   );
 });
 
@@ -137,10 +141,10 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
     height: S.topBarHeight,
     borderRadius: radius.control,
     borderWidth: S.border,
-    paddingHorizontal: px(spacing[12]),
+    paddingHorizontal: px(space.groupPad),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: px(spacing[8]),
+    gap: px(space.groupGap),
   },
 }));

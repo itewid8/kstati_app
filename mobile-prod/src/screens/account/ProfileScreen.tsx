@@ -13,7 +13,7 @@ import { Text } from '@/ui/ScaledText';
 import { EditIcon } from './components/AccountIcons';
 import { AccountPage, Mark, MenuRow, MenuSection, QuotaCard } from './components/AccountMenu';
 import { WideButton } from './components/WideButton';
-import { spacing, controlSize, radius } from '@/ui/tokens';
+import { spacing, controlSize, radius, type as T } from '@/ui/tokens';
 
 export type ProfileUser = {
   name: string;
@@ -206,9 +206,9 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   page: { paddingHorizontal: space.side, gap: px(spacing[14]) },
   head: { minHeight: controlSize[64], marginBottom: px(spacing[2]), flexDirection: 'row', alignItems: 'center', gap: spacing[10] },
   names: { flex: 1, minWidth: 0 },
-  name: { fontFamily: fonts.sans700, fontSize: 34, lineHeight: 38, letterSpacing: -1.7 },
+  name: { ...T.profileTitle },
   nameLong: { fontSize: 22, lineHeight: 26, letterSpacing: -0.9 },
-  subline: { flexShrink: 1, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13 },
+  subline: { flexShrink: 1, ...T.hint },
   sync: { flexDirection: 'row', alignItems: 'center', gap: spacing[4], marginTop: spacing[3] },
   pressed: { opacity: 0.6 },
   avatar: { width: controlSize[64], height: controlSize[64], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },

@@ -7,7 +7,7 @@ import { memo, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
-import { Icon, IconButton, PushButton, SectionBox, fonts, size as S, space, type as T, useTheme } from '@/ui';
+import { Icon, IconButton, PushButton, SectionBox, size as S, space, type as T, useTheme } from '@/ui';
 import { personTile } from '@/ui/useTheme';
 import { FeedRow } from './components/FeedRow';
 import { spacing, radius, controlSize } from '@/ui/tokens';
@@ -491,7 +491,7 @@ const useStyles = createDensityStyles(({ px, hit, tab }) => StyleSheet.create({
   filter: { minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: px(spacing[5]) },
   filterText: { flexShrink: 1 },
   filterTextNarrow: { letterSpacing: 0 },
-  badgeText: { flexShrink: 0, fontFamily: fonts.mono600, fontSize: 11, lineHeight: 14 },
+  badgeText: { flexShrink: 0, ...T.badge },
 
   summary: { minHeight: hit(controlSize[40]), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: px(spacing[5]) },
   period: { flexShrink: 1 },
@@ -502,14 +502,14 @@ const useStyles = createDensityStyles(({ px, hit, tab }) => StyleSheet.create({
   day: { flexShrink: 0, marginTop: px(spacing[12]) },
 
   empty: { alignItems: 'center', paddingTop: px(48), paddingHorizontal: px(spacing[12]) },
-  emptyTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22, textAlign: 'center' },
-  emptyHint: { marginTop: px(spacing[6]), fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19, textAlign: 'center' },
+  emptyTitle: { ...T.cardTitle, textAlign: 'center' },
+  emptyHint: { marginTop: px(spacing[6]), ...T.secondary, textAlign: 'center' },
   emptyButton: { marginTop: px(spacing[18]), borderRadius: radius.control, paddingHorizontal: px(spacing[16]) },
 
   noticeHeader: { flexShrink: 1 },
   notice: { paddingTop: spacing[20], paddingBottom: px(spacing[20]), rowGap: px(spacing[6]) },
-  noticeTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
-  noticeHint: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21 },
+  noticeTitle: { ...T.cardTitle },
+  noticeHint: { ...T.bodyLarge },
 
   scrim: { backgroundColor: 'rgba(0,0,0,0.32)' },
   menu: { position: 'absolute', borderRadius: radius.control, borderWidth: S.border, overflow: 'hidden' },

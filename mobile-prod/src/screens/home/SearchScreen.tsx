@@ -3,7 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Sheet } from '@/components/Sheet';
-import { fonts, Icon, IconButton, SectionBox, SheetHead, size as S, space, Tabs, type as T, useTheme } from '@/ui';
+import { Icon, IconButton, SectionBox, SheetHead, size as S, space, Tabs, type as T, useTheme } from '@/ui';
 import { createDensityStyles } from '@/ui/density';
 import { Text } from '@/ui/ScaledText';
 import { FoundRow, SearchField } from '../links/Found';
@@ -123,7 +123,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   scopeText: { flexShrink: 1 },
   results: { paddingHorizontal: space.side, paddingTop: px(spacing[10]), gap: px(spacing[14]) },
   reset: { minHeight: hit(S.row), paddingLeft: px(spacing[8]), paddingRight: px(spacing[10]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]), borderTopWidth: S.hairline },
-  resetText: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 17 },
+  resetText: { flex: 1, minWidth: 0, ...T.rowLabel },
   sheet: { paddingHorizontal: space.side, paddingBottom: spacing[18], borderRadius: radius.section, gap: px(spacing[12]) },
   box: { borderRadius: radius.control, borderWidth: S.border },
   option: { minHeight: hit(S.row), paddingHorizontal: px(spacing[10]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]) },

@@ -135,10 +135,10 @@ export const FieldText = memo(function FieldText({ text, plain }: { text: string
 });
 
 const valueStyles = StyleSheet.create({
-  plain: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20, paddingVertical: spacing[8] },
-  tag: { fontFamily: fonts.mono500, fontSize: 12 },
-  title: { fontFamily: fonts.sans600, fontSize: 14 },
-  text: { fontFamily: fonts.mono500, fontSize: 12 },
+  plain: { ...T.bodyMedium, paddingVertical: spacing[8] },
+  tag: { ...T.fieldValue },
+  title: { ...T.bodyStrong },
+  text: { ...T.fieldValue },
 });
 
 /** Значение распознанного поля (C-Voice): ярлык, название, текст или люди */
@@ -204,7 +204,7 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   trailing: { width: hit(controlSize[44]), alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1, minWidth: 0 },
   input: { flex: 1, minWidth: 0, minHeight: hit(controlSize[44]), paddingVertical: px(spacing[6]), paddingHorizontal: 0 },
-  inputSans: { fontFamily: fonts.sans500, fontSize: 14 },
+  inputSans: { ...T.link },
   inputMono: { fontFamily: fonts.mono500, fontSize: 13 },
   block: { paddingHorizontal: px(spacing[10]), paddingTop: px(spacing[8]), paddingBottom: px(spacing[4]) },
   blockLabel: { marginBottom: px(spacing[2]) },

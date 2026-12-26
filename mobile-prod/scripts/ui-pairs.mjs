@@ -1,9 +1,11 @@
 // Снимки приложения для сверки с макетами: по сцене на каждый макет, 320 и 390, обе темы.
 // EXPO_PUBLIC_API_URL=https://fixture.test npx expo export -p web --output-dir dist-web
 // SHOTS=<папка> node scripts/ui-pairs.mjs [dist-web] [id…]. Данные вымышленные, сеть перехвачена.
+import assert from 'node:assert/strict';
 import path from 'node:path';
 import { writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
+import { holdRow } from './hold-row.mjs';
 
 const [arg, ...only] = process.argv.slice(2);
 const dir = path.resolve(arg || 'dist-web');
@@ -148,11 +150,11 @@ export const scenes = {
 // Состояния внутри экранов: на начальном виде макета их не видно
 Object.assign(scenes, {
   's-year': cal(agenda, 'Год'), 's-month': cal(week, 'Месяц', { now: at('10:15', day(27)) }), 's-day': cal(week, 'День', { now: at('10:15', day(27)) }),
-  's-list-select': cal(agenda, 'Список', { run: h => h.btn('Выбрать').tap() }),
-  's-notes-select': { path: '/ideas/travel', run: async h => { await h.btn('Выбрать').tap(); await h.page.getByText('Маршрут по Карелии').last().tap(); } },
+  's-list-select': cal(agenda, 'Список', { run: h => holdRow(h.page,h.btn(/^Встреча в кофейне/)) }),
+  's-notes-select': { path: '/ideas/travel', run: h => checkSelection(h, /^Маршрут по Карелии/, 3) },
   's-note-fold': { ...noteOpen, run: async h => { const b = await h.page.locator('.tiptap h2').first().boundingBox(); await h.page.touchscreen.tap(b.x + b.width - 9, b.y + b.height / 2); } },
   's-plan-grid': { ...scenes.plans, run: h => h.view('Сетка') },
-  's-watch-select': { path: '/watch', run: h => h.btn('Выбрать').tap() },
+  's-watch-select': { path: '/watch', run: h => checkSelection(h, /^Разделение/, 11) },
   's-wish-other': { path: '/wishes', run: async h => { await everyone(h); await h.btn(/^Ручная кофемолка/).tap(); } },
   's-group-invite': { ...scenes['group-arrow'], run: h => h.btn(/^Пригласить/).tap() }, 's-group-edit': { ...scenes['group-arrow'], run: h => h.btn(/^Название и тип/).tap() },
   's-group-scope': { ...scenes['group-arrow'], run: h => h.btn(/^Видимость моих дел/).tap() },
@@ -162,6 +164,41 @@ Object.assign(scenes, {
   's-widget': { path: '/settings/widget' }, 's-widget-look': { path: '/settings/widget', run: h => h.tab('Оформление') },
   's-widget-tone': { path: '/settings/widget', run: async h => { await h.tab('Оформление'); await h.btn('Цвет фона').tap(); } },
   's-search-empty': { ...scenes.search, run: h => h.page.locator('input').last().fill('щщщ') },
+});
+
+// После удержания и отпускания выбрана ровно эта строка. Проверяем также смену команды и выход.
+async function checkSelection(h, row, total) {
+  const button = name => h.page.getByRole('button', {name, exact: true});
+  const selected = () => h.page.getByRole('checkbox', {checked: true});
+  const all = button('Выделить всё'), clear = button('Снять выделение'), cancel = button('Отменить выбор');
+  for (const b of [button('Выбрать'), all, clear, cancel]) assert.equal(await b.count(), 0);
+  const hold = () => holdRow(h.page, h.btn(row));
+  await hold();
+  await cancel.waitFor();
+  assert.equal(await selected().count(), 1, 'После удержания');
+  if (total !== 1) {
+    assert.equal(await clear.count(), 0);
+    await all.tap();
+  }
+  await clear.waitFor();
+  assert.equal(await all.count(), 0);
+  if (total) assert.equal(await selected().count(), total, 'После выбора всех');
+  await clear.tap();
+  await all.waitFor();
+  assert.equal(await selected().count(), 0, 'После снятия');
+  assert.equal(await clear.count(), 0);
+  await cancel.tap();
+  await cancel.waitFor({state:'hidden'});
+  await hold();
+  await cancel.waitFor();
+}
+Object.assign(scenes, {
+  's-wish-select': { path:'/wishes', run:async h => {await everyone(h); await checkSelection(h, /^Наушники/, 5);} },
+  's-gifted-select': { path:'/wishes', run:async h => {await everyone(h); await h.btn('Подарено').tap(); await checkSelection(h, /^Дорожный рюкзак/, 1);} },
+  's-watched-select': { path:'/watch', run:async h => {await h.btn('Посмотрели').tap(); await checkSelection(h, /^Амели/, 2);} },
+  's-topic-select': { path:'/ideas', run:h => checkSelection(h, /^Путешествия/, 3) },
+  's-note-select': { path:'/ideas', run:h => checkSelection(h, /^Идеи на праздники/, 2) },
+  's-archive-select': { path:'/ideas', run:async h => {await h.btn('Архив').tap(); await h.btn('Записи').tap(); await checkSelection(h, /^Ремонт/, 1);} },
 });
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });

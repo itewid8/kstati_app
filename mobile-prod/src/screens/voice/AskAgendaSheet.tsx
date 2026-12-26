@@ -6,7 +6,7 @@
 import { memo, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { fonts, useTheme } from '@/ui';
+import { type as T, useTheme } from '@/ui';
 import type { AgendaDay } from './components/AgendaList';
 import { VoiceResult, type VoiceRow } from './VoiceCreateSheet';
 import type { VoiceSheetHeader } from './types';
@@ -109,5 +109,5 @@ export const AskAgendaSheet = memo(function AskAgendaSheet({
 });
 
 const styles = StyleSheet.create({
-  free: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  free: { ...T.secondaryMedium },
 });

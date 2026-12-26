@@ -152,7 +152,7 @@ export const WatchContainer = signedInOnly(function Watch() {
   useEffect(() => {
     cancel();
   }, [listKey, historyOpen, cancel]);
-  const selected = useMemo(() => sel.selected && sel.selected.filter((id) => pickable.includes(id)), [sel.selected, pickable]);
+  const selected = sel.selected;
   const picked = selected ?? [];
   const deleteSelected = () => {
     if (picked.length) useStore.getState().deleteWatchMany(picked);
@@ -202,7 +202,7 @@ export const WatchContainer = signedInOnly(function Watch() {
         onOpenFilters={onOpenFilters}
         onToggleWatched={toggleWatched}
         onOpenItem={holdWatch}
-        onLongPressItem={openItem}
+        onLongPressItem={sel.start}
         onToggleSection={onToggleSection}
         onAdd={addItem}
         onOpenFeed={onOpenFeed}
@@ -211,7 +211,6 @@ export const WatchContainer = signedInOnly(function Watch() {
         onRec={onRec}
         selected={selected}
         allSelected={sel.allSelected}
-        onStartSelect={sel.start}
         onToggleSelect={sel.toggle}
         onSelectAll={sel.selectAll}
         onCancelSelect={sel.cancel}

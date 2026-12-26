@@ -24,7 +24,7 @@ import { numberOf, type NoteBlock } from '@/lib/note';
 import type { NoteCaret, NoteTool } from '@/lib/noteEdit';
 import { Checkbox, Icon, fonts, useInputColors, useTheme, type IconName } from '@/ui';
 import { keyboardOverlap, viewportOverlap, type NoteKeyboard, type Viewport } from '../../editors/components/revealMath';
-import { spacing, controlSize, radius } from '@/ui/tokens';
+import { spacing, controlSize, radius, type as T } from '@/ui/tokens';
 
 const WEB = Platform.OS === 'web';
 export const NOTE_TOOL = 48;
@@ -450,7 +450,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   line: { paddingVertical: px(spacing[3]) },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: px(spacing[8]) },
   heading: { fontFamily: fonts.sans600, fontSize: 22, lineHeight: 26, letterSpacing: -0.4 },
-  text: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
+  text: { ...T.fieldBody },
   bold: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 21 },
   done: { textDecorationLine: 'line-through' },
   input: { padding: 0, margin: 0, includeFontPadding: false, textAlignVertical: 'top' },
@@ -460,9 +460,9 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   tools: { height: hit(NOTE_TOOL), flexDirection: 'row', gap: px(spacing[4]) },
   tool: { flex: 1, height: hit(NOTE_TOOL), alignItems: 'center', borderRadius: radius.compact, justifyContent: 'center' },
   toolMark: { height: controlSize[20], alignItems: 'center', justifyContent: 'center' },
-  toolNum: { fontFamily: fonts.sans600, fontSize: 14 },
-  toolH: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 18 },
+  toolNum: { ...T.bodyStrong },
+  toolH: { ...T.toolbarTitle },
   toolB: { fontFamily: fonts.sans700, fontSize: 15, lineHeight: 18 },
   doneButton: { flex: 1.5, height: hit(NOTE_TOOL), alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
-  doneText: { fontFamily: fonts.sans600, fontSize: 14 },
+  doneText: { ...T.bodyStrong },
 }));

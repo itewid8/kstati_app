@@ -1,13 +1,12 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { ALL_IDEAS, IDEAS_SECTIONS, ideasProps, type IdeasSnapshot } from '@/adapters/lists/ideas';
 import { plural } from '@/adapters/common/ru';
 import { openConfirm, openMenu } from '@/components/ActionMenu';
 import { deleteTopicsAsk } from '@/lib/ideas';
 import type { SelectAction } from '@/ui';
-import { holdIdea } from '../quick/quickStore';
+import { useSelection } from '../common/useSelection';
 import { archiveTopicsMany, moveIdeasMany, copyIdeasMany } from './bulk';
 import { preloadNote } from './noteLoader';
 import { useStore } from '@/lib/store';
@@ -49,61 +48,46 @@ export const IdeasContainer = signedInOnly(function Ideas() {
   const collapsed = useStore((st) => st.collapsedSections);
   const [personId, setPersonId] = useState<ID>(ALL_IDEAS);
   const colors = usePersonColors(s);
-  // У заметок и тем разные групповые действия. Первый выбор задаёт тип.
-  const [selected, setSelected] = useState<ID[] | null>(null);
   const canPick = useCallback((id: ID) => {
     const st = useStore.getState();
     return st.topics.some((t) => t.id === id && t.ownerId === st.me?.id)
       || st.ideas.some(i => i.id === id && i.ownerId === st.me?.id && !i.topicId);
   }, []);
-  const longPress = useCallback((id: ID) => {
-    if (canPick(id)) setSelected([id]);
-  }, [canPick]);
-  const isNote = useCallback((id: ID) => s.ideas.some(i => i.id === id && !i.topicId), [s.ideas]);
-  const toggleSelect = useCallback(
-    (id: ID) => {
-      if (!canPick(id)) return;
-      setSelected((cur) => {
-        if (!cur) return cur;
-        if (cur[0] && isNote(cur[0]) !== isNote(id)) return cur;
-        return cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id];
-      });
-    },
-    [canPick, isNote],
+  const data = useMemo(() => ideasProps(s, colors, { today }, { personId, collapsed, groupId }), [s, colors, today, personId, collapsed, groupId]);
+  // Только видимое: свёрнутые разделы и чужие записи не выбираются
+  const pickable = useMemo(
+    () =>
+      [
+        ...(data.topicsOpen ? data.topics.filter((t) => !t.readOnly).map((t) => t.id) : []),
+        ...(data.archiveOpen ? data.archive.filter((a) => !a.readOnly).map((a) => a.id) : []),
+      ].filter(canPick),
+    [data, canPick],
   );
-  const cancelSelect = useCallback(() => setSelected(null), []);
-  useEffect(cancelSelect, [groupId, cancelSelect]);
+  // У заметок и тем разные групповые действия. Первый выбор задаёт тип.
+  const noteIds = useMemo(() => new Set(s.ideas.filter((i) => !i.topicId).map((i) => i.id)), [s.ideas]);
+  const kindOf = useCallback((id: ID) => (noteIds.has(id) ? 'note' : 'topic'), [noteIds]);
+  const sel = useSelection(pickable, { resetKey: `${s.me.id}|${groupId}|${personId}`, kindOf });
+  const { selected, cancel: cancelSelect } = sel;
+  const selectingNotes = sel.kind === null ? undefined : sel.kind === 'note';
   // Редактор заметок — заранее, пока человек смотрит список
   useEffect(() => {
     preloadNote().catch(() => {});
   }, []);
-  // «Назад» Android в режиме выбора — выйти из выбора, а не с экрана
-  useEffect(() => {
-    if (!selected) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      setSelected(null);
-      return true;
-    });
-    return () => sub.remove();
-  }, [selected]);
   const deleteSelected = useCallback(() => {
     if (!selected?.length) return;
     const ids = selected.filter(canPick);
-    if (isNote(selected[0]!)) {
+    if (selectingNotes) {
       const n = ids.length;
       openConfirm({
         title: `Удалить ${n} ${plural(n, 'заметку', 'заметки', 'заметок')}?`,
         action: 'Удалить',
         onConfirm: () => {
           useStore.getState().deleteIdeas(ids.filter(canPick));
-          setSelected(null);
+          cancelSelect();
         },
       });
-    } else deleteTopicsAsk(ids, () => setSelected(null));
-  }, [selected, canPick, isNote]);
-  const data = useMemo(() => ideasProps(s, colors, { today }, { personId, collapsed, groupId }), [s, colors, today, personId, collapsed, groupId]);
-  const startSelect = useCallback(() => setSelected([]), []);
-  const selectingNotes = selected?.[0] ? isNote(selected[0]) : undefined;
+    } else deleteTopicsAsk(ids, cancelSelect);
+  }, [selected, canPick, selectingNotes, cancelSelect]);
   const movable = s.topics.filter(t => t.ownerId === s.me.id && !t.archivedAt);
   const move = () => {
     if (!selected?.length) return;
@@ -115,7 +99,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
         if (st.me?.id === s.me.id && st.topics.some(x => x.id === t.id && x.ownerId === s.me.id)) {
           moveIdeasMany(selected.filter(canPick), t.id);
         }
-        setSelected(null);
+        cancelSelect();
         };
         const n = selected.length;
         if (useStore.getState().topics.find(x => x.id === t.id)?.groupIds.length) {
@@ -129,21 +113,6 @@ export const IdeasContainer = signedInOnly(function Ideas() {
       } })),
     });
   };
-  // Только видимое: свёрнутые разделы и чужие записи не выбираются
-  const selectMore = () => {
-    const rows = data.topicsOpen ? data.topics.filter(t => !t.readOnly) : [];
-    const notes = rows.filter(t => t.standalone).map(t => t.id).filter(canPick);
-    const topics = [
-      ...rows.filter(t => !t.standalone).map(t => t.id),
-      ...(data.archiveOpen ? data.archive.filter(a => !a.readOnly).map(a => a.id) : []),
-    ].filter(canPick);
-    const actions = [
-      ...(selectingNotes !== false && notes.length ? [{ label: 'Выбрать все заметки', onPress: () => setSelected(notes) }] : []),
-      ...(selectingNotes !== true && topics.length ? [{ label: 'Выбрать все темы', onPress: () => setSelected(topics) }] : []),
-      ...(selected?.length ? [{ label: 'Снять выбор', onPress: () => setSelected([]) }] : []),
-    ];
-    if (actions.length) openMenu({ title: 'Выбор', actions });
-  };
   const addNote = () => {
     setPersonId(ALL_IDEAS);
     if (!data.topicsOpen) toggleSection('topics');
@@ -155,12 +124,12 @@ export const IdeasContainer = signedInOnly(function Ideas() {
   const archived = (selected ?? []).filter((id) => archivedIds.has(id));
   const selectActions: SelectAction[] = selectingNotes && selected ? [
     ...(movable.length ? [{ label: 'В тему', n: selected.length, onPress: move }] : []),
-    { label: 'Копировать', n: selected.length, onPress: () => { copyIdeasMany(selected); setSelected(null); } },
+    { label: 'Копировать', n: selected.length, onPress: () => { copyIdeasMany(selected); cancelSelect(); } },
     { label: 'Удалить', n: selected.length, danger: true, onPress: deleteSelected },
   ] : [
     active.length || !archived.length
-      ? { label: 'В архив', n: active.length, onPress: () => (archiveTopicsMany(active, true), setSelected(null)) }
-      : { label: 'Из архива', n: archived.length, onPress: () => (archiveTopicsMany(archived, false), setSelected(null)) },
+      ? { label: 'В архив', n: active.length, onPress: () => (archiveTopicsMany(active, true), cancelSelect()) }
+      : { label: 'Из архива', n: archived.length, onPress: () => (archiveTopicsMany(archived, false), cancelSelect()) },
     { label: 'Удалить', n: selected?.length ?? 0, danger: true, onPress: deleteSelected },
   ];
 
@@ -168,23 +137,23 @@ export const IdeasContainer = signedInOnly(function Ideas() {
     <IdeasScreen
       {...data}
       insets={insets}
-      onSelectPerson={id => { setPersonId(id); setSelected(null); }}
+      onSelectPerson={id => { setPersonId(id); cancelSelect(); }}
       onToggleArchive={toggleArchive}
       onOpenTopic={openTopic}
-      onLongPressTopic={longPress}
+      onLongPressTopic={sel.start}
       selected={selected}
-      onToggleSelect={toggleSelect}
+      allSelected={sel.allSelected}
+      onToggleSelect={sel.toggle}
+      onSelectAll={sel.selectAll}
       onCancelSelect={cancelSelect}
       onDeleteSelected={deleteSelected}
-      onStartSelect={startSelect}
       selectingNotes={selectingNotes}
       selectActions={selectActions}
       onToggleSection={toggleSection}
       onNewNote={addNote}
       onNewTopic={newTopic}
-      onSelectMore={selectMore}
       onOpenNote={openNote}
-      onHoldNote={holdIdea}
+      onHoldNote={sel.start}
       groupLabel={groupLabel} onPickGroup={onPickGroup} onOpenFeed={onOpenFeed}
       onOpenSettings={onOpenSettings}
       onNavigate={onNavigate}

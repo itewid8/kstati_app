@@ -30,7 +30,7 @@ import { ShotViewer } from './ShotViewer';
 import { collectContext, logError } from '@/lib/diag';
 import { captureView, cropImage, imageSize, jpegBase64 } from '@/lib/screenshot';
 import { useStore } from '@/lib/store';
-import { Icon, fonts, size as S, type as T, useInputColors, useTheme, type IconName } from '@/ui';
+import { Icon, size as S, type as T, useInputColors, useTheme, type IconName } from '@/ui';
 import { controlSize, spacing, radius } from '@/ui/tokens';
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -601,15 +601,15 @@ const styles = StyleSheet.create({
   loading: { height: 80, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.35 },
   dimmed: { opacity: 0.4 },
-  input: { minHeight: 150, paddingHorizontal: spacing[12], paddingTop: spacing[12], paddingBottom: spacing[8], fontFamily: fonts.sans400, fontSize: 15, lineHeight: 20 },
+  input: { minHeight: 150, paddingHorizontal: spacing[12], paddingTop: spacing[12], paddingBottom: spacing[8], ...T.input },
   inputFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: spacing[12], paddingRight: spacing[6], paddingBottom: spacing[6] },
   mic: { width: controlSize[40], height: controlSize[40], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   stop: { width: controlSize[12], height: controlSize[12],},
   infoRow: { minHeight: controlSize[46], paddingVertical: spacing[6], paddingHorizontal: spacing[12], flexDirection: 'row', alignItems: 'center', gap: spacing[8] },
   kv: { flexDirection: 'row', borderTopWidth: S.hairline },
-  kvKey: { width: 100, paddingLeft: spacing[12], paddingRight: spacing[8], paddingVertical: spacing[8], borderRightWidth: S.hairline, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 14 },
-  kvValue: { flex: 1, paddingLeft: spacing[8], paddingRight: spacing[12], paddingVertical: spacing[8], fontFamily: fonts.mono400, fontSize: 10, lineHeight: 14 },
-  error: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
+  kvKey: { width: 100, paddingLeft: spacing[12], paddingRight: spacing[8], paddingVertical: spacing[8], borderRightWidth: S.hairline, ...T.keyValue },
+  kvValue: { flex: 1, paddingLeft: spacing[8], paddingRight: spacing[12], paddingVertical: spacing[8], ...T.keyValue },
+  error: { ...T.detail },
   buttons: { flexDirection: 'row', paddingHorizontal: spacing[16], paddingVertical: spacing[12], borderTopWidth: S.hairline },
   button: { flex: 1, height: controlSize[46], alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
 });

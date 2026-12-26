@@ -4,7 +4,7 @@
  */
 import { memo, useCallback, useRef } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
-import { fonts, type as T, useTheme } from '@/ui';
+import { type as T, useTheme } from '@/ui';
 import { createDensityStyles } from '@/ui/density';
 import { Text } from '@/ui/ScaledText';
 import { AccountPage } from './components/AccountMenu';
@@ -177,7 +177,7 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   },
   headNarrow: { marginBottom: px(spacing[4]) },
   label: { ...T.fieldLabel, flexShrink: 1 },
-  hint: { flexShrink: 1, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13 },
+  hint: { flexShrink: 1, ...T.hint },
   track: { height: 4, marginTop: px(spacing[8]) },
   fill: { height: 4 },
 }));

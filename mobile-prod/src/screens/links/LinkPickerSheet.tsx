@@ -7,7 +7,7 @@ import { memo, useEffect, useRef } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { LINK_LIMIT, type LinkFilter, type LinkRow } from '@/adapters/links';
-import { fonts, Icon, IconButton, SectionBox, size as S, space, Tabs, type as T, useTheme } from '@/ui';
+import { Icon, IconButton, SectionBox, size as S, space, Tabs, type as T, useTheme } from '@/ui';
 import { SearchField } from './Found';
 import { LinkRowView } from './LinkRowView';
 import { spacing, controlSize, radius } from '@/ui/tokens';
@@ -96,8 +96,8 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   page: { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: space.side, gap: px(spacing[10]) },
   bar: { marginTop: S.innerTop, marginBottom: px(spacing[4]), minHeight: S.topBarHeight, flexDirection: 'row', alignItems: 'center', gap: spacing[10] },
   names: { flex: 1, minWidth: 0, gap: spacing[1] },
-  self: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 12 },
+  self: { ...T.rowMeta },
   list: { gap: px(spacing[14]) },
   add: { width: hit(controlSize[44]), minHeight: hit(controlSize[44]), alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
-  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19, paddingVertical: px(spacing[6]) },
+  empty: { ...T.secondary, paddingVertical: px(spacing[6]) },
 }));

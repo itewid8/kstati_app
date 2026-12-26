@@ -103,11 +103,11 @@ export const ChoiceSheet = memo(function ChoiceSheet({ title, info, items, onPic
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   root: { gap: px(spacing[12]) },
-  text: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
+  text: { ...T.body },
   lead: { flexDirection: 'row', gap: px(spacing[9]) },
   stripe: { width: S.strip, alignSelf: 'stretch' },
   grow: { flex: 1, minWidth: 0, gap: px(spacing[2]) },
-  leadT: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 21 },
+  leadT: { ...T.leadTitle },
   days: { flexDirection: 'row', borderRadius: radius.control, borderWidth: S.border },
   day: { flex: 1, minWidth: 0, minHeight: px(controlSize[48]), alignItems: 'center', justifyContent: 'center', gap: px(spacing[3]) },
   wd: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
@@ -120,6 +120,6 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 5 },
   label: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 19 },
   value: { fontFamily: fonts.mono600, fontSize: 22, lineHeight: 26, letterSpacing: -0.66 },
-  wide: { flexShrink: 1, fontFamily: fonts.mono500, fontSize: 12, lineHeight: 16, textAlign: 'right' },
+  wide: { flexShrink: 1, ...T.suggestion, textAlign: 'right' },
   actions: { flexDirection: 'row', gap: px(spacing[8]) },
 }));

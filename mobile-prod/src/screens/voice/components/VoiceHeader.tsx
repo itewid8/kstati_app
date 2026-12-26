@@ -6,7 +6,7 @@ import { createDensityStyles } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { fonts, Icon, size as S, type as T, useTheme } from '@/ui';
+import { Icon, size as S, type as T, useTheme } from '@/ui';
 import type { VoiceRate, VoiceSheetHeader } from '../types';
 import { sentenceCase } from './SheetActions';
 import { Waveform } from './Waveform';
@@ -80,7 +80,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
   timer: { flexDirection: 'row', alignItems: 'center', gap: px(spacing[7]) },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  time: { fontFamily: fonts.mono600, fontSize: 12 },
+  time: { ...T.time },
   badge: { minHeight: controlSize[26], borderRadius: radius.compact, borderWidth: S.border, flexShrink: 1, paddingHorizontal: px(spacing[8]), justifyContent: 'center' },
   badgeText: T.small,
   note: { flexShrink: 1, ...T.rowMeta },

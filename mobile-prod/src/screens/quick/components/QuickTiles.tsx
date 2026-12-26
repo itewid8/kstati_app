@@ -7,7 +7,7 @@ import { memo, useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import Svg, { Path } from 'react-native-svg';
-import { Icon, Marquee, fonts, size as S, type as T, useTheme } from '@/ui';
+import { Icon, Marquee, size as S, type as T, useTheme } from '@/ui';
 import type { QuickSection, QuickSegment, QuickTile, QuickTileKey } from '../types';
 import { radius, controlSize, spacing } from '@/ui/tokens';
 
@@ -198,7 +198,7 @@ const QuickDropdown = memo(function QuickDropdown({ section, current, onSegment 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   row: { flexDirection: 'row', borderRadius: radius.control, borderWidth: S.border },
   dropHead: { height: hit(controlSize[44]), borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: px(spacing[12]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]) },
-  dropLabel: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14 },
+  dropLabel: { flex: 1, minWidth: 0, ...T.link },
   flip: { transform: [{ rotate: '180deg' }] },
   dropList: { maxHeight: 220, borderRadius: radius.control, borderWidth: S.border },
   dropItem: { height: hit(controlSize[44]), paddingHorizontal: px(spacing[12]), justifyContent: 'center' },

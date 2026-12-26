@@ -8,7 +8,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { plural } from '@/lib/plans';
 import { CATEGORY_LABEL, type GroupCategory, type ID, type PersonColor } from '@/lib/types';
-import { fonts, Icon, IconButton, ModalSheet, PushButton, SectionBox, pad2, size as S, space, type as T, useTheme } from '@/ui';
+import { Icon, IconButton, ModalSheet, PushButton, SectionBox, pad2, size as S, space, type as T, useTheme } from '@/ui';
 import { AccountHeader } from './components/AccountHeader';
 import { AccountRow } from './components/AccountRow';
 import { MemberRow } from './components/MemberRow';
@@ -404,7 +404,7 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   half: { flex: 1, minWidth: 0 },
   code: { flexDirection: 'row', borderRadius: radius.control, borderWidth: S.border },
   codeCell: { flex: 1, height: px(controlSize[56]), alignItems: 'center', justifyContent: 'center' },
-  codeText: { fontFamily: fonts.mono600, fontSize: 26 },
+  codeText: { ...T.codeLarge },
   /** Целый код — для выделения и чтения с экрана, поверх ячеек */
   codeWhole: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 1, opacity: 0.011, textAlign: 'center' },
 }));

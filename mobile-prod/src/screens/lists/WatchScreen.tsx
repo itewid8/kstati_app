@@ -32,7 +32,7 @@ import {
   WIN,
   WINTER,
 } from '@/ui';
-import { selectAction, type SelectionProps } from './selection';
+import { selectionHeader, type SelectionProps } from './selection';
 import { FilterTabs, type FilterTab } from './components/FilterTabs';
 import { spacing, controlSize, radius } from '@/ui/tokens';
 
@@ -93,7 +93,7 @@ export type WatchScreenProps = SelectionProps & {
   /** Посмотрели (true) или вернуть в очередь (false) */
   onToggleWatched?: (id: ID, watched: boolean) => void;
   onOpenItem?: (id: ID) => void;
-  /** Удержание фильма в очереди (быстрые действия): id и нажатая строка */
+  /** Удержание выбирает фильм в очереди или истории */
   onLongPressItem?: (id: ID, lift?: LiftTarget) => void;
   onToggleSection?: (section: WatchSection) => void;
   onAdd?: () => void;
@@ -261,21 +261,14 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
 
   const tags = props.filterTags ?? [];
   const selecting = !!props.selected;
-  const headerAction = (count: number) =>
-    selecting
-      ? props.onCancelSelect ? { label: 'Отмена', onPress: props.onCancelSelect } : undefined
-      : selectAction(props, count > 0);
   const empty = (text: string) => (
     <Text style={[styles.empty, { color: c.muted }]}>{tags.length ? 'По этим фильтрам ничего нет' : text}</Text>
   );
   const picked = useMemo(() => new Map<ID, number>((props.selected ?? []).map((id, i) => [id, i + 1])), [props.selected]);
-  const visible = [...(queueOpen ? queue : []), ...(watchedOpen ? watched : [])];
-  const allSelected = visible.length > 0 && visible.every((item) => picked.has(item.id));
-  const clearSelection = () => {
-    const ids = [...picked.keys()];
-    if (props.onSelectMany) props.onSelectMany(ids);
-    else ids.forEach((id) => props.onToggleSelect?.(id));
-  };
+  // Кнопки и счётчик выбора — в одной открытой секции: если открыты обе, в верхней
+  const selectHeader = selectionHeader(props);
+  const selectInQueue = selecting && queueOpen;
+  const selectInWatched = selecting && watchedOpen && !queueOpen;
   const toggleQueue = useCallback(() => onToggleSection?.('queue'), [onToggleSection]);
   const toggleWatched = useCallback(() => onToggleSection?.('watched'), [onToggleSection]);
 
@@ -328,10 +321,10 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
         <SteadySection
           title="В очереди"
           snow={WINTER ? 19 : undefined}
-          count={String(queueCount)}
+          count={String(selectInQueue ? picked.size : queueCount)}
           open={queueOpen}
           onToggle={selecting ? undefined : toggleQueue}
-          action={queueOpen ? headerAction(queue.length) : undefined}
+          {...(selectInQueue ? selectHeader : undefined)}
         >
           {!queue.length ? empty('Очередь пуста') : null}
           {queue.map((item) => (
@@ -356,10 +349,10 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
           snow={WINTER ? 7 : undefined}
           decor={WINTER && !selecting ? <WatchScene narrow={width < 360} /> : null}
           variant="muted"
-          count={String(watchedCount)}
+          count={String(selectInWatched ? picked.size : watchedCount)}
           open={watchedOpen}
           onToggle={selecting ? undefined : toggleWatched}
-          action={watchedOpen ? headerAction(watched.length) : undefined}
+          {...(selectInWatched ? selectHeader : undefined)}
         >
           {!watched.length ? empty('Ничего нет') : null}
           {watched.map((w) => (
@@ -390,9 +383,6 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
             doneLabel: 'Посмотрели',
             undoLabel: 'В очередь',
             history: watchedOpen && !queueOpen,
-            allSelected,
-            onSelectAll: props.onSelectAll,
-            onClear: clearSelection,
           }}
           style={[styles.abs, { bottom: insets.bottom + S.navBottom }]}
         />
@@ -415,7 +405,7 @@ const WatchScene = ({ narrow }: { narrow: boolean }) => (
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   screen: { flex: 1 },
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
-  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 18, padding: px(spacing[12]) },
+  empty: { ...T.empty, padding: px(spacing[12]) },
   /** Зимой над «Посмотрели» — ёлки и снеговик в сугробе */
   spacer: { flexGrow: 1, minHeight: WINTER ? 70 : 10 },
   meta: { flexDirection: 'row', gap: px(spacing[8]) },

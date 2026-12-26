@@ -5,12 +5,12 @@ import { activityProps } from '@/adapters/lists/activity';
 import { useStore } from '@/lib/store';
 import { fetchActivity } from '@/lib/sync';
 import { ActivityScreen } from '@/screens/lists/ActivityScreen';
-import { fonts, useTheme } from '@/ui';
+import { useTheme } from '@/ui';
 import { Text } from '@/ui/ScaledText';
 import { openEvent } from '../HomeContainer';
 import { backOrTab, signedInOnly, useClock, useInsets, usePersonColors } from '../common';
 import { useFeedSnapshot } from '../common/useSnapshot';
-import { spacing, controlSize } from '@/ui/tokens';
+import { spacing, controlSize, type as T } from '@/ui/tokens';
 
 const back = () => backOrTab('home');
 
@@ -47,12 +47,12 @@ export const ActivityContainer = signedInOnly(function Activity() {
         <View accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 11,
           paddingHorizontal: spacing[12], minHeight: controlSize[52], backgroundColor: c.text,
           flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ color: c.bg, fontFamily: fonts.sans500, fontSize: 14 }}>Прочитано · {undo.ids.length}</Text>
+          <Text style={{ color: c.bg, ...T.link }}>Прочитано · {undo.ids.length}</Text>
           <Pressable accessibilityRole="button" style={{ minHeight: controlSize[44], justifyContent: 'center' }} onPress={() => {
             useStore.getState().undoActivityRead(undo.ids, undo.stamp);
             setUndo(undefined);
           }}>
-            <Text style={{ color: c.bg, fontFamily: fonts.sans600, fontSize: 14 }}>Отменить</Text>
+            <Text style={{ color: c.bg, ...T.bodyStrong }}>Отменить</Text>
           </Pressable>
         </View>
       ) : null}

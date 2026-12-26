@@ -10,7 +10,7 @@ import { Text } from '@/ui/ScaledText';
 import type { PracticeCard, PracticeProgress, PracticeVerdict } from '@/lib/api';
 import { Icon, SectionBox, fonts, size as S, space, useTheme } from '@/ui';
 import { AccountHeader } from './components/AccountHeader';
-import { spacing, radius, controlSize } from '@/ui/tokens';
+import { spacing, radius, controlSize, type as T } from '@/ui/tokens';
 
 export type PracticePhase = 'idle' | 'listening' | 'sending' | 'done';
 
@@ -201,10 +201,10 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   meta: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.4 },
   phrase: { fontFamily: fonts.sans500, fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
   brief: { fontFamily: fonts.sans500, fontSize: 17, lineHeight: 23 },
-  text: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 21 },
-  small: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
+  text: { ...T.bodyLargeMedium },
+  small: { ...T.detailMedium },
   row: { minHeight: hit(controlSize[44]), paddingHorizontal: px(spacing[10]), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(spacing[10]) },
-  rowLabel: { fontFamily: fonts.sans500, fontSize: 14 },
+  rowLabel: { ...T.link },
   value: { fontFamily: fonts.mono500, fontSize: 11, letterSpacing: 0.6 },
   detail: { padding: px(spacing[10]), gap: px(spacing[4]), borderTopWidth: S.hairline },
   gap: { marginTop: px(spacing[6]) },

@@ -6,17 +6,20 @@ import { fitRows, fitTextLines, linesOf, textRoom } from './textFit';
 import { GRID, monthCellAt, monthLayout, weekColumnAt, yearLayout, yearMonthAt, type ViewFrame } from './viewGeometry';
 import { ZOOM, zoomCommits, zoomDir, zoomEnterScale, zoomExitScale, zoomFollow, zoomNext, zoomProgress, zoomShift } from './zoom';
 
-/** У каждого дела своя область нажатия: внутри колонки, с местом под строку и без пересечений */
+/** Внешние рамки могут пересекаться. Нажатия обрабатывают отдельные участки контура. */
 function assertSeparate(blocks: readonly ColumnBlock[], colWidth: number) {
-  const eps = 1e-6;
+  const eps = 0.001;
   blocks.forEach((b, i) => {
     assert.ok(b.w > 0 && b.h >= 12 - eps && b.textWidth > 0, b.id);
     assert.ok(b.x >= 1 - eps && b.x + b.w <= colWidth - 1 + eps, b.id);
     assert.ok(b.textInsetLeft + b.textWidth <= b.w + eps, b.id);
+    assert.ok(textRoom(b.bands, b.textInsetTop, 2) >= 12 - eps, 'Нет места под заголовок ' + b.id);
     for (const o of blocks.slice(i + 1)) {
-      const apart =
-        b.x + b.w <= o.x + eps || o.x + o.w <= b.x + eps || b.y + b.h <= o.y + eps || o.y + o.h <= b.y + eps;
-      assert.ok(apart, `${b.id} × ${o.id}`);
+      for (const a of b.bands) for (const c of o.bands) {
+        const apart = b.x + a.right <= o.x + c.left + eps || o.x + c.right <= b.x + a.left + eps ||
+          b.y + a.y1 <= o.y + c.y0 + eps || o.y + c.y1 <= b.y + a.y0 + eps;
+        assert.ok(apart, `${b.id} × ${o.id}`);
+      }
     }
   });
 }

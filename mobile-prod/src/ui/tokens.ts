@@ -180,6 +180,10 @@ export const space = {
   navGap: spacing[4],
   /** Зазор между вкладками и списком под ними */
   listGap: spacing[10],
+  /** Поля текста в кнопке выбора группы */
+  groupPad: spacing[12],
+  /** Зазор между названием группы и стрелкой */
+  groupGap: spacing[8],
 } as const;
 
 // Боковые поля нижних панелей: одинаковы на всех вкладках и стабильны при смене масштаба.
@@ -267,6 +271,7 @@ type TextPreset = {
   letterSpacing?: number;
   lineHeight?: number;
   textTransform?: 'uppercase';
+  fontVariant?: 'tabular-nums'[];
 };
 
 /** em → px */
@@ -288,9 +293,73 @@ const mainTitle = { fontFamily: fonts.sans700, fontSize: 34, lineHeight: 40, let
 const row = { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 17 };
 const secondary = { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 };
 const meta = { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 12 };
+// Отдельная константа: внутри as const массив стал бы readonly и не подошёл бы к TextStyle.
+const tabular: 'tabular-nums'[] = ['tabular-nums'];
 
 export const type = {
+  // Заголовки
+  profileTitle: { fontFamily: fonts.sans700, fontSize: 34, lineHeight: 38, letterSpacing: -1.7 },
+  phraseTitle: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 22, letterSpacing: -0.36 },
+  cardTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
+  leadTitle: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 21 },
+  contentTitle: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 22 },
+  toolbarTitle: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 18 },
+  itemTitle: { fontFamily: fonts.sans600, fontSize: 15 },
+
+  // Текст и ввод
+  bodyLarge: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21 },
+  bodyLargeMedium: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 21 },
+  body: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
+  bodyMedium: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20 },
+  bodyStrong: { fontFamily: fonts.sans600, fontSize: 14 },
+  secondaryMedium: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
+  link: { fontFamily: fonts.sans500, fontSize: 14 },
+  input: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 20 },
+  fieldBody: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
+  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 18 },
+
+  // Строки и подписи
+  rowLabel: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 17 },
+  detail: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
+  detailMedium: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
+  detailStrong: { fontFamily: fonts.sans600, fontSize: 13 },
+  detailCompact: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17 },
+  compactLabel: { fontFamily: fonts.sans500, fontSize: 13 },
+  footnote: { fontFamily: fonts.sans400, fontSize: 12 },
+  suggestion: { fontFamily: fonts.mono500, fontSize: 12, lineHeight: 16 },
+  hint: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13 },
+
+  // Кнопки и пояснения
+  compactAction: { fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: 1 },
+  sectionLabel: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.72 },
+  filterLabel: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13, letterSpacing: 0.6, textTransform: 'uppercase' },
+  eyebrow: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.72 },
+  annotation: { fontFamily: fonts.mono400, fontSize: 10, letterSpacing: 0.8 },
+  dayLabel: { fontFamily: fonts.mono400, fontSize: 8.5, letterSpacing: 0.68 },
+  message: { fontFamily: fonts.mono400, fontSize: 11, lineHeight: 16 },
+  keyValue: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 14 },
+  chip: { fontFamily: fonts.mono600, fontSize: 10, letterSpacing: 0.8 },
+
+  // Значения и счётчики
+  detailValue: { fontFamily: fonts.mono500, fontSize: 11 },
+  inlineValue: { fontFamily: fonts.mono500, fontSize: 11, lineHeight: 14 },
+  time: { fontFamily: fonts.mono600, fontSize: 12 },
+  counter: { fontFamily: fonts.mono600, fontSize: 12, lineHeight: 16 },
+  ordinal: { fontFamily: fonts.mono600, fontSize: 11, lineHeight: 19 },
+  badge: { fontFamily: fonts.mono600, fontSize: 11, lineHeight: 14 },
+  code: { fontFamily: fonts.mono600, fontSize: 13 },
+  codeLarge: { fontFamily: fonts.mono600, fontSize: 26 },
+
   h1: mainTitle,
+  /** Название дела в неделе: в сетке и над ней */
+  weekEventTitle: { fontFamily: fonts.sans600, fontSize: 8, lineHeight: 9.5, letterSpacing: -0.08 },
+  /** Время и участники дела в неделе */
+  weekEventMeta: { fontFamily: fonts.mono400, fontSize: 7, lineHeight: 8.5, letterSpacing: -0.14 },
+  /** Название дела в дне: в сетке и над ней */
+  dayEventTitle: { fontFamily: fonts.sans600, fontSize: 12, lineHeight: 14 },
+  dayEventTime: { fontFamily: fonts.mono500, fontSize: 11, lineHeight: 14, fontVariant: tabular },
+  dayEventNote: { fontFamily: fonts.sans400, fontSize: 10.5, lineHeight: 13 },
+  dayEventWho: { fontFamily: fonts.mono400, fontSize: 9, lineHeight: 11, letterSpacing: 0.36 },
   barTitle: mainTitle,
   innerTitle: { fontFamily: fonts.sans700, fontSize: 24, lineHeight: 28, letterSpacing: em(-0.04, 24) },
   sectionTitle: label(fonts.mono600, 9.5, 0.08, 12),

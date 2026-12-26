@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Sheet } from '@/components/Sheet';
-import { BottomNav, Checkbox, fonts, Glyph, Icon, SectionBox, SheetHead, size as S, SnowCap, Snowfall, space, TopBar, type as T, useTheme, WIN, WINTER } from '@/ui';
+import { BottomNav, Checkbox, Glyph, Icon, SectionBox, SheetHead, size as S, SnowCap, Snowfall, space, TopBar, type as T, useTheme, WIN, WINTER } from '@/ui';
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { Text, useRowHeight } from '@/ui/ScaledText';
 import { personTile } from '@/ui/useTheme';
@@ -252,9 +252,9 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   copy: { flex: 1, minWidth: 0, gap: px(spacing[2]) },
   done: { textDecorationLine: 'line-through' },
   line: { justifyContent: 'center', paddingHorizontal: px(spacing[12]) },
-  lineText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 17 },
+  lineText: { ...T.rowLabel },
   notice: { minHeight: px(controlSize[40]), paddingLeft: px(spacing[8]), paddingRight: px(spacing[10]), borderRadius: radius.control, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]) },
-  noticeText: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 17 },
+  noticeText: { flex: 1, minWidth: 0, ...T.rowLabel },
   sheet: { paddingHorizontal: space.side, paddingBottom: spacing[18], gap: px(spacing[12]) },
   box: { borderRadius: radius.section, borderWidth: S.border },
 }));

@@ -161,20 +161,110 @@ function textBand(bands: readonly Band[]): Band {
   return wide.find((b) => b.y1 - b.y0 >= COLUMN.TEXT_MIN_H) ?? wide[0] ?? bands[0];
 }
 
+/** Первое место, где целиком помещается строка названия; соседние полосы можно объединять по общей ширине */
+function titleSpot(bands: readonly Band[], titleHeight: number): { top: number; left: number; width: number } | undefined {
+  for (let i = 0; i < bands.length; i++) {
+    let left = bands[i].left;
+    let right = bands[i].right;
+    for (let j = i; j < bands.length; j++) {
+      left = Math.max(left, bands[j].left);
+      right = Math.min(right, bands[j].right);
+      if (right - left <= COLUMN.STRIP + EPS) break;
+      const room = bands[j].y1 - bands[i].y0;
+      // Допуск — на округление полос в snap
+      if (room + 0.002 >= titleHeight) {
+        return { top: bands[i].y0 + Math.max(0, Math.min(COLUMN.TEXT_TOP, room - titleHeight)), left, width: right - left };
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Наложение дел недели в области шириной w по правилам host/guest. Если основе негде показать название,
+ * на высоту строки названия она делит ширину с близкими по началу гостями, а ниже сужается до STRIP.
+ * Результат — полосы в порядке list.
+ */
+function overlayBands(list: readonly Item[], w: number, titleHeight: number): Band[][] {
+  const { INSET, STRIP, GAP, TEXT_TOP, MIN_SEGMENT } = COLUMN;
+  const items = [...list].sort(hostFirst);
+  /** Низ зоны названия; короткий хвост под ней не отделяем */
+  const titleEnd = (e: Item) => {
+    const end = e.Y0 + INSET + titleHeight + TEXT_TOP;
+    return e.Y1 - end < MIN_SEGMENT ? e.Y1 : end;
+  };
+  /** Сколько дел подряд, начиная с i, начинаются в зоне названия предыдущих */
+  const chainFrom = (i: number) => {
+    let n = 1;
+    let reach = titleEnd(items[i]);
+    for (let j = i + 1; j < items.length && items[j].Y0 < reach - EPS; j++) {
+      n++;
+      reach = Math.max(reach, titleEnd(items[j]));
+    }
+    return n;
+  };
+  // При очень большой вложенности полосы и зазоры сжимаются, чтобы ширина оставалась положительной
+  const levels = Math.max(
+    1,
+    ...items.map((e, i) => Math.max(chainFrom(i), items.filter((o) => o.Y0 <= e.Y0 + EPS && o.Y1 > e.Y0 + EPS).length)),
+  );
+  const strip = Math.min(STRIP, w / (4 * levels));
+  const gap = Math.min(GAP, w / (4 * levels));
+
+  const rights = new Map<Item, Seg[]>();
+  const result = new Map<Item, Band[]>();
+  items.forEach((e, i) => {
+    const hosts = items.slice(0, i).filter((o) => o.Y1 > e.Y0 + EPS);
+    const guests = items.slice(i + 1).filter((o) => o.Y0 < e.Y1 - EPS);
+    const contribs = hosts.flatMap((o) => (rights.get(o) ?? []).map((s) => ({ a: s.y0 - GAP, b: s.y1 + GAP, v: s.v + gap })));
+    const left = sample(
+      e.Y0,
+      e.Y1,
+      contribs.flatMap((c) => [c.a, c.b]),
+      (y) => Math.min(w - strip, contribs.reduce((m, c) => (c.a < y && y < c.b ? Math.max(m, c.v) : m), 0)),
+    );
+    // Без «козырька» в пару пикселей у нижнего края
+    while (left.length > 1 && left[left.length - 1].y1 - left[left.length - 1].y0 < MIN_SEGMENT) {
+      left.pop();
+      left[left.length - 1].y1 = e.Y1;
+    }
+
+    const narrow = narrowSpans(e, guests);
+    const zoneEnd = titleEnd(e);
+    /** share — ширина основы в зоне названия; 0 — обычное сужение до полосы */
+    const build = (share: number) => {
+      const right = sample(e.Y0, e.Y1, [...left.flatMap((s) => [s.y0, s.y1]), ...narrow.flat(), zoneEnd], (y) => {
+        if (!narrow.some(([a, b]) => a < y && y < b)) return w;
+        return share > 0 && y < zoneEnd ? left[0].v + share : valueAt(left, y) + strip;
+      });
+      rights.set(e, right);
+      return bandsOf(left, right, e.Y0 + INSET, e.Y1 - e.Y0 - 2 * INSET);
+    };
+    let bands = build(0);
+    if (!titleSpot(bands, titleHeight)) {
+      const n = chainFrom(i);
+      bands = build(Math.max(strip, (w - left[0].v - gap * (n - 1)) / n));
+    }
+    result.set(e, bands);
+  });
+  return list.map((e) => result.get(e) ?? []);
+}
+
 /** На узкой неделе начало каждого дела всегда точно на сетке.
  * Высота — по полной длительности; ниже одной строки названия блок не бывает.
- * Дело без пересечений занимает всю ширину, пересекающиеся делят её на дорожки:
- * дела с подзадачами слева, обычные справа. */
+ * Дело без пересечений занимает всю ширину, пересекающиеся накладываются (см. overlayBands).
+ * Дела с подзадачами стоят слева на всю длительность, остальные дела группы накладываются справа от них. */
 export function layoutWeekColumn(events: readonly ColumnEvent[], opts: ColumnOptions & { titleHeight?: number }): ColumnBlock[] {
-  const { INSET, GAP, TEXT_LEFT, TEXT_TOP } = COLUMN;
+  const { INSET, GAP, RADIUS, TEXT_LEFT } = COLUMN;
   const columnW = Math.max(0, opts.colWidth - 2 * INSET);
   const { titleHeight = COLUMN.TEXT_MIN_H } = opts;
   /** Высота блока от from до to с учётом зазоров */
   const roomBetween = (from: number, to: number) => minuteToY(to, opts) - minuteToY(from, opts) - 2 * INSET;
   const visible = [...events]
     .sort((a, b) => a.start - b.start)
-    .map((ev) => ({
+    .map((ev, idx) => ({
       id: ev.id,
+      idx,
       plan: !!ev.plan,
       start: Math.max(opts.h0 * 60, ev.start),
       end: Math.min(opts.hEnd * 60, ev.end > ev.start ? ev.end : ev.start + MIN_DURATION),
@@ -184,11 +274,12 @@ export function layoutWeekColumn(events: readonly ColumnEvent[], opts: ColumnOpt
   const result: ColumnBlock[] = [];
   /** Нижний край с учётом наименьшей высоты */
   const bottomOf = (ev: Visible) => Math.max(minuteToY(ev.end, opts), minuteToY(ev.start, opts) + titleHeight + 2 * INSET);
-  const add = (ev: Visible, x: number, w: number, narrow: boolean) => {
+  const add = (ev: Visible, x: number, w: number, overlay?: Band[]) => {
     const h = Math.max(titleHeight, roomBetween(ev.start, ev.end));
-    const textInsetLeft = narrow ? Math.min(TEXT_LEFT, w / 4) : TEXT_LEFT;
-    const radius = Math.min(5, w / 2);
-    const bands = [{ left: 0, right: w, y0: 0, y1: h }];
+    const radius = Math.min(RADIUS, w / 2);
+    const bands: Band[] = overlay ?? [{ left: 0, right: w, y0: 0, y1: h }];
+    const spot = titleSpot(bands, titleHeight) ?? { top: 0, left: bands[0].left, width: bands[0].right - bands[0].left };
+    const textPad = Math.min(TEXT_LEFT, spot.width / 4);
     const L = contour(bands, 'left');
     const R = contour(bands, 'right');
     result.push({
@@ -198,9 +289,9 @@ export function layoutWeekColumn(events: readonly ColumnEvent[], opts: ColumnOpt
       w, h, bands,
       path: roundedPath([...L, ...R.reverse()], true, h, radius),
       edgePath: roundedPath(L, false, h, radius),
-      textInsetTop: Math.max(0, Math.min(TEXT_TOP, h - titleHeight)),
-      textInsetLeft,
-      textWidth: Math.max(0, w - textInsetLeft),
+      textInsetTop: spot.top,
+      textInsetLeft: spot.left + textPad,
+      textWidth: Math.max(0, spot.width - textPad),
     });
   };
 
@@ -216,16 +307,27 @@ export function layoutWeekColumn(events: readonly ColumnEvent[], opts: ColumnOpt
     return { placed, count: ends.length };
   };
 
-  /** Дела с подзадачами — на левых дорожках, остальные дела той же группы — на правых */
+  /** Дела с подзадачами — на левых дорожках, остальные дела той же группы — наложением в одной области справа */
   const placeCluster = (list: readonly Visible[]) => {
     const plans = assignLanes(list.filter((ev) => ev.plan));
-    const tasks = assignLanes(list.filter((ev) => !ev.plan));
-    const count = plans.count + tasks.count;
+    const tasks = list.filter((ev) => !ev.plan);
+    const count = plans.count + (tasks.length ? 1 : 0);
     // При многих дорожках зазор сжимается, чтобы ширина оставалась положительной
     const gap = Math.min(GAP, columnW / (2 * count));
     const w = (columnW - gap * (count - 1)) / count;
-    plans.placed.forEach(({ ev, lane }) => add(ev, lane * (w + gap), w, count > 1));
-    tasks.placed.forEach(({ ev, lane }) => add(ev, (plans.count + lane) * (w + gap), w, count > 1));
+    plans.placed.forEach(({ ev, lane }) => add(ev, lane * (w + gap), w));
+    const items = tasks.map((ev): Item => ({
+      id: ev.id,
+      idx: ev.idx,
+      start: ev.start,
+      end: ev.end,
+      vs: ev.start,
+      ve: ev.end,
+      Y0: minuteToY(ev.start, opts),
+      Y1: bottomOf(ev),
+    }));
+    const overlays = overlayBands(items, w, titleHeight);
+    tasks.forEach((ev, i) => add(ev, plans.count * (w + gap), w, overlays[i]));
   };
 
   // Группы по видимому пересечению: дела сужают только своих соседей по цепочке

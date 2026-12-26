@@ -8,7 +8,7 @@ import { Text, useUiScale } from '@/ui/ScaledText';
 import { fonts, radius, IconButton, size as S, useTheme } from '@/ui';
 import { GRID, MONTH_GRID } from '@/lib/calendarLayout';
 import { MONTHS_GEN, WEEKDAYS, parts } from '../format';
-import { controlSize, spacing } from '@/ui/tokens';
+import { controlSize, spacing, type as T } from '@/ui/tokens';
 
 export type PeriodSlot = { side: 'left' | 'right'; width: number };
 /** Элементы строки периода сообщают свою ширину: по ней решается, есть ли место снеговику */
@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
   label: { fontFamily: fonts.mono400, fontSize: 9, lineHeight: 18, letterSpacing: 0.54, textTransform: 'uppercase' },
   number: { width: controlSize[26], height: controlSize[24], alignItems: 'center', borderRadius: radius.compact, justifyContent: 'center' },
   dayText: { fontFamily: fonts.mono600, fontSize: 15, lineHeight: 20 },
-  title: { flexShrink: 1, fontFamily: fonts.sans700, fontSize: 34, lineHeight: 40, letterSpacing: -1.7 },
+  title: { flexShrink: 1, ...T.h1 },
   titleNarrow: { fontSize: 25, lineHeight: 27, letterSpacing: -1.2 },
   titleTight: { fontSize: 20, letterSpacing: -1.2 },
   note: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 15, letterSpacing: 0.6, textTransform: 'uppercase' },
