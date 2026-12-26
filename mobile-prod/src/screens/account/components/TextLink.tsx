@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { type as T, useTheme } from '@/ui';
+import { controlSize } from '@/ui/tokens';
 
 /** Ссылка моно приглушённым: «Уже есть аккаунт → войти», «Позже →»; name — имя кнопки для чтения с экрана */
 export const TextLink = memo(function TextLink({ label, name, disabled, onPress }: { label: string; name?: string; disabled?: boolean; onPress?: () => void }) {
@@ -14,6 +15,6 @@ export const TextLink = memo(function TextLink({ label, name, disabled, onPress 
 });
 
 const styles = StyleSheet.create({
-  link: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  link: { minHeight: controlSize[44], alignItems: 'center', justifyContent: 'center' },
   text: { fontSize: 10.5, letterSpacing: 0.84, textAlign: 'center' },
 });

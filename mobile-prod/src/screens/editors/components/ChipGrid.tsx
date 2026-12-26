@@ -8,6 +8,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { size as S, useTheme } from '@/ui';
 import { ET } from './text';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 export type ChipState = 'normal' | 'selected' | 'used';
 
@@ -75,9 +76,9 @@ function ChipGridInner<K extends string>({ items, columns = 3, weight = 'regular
 export const ChipGrid = memo(ChipGridInner) as typeof ChipGridInner;
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  grid: { gap: px(5) },
-  row: { flexDirection: 'row', gap: px(5) },
+  grid: { gap: px(spacing[5]) },
+  row: { flexDirection: 'row', gap: px(spacing[5]) },
   text: { letterSpacing: 0, lineHeight: 12, textAlign: 'center' },
-  chip: { flex: 1, minWidth: 0, height: hit(40), borderWidth: S.border, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center' },
+  chip: { flex: 1, minWidth: 0, height: hit(controlSize[40]), borderRadius: radius.compact, borderWidth: S.border, paddingHorizontal: spacing[2], alignItems: 'center', justifyContent: 'center' },
   empty: { flex: 1 },
 }));

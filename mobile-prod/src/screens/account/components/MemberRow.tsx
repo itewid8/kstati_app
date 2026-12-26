@@ -5,6 +5,7 @@ import { Text } from '@/ui/ScaledText';
 import type { PersonColor } from '@/lib/types';
 import { Icon, Marquee, fonts, size as S, type as T, useTheme } from '@/ui';
 import { accountText } from './accountTheme';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 type Props = {
   /** «Саня (вы)» */
@@ -59,15 +60,15 @@ export const MemberRow = memo(function MemberRow({ name, label, nick, color, sym
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   row: {
     minHeight: hit(S.row),
-    paddingHorizontal: px(8),
+    paddingHorizontal: px(spacing[8]),
     borderTopWidth: S.hairline,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: px(10),
+    gap: px(spacing[10]),
   },
-  avatar: { width: 28, height: 28, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: controlSize[28], height: controlSize[28], flexShrink: 0, alignItems: 'center', borderRadius: radius.compact, justifyContent: 'center' },
   symbol: { fontFamily: fonts.mono600, fontSize: 13 },
-  main: { flex: 1, gap: px(1) },
+  main: { flex: 1, gap: px(spacing[1]) },
   name: T.rowTitle,
-  role: { height: 20, paddingHorizontal: px(6), borderWidth: S.border, justifyContent: 'center' },
+  role: { height: controlSize[20], paddingHorizontal: px(spacing[6]), borderRadius: radius.control, borderWidth: S.border, justifyContent: 'center' },
 }));

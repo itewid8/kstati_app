@@ -3,6 +3,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { size as S, type as T, useTheme } from '@/ui';
+import { spacing, radius } from '@/ui/tokens';
 
 type Props = {
   label: string;
@@ -29,7 +30,7 @@ export const WideButton = memo(function WideButton({ label, variant = 'primary',
       onPress={onPress}
       style={[
         styles.button,
-        { borderColor: danger ? c.red : c.border, backgroundColor: primary ? c.text : c.panel, opacity: disabled ? 0.4 : 1 },
+        { borderColor: c.border, backgroundColor: primary ? c.text : c.panel, opacity: disabled ? 0.4 : 1 },
         style,
       ]}
     >
@@ -39,6 +40,6 @@ export const WideButton = memo(function WideButton({ label, variant = 'primary',
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  button: { minHeight: hit(S.row), paddingHorizontal: px(8), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: hit(S.row), paddingHorizontal: px(spacing[8]), borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   label: { lineHeight: 15, textAlign: 'center' },
 }));

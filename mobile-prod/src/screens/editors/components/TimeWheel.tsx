@@ -37,6 +37,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { pad2, size as S, tint, useTheme } from '@/ui';
 import { NoTimeButton } from './Buttons';
 import { ET } from './text';
+import { controlSize, spacing, radius } from '@/ui/tokens';
 
 export type TimeValue = { hour: number; minute: number };
 
@@ -370,7 +371,7 @@ export const TimeWheel = memo(function TimeWheel({ hour, minute, step = 5, onCha
 
   return (
     <View style={[sheet ? styles.sheetWheel : [styles.wheel, { borderColor: c.border, backgroundColor: c.panel }], dimmed && styles.dimmed]}>
-      <View pointerEvents="none" style={sheet ? [styles.sheetBand, { borderColor: c.border }] : [styles.band, { borderColor: c.hair }]} />
+      <View pointerEvents="none" style={sheet ? [styles.sheetBand, { borderColor: c.hairStrong }] : [styles.band, { borderColor: c.hair }]} />
       <View style={[styles.columns, sheet && styles.sheetColumns]}>
         <WheelColumn
           count={24}
@@ -380,7 +381,7 @@ export const TimeWheel = memo(function TimeWheel({ hour, minute, step = 5, onCha
           accessibilityLabel="Часы"
           onChange={setHour}
         />
-        <View pointerEvents="none" style={[styles.colons, sheet && { width: 48 }]}>
+        <View pointerEvents="none" style={[styles.colons, sheet && { width: controlSize[48] }]}>
           {(sheet ? [0] : [-1, 0, 1]).map((d) => (
             <View key={d} style={[styles.colonRow, { height: sheet ? WINDOW : d ? ROW_SIDE : ROW_MID }]}>
               <Text style={[d ? ET.wheel : ET.wheelCurrent, { color: d ? c.muted : c.text }]}>:</Text>
@@ -418,10 +419,10 @@ export const TimeRow = memo(function TimeRow({ hour, minute, step, noTime, onCha
 });
 
 const styles = StyleSheet.create({
-  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  wheel: { flex: 1, borderWidth: S.border },
+  timeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[8] },
+  wheel: { flex: 1, borderRadius: radius.control, borderWidth: S.border },
   sheetWheel: { height: 86, alignItems: 'center', justifyContent: 'center' },
-  sheetBand: { position: 'absolute', top: 27, height: 32, left: 0, right: 0, borderTopWidth: S.border, borderBottomWidth: S.border },
+  sheetBand: { position: 'absolute', top: 27, height: controlSize[32], left: 0, right: 0, borderTopWidth: S.border, borderBottomWidth: S.border },
   sheetColumns: { width: 160, transform: [{ scale: 20 / SIZE_MID }] },
   dimmed: { opacity: 0.4 },
   band: {
@@ -435,7 +436,7 @@ const styles = StyleSheet.create({
   },
   columns: { height: WINDOW, flexDirection: 'row' },
   column: { flex: 1, minWidth: 0, overflow: 'hidden' },
-  colons: { width: 12 },
+  colons: { width: controlSize[12] },
   colonRow: { alignItems: 'center', justifyContent: 'center' },
   item: { position: 'absolute', left: 0, right: 0, top: 0, height: ITEM },
   layerRight: {

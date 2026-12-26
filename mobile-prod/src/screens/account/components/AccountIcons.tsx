@@ -7,6 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { size as S, useTheme } from '@/ui';
 import { BRAND } from './accountTheme';
+import { radius } from '@/ui/tokens';
 
 type IconProps = { size: number; color: string; strokeWidth?: number };
 
@@ -56,6 +57,7 @@ const styles = StyleSheet.create({
   tile: {
     width: S.iconButton,
     height: S.iconButton,
+    borderRadius: radius.control,
     borderWidth: S.border,
     alignItems: 'center',
     justifyContent: 'center',

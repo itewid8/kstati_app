@@ -10,6 +10,7 @@ import { Text, TextInput } from '@/ui/ScaledText';
 import type { PersonColor } from '@/lib/types';
 import { Icon, Marquee, fonts, size as S, type as T, useInputColors, useTheme } from '@/ui';
 import { PersonStrip } from '../../voice/components/PersonStrip';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 export type CardInput = {
   value: string;
@@ -91,14 +92,14 @@ export const SheetCard = memo(function SheetCard({ title, tag, meta, colors = NO
 });
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  card: { borderWidth: S.border, paddingVertical: px(10), paddingHorizontal: px(12), gap: px(4) },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8) },
+  card: { borderRadius: radius.section, borderWidth: S.border, paddingVertical: px(spacing[10]), paddingHorizontal: px(spacing[12]), gap: px(spacing[4]) },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(spacing[8]) },
   title: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 15 },
-  input: { padding: 0, minHeight: 20 },
+  input: { padding: 0, minHeight: controlSize[20] },
   multiline: { maxHeight: 132, lineHeight: 20 },
   struck: { textDecorationLine: 'line-through' },
   tag: { flexShrink: 1, maxWidth: '45%' },
   /** Зона нажатия 44 без увеличения высоты карточки */
-  remove: { width: hit(44), height: hit(44), marginVertical: -12, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
-  icon: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
+  remove: { width: hit(controlSize[44]), height: hit(controlSize[44]), marginVertical: -spacing[12], marginRight: -spacing[12], alignItems: 'center', justifyContent: 'center' },
+  icon: { width: controlSize[16], height: controlSize[16], alignItems: 'center', justifyContent: 'center' },
 }));

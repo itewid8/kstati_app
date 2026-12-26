@@ -27,6 +27,7 @@ import {
 } from '@/ui';
 import { MenuRow } from '@/screens/account/components/AccountMenu';
 import { NoteLine } from './components/NoteLine';
+import { controlSize } from '@/ui/tokens';
 
 export type IdeasPerson = {
   id: ID;
@@ -310,7 +311,7 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
   restore: { alignSelf: 'center' },
   /** Просвет между секциями; «Архив» идёт сразу под записями, как в макете */
-  spacer: { flexShrink: 0, height: px(20) },
+  spacer: { flexShrink: 0, height: px(controlSize[20]) },
   /** «Архив» не выше ~5 строк, дальше прокрутка */
   archive: { flexShrink: 0, maxHeight: '45%' },
 }));

@@ -5,7 +5,7 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon, type IconName } from './Icon';
-import { size as S } from './tokens';
+import { size as S, controlSize, radius } from './tokens';
 import { useTheme } from './useTheme';
 
 export type TasksMode = 'list' | 'calendar';
@@ -40,6 +40,6 @@ export const ModeSwitch = memo(function ModeSwitch({ value, onChange }: { value:
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexShrink: 0 },
-  cell: { width: 36, height: S.topBarHeight, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  cell: { width: controlSize[36], height: S.topBarHeight, borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   next: { marginLeft: -S.border },
 });

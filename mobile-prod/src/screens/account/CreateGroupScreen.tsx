@@ -11,6 +11,7 @@ import { createDensityStyles } from '@/ui/density';
 import type { PageInsets } from './components/AccountPage';
 import { Field } from './components/Field';
 import { GroupFrame } from './GroupFrame';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 export type CreateGroupScreenProps = {
   name: string;
@@ -86,6 +87,6 @@ export const CreateGroupScreen = memo(function CreateGroupScreen(props: CreateGr
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   fit: { flexShrink: 0 },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: px(6), padding: px(7) },
-  option: { minHeight: hit(44), flexGrow: 1, borderWidth: S.border, paddingHorizontal: px(12), alignItems: 'center', justifyContent: 'center' },
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: px(spacing[6]), padding: px(spacing[7]) },
+  option: { minHeight: hit(controlSize[44]), flexGrow: 1, borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: px(spacing[12]), alignItems: 'center', justifyContent: 'center' },
 }));

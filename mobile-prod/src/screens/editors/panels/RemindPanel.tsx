@@ -13,6 +13,7 @@ import { ChipGrid, type ChipItem } from '../components/ChipGrid';
 import { PanelLabel } from '../components/FieldTable';
 import { Segmented, type SegmentItem } from '../components/Segmented';
 import { ET } from '../components/text';
+import { radius, controlSize, spacing } from '@/ui/tokens';
 
 export type RemindScope = 'me' | 'all';
 
@@ -112,20 +113,20 @@ export const RemindPanel = memo(function RemindPanel({ scope, reminders, presets
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  box: { borderWidth: S.border },
+  box: { borderRadius: radius.control, borderWidth: S.border },
   /** Строка 40 + разделитель 1px сверху (content-box в макете) */
-  reminder: { height: hit(40), flexDirection: 'row', alignItems: 'center', gap: px(8), paddingLeft: px(10) },
+  reminder: { height: hit(controlSize[40]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]), paddingLeft: px(spacing[10]) },
   divided: { height: hit(40) + S.hairline, borderTopWidth: S.hairline },
-  reminderText: { flex: 1, minWidth: 0, gap: px(1) },
-  remove: { width: 36, height: hit(38), alignItems: 'center', justifyContent: 'center' },
+  reminderText: { flex: 1, minWidth: 0, gap: px(spacing[1]) },
+  remove: { width: controlSize[36], height: hit(controlSize[38]), alignItems: 'center', justifyContent: 'center' },
   /** Кнопка 40 вместе с разделителем (border-box) */
   menuItem: {
-    height: hit(40),
+    height: hit(controlSize[40]),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingLeft: px(10),
-    paddingRight: px(8),
+    paddingLeft: px(spacing[10]),
+    paddingRight: px(spacing[8]),
   },
   menuDivided: { borderTopWidth: S.hairline },
 }));

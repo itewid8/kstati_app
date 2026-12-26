@@ -1,5 +1,5 @@
 /**
- * Дизайн-система «Инструмент»: квадратные углы, рамки 1.5px, Geist + Geist Mono.
+ * Дизайн-система «Инструмент»: скругления по ролям (radius), нейтральные рамки прозрачные, Geist + Geist Mono.
  * Размеры в dp, letterSpacing — в px (в макетах em: 0.08em × 10px = 0.8). Подписи интерфейса — моноширинные заглавные.
  */
 import type { PaletteKey, PersonColor } from '@/lib/types';
@@ -13,7 +13,7 @@ export type Palette = {
   panel: string;
   /** Чередование колонок (неделя) */
   alt: string;
-  /** Рамки 1.5px */
+  /** Нейтральная рамка 1.5px: прозрачная, держит геометрию. Для видимых индикаторов — hairStrong */
   border: string;
   /** Разделители строк 1px */
   hair: string;
@@ -55,7 +55,7 @@ export const palettes: Record<Scheme, Palette> = {
     bg: '#E7E6E1',
     panel: '#F4F3EF',
     alt: '#DEDDD7',
-    border: '#161616',
+    border: 'transparent',
     hair: '#CFCEC8',
     hairStrong: '#A3A29C',
     faint: '#A3A29C',
@@ -76,7 +76,7 @@ export const palettes: Record<Scheme, Palette> = {
     bg: '#0B0B0B',
     panel: '#151515',
     alt: '#1E1E1E',
-    border: '#2E2E2E',
+    border: 'transparent',
     hair: '#222222',
     hairStrong: '#3A3A3A',
     faint: '#4A4A47',
@@ -143,37 +143,77 @@ export function tint(hex: string, alpha: number): string {
 
 /* ---------- Размеры ---------- */
 
+/** Базовые скругления; в экранах используем роли из radius */
+const radiusBase = { s: 4, m: 6, l: 8 } as const;
+
+export const radius = {
+  /** Кнопки, поля, вкладки */
+  control: radiusBase.l,
+  /** Секции и крупные плашки */
+  section: radiusBase.l,
+  /** Маленькие карточки, даты */
+  compact: radiusBase.m,
+  /** Малые чекбоксы и метки */
+  mark: radiusBase.s,
+} as const;
+
+/** Шкала отступов: ключ равен значению в dp */
+export const spacing = {
+  1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8,
+  9: 9, 10: 10, 11: 11, 12: 12, 13: 13, 14: 14, 15: 15, 16: 16,
+  18: 18, 20: 20, 22: 22, 24: 24, 26: 26, 28: 28,
+} as const;
+
+/** Шкала стандартных сторон элементов и иконок: ключ равен значению в dp */
+export const controlSize = {
+  12: 12, 14: 14, 16: 16, 18: 18, 20: 20, 22: 22, 24: 24, 26: 26,
+  28: 28, 30: 30, 32: 32, 34: 34, 36: 36, 38: 38, 40: 40, 42: 42,
+  44: 44, 46: 46, 48: 48, 50: 50, 52: 52, 56: 56, 60: 60, 64: 64,
+} as const;
+
 export const space = {
   /** Поля экрана слева и справа */
-  side: 16,
+  side: spacing[16],
   /** Зазор между кнопками верхней панели */
-  barGap: 8,
+  barGap: spacing[8],
   /** Зазор между ячейками нижней навигации */
-  navGap: 4,
+  navGap: spacing[4],
+  /** Зазор между вкладками и списком под ними */
+  listGap: spacing[10],
 } as const;
+
+// Боковые поля нижних панелей: одинаковы на всех вкладках и стабильны при смене масштаба.
+export const navEdges = { left: space.side, right: space.side };
 
 export const size = {
   border: 1.5,
   hairline: 1,
   strip: 1.5,
 
-  topBarTop: 8,
+  /** Минимальная зона нажатия при уменьшенном масштабе */
+  touchMin: controlSize[38],
+  /** Удобная зона нажатия: навигация, инструменты заметки */
+  touchComfort: controlSize[44],
+
+  topBarTop: spacing[8],
   /** Внутренние экраны: «Назад» и название */
-  innerTop: 16,
-  topBarHeight: 40,
-  iconButton: 40,
+  innerTop: spacing[16],
+  topBarHeight: controlSize[40],
+  iconButton: controlSize[40],
   /** Иконки верхней панели (в List и EditDate — 16) */
-  icon: 18,
-  iconSmall: 16,
+  icon: controlSize[18],
+  iconSmall: controlSize[16],
 
   titleTop: 58,
-  titleHeight: 42,
+  titleHeight: controlSize[42],
 
   tabsTop: 108,
   /** Экраны без заголовка («Хочу», «Смотреть», «Заметки»): вкладки сразу под шапкой и список под ними */
   listTabsTop: 58,
-  tab: 34,
-  viewSwitch: 34,
+  tab: controlSize[34],
+  /** Минимальная высота вкладки при уменьшенном масштабе */
+  tabMin: controlSize[32],
+  viewSwitch: controlSize[34],
 
   /** Где начинается основной контент под вкладками */
   contentTop: 150,
@@ -183,25 +223,25 @@ export const size = {
   /** Нижний край контента над навигацией (отступ 18 + высота 56 + 8) */
   contentBottom: 82,
 
-  sectionHeader: 24,
-  row: 46,
+  sectionHeader: controlSize[24],
+  row: controlSize[46],
   /** Строка свёрнутого списка «сделано» (34 + разделитель) */
-  doneRow: 38,
-  checkbox: 18,
-  checkTap: 40,
-  rowAction: 36,
+  doneRow: controlSize[38],
+  checkbox: controlSize[18],
+  checkTap: controlSize[40],
+  rowAction: controlSize[36],
 
   /** Навигация — одна полоса из семи кнопок */
-  navBottom: 18,
-  navHeight: 56,
+  navBottom: spacing[18],
+  navHeight: controlSize[56],
   recWidth: 104,
   /** «＋» (создать вручную) справа от REC в нижней навигации */
-  addWidth: 64,
+  addWidth: controlSize[64],
   /** Зазор между сеткой разделов, REC и «＋» */
-  navBarGap: 8,
-  recDot: 26,
+  navBarGap: spacing[8],
+  recDot: controlSize[26],
 
-  grabberWidth: 36,
+  grabberWidth: controlSize[36],
   grabberHeight: 4,
 } as const;
 

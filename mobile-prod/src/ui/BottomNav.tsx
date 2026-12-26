@@ -7,7 +7,7 @@ import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 import { cancelDrag } from '@/adapters/voice/recording';
 import { Icon } from './Icon';
-import { size as S } from './tokens';
+import { size as S, controlSize, radius, navEdges } from './tokens';
 import { useTheme } from './useTheme';
 import { useDesktop } from './desktop';
 import { SnowCap, SunkSprite } from './winter/Winter';
@@ -119,7 +119,7 @@ const VoiceFace = ({ on, pressed, plateStyle, iconSize = ICON, dock = false }: {
     <View style={[dock ? styles.fill : styles.plate, plateStyle, { backgroundColor: fill }]}>
       <PressIcon pressed={pressed && !recording}>
         {recording ? (
-          <View style={{ width: px(14), height: px(14), backgroundColor: ink }} />
+          <View style={{ width: px(controlSize[14]), height: px(controlSize[14]), backgroundColor: ink }} />
         ) : dock ? (
           <Glyph name="mic" color={ink} />
         ) : (
@@ -255,7 +255,7 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
   const tall = useWindowDimensions().height >= 700;
   const cell = { borderLeftColor: c.border };
   return (
-    <View style={[styles.bar, { borderColor: c.border, backgroundColor: c.panel }, style]}>
+    <View style={[styles.bar, { borderColor: c.border, backgroundColor: c.panel }, style, StyleSheet.flatten(style)?.position === 'absolute' && navEdges]}>
       {TABS.map(({ key, label, icon }, i) => {
         const on = key === active;
         return (
@@ -303,15 +303,15 @@ const BottomNavView = memo(function BottomNavView({ active, onSelect, onRec, onA
 
 const useStyles = createDensityStyles(({ nav, px }) => StyleSheet.create({
   /** Одна полоса в рамке: пять разделов, «＋» и микрофон — семь равных ячеек */
-  bar: { height: nav, flexDirection: 'row', borderWidth: S.border },
-  btn: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  bar: { height: nav, flexDirection: 'row', borderRadius: radius.control, borderWidth: S.border },
+  btn: { flex: 1, alignSelf: 'stretch', alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
   next: { borderLeftWidth: S.border },
-  fill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  fill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
   /** Микрофон вне панели */
-  plate: { width: px(46), height: px(46), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  plate: { width: px(controlSize[46]), height: px(controlSize[46]), borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.4 },
   /** Разделы и «＋» во время записи */
   locked: { opacity: 0.42 },
   /** Вся ячейка REC (для нативного touchend на web) */
-  face: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  face: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
 }));

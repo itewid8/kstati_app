@@ -50,6 +50,7 @@ import {
   usePanelHandlers,
   type EditorContext,
 } from './useEditorState';
+import { spacing } from '@/ui/tokens';
 
 /** field — строка, раскрытая при открытии (ДАТА… из быстрых действий) */
 export type TaskEditorContainerProps = { id: ID | null; occ?: string; date?: string; time?: string; parentId?: ID; field?: TaskEditorField };
@@ -157,7 +158,7 @@ function Unavailable({ reason, title, note, top, onBack }: { reason: string; tit
       />
       <ScrollView
         style={{ marginTop: top + density.titleTop }}
-        contentContainerStyle={{ paddingHorizontal: side, paddingBottom: density.px(16), gap: density.px(12) }}
+        contentContainerStyle={{ paddingHorizontal: side, paddingBottom: density.px(spacing[16]), gap: density.px(spacing[12]) }}
       >
         <Text accessibilityRole="header" style={[ET.editorTitle, { fontFamily: fonts.sans600, color: c.text }]}>
           Запись недоступна
@@ -165,7 +166,7 @@ function Unavailable({ reason, title, note, top, onBack }: { reason: string; tit
         <Text accessibilityRole="alert" style={[ET.description, { color: c.text }]}>{reason}</Text>
         {own.map(([label, text]) =>
           text ? (
-            <View key={label} style={{ gap: density.px(4) }}>
+            <View key={label} style={{ gap: density.px(spacing[4]) }}>
               <Text style={[ET.description, { color: c.muted }]}>{label}</Text>
               <Text selectable style={[ET.description, { color: c.text }]}>{text}</Text>
             </View>

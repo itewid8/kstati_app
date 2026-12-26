@@ -10,6 +10,7 @@ import type { ID } from '@/lib/types';
 import { Icon, PushButton, SheetHead, size as S, space, type as T, useTheme } from '@/ui';
 import { Text } from '@/ui/ScaledText';
 import { GroupInvitation } from './GroupInvitation';
+import { radius, spacing } from '@/ui/tokens';
 
 export type PickerGroup = {
   id: ID;
@@ -69,7 +70,7 @@ export const GroupPickerSheet = memo(function GroupPickerSheet(props: GroupPicke
         <View style={[styles.grabber, { backgroundColor: c.hairStrong }]} />
         <SheetHead title={hasGroups ? 'Какие записи показать?' : 'Группа'} onClose={onClose} />
         <ScrollView style={styles.scroll} contentContainerStyle={styles.body} alwaysBounceVertical={false} keyboardShouldPersistTaps="handled">
-          <View accessibilityRole={hasGroups ? 'radiogroup' : undefined} style={{ borderWidth: S.border, borderColor: c.border, backgroundColor: c.panel }}>
+          <View accessibilityRole={hasGroups ? 'radiogroup' : undefined} style={{ borderRadius: radius.control, borderWidth: S.border, borderColor: c.border, backgroundColor: c.panel }}>
             {hasGroups ? groups.map((g, i) => (
               <Row key={g.id} label={g.name} divided={i > 0} checked={g.current} onPress={onPick ? () => onPick(g.id) : undefined} />
             )) : <GroupInvitation onCreate={() => onCreate?.()} onJoin={() => onJoin?.()} />}
@@ -83,10 +84,10 @@ export const GroupPickerSheet = memo(function GroupPickerSheet(props: GroupPicke
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { width: '100%', maxHeight: '94%', borderTopWidth: S.border, paddingTop: 8, paddingHorizontal: space.side, gap: px(10) },
-  grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: px(4) },
+  sheet: { width: '100%', maxHeight: '94%', borderTopWidth: S.border, paddingTop: spacing[8], paddingHorizontal: space.side, borderRadius: radius.section, gap: px(spacing[10]) },
+  grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: px(spacing[4]) },
   scroll: { flexGrow: 0, flexShrink: 1 },
-  body: { gap: px(10) },
-  row: { minHeight: hit(S.row), paddingHorizontal: px(12), paddingVertical: px(6), flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  body: { gap: px(spacing[10]) },
+  row: { minHeight: hit(S.row), paddingHorizontal: px(spacing[12]), paddingVertical: px(spacing[6]), flexDirection: 'row', alignItems: 'center', borderRadius: radius.control, gap: px(spacing[10]) },
   rowText: { flex: 1 },
 }));

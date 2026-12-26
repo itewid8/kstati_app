@@ -8,7 +8,7 @@ import { Text } from './ScaledText';
 import { GroupBack, GroupReturn } from './GroupReturn';
 import { IconButton } from './IconButton';
 import { Marquee } from './Marquee';
-import { size as S, space, type as T } from './tokens';
+import { size as S, space, type as T, controlSize, spacing, radius } from './tokens';
 import { useTheme } from './useTheme';
 import { useDesktop } from './desktop';
 import { Garland, SnowCap } from './winter/Winter';
@@ -94,7 +94,7 @@ export const TopBar = memo(function TopBar({ lead, after, actions: all = [], ico
           style={[styles.group, { borderColor: c.border, backgroundColor: c.panel }]}
         >
           <Marquee style={[T.group, { flexShrink: 1 }, { color: c.text }]}>{lead.label}</Marquee>
-          <View style={{ width: 12, flexShrink: 0 }}>
+          <View style={{ width: controlSize[12], flexShrink: 0 }}>
             <Icon name="chevronDown" size={12} color={c.text} strokeWidth={2.5} />
           </View>
           {winter ? <SnowCap seed={21} inset={S.border} /> : null}
@@ -130,16 +130,17 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   bar: { height: S.topBarHeight, flexDirection: 'row', alignItems: 'center', gap: px(space.barGap) },
   flex: { flex: 1 },
   /** Хвост последней буквы при отрицательном межбуквенном не срезается */
-  titleTail: { paddingRight: px(2) },
+  titleTail: { paddingRight: px(spacing[2]) },
   group: {
     flex: 1,
     minWidth: 0,
     height: S.topBarHeight,
+    borderRadius: radius.control,
     borderWidth: S.border,
-    paddingHorizontal: px(12),
+    paddingHorizontal: px(spacing[12]),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: px(8),
+    gap: px(spacing[8]),
   },
 }));

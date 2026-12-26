@@ -1,6 +1,7 @@
 import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { IconButton, Marquee, type as T, size as S, space, useTheme } from '@/ui';
+import { spacing } from '@/ui/tokens';
 
 type Props = {
   /** «НАСТРОЙКИ», «ГРУППА · ВЫ СОЗДАТЕЛЬ» */
@@ -59,7 +60,7 @@ export const AccountHeader = memo(function AccountHeader({ caption, title, onPre
 const styles = StyleSheet.create({
   bar: { height: S.topBarHeight, flexDirection: 'row', alignItems: 'center', gap: space.barGap + 2 },
   flex: { flex: 1, minWidth: 0 },
-  names: { gap: 1 },
+  names: { gap: spacing[1] },
   caption: T.caption,
   small: { lineHeight: 11 },
   title: T.innerTitle,

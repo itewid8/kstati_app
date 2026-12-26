@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { IconButton } from './IconButton';
 import { Text } from './ScaledText';
-import { type as T } from './tokens';
+import { type as T, controlSize, spacing } from './tokens';
 import { useTheme } from './useTheme';
 
 type Props = { title: string; onClose?: () => void; closeLabel?: string; lines?: number };
@@ -19,6 +19,6 @@ export const SheetHead = memo(function SheetHead({ title, onClose, closeLabel = 
 });
 
 const styles = StyleSheet.create({
-  row: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  row: { minHeight: controlSize[40], flexDirection: 'row', alignItems: 'center', gap: spacing[10] },
   title: { flex: 1, minWidth: 0 },
 });

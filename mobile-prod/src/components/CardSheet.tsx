@@ -35,6 +35,7 @@ import { watchRef, wishRef } from '@/lib/linked';
 import type { LinkRef } from '@/lib/types';
 import { Icon, fonts, useDesktop, useTheme } from '@/ui';
 import { Text } from '@/ui/ScaledText';
+import { controlSize, spacing, radius } from '@/ui/tokens';
 
 type ItemsCard = Extract<Card, { items: DraftItem[] }>;
 type ChangesCard = Extract<Card, { changes: ChangeDraft[] }>;
@@ -348,7 +349,7 @@ function FilmTask({ title }: { title: string }) {
         const { addWatchTask } = await import('@/containers/quick/actions');
         if (addWatchTask(title)) setAdded(title);
       }}
-      style={{ minHeight: 44, justifyContent: 'center' }}>
+      style={{ minHeight: controlSize[44], justifyContent: 'center' }}>
       <Text style={[filmStyles.saveLabel, { color: done ? c.success : c.accent }]}>{done ? 'Добавлено в дела' : 'В дела'}</Text>
     </Pressable>
   );
@@ -401,11 +402,11 @@ const FilmFooter = ({ label, disabled, onPress }: { label: string; disabled: boo
 };
 
 const filmStyles = StyleSheet.create({
-  header: { minHeight: 44, marginLeft: 1, marginRight: -8, marginTop: 1, marginBottom: 6, gap: 2, flexDirection: 'row', alignItems: 'center' },
+  header: { minHeight: controlSize[44], marginLeft: spacing[1], marginRight: -spacing[8], marginTop: spacing[1], marginBottom: spacing[6], gap: spacing[2], flexDirection: 'row', alignItems: 'center' },
   title: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 18, letterSpacing: -0.38, lineHeight: 22 },
-  icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  save: { minHeight: 46, marginBottom: 10, alignItems: 'center', justifyContent: 'center' },
-  footer: { borderTopWidth: 1, paddingTop: 9, marginHorizontal: 1 },
+  icon: { width: controlSize[44], height: controlSize[44], alignItems: 'center', justifyContent: 'center' },
+  save: { minHeight: controlSize[46], marginBottom: spacing[10], alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
+  footer: { borderTopWidth: 1, paddingTop: spacing[9], marginHorizontal: spacing[1] },
   saveLabel: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 18 },
 });
 

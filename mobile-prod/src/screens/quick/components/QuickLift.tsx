@@ -7,6 +7,7 @@ import { memo, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { BLOCK_SCALE, LIFT_BORDER, liftFrame, useTheme, type LiftTarget } from '@/ui';
+import { radius } from '@/ui/tokens';
 
 const SHADOW = '0 8px 24px rgba(0,0,0,0.25)';
 const SHIFT_MS = 180;
@@ -46,7 +47,7 @@ export const QuickLift = memo(function QuickLift({ lift, shift }: Props) {
 });
 
 const styles = StyleSheet.create({
-  frame: { position: 'absolute', borderWidth: LIFT_BORDER, boxShadow: SHADOW },
+  frame: { position: 'absolute', borderRadius: radius.section, borderWidth: LIFT_BORDER, boxShadow: SHADOW },
   /** Копия строки — по всей ширине рамки, по центру по высоте */
   row: { justifyContent: 'center' },
 });

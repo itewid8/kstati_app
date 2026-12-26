@@ -7,7 +7,7 @@ import { Checkbox } from './Checkbox';
 import { Icon } from './Icon';
 import { LONG_PRESS_MS, useLift, type LiftHandler } from './lift';
 import { Marquee } from './Marquee';
-import { size as S, type as T } from './tokens';
+import { size as S, type as T, spacing, radius } from './tokens';
 import { useTheme } from './useTheme';
 
 type Props = {
@@ -116,24 +116,25 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
     height: hit(S.row),
     flexDirection: 'row',
     alignItems: 'center',
-    gap: px(8),
-    paddingLeft: px(7),
+    gap: px(spacing[8]),
+    paddingLeft: px(spacing[7]),
     borderTopWidth: S.hairline,
   },
   strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
   half: { flex: 1 },
   done: { textDecorationLine: 'line-through' },
-  check: { marginLeft: -3 },
-  checkEnd: { marginRight: -3 },
-  rowCheckEnd: { paddingLeft: px(12) },
-  text: { flex: 1, minWidth: 0, gap: px(2) },
-  wrap: { paddingVertical: px(6) },
+  check: { marginLeft: -spacing[3] },
+  checkEnd: { marginRight: -spacing[3] },
+  rowCheckEnd: { paddingLeft: px(spacing[12]) },
+  text: { flex: 1, minWidth: 0, gap: px(spacing[2]) },
+  wrap: { paddingVertical: px(spacing[6]) },
   link: {
     width: hit(S.rowAction),
     height: hit(S.rowAction),
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    borderRadius: radius.control,
     borderWidth: S.border,
   },
 }));

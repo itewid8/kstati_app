@@ -10,6 +10,7 @@ import { Text } from '@/ui/ScaledText';
 import { openEvent } from '../HomeContainer';
 import { backOrTab, signedInOnly, useClock, useInsets, usePersonColors } from '../common';
 import { useFeedSnapshot } from '../common/useSnapshot';
+import { spacing, controlSize } from '@/ui/tokens';
 
 const back = () => backOrTab('home');
 
@@ -44,10 +45,10 @@ export const ActivityContainer = signedInOnly(function Activity() {
         onMarkAllSeen={(ids) => setUndo({ ids, stamp: useStore.getState().markActivitySeen(ids), user: s.me.id })} />
       {undo && undo.user === s.me.id ? (
         <View accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 11,
-          paddingHorizontal: 12, minHeight: 52, backgroundColor: c.text,
+          paddingHorizontal: spacing[12], minHeight: controlSize[52], backgroundColor: c.text,
           flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={{ color: c.bg, fontFamily: fonts.sans500, fontSize: 14 }}>Прочитано · {undo.ids.length}</Text>
-          <Pressable accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => {
+          <Pressable accessibilityRole="button" style={{ minHeight: controlSize[44], justifyContent: 'center' }} onPress={() => {
             useStore.getState().undoActivityRead(undo.ids, undo.stamp);
             setUndo(undefined);
           }}>

@@ -13,6 +13,7 @@ import type { ChipItem } from '../editors/components/ChipGrid';
 import { ChoiceSection } from './components/ChoiceSection';
 import { FieldBlock, FieldBox, FieldInput, FieldLine, FieldText } from './components/FieldRows';
 import { SheetCard } from './components/SheetCard';
+import { controlSize, spacing, radius } from '@/ui/tokens';
 
 /** Карточка записи: ярлык типа, подпись (кто и когда добавил), цвет автора, «×» — убрать из ответа */
 export type DraftHead = {
@@ -160,12 +161,12 @@ export const WishDraftEditor = memo(function WishDraftEditor({ head, value, onCh
 
 const wishStyles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap' },
-  action: { minHeight: 44, minWidth: 44, paddingHorizontal: 12, justifyContent: 'center' },
-  message: { ...T.rowMeta, paddingHorizontal: 12, paddingVertical: 4 },
+  action: { minHeight: controlSize[44], minWidth: controlSize[44], paddingHorizontal: spacing[12], justifyContent: 'center' },
+  message: { ...T.rowMeta, paddingHorizontal: spacing[12], paddingVertical: spacing[4] },
   count: { textAlign: 'right' },
-  invalid: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
-  invalidText: { flex: 1, minWidth: 0, ...T.rowMeta, paddingLeft: 12 },
-  close: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  invalid: { flexDirection: 'row', alignItems: 'center', marginTop: spacing[6] },
+  invalidText: { flex: 1, minWidth: 0, ...T.rowMeta, paddingLeft: spacing[12] },
+  close: { width: controlSize[44], minHeight: controlSize[44], alignItems: 'center', justifyContent: 'center' },
 });
 
 const KINDS = keysOf<Kind>(KIND_LABEL);
@@ -244,22 +245,22 @@ function WatchSection<K extends string>({ label, items, columns, stretch, fluidP
 }
 
 const watchStyles = StyleSheet.create({
-  title: { minHeight: 46, borderWidth: S.border, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 10, fontFamily: fonts.sans600, fontSize: 16, lineHeight: 21 },
-  suggestion: { minHeight: 44, justifyContent: 'center' },
+  title: { minHeight: controlSize[46], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[12], paddingVertical: spacing[8], marginBottom: spacing[10], fontFamily: fonts.sans600, fontSize: 16, lineHeight: 21 },
+  suggestion: { minHeight: controlSize[44], justifyContent: 'center' },
   suggestionText: { fontFamily: fonts.mono500, fontSize: 12, lineHeight: 16 },
-  preview: { paddingTop: 5, paddingBottom: 4 },
-  section: { paddingBottom: 12, gap: 6 },
-  rows: { gap: 5 },
-  row: { flexDirection: 'row', gap: 5 },
-  button: { minWidth: 0, minHeight: 40, borderWidth: S.border, paddingHorizontal: 4, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
+  preview: { paddingTop: spacing[5], paddingBottom: spacing[4] },
+  section: { paddingBottom: spacing[12], gap: spacing[6] },
+  rows: { gap: spacing[5] },
+  row: { flexDirection: 'row', gap: spacing[5] },
+  button: { minWidth: 0, minHeight: controlSize[40], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[4], paddingVertical: spacing[6], alignItems: 'center', justifyContent: 'center' },
   equal: { flex: 1 },
   fluid: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
   buttonText: { textAlign: 'center' },
   dimmed: { opacity: 0.4 },
   spacer: { flex: 1, minWidth: 0 },
-  yearSection: { paddingTop: 1, paddingBottom: 11, gap: 4 },
+  yearSection: { paddingTop: spacing[1], paddingBottom: spacing[11], gap: spacing[4] },
   yearRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  year: { width: 96, height: 40, borderWidth: S.border, paddingHorizontal: 8, paddingVertical: 0, textAlign: 'center', fontFamily: fonts.mono600, fontSize: 14, lineHeight: 21 },
+  year: { width: 96, height: controlSize[40], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[8], paddingVertical: 0, textAlign: 'center', fontFamily: fonts.mono600, fontSize: 14, lineHeight: 21 },
   yearError: { ...T.rowMeta, textAlign: 'right' },
 });
 

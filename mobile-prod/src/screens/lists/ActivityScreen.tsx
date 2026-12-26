@@ -10,6 +10,7 @@ import type { ID, PersonColor } from '@/lib/types';
 import { Icon, IconButton, PushButton, SectionBox, fonts, size as S, space, type as T, useTheme } from '@/ui';
 import { personTile } from '@/ui/useTheme';
 import { FeedRow } from './components/FeedRow';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 export type FeedPerson = {
   /** Имя автора */
@@ -480,40 +481,40 @@ export const ActivityScreen = memo(function ActivityScreen({
 
 const useStyles = createDensityStyles(({ px, hit, tab }) => StyleSheet.create({
   screen: { flex: 1 },
-  header: { height: HEADER_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  header: { height: HEADER_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
   title: { flexShrink: 1 },
   scopeBox: { flex: 1, minWidth: 0, alignItems: 'flex-end' },
-  scope: { maxWidth: '100%', minHeight: HEADER_HEIGHT, borderWidth: S.border, paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  scope: { maxWidth: '100%', minHeight: HEADER_HEIGHT, borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: px(spacing[10]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[6]) },
   scopeText: { flexShrink: 1 },
 
-  filters: { height: tab, marginTop: px(12), flexDirection: 'row', borderWidth: S.border },
-  filter: { minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: px(5) },
+  filters: { height: tab, marginTop: px(spacing[12]), flexDirection: 'row', borderRadius: radius.control, borderWidth: S.border },
+  filter: { minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: px(spacing[5]) },
   filterText: { flexShrink: 1 },
   filterTextNarrow: { letterSpacing: 0 },
   badgeText: { flexShrink: 0, fontFamily: fonts.mono600, fontSize: 11, lineHeight: 14 },
 
-  summary: { minHeight: hit(40), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: px(5) },
+  summary: { minHeight: hit(controlSize[40]), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: px(spacing[5]) },
   period: { flexShrink: 1 },
-  readAll: { minHeight: hit(40), flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(5) },
+  readAll: { minHeight: hit(controlSize[40]), flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(spacing[5]) },
 
   scroll: { flex: 1 },
   firstDay: { flexShrink: 0 },
-  day: { flexShrink: 0, marginTop: px(12) },
+  day: { flexShrink: 0, marginTop: px(spacing[12]) },
 
-  empty: { alignItems: 'center', paddingTop: px(48), paddingHorizontal: px(12) },
+  empty: { alignItems: 'center', paddingTop: px(48), paddingHorizontal: px(spacing[12]) },
   emptyTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22, textAlign: 'center' },
-  emptyHint: { marginTop: px(6), fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19, textAlign: 'center' },
-  emptyButton: { marginTop: px(18), paddingHorizontal: px(16) },
+  emptyHint: { marginTop: px(spacing[6]), fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19, textAlign: 'center' },
+  emptyButton: { marginTop: px(spacing[18]), borderRadius: radius.control, paddingHorizontal: px(spacing[16]) },
 
   noticeHeader: { flexShrink: 1 },
-  notice: { paddingTop: 20, paddingBottom: px(20), rowGap: px(6) },
+  notice: { paddingTop: spacing[20], paddingBottom: px(spacing[20]), rowGap: px(spacing[6]) },
   noticeTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
   noticeHint: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21 },
 
   scrim: { backgroundColor: 'rgba(0,0,0,0.32)' },
-  menu: { position: 'absolute', borderWidth: S.border, overflow: 'hidden' },
+  menu: { position: 'absolute', borderRadius: radius.control, borderWidth: S.border, overflow: 'hidden' },
   menuScroll: { flexGrow: 0, flexShrink: 1 },
-  option: { minHeight: hit(46), flexDirection: 'row', alignItems: 'center', gap: px(10), paddingHorizontal: px(12), paddingVertical: px(8) },
+  option: { minHeight: hit(controlSize[46]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]), paddingHorizontal: px(spacing[12]), paddingVertical: px(spacing[8]) },
   optionText: { flex: 1, minWidth: 0 },
-  optionCheck: { width: 18, height: 18, flexShrink: 0 },
+  optionCheck: { width: controlSize[18], height: controlSize[18], borderRadius: radius.mark, flexShrink: 0 },
 }));

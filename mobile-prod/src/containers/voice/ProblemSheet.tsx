@@ -11,6 +11,7 @@ import type { VoiceSheetHeader } from '@/screens/voice';
 import { VoiceAction, VoiceMeter, VoicePanel } from '@/screens/voice/RecordingSheet';
 import { fonts, useTheme } from '@/ui';
 import { canRestoreReview } from '@/lib/voice';
+import { controlSize, spacing } from '@/ui/tokens';
 
 type Props = {
   header: VoiceSheetHeader;
@@ -125,10 +126,10 @@ function RateButton({ label, hint, selected, onPress }: { label: string; hint: s
 const styles = StyleSheet.create({
   phrase: { fontFamily: fonts.sans500, lineHeight: 23 },
   description: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21 },
-  footer: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  footer: { flexDirection: 'row', alignItems: 'center', minHeight: controlSize[44] },
   note: { flex: 1, fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
-  rates: { flexDirection: 'row', marginLeft: 8 },
-  rate: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  rates: { flexDirection: 'row', marginLeft: spacing[8] },
+  rate: { minHeight: controlSize[44], justifyContent: 'center', paddingHorizontal: spacing[8] },
   rateText: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
   rateSelected: { fontFamily: fonts.sans500, textDecorationLine: 'underline' },
 });

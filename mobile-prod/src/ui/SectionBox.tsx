@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle
 import { Text } from '@/ui/ScaledText';
 import { Icon } from './Icon';
 import { Marquee } from './Marquee';
-import { size as S, type as T } from './tokens';
+import { radius, size as S, type as T, spacing } from './tokens';
 import { useTheme } from './useTheme';
 import { SnowCap } from './winter/Winter';
 
@@ -17,8 +17,8 @@ type Props = {
   /** Нажатие на подпись справа: открыть этот день */
   onCount?: { label: string; onPress: () => void; disabled?: boolean };
   /**
-   * inverted — главная секция: рамка border, шапка залита цветом текста;
-   * muted — второстепенная («Подарено», «Архив»): рамка hairStrong, фон экрана, приглушённая шапка
+   * inverted — главная секция: фон panel, шапка залита цветом текста;
+   * muted — второстепенная («Подарено», «Архив»): фон экрана, приглушённая шапка
    */
   variant?: 'inverted' | 'muted';
   /** Есть onToggle — шапка нажимается и показывает шеврон */
@@ -93,7 +93,7 @@ export const SectionBox = memo(function SectionBox({
       )}
       <View style={styles.right}>
         {action ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={action.accessibilityLabel ?? action.label} hitSlop={{ top: 10, bottom: 10, left: 8, right: 4 }} onPress={action.onPress} style={[styles.action, { borderColor: ink }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={action.accessibilityLabel ?? action.label} hitSlop={{ top: 10, bottom: 10, left: 8, right: 4 }} onPress={action.onPress} style={[styles.action, { borderColor: c.border }]}>
             <Text style={[T.section, { color: ink }]}>{action.label}</Text>
           </Pressable>
         ) : null}
@@ -114,7 +114,7 @@ export const SectionBox = memo(function SectionBox({
               accessibilityLabel={secondaryAction.accessibilityLabel ?? secondaryAction.label}
               hitSlop={{ top: 10, bottom: 10, left: 8, right: 0 }}
               onPress={secondaryAction.onPress}
-              style={[styles.action, { borderColor: ink }]}
+              style={[styles.action, { borderColor: c.border }]}
             >
               <Text style={[T.section, { color: ink }]}>{secondaryAction.label}</Text>
             </Pressable>
@@ -132,12 +132,12 @@ export const SectionBox = memo(function SectionBox({
       </View>
     </>
   );
-  const headerStyle = [styles.header, inverted && { backgroundColor: c.text }];
+  const headerStyle = [styles.header, collapsed && styles.headerClosed, inverted && { backgroundColor: c.text }];
   return (
     <View
       style={[
         styles.box,
-        inverted ? { borderColor: c.border, backgroundColor: c.panel } : { borderColor: c.hairStrong, backgroundColor: c.bg },
+        inverted ? { borderColor: c.border, backgroundColor: c.panel } : { borderColor: c.border, backgroundColor: c.bg },
         style,
       ]}
     >
@@ -204,23 +204,32 @@ export function SteadySection({ open, children, ...head }: SteadySectionProps) {
 }
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  box: { borderWidth: S.border, flexShrink: 1, minHeight: 0 },
+  box: { borderWidth: S.border, borderRadius: radius.section, flexShrink: 1, minHeight: 0 },
   header: {
     height: hit(S.sectionHeader),
-    paddingHorizontal: px(8),
+    /** Внутренний радиус: за вычетом прозрачной рамки */
+    borderTopLeftRadius: radius.section - S.border,
+    borderTopRightRadius: radius.section - S.border,
+    paddingHorizontal: px(spacing[8]),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     /** Длинное название не наезжает на счётчик */
-    gap: px(8),
+    gap: px(spacing[8]),
   },
+  headerClosed: { borderBottomLeftRadius: radius.section - S.border, borderBottomRightRadius: radius.section - S.border },
   /** Длинное название сжимается до счётчика и едет */
   title: { flexShrink: 1 },
-  toggle: { flex: 1, minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', gap: px(6) },
-  right: { flexDirection: 'row', alignItems: 'center', gap: px(8) },
-  action: { paddingHorizontal: px(6), height: 17, borderWidth: 1, justifyContent: 'center' },
+  toggle: { flex: 1, minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', gap: px(spacing[6]) },
+  right: { flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]) },
+  action: { paddingHorizontal: px(spacing[6]), height: 17, borderRadius: radius.mark, borderWidth: 1, justifyContent: 'center' },
   hidden: { opacity: 0 },
-  scroll: { flexGrow: 0, flexShrink: 1 },
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+    borderBottomLeftRadius: radius.section - S.border,
+    borderBottomRightRadius: radius.section - S.border,
+  },
   /** Рамка по высоте строк, но не больше свободного места */
   sectionOpen: { flexShrink: 1, minHeight: 0 },
   sectionClosed: { flexShrink: 0 },

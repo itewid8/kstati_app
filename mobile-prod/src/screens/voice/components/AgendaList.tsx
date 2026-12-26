@@ -5,6 +5,7 @@ import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
 import { Marquee, SectionBox, fonts, size as S, useTheme } from '@/ui';
 import { PersonStrip } from './PersonStrip';
+import { spacing, controlSize } from '@/ui/tokens';
 
 export type AgendaItem = {
   id: ID;
@@ -80,7 +81,7 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   day: {
     height: 19,
     borderTopWidth: S.hairline,
-    paddingHorizontal: px(8),
+    paddingHorizontal: px(spacing[8]),
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -91,14 +92,14 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   row: {
     height: 27,
     borderTopWidth: S.hairline,
-    paddingLeft: px(10),
-    paddingRight: px(8),
+    paddingLeft: px(spacing[10]),
+    paddingRight: px(spacing[8]),
     flexDirection: 'row',
     alignItems: 'center',
-    gap: px(8),
+    gap: px(spacing[8]),
   },
   rowMulti: { height: 23 },
-  time: { width: 34, flexShrink: 0, fontFamily: fonts.mono600, fontSize: 10 },
+  time: { width: controlSize[34], flexShrink: 0, fontFamily: fonts.mono600, fontSize: 10 },
   title: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 12 },
   struck: { textDecorationLine: 'line-through' },
   who: { fontFamily: fonts.mono400, fontSize: 8.5, letterSpacing: 0.34 },

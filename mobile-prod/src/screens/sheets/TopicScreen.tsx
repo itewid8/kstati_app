@@ -38,6 +38,7 @@ import { NoteLine } from '../lists/components/NoteLine';
 import { NOTE_TOOL, NoteLines, NoteTools, useNoteKeyboard, type NoteHandlers } from '../lists/components/NoteLines';
 import { TitleField } from '../lists/components/TitleField';
 import { SwipeDelete } from './components/SwipeDelete';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 export type TopicIdea = {
   id: ID;
@@ -329,15 +330,15 @@ const BAR_PAD = 16;
 const KB_GAP = 8;
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  links: { marginTop: px(12) },
+  links: { marginTop: px(spacing[12]) },
   screen: { flex: 1 },
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
-  title: { height: px(40), justifyContent: 'center' },
+  title: { height: px(controlSize[40]), justifyContent: 'center' },
   titleText: { fontFamily: fonts.sans700, fontSize: 34, lineHeight: 40, letterSpacing: -1.7 },
-  access: { alignSelf: 'flex-start', height: hit(26), marginBottom: px(12), paddingHorizontal: px(8), borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  access: { alignSelf: 'flex-start', height: hit(controlSize[26]), marginBottom: px(spacing[12]), paddingHorizontal: px(spacing[8]), borderRadius: radius.control, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(spacing[6]) },
   accessText: { flexShrink: 1 },
-  notes: { marginTop: px(12) },
+  notes: { marginTop: px(spacing[12]) },
   scroll: { position: 'absolute', left: 0, right: 0 },
-  content: { paddingTop: px(10), paddingHorizontal: px(space.side), paddingBottom: px(16), flexGrow: 1 },
+  content: { paddingTop: px(spacing[10]), paddingHorizontal: px(space.side), paddingBottom: px(spacing[16]), flexGrow: 1 },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.border },
 }));

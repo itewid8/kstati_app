@@ -8,6 +8,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { TASK_KINDS, type TaskKind } from '@/lib/types';
 import { Icon, KIND_ICON, KIND_LABEL, fonts, size as S, useTheme } from '@/ui';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 export const KindPicker = memo(function KindPicker({ value, onChange }: { value: TaskKind; onChange?: (kind: TaskKind) => void }) {
   const styles = useStyles();
@@ -39,7 +40,7 @@ export const KindPicker = memo(function KindPicker({ value, onChange }: { value:
 });
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  row: { flexDirection: 'row', gap: px(6) },
-  tile: { flex: 1, height: hit(56), borderWidth: S.border, alignItems: 'center', justifyContent: 'center', gap: px(4), paddingHorizontal: px(2) },
+  row: { flexDirection: 'row', gap: px(spacing[6]) },
+  tile: { flex: 1, height: hit(controlSize[56]), borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center', gap: px(spacing[4]), paddingHorizontal: px(spacing[2]) },
   label: { fontFamily: fonts.mono600, fontSize: 8, letterSpacing: 0.2, textAlign: 'center', lineHeight: 10, textTransform: 'uppercase' },
 }));

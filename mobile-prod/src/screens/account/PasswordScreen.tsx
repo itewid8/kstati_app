@@ -12,6 +12,7 @@ import { ErrorLine } from './components/ErrorLine';
 import { Field } from './components/Field';
 import { SaveBar } from './components/SaveBar';
 import { STRENGTH_LABEL, type Strength } from './components/StrengthMeter';
+import { spacing } from '@/ui/tokens';
 
 export type PasswordScreenProps = {
   /** Есть текущий пароль — нужно ввести его */
@@ -164,19 +165,19 @@ export const PasswordScreen = memo(function PasswordScreen(props: PasswordScreen
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   root: { flex: 1 },
-  field: { marginTop: px(4) },
+  field: { marginTop: px(spacing[4]) },
   fieldNarrow: { marginTop: 0 },
   head: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    columnGap: px(8),
-    marginBottom: px(6),
+    columnGap: px(spacing[8]),
+    marginBottom: px(spacing[6]),
   },
-  headNarrow: { marginBottom: px(4) },
+  headNarrow: { marginBottom: px(spacing[4]) },
   label: { ...T.fieldLabel, flexShrink: 1 },
   hint: { flexShrink: 1, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13 },
-  track: { height: 4, marginTop: px(8) },
+  track: { height: 4, marginTop: px(spacing[8]) },
   fill: { height: 4 },
 }));

@@ -1,12 +1,13 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { size as S, useTheme } from '@/ui';
+import { controlSize, radius } from '@/ui/tokens';
 
 /** Переключатель 44×24: включён — залит цветом текста, квадрат справа */
 export function ToggleFace({ value }: { value: boolean }) {
   const { c } = useTheme();
   return (
-    <View style={[styles.track, { borderColor: c.border, backgroundColor: value ? c.text : c.panel }, !value && styles.off]}>
+    <View style={[styles.track, { borderColor: value ? c.border : c.hairStrong, backgroundColor: value ? c.text : c.panel }, !value && styles.off]}>
       <View style={[styles.knob, { backgroundColor: value ? c.bg : c.muted }]} />
     </View>
   );
@@ -36,8 +37,9 @@ export const Toggle = memo(function Toggle({ value, onChange, accessibilityLabel
 
 const styles = StyleSheet.create({
   track: {
-    width: 44,
-    height: 24,
+    width: controlSize[44],
+    height: controlSize[24],
+    borderRadius: radius.control,
     borderWidth: S.border,
     padding: 2.5,
     flexDirection: 'row',
@@ -46,5 +48,5 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   off: { justifyContent: 'flex-start' },
-  knob: { width: 16, height: 16 },
+  knob: { width: controlSize[16], borderRadius: radius.mark, height: controlSize[16] },
 });

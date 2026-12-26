@@ -16,6 +16,7 @@ import { Icon, ModalSheet, Tabs, size as S, space, type as T, useTheme } from '@
 import { Slider } from './components/Slider';
 import { Wallpaper } from './Wallpaper';
 import { FaceDays, FaceNext, FaceRec, FaceStack, type FaceDay, type FaceHeader, type FaceItem } from './WidgetFace';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 export type WidgetSize = '1x1' | '2x1' | '2x2' | '4x2' | '4x4';
 export const WIDGET_SIZES: readonly WidgetSize[] = ['1x1', '2x1', '2x2', '4x2', '4x4'];
@@ -267,7 +268,7 @@ function CheckRow({ label, checked, first, onPress }: { label: string; checked: 
       onPress={onPress}
       style={[styles.row, { borderTopColor: c.hair, borderTopWidth: first ? 0 : S.hairline }]}
     >
-      <View style={[styles.check, { borderColor: c.text, backgroundColor: checked ? c.text : 'transparent' }]}>
+      <View style={[styles.check, { borderColor: c.hairStrong, backgroundColor: checked ? c.text : 'transparent' }]}>
         {checked ? <Icon name="check" size={12} color={c.bg} /> : null}
       </View>
       <Text numberOfLines={2} style={[T.rowTitle, styles.flex, { color: c.text }]}>
@@ -292,11 +293,11 @@ function OpacityRow({ name, percent, value, onChange }: { name: string; percent:
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  preview: { gap: 8 },
-  pinned: { marginTop: 10, marginHorizontal: space.side },
-  stage: { overflow: 'hidden', borderWidth: S.border },
-  row: { minHeight: S.row, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  check: { width: S.checkbox, height: S.checkbox, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  percent: { minWidth: 34, textAlign: 'right' },
-  error: { marginTop: 8, marginBottom: 4, marginHorizontal: space.side },
+  preview: { gap: spacing[8] },
+  pinned: { marginTop: spacing[10], marginHorizontal: space.side },
+  stage: { overflow: 'hidden', borderRadius: radius.control, borderWidth: S.border },
+  row: { minHeight: S.row, paddingHorizontal: spacing[8], flexDirection: 'row', alignItems: 'center', gap: spacing[10] },
+  check: { width: S.checkbox, height: S.checkbox, borderRadius: radius.mark, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  percent: { minWidth: controlSize[34], textAlign: 'right' },
+  error: { marginTop: spacing[8], marginBottom: spacing[4], marginHorizontal: space.side },
 });

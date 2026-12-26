@@ -11,7 +11,7 @@ import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import { fitTextLines } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
 import { Hatch, Icon, LONG_PRESS_MS, fonts, useLift, useTheme, type LiftHandler } from '@/ui';
-import { palettes } from '@/ui/tokens';
+import { palettes, radius, spacing } from '@/ui/tokens';
 import { EventMarks } from './EventMarks';
 import { PeopleFill, PeopleTip } from './PeopleColor';
 import { useTextLines } from './useTextLines';
@@ -141,17 +141,17 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
 });
 
 const styles = StyleSheet.create({
-  block: { position: 'absolute', overflow: 'hidden', justifyContent: 'flex-start', paddingRight: PAD_RIGHT },
+  block: { position: 'absolute', overflow: 'hidden', justifyContent: 'flex-start', borderRadius: radius.compact, paddingRight: PAD_RIGHT },
   /** Окно текста высотой в целые строки: что ниже — не видно */
   text: { overflow: 'hidden', gap: GAP },
   head: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: HEAD_GAP },
   /** Узкий блок: время строкой под названием */
   headStack: { flexShrink: 0 },
-  titleRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 3 },
-  titleStack: { flexDirection: 'row', alignItems: 'flex-start', gap: 3 },
-  timeRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 3 },
+  titleRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3] },
+  titleStack: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3] },
+  timeRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3] },
   check: { height: LINE.head, justifyContent: 'center', flexShrink: 0 },
-  checkBox: { width: CHECK_BOX, height: CHECK_BOX, alignItems: 'center', justifyContent: 'center' },
+  checkBox: { width: CHECK_BOX, height: CHECK_BOX, alignItems: 'center', borderRadius: radius.mark, justifyContent: 'center' },
   title: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 12, lineHeight: LINE.head },
   time: { flexShrink: 1, minWidth: 0, fontFamily: fonts.mono500, fontSize: TIME_SIZE, lineHeight: LINE.head, fontVariant: ['tabular-nums'] },
   note: { flexShrink: 0, fontFamily: fonts.sans400, fontSize: 10.5, lineHeight: LINE.note },

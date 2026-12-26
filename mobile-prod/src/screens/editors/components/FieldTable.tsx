@@ -12,6 +12,7 @@ import { Icon, size as S, type as T, useInputColors, useTheme } from '@/ui';
 import { useKeyboardTarget } from './keyboard';
 import { ET } from './text';
 import { useWebAutoHeight } from './webAutoHeight';
+import { controlSize, spacing, radius } from '@/ui/tokens';
 
 /**
  * Системный текст в обычном регистре: «КОНЕЦ» → «Конец», «+ ПЛАН» → «+ План», «05 · 1 СДЕЛАНО» → «05 · 1 сделано».
@@ -30,7 +31,7 @@ const SystemValueContext = createContext(false);
 
 export const FieldTable = memo(function FieldTable({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const { c } = useTheme();
-  return <View style={[{ borderWidth: S.border, borderColor: c.border, backgroundColor: c.panel }, style]}>{children}</View>;
+  return <View style={[{ borderWidth: S.border, borderColor: c.border, backgroundColor: c.panel, borderRadius: radius.section, overflow: 'hidden' }, style]}>{children}</View>;
 });
 
 /** Справа в строке: стрелка (вниз — раскрыть, вправо — перейти), «×» — очистить, пусто */
@@ -80,7 +81,7 @@ export const FieldRow = memo(function FieldRow({ label, first, expanded, trailin
         disabled={!onPress}
         style={styles.main}
       >
-        <View style={[styles.label, expanded && { backgroundColor: c.text }]}>
+        <View style={[styles.label, expanded && { backgroundColor: c.text, borderRadius: radius.compact }]}>
           <Text numberOfLines={1} style={[T.fieldLabel, styles.shrink, { color: expanded ? c.bg : c.muted }]}>{sentence(label)}</Text>
           {expanded ? <Icon name="chevronUp" size={12} color={c.bg} strokeWidth={2.5} /> : null}
         </View>
@@ -238,8 +239,8 @@ export const PanelLabel = memo(function PanelLabel({ text }: { text: string }) {
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   personDot: { width: 9, height: 9, flexShrink: 0 },
-  clear: { width: hit(44) },
-  clearButton: { flex: 1, minHeight: hit(44), alignItems: 'center', justifyContent: 'center' },
+  clear: { width: hit(controlSize[44]) },
+  clearButton: { flex: 1, minHeight: hit(controlSize[44]), alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'stretch' },
   main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'stretch' },
   first: { minHeight: hit(S.row) },
@@ -251,26 +252,26 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: px(4),
-    paddingHorizontal: px(8),
+    gap: px(spacing[4]),
+    paddingHorizontal: px(spacing[8]),
   },
   value: {
     flex: 1,
     minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: px(6),
-    paddingVertical: px(6),
-    paddingHorizontal: px(6),
+    gap: px(spacing[6]),
+    paddingVertical: px(spacing[6]),
+    paddingHorizontal: px(spacing[6]),
   },
-  trailing: { width: 28, alignItems: 'center', justifyContent: 'center' },
+  trailing: { width: controlSize[28], alignItems: 'center', justifyContent: 'center' },
   shrink: { flexShrink: 1 },
   /** Без своих отступов (Android — фон EditText, iOS — поля UITextView), до 8 строк — дальше прокрутка внутри */
   input: { flex: 1, minWidth: 0, padding: 0, margin: 0, maxHeight: VALUE_LINE * 8 },
   /** «Добавить» на месте значения (как FieldValue в обычной строке) */
   empty: { position: 'absolute', left: 6, right: 6, top: 0, bottom: 0, justifyContent: 'center' },
-  people: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', rowGap: px(4), columnGap: px(12) },
+  people: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', rowGap: px(spacing[4]), columnGap: px(spacing[12]) },
   /** Длинное имя не шире колонки значения */
-  person: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: px(6) },
-  panel: { borderTopWidth: S.hairline, paddingVertical: px(10), paddingHorizontal: px(8), gap: px(8) },
+  person: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: px(spacing[6]) },
+  panel: { borderTopWidth: S.hairline, paddingVertical: px(spacing[10]), paddingHorizontal: px(spacing[8]), borderRadius: radius.section, gap: px(spacing[8]) },
 }));

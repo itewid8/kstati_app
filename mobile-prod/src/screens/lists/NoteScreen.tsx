@@ -15,6 +15,7 @@ import { useNoteKeyboard } from './components/NoteLines';
 import { NoteSketch } from './components/NoteSketch';
 import { NoteTools } from './components/NoteTools';
 import { noteBarBottom } from '../editors/components/revealMath';
+import { controlSize, spacing, radius } from '@/ui/tokens';
 
 export type NoteScreenProps = {
   /** «ЗАМЕТКА · ПОЕЗДКИ» */
@@ -230,7 +231,7 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
               <Modal transparent animationType="fade" onRequestClose={() => setPreview(null)}>
                 <Pressable accessibilityRole="button" accessibilityLabel="Закрыть фото" onPress={() => setPreview(null)} style={styles.full}>
                   <Image resizeMode="contain" style={StyleSheet.absoluteFill} source={{ uri: 'data:image/jpeg;base64,' + preview }} />
-                  <View style={[styles.remove, { top: insets.top + 12, right: 12, height: 44, width: 44, backgroundColor: c.text }]}><Icon name="close" color={c.bg} size={23} /></View>
+                  <View style={[styles.remove, { top: insets.top + 12, right: 12, height: controlSize[44], width: controlSize[44], backgroundColor: c.text }]}><Icon name="close" color={c.bg} size={23} /></View>
                 </Pressable>
                 {editable && props.onReplacePhoto ? (
                   <Pressable accessibilityRole="button" accessibilityLabel="Заменить фото" onPress={() => props.onReplacePhoto?.(props.photos?.indexOf(preview) ?? -1)} style={[styles.replace, { bottom: insets.bottom + 16, backgroundColor: c.panel, borderColor: c.border }]}>
@@ -300,20 +301,20 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
 });
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
-  metaRow: { minHeight: px(26), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(12), marginBottom: px(6) },
+  metaRow: { minHeight: px(controlSize[26]), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(spacing[12]), marginBottom: px(spacing[6]) },
   stamp: { flexShrink: 0, ...T.caption, letterSpacing: 0.6 },
-  metaAccess: { height: px(26), paddingHorizontal: px(8), borderWidth: S.border, flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  metaAccess: { height: px(controlSize[26]), paddingHorizontal: px(spacing[8]), borderRadius: radius.control, borderWidth: S.border, flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: px(spacing[6]) },
   metaText: { flexShrink: 1 },
-  photos: { flexDirection: 'row', gap: px(8), paddingBottom: px(10) },
+  photos: { flexDirection: 'row', gap: px(spacing[8]), paddingBottom: px(spacing[10]) },
   // Одно фото — во всю ширину
-  single: { flex: 1, aspectRatio: 358 / 172, borderWidth: S.border },
-  thumbnail: { width: '30%', maxWidth: px(100), aspectRatio: 1, borderWidth: S.border },
-  photo: { width: '100%', height: '100%' },
-  photoSteps: { flexDirection: 'row', flexWrap: 'wrap', columnGap: px(20) },
-  photoStep: { minHeight: 44, justifyContent: 'center' },
-  replace: { position: 'absolute', alignSelf: 'center', minHeight: 44, borderWidth: S.border, paddingHorizontal: 20, justifyContent: 'center' },
+  single: { flex: 1, aspectRatio: 358 / 172, borderRadius: radius.control, borderWidth: S.border },
+  thumbnail: { width: '30%', maxWidth: px(100), aspectRatio: 1, borderRadius: radius.control, borderWidth: S.border },
+  photo: { width: '100%', borderRadius: radius.compact, height: '100%' },
+  photoSteps: { flexDirection: 'row', flexWrap: 'wrap', columnGap: px(spacing[20]) },
+  photoStep: { minHeight: controlSize[44], justifyContent: 'center' },
+  replace: { position: 'absolute', alignSelf: 'center', minHeight: controlSize[44], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[20], justifyContent: 'center' },
   full: { flex: 1, backgroundColor: 'rgba(0,0,0,0.94)' },
-  remove: { position: 'absolute', right: -S.border, top: -S.border, width: 36, height: 36, justifyContent: 'center', alignItems: 'center' },
+  remove: { position: 'absolute', right: -S.border, top: -S.border, width: controlSize[36], height: controlSize[36], justifyContent: 'center', alignItems: 'center' },
   screen: { flex: 1 },
   side: { position: 'absolute', left: px(space.side), right: px(space.side) },
   body: { position: 'absolute', left: px(space.side), right: px(space.side) },

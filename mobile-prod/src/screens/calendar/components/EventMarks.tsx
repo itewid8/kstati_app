@@ -6,6 +6,7 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { TaskKind } from '@/lib/types';
 import { Icon, KIND_ICON, useTheme } from '@/ui';
+import { spacing } from '@/ui/tokens';
 
 export type EventMarksProps = {
   done?: boolean;
@@ -36,5 +37,5 @@ export const EventMarks = memo(function EventMarks({ done, kind, plan, repeat, s
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 0 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], flexShrink: 0 },
 });

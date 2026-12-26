@@ -2,14 +2,15 @@
 import { memo } from 'react';
 import { Pressable, useWindowDimensions, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
-import { Icon, size as S, SnowCap, SunkSprite, type as T, useDesktop, useTheme } from '@/ui';
+import { Icon, radius, size as S, SnowCap, space, SunkSprite, type as T, useDesktop, useTheme } from '@/ui';
 import type { CalendarView } from '../types';
+import { controlSize } from '@/ui/tokens';
 
 /** Что выбрано: список или вид календаря */
 export type TasksSwitchValue = 'list' | CalendarView;
-export const VIEW_HEIGHT = 34;
+export const VIEW_HEIGHT = S.viewSwitch;
 /** Поля строки периода и переключателя на телефоне */
-export const HEADER_SIDE = 16;
+export const HEADER_SIDE = space.side;
 /** Ширина рисунка снеговика при клетке 1 */
 const WEEK_MAN_WIDTH = 27;
 
@@ -84,9 +85,9 @@ export const ViewSwitch = memo(function ViewSwitch({ value, onChange, phoneOn, o
 });
 
 const styles = StyleSheet.create({
-  row: { height: VIEW_HEIGHT, flexDirection: 'row', borderWidth: S.border },
-  button: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center' },
+  row: { height: VIEW_HEIGHT, flexDirection: 'row', borderWidth: S.border, borderRadius: radius.control },
+  button: { flex: 1, minWidth: 0, borderRadius: radius.control - S.border, alignItems: 'center', justifyContent: 'center' },
   next: { borderLeftWidth: S.border },
-  icon: { width: 40, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: controlSize[40], borderRadius: radius.control - S.border, alignItems: 'center', justifyContent: 'center' },
   narrow: { fontSize: 9, letterSpacing: 0 },
 });

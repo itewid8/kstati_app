@@ -9,6 +9,7 @@ import { Text } from '@/ui/ScaledText';
 import Svg, { Path } from 'react-native-svg';
 import { Icon, Marquee, fonts, size as S, type as T, useTheme } from '@/ui';
 import type { QuickSection, QuickSegment, QuickTile, QuickTileKey } from '../types';
+import { radius, controlSize, spacing } from '@/ui/tokens';
 
 type Glyph = 'check' | 'edit' | 'plan' | 'copy' | 'gift' | 'link' | 'toTask' | 'bell';
 
@@ -195,23 +196,23 @@ const QuickDropdown = memo(function QuickDropdown({ section, current, onSegment 
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  row: { flexDirection: 'row', borderWidth: S.border },
-  dropHead: { height: hit(44), borderWidth: S.border, paddingHorizontal: px(12), flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  row: { flexDirection: 'row', borderRadius: radius.control, borderWidth: S.border },
+  dropHead: { height: hit(controlSize[44]), borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: px(spacing[12]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]) },
   dropLabel: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14 },
   flip: { transform: [{ rotate: '180deg' }] },
-  dropList: { maxHeight: 220, borderWidth: S.border },
-  dropItem: { height: hit(44), paddingHorizontal: px(12), justifyContent: 'center' },
+  dropList: { maxHeight: 220, borderRadius: radius.control, borderWidth: S.border },
+  dropItem: { height: hit(controlSize[44]), paddingHorizontal: px(spacing[12]), justifyContent: 'center' },
   /** Колонка сетки; кнопка в ней — на всю ширину */
-  cell: { flex: 1, minWidth: 0, flexDirection: 'row' },
+  cell: { flex: 1, minWidth: 0, borderRadius: radius.control, flexDirection: 'row' },
   joined: { borderLeftWidth: S.border },
-  tile: { flex: 1, minWidth: 0, height: hit(60), alignItems: 'center', justifyContent: 'center', gap: px(6) },
+  tile: { flex: 1, minWidth: 0, height: hit(controlSize[60]), alignItems: 'center', justifyContent: 'center', borderRadius: radius.control, gap: px(spacing[6]) },
   tileLabel: { maxWidth: '100%', ...T.small, letterSpacing: 0 },
-  section: { gap: px(6) },
+  section: { gap: px(spacing[6]) },
   sectionLabel: T.section,
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   /** Зона нажатия 44 заходит в отступы вокруг подписи, не раздвигая блок */
-  undo: { minHeight: hit(44), marginTop: -10, marginBottom: -6, marginRight: -8, paddingHorizontal: px(8), justifyContent: 'center' },
+  undo: { minHeight: hit(controlSize[44]), marginTop: -spacing[10], marginBottom: -spacing[6], marginRight: -spacing[8], paddingHorizontal: px(spacing[8]), justifyContent: 'center' },
   undoLabel: T.small,
-  segment: { flex: 1, minWidth: 0, height: hit(44), paddingHorizontal: px(2), alignItems: 'center', justifyContent: 'center' },
+  segment: { flex: 1, minWidth: 0, height: hit(controlSize[44]), paddingHorizontal: px(spacing[2]), alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
   segmentLabel: { maxWidth: '100%', ...T.small, letterSpacing: 0 },
 }));

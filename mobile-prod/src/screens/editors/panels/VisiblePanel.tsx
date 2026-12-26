@@ -10,6 +10,7 @@ import type { ID } from '@/lib/types';
 import { Icon, Marquee, fonts, size as S, useTheme } from '@/ui';
 import { PanelLabel } from '../components/FieldTable';
 import { ET } from '../components/text';
+import { controlSize, spacing, radius } from '@/ui/tokens';
 
 export type VisibleGroup = {
   id: ID;
@@ -30,7 +31,7 @@ const Box = memo(function Box({ checked }: { checked: boolean }) {
   const styles = useStyles();
   const { c } = useTheme();
   return (
-    <View style={[styles.check, { borderColor: checked ? c.text : c.border, backgroundColor: checked ? c.text : c.bg }]}>
+    <View style={[styles.check, { borderColor: checked ? c.text : c.hairStrong, backgroundColor: checked ? c.text : c.bg }]}>
       {checked ? <Icon name="check" size={11} color={c.bg} /> : null}
     </View>
   );
@@ -76,13 +77,13 @@ export const VisiblePanel = memo(function VisiblePanel({ onlyMe, groups, onToggl
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  only: { height: hit(40), borderWidth: S.border, paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  only: { height: hit(controlSize[40]), borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: px(spacing[10]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
   onlyText: { flex: 1, fontFamily: fonts.mono600, fontSize: 10, letterSpacing: 0.8 },
-  box: { borderWidth: S.border },
+  box: { borderRadius: radius.control, borderWidth: S.border },
   /** Кнопка 44 вместе с разделителем (border-box) */
-  group: { height: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(10), paddingHorizontal: px(10) },
+  group: { height: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]), paddingHorizontal: px(spacing[10]) },
   divided: { borderTopWidth: S.hairline },
-  text: { flex: 1, minWidth: 0, gap: px(1) },
+  text: { flex: 1, minWidth: 0, gap: px(spacing[1]) },
   mode: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.18, lineHeight: 11 },
-  check: { width: px(S.checkbox), height: px(S.checkbox), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  check: { width: px(S.checkbox), height: px(S.checkbox), borderRadius: radius.mark, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
 }));

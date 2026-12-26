@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { PushButton } from '@/ui';
+import { spacing } from '@/ui/tokens';
 
 export type SheetButtonTone = 'default' | 'primary' | 'danger';
 
@@ -36,4 +37,4 @@ export const SheetButtons = memo(function SheetButtons({ buttons }: Props) {
   );
 });
 
-const styles = StyleSheet.create({ row: { flexDirection: 'row', gap: 8 } });
+const styles = StyleSheet.create({ row: { flexDirection: 'row', gap: spacing[8] } });

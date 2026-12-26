@@ -11,6 +11,7 @@ import { Icon, fonts, size as S, tint, useTheme } from '@/ui';
 import { useDensity } from '@/ui/density';
 import { MONTHS, WEEKDAYS, monthCells, within } from './calendarMath';
 import { ET } from './text';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 export type DateRange = {
   start: IsoDate;
@@ -68,7 +69,7 @@ const MonthHeader = memo(function MonthHeader(p: Omit<HeaderProps, 'chevron'>) {
         accessibilityRole="button"
         accessibilityLabel={p.labelA11y}
         onPress={p.onLabel}
-        style={[styles.monthLabel, { paddingHorizontal: px(8) }]}
+        style={[styles.monthLabel, { paddingHorizontal: px(spacing[8]) }]}
       >
         <Text numberOfLines={1} style={[styles.monthText, { color: c.text }]}>
           {p.label}
@@ -124,7 +125,7 @@ export const MonthCalendar = memo(function MonthCalendar(props: MonthCalendarPro
       />
       <View style={styles.week}>
         {WEEKDAYS.map((d) => (
-          <Text key={d} style={[styles.weekday, { color: c.muted, marginBottom: px(4) }]}>
+          <Text key={d} style={[styles.weekday, { color: c.muted, marginBottom: px(spacing[4]) }]}>
             {d.toUpperCase()}
           </Text>
         ))}
@@ -145,10 +146,10 @@ export const MonthCalendar = memo(function MonthCalendar(props: MonthCalendarPro
                   accessibilityState={{ selected: isEnd }}
                   accessibilityLabel={cell.iso}
                   onPress={onSelectDay ? () => onSelectDay(cell.iso) : undefined}
-                  style={[styles.day, { height: px(36) }, isMid && mid ? { backgroundColor: mid } : null]}
+                  style={[styles.day, { height: px(controlSize[36]) }, isMid && mid ? { backgroundColor: mid } : null]}
                 >
                   <View
-                    style={[styles.mark, { width: px(34), height: px(34) }, isEnd ? { backgroundColor: c.text } : null]}
+                    style={[styles.mark, { width: px(controlSize[34]), height: px(controlSize[34]) }, isEnd ? { backgroundColor: c.text } : null]}
                   >
                     <Text style={[styles.dayText, isEnd || isToday ? styles.dayStrong : null, { color }]}>{cell.day}</Text>
                     {isToday ? <View style={[styles.dot, { bottom: px(3), backgroundColor: c.red }]} /> : null}
@@ -165,18 +166,18 @@ export const MonthCalendar = memo(function MonthCalendar(props: MonthCalendarPro
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  label: { height: 28, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  navs: { flexDirection: 'row', gap: 4 },
-  nav: { width: 28, height: 28, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  label: { height: controlSize[28], flexDirection: 'row', alignItems: 'center', gap: spacing[6] },
+  navs: { flexDirection: 'row', gap: spacing[4] },
+  nav: { width: controlSize[28], height: controlSize[28], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   week: { flexDirection: 'row' },
-  monthLabel: { height: 44, flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  monthLabel: { height: controlSize[44], flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing[6] },
   monthText: { flexShrink: 1, ...ET.monthLabel, textTransform: 'uppercase' },
-  monthNavs: { flexDirection: 'row', gap: 4 },
-  monthNav: { width: 36, height: 36, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  monthNavs: { flexDirection: 'row', gap: spacing[4] },
+  monthNav: { width: controlSize[36], height: controlSize[36], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   weekday: { flex: 1, minWidth: 0, textAlign: 'center', ...ET.weekday, lineHeight: 16, textTransform: 'uppercase' },
   day: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center' },
   /** Квадрат выбранной даты по центру ячейки */
-  mark: { alignItems: 'center', justifyContent: 'center' },
+  mark: { alignItems: 'center', borderRadius: radius.compact, justifyContent: 'center' },
   dayText: { fontFamily: fonts.mono400, fontSize: 13, lineHeight: 18 },
   dayStrong: { fontFamily: fonts.mono600 },
   dot: { position: 'absolute', alignSelf: 'center', width: 4, height: 4, borderRadius: 2 },

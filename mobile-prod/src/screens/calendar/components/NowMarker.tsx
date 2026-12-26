@@ -6,6 +6,7 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { fonts, useTheme } from '@/ui';
+import { spacing } from '@/ui/tokens';
 
 type Props = {
   /** y линии, px экрана */
@@ -43,7 +44,7 @@ const styles = StyleSheet.create({
   dot: { position: 'absolute', width: 8, height: 8, borderRadius: 4 },
   label: {
     position: 'absolute',
-    paddingHorizontal: 4,
+    paddingHorizontal: spacing[4],
     color: NOW_WHITE,
     fontFamily: fonts.mono600,
     fontSize: 9,

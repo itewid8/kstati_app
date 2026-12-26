@@ -8,6 +8,7 @@ import { createDensityStyles } from '@/ui/density';
 import { Text } from '@/ui/ScaledText';
 import { FoundRow, SearchField } from '../links/Found';
 import type { HomeHit, HomeKind, HomeProps } from './types';
+import { spacing, radius } from '@/ui/tokens';
 
 const FILTERS: { key: HomeKind | 'all'; label: string }[] = [
   { key: 'all', label: 'Все' }, { key: 'task', label: 'Дела' }, { key: 'wish', label: 'Хочу' }, { key: 'watch', label: 'Смотреть' }, { key: 'note', label: 'Заметки' },
@@ -116,14 +117,14 @@ export function SearchScreen({ insets, search, scopes, recall, onOpen, onToggle 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.55 },
-  top: { paddingHorizontal: space.side, gap: px(10) },
-  head: { height: S.topBarHeight, marginBottom: px(4), flexDirection: 'row', alignItems: 'center', gap: 10 },
-  scope: { height: S.topBarHeight, maxWidth: '50%', paddingHorizontal: px(12), borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  top: { paddingHorizontal: space.side, gap: px(spacing[10]) },
+  head: { height: S.topBarHeight, marginBottom: px(spacing[4]), flexDirection: 'row', alignItems: 'center', gap: spacing[10] },
+  scope: { height: S.topBarHeight, maxWidth: '50%', paddingHorizontal: px(spacing[12]), borderRadius: radius.control, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]) },
   scopeText: { flexShrink: 1 },
-  results: { paddingHorizontal: space.side, paddingTop: px(10), gap: px(14) },
-  reset: { minHeight: hit(S.row), paddingLeft: px(8), paddingRight: px(10), flexDirection: 'row', alignItems: 'center', gap: px(8), borderTopWidth: S.hairline },
+  results: { paddingHorizontal: space.side, paddingTop: px(spacing[10]), gap: px(spacing[14]) },
+  reset: { minHeight: hit(S.row), paddingLeft: px(spacing[8]), paddingRight: px(spacing[10]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]), borderTopWidth: S.hairline },
   resetText: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 17 },
-  sheet: { paddingHorizontal: space.side, paddingBottom: 18, gap: px(12) },
-  box: { borderWidth: S.border },
-  option: { minHeight: hit(S.row), paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  sheet: { paddingHorizontal: space.side, paddingBottom: spacing[18], borderRadius: radius.section, gap: px(spacing[12]) },
+  box: { borderRadius: radius.control, borderWidth: S.border },
+  option: { minHeight: hit(S.row), paddingHorizontal: px(spacing[10]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]) },
 }));

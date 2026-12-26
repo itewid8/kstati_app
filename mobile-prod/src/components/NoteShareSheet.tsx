@@ -14,6 +14,7 @@ import type { ID } from '@/lib/types';
 import { Icon, fonts, size as S, useInputColors, useTheme } from '@/ui';
 import { openMenu } from './ActionMenu';
 import { Sheet } from './Sheet';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 const close = () => useStore.getState().setNoteInbox(null);
 const PREVIEW_LINES = 8;
@@ -118,7 +119,7 @@ export function NoteShareSheet() {
           {lines.slice(0, PREVIEW_LINES).map((b, i) => (
             <View key={i} style={styles.line}>
               {b.kind === 'check' ? (
-                <View style={[styles.square, { borderColor: c.text, backgroundColor: b.checked ? c.text : 'transparent' }]}>
+                <View style={[styles.square, { borderColor: c.hairStrong, backgroundColor: b.checked ? c.text : 'transparent' }]}>
                   {b.checked ? <Icon name="check" size={9} color={c.bg} /> : null}
                 </View>
               ) : null}
@@ -163,25 +164,25 @@ export function NoteShareSheet() {
 }
 
 const styles = StyleSheet.create({
-  gap4: { gap: 4 },
-  gap6: { gap: 6 },
+  gap4: { gap: spacing[4] },
+  gap6: { gap: spacing[6] },
   cap: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.72 },
-  title: { height: 44, borderWidth: S.border, paddingHorizontal: 10, fontFamily: fonts.sans700, fontSize: 18, letterSpacing: -0.5 },
-  box: { borderWidth: S.border },
-  preview: { paddingHorizontal: 12, paddingVertical: 10, gap: 4 },
-  line: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  square: { width: 14, height: 14, marginTop: 3, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  title: { height: controlSize[44], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[10], fontFamily: fonts.sans700, fontSize: 18, letterSpacing: -0.5 },
+  box: { borderRadius: radius.control, borderWidth: S.border },
+  preview: { paddingHorizontal: spacing[12], paddingVertical: spacing[10], gap: spacing[4] },
+  line: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[8] },
+  square: { width: controlSize[14], height: controlSize[14], marginTop: spacing[3], borderRadius: radius.mark, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   lineText: { flex: 1, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
   lineHead: { flex: 1, fontFamily: fonts.sans700, fontSize: 15, lineHeight: 20 },
   done: { textDecorationLine: 'line-through' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { height: 32, maxWidth: 200, paddingHorizontal: 10, borderWidth: S.border, justifyContent: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[6] },
+  chip: { height: controlSize[32], maxWidth: 200, paddingHorizontal: spacing[10], borderRadius: radius.compact, borderWidth: S.border, justifyContent: 'center' },
   dashed: { borderStyle: 'dashed' },
   chipText: { fontFamily: fonts.mono400, fontSize: 9.5, letterSpacing: 0.6 },
   chipOn: { fontFamily: fonts.mono600, fontSize: 9.5, letterSpacing: 0.6 },
-  topicInput: { height: 40, borderWidth: S.border, paddingHorizontal: 10, fontFamily: fonts.sans500, fontSize: 14 },
-  buttons: { flexDirection: 'row', gap: 8, paddingTop: 10 },
-  button: { flex: 1, height: 44, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  topicInput: { height: controlSize[40], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[10], fontFamily: fonts.sans500, fontSize: 14 },
+  buttons: { flexDirection: 'row', gap: spacing[8], paddingTop: spacing[10] },
+  button: { flex: 1, height: controlSize[44], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   main: { flex: 1.6 },
   buttonText: { fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: 1 },
 });

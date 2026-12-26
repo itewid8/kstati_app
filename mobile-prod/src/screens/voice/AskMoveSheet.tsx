@@ -8,6 +8,7 @@ import { Text } from '@/ui/ScaledText';
 import { fonts, useTheme } from '@/ui';
 import { VoiceResult, type VoiceRow } from './VoiceCreateSheet';
 import type { VoiceSheetHeader, VoiceTaskCard } from './types';
+import { spacing } from '@/ui/tokens';
 
 export type MoveChange = {
   key: string;
@@ -126,6 +127,6 @@ export const AskMoveSheet = memo(function AskMoveSheet({
 });
 
 const styles = StyleSheet.create({
-  extra: { gap: 6 },
+  extra: { gap: spacing[6] },
   text: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
 });

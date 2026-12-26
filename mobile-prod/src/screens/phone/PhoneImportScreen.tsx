@@ -14,6 +14,7 @@ import { IconButton } from '@/ui/IconButton';
 import { AccountHeader } from '../account/components/AccountHeader';
 import { OptionGrid, type Option } from '../account/components/OptionGrid';
 import { Loading, PhoneNotice, Tick, accessNotice } from './PhoneParts';
+import { controlSize, spacing, radius } from '@/ui/tokens';
 
 export type ImportPeriod = 'week' | 'month' | 'quarter' | 'all';
 export type ImportRow = {
@@ -98,7 +99,7 @@ const Row = memo(function Row({ row, onToggle, onUpdate }: { row: ImportRow; onT
         {row.birthday ? <Icon name="kindBirthday" size={11} color={c.muted} /> : null}
       </View>
       {row.state === 'changed' ? (
-        <Pressable accessibilityRole="button" onPress={onUpdate ? () => onUpdate(row.key) : undefined} style={[styles.update, { borderColor: c.text }]}>
+        <Pressable accessibilityRole="button" onPress={onUpdate ? () => onUpdate(row.key) : undefined} style={[styles.update, { borderColor: c.border }]}>
           <Text style={[styles.updateText, { color: c.text }]}>Обновить</Text>
         </Pressable>
       ) : (
@@ -221,30 +222,30 @@ export const PhoneImportScreen = memo(function PhoneImportScreen(props: PhoneImp
 
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  pastRow: { minHeight: hit(52), paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  pastRow: { minHeight: hit(controlSize[52]), paddingHorizontal: px(spacing[10]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
   screen: { flex: 1 },
   content: { paddingHorizontal: px(space.side) },
-  body: { marginTop: px(12), gap: px(10) },
-  box: { borderWidth: S.border },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: px(6) },
-  chip: { height: 32, paddingHorizontal: px(10), borderWidth: S.border, justifyContent: 'center' },
+  body: { marginTop: px(spacing[12]), gap: px(spacing[10]) },
+  box: { borderRadius: radius.control, borderWidth: S.border },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: px(spacing[6]) },
+  chip: { height: controlSize[32], paddingHorizontal: px(spacing[10]), borderRadius: radius.compact, borderWidth: S.border, justifyContent: 'center' },
   chipText: T.small,
-  head: { height: hit(S.sectionHeader), paddingHorizontal: px(8), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  head: { height: hit(S.sectionHeader), paddingHorizontal: px(spacing[8]), flexDirection: 'row', alignItems: 'center', borderRadius: radius.compact, justifyContent: 'space-between' },
   headText: T.section,
-  row: { minHeight: hit(S.row), paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', gap: px(10), borderTopWidth: S.hairline },
+  row: { minHeight: hit(S.row), paddingHorizontal: px(spacing[10]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]), borderTopWidth: S.hairline },
   faded: { opacity: 0.4 },
-  time: { width: 40, fontFamily: fonts.mono600, fontSize: 12, letterSpacing: -0.24 },
-  titleWrap: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: px(5) },
+  time: { width: controlSize[40], fontFamily: fonts.mono600, fontSize: 12, letterSpacing: -0.24 },
+  titleWrap: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: px(spacing[5]) },
   title: { flexShrink: 1, ...T.rowTitle },
   cal: { maxWidth: 110, ...T.rowMeta },
-  update: { height: 28, paddingHorizontal: px(8), borderWidth: S.border, justifyContent: 'center' },
+  update: { height: controlSize[28], paddingHorizontal: px(spacing[8]), borderRadius: radius.control, borderWidth: S.border, justifyContent: 'center' },
   updateText: T.small,
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: px(12), paddingHorizontal: px(space.side), gap: px(10), borderTopWidth: S.hairline },
-  destRow: { height: hit(40), paddingHorizontal: px(10), borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: px(spacing[12]), paddingHorizontal: px(space.side), gap: px(spacing[10]), borderTopWidth: S.hairline },
+  destRow: { height: hit(controlSize[40]), paddingHorizontal: px(spacing[10]), borderRadius: radius.control, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
   destLabel: T.fieldLabel,
   destValue: { flex: 1, ...T.rowTitle },
-  buttons: { flexDirection: 'row', gap: px(8) },
-  button: { flex: 1, height: hit(44), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  buttons: { flexDirection: 'row', gap: px(spacing[8]) },
+  button: { flex: 1, height: hit(controlSize[44]), borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   main: { flex: 2 },
   buttonText: T.action,
 }));

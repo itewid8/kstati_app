@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { metrics } from '../ui/densityMetrics';
+import { navEdges, palettes, radius, size, space } from '../ui/tokens';
 import { readUiScale, scaleCalendarFont, scaleFont, scaleRow, scaleSpace, UI_SCALES } from './uiScale';
 
 test('шкала содержит все варианты по возрастанию', () => {
@@ -53,10 +54,22 @@ test('отступы уменьшаются до целых, на 100, 105 и 11
   }
 });
 
+test('общие панели сохраняют поля, индикаторы различимы в обеих темах', () => {
+  assert.deepEqual(navEdges, { left: space.side, right: space.side });
+  assert.equal(size.topBarHeight, size.iconButton);
+  assert.equal(radius.control, 8);
+  assert.equal(radius.section, radius.control);
+  for (const palette of Object.values(palettes)) {
+    assert.equal(palette.border, 'transparent');
+    assert.ok(![palette.border, palette.bg, palette.panel].includes(palette.hairStrong));
+  }
+});
+
 test('список растёт за счёт полей и панелей, кнопки не выходят за пределы навигации', () => {
   for (const scale of UI_SCALES) {
     const d = metrics(scale);
-    assert.ok(d.nav >= 40 && d.listTop > d.listTabs + d.tab);
+    assert.ok(d.nav - 2 * size.border >= size.touchComfort);
+    assert.ok(d.listTop > d.listTabs + d.tab);
     assert.ok(d.bottom > d.nav);
     assert.ok(d.contentTop > d.tabsTop + d.tab);
     assert.ok(d.noteTool >= 38 && d.notePanel >= d.noteTool * 2);

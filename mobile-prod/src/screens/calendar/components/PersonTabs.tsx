@@ -8,7 +8,7 @@ import { useDensity } from '@/ui/density';
 import { memo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { ID } from '@/lib/types';
-import { Marquee, fonts, size as S, useTheme } from '@/ui';
+import { Marquee, fonts, radius, size as S, useTheme } from '@/ui';
 import type { PersonFilterProps } from '../types';
 
 export const PERSON_TAB = {
@@ -67,7 +67,7 @@ export const PersonTabs = memo(function PersonTabs({ people, hiddenPeople, onTog
 
 const styles = StyleSheet.create({
   rail: { position: 'absolute', right: 0, width: PERSON_TAB.width },
-  tab: { width: PERSON_TAB.width, height: PERSON_TAB.height, borderWidth: S.border, borderRightWidth: 0 },
+  tab: { borderTopLeftRadius: radius.control, borderBottomLeftRadius: radius.control, width: PERSON_TAB.width, height: PERSON_TAB.height, borderWidth: S.border, borderRightWidth: 0 },
   rotated: {
     position: 'absolute',
     width: INNER_H,

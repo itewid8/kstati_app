@@ -17,6 +17,7 @@ import { RemindersScreen, type CustomRule, type ReminderKind } from '@/screens/a
 import { useInsets } from '../common';
 import { backToProfile } from './back';
 import { useReminderPermission } from './useReminderPermission';
+import { spacing, radius } from '@/ui/tokens';
 
 type Custom = { kind: ReminderKind; rule: CustomRule; replace?: ReminderSpec };
 
@@ -255,9 +256,9 @@ function CustomRuleSheet({ kind, rule, replace, rules, bottom, onApply, onClose 
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  body: { gap: 10 },
-  days: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  dayButton: { flex: 1 },
+  body: { gap: spacing[10] },
+  days: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[10] },
+  dayButton: { borderRadius: radius.control, flex: 1 },
   daysLabel: { minWidth: 105, textAlign: 'center' },
   note: { textAlign: 'center' },
 });

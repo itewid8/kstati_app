@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import type { PhoneAccess } from '@/lib/phoneCalendarNative';
 import { Icon, fonts, size as S, type as T, useTheme } from '@/ui';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 /** Нет доступа, нет модуля в сборке или пусто — строка и (если есть) одна кнопка */
 export const PhoneNotice = memo(function PhoneNotice({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) {
@@ -53,17 +54,17 @@ export const Tick = memo(function Tick({ on }: { on: boolean }) {
   const styles = useStyles();
   const { c } = useTheme();
   return (
-    <View style={[styles.tick, { borderColor: c.text, backgroundColor: on ? c.text : 'transparent' }]}>
+    <View style={[styles.tick, { borderColor: c.hairStrong, backgroundColor: on ? c.text : 'transparent' }]}>
       {on ? <Icon name="check" size={12} color={c.bg} /> : null}
     </View>
   );
 });
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  box: { borderWidth: S.border, padding: px(12), gap: px(12) },
+  box: { borderRadius: radius.control, borderWidth: S.border, padding: px(spacing[12]), gap: px(spacing[12]) },
   text: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
-  button: { height: hit(44), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  button: { height: hit(controlSize[44]), borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   buttonText: T.action,
   loading: { height: 80, alignItems: 'center', justifyContent: 'center' },
-  tick: { width: S.checkbox, height: S.checkbox, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  tick: { width: S.checkbox, height: S.checkbox, borderRadius: radius.mark, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
 }));

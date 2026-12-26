@@ -14,6 +14,7 @@ import { Field } from './components/Field';
 import { STRENGTH_LABEL, StrengthMeter, type Strength } from './components/StrengthMeter';
 import { TextLink } from './components/TextLink';
 import { WideButton } from './components/WideButton';
+import { spacing } from '@/ui/tokens';
 
 export type AuthMode = 'login' | 'register' | 'reset';
 /** Шаги регистрации и сброса без кода */
@@ -121,7 +122,7 @@ function AuthField({ title, error, inputRef, ...field }: AuthFieldProps) {
 }
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
-  error: { paddingHorizontal: px(12), paddingBottom: px(10) },
+  error: { paddingHorizontal: px(spacing[12]), paddingBottom: px(spacing[10]) },
 }));
 
 export const AuthScreen = memo(function AuthScreen(props: AuthScreenProps) {

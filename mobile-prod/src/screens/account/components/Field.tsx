@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Text, TextInput } from '@/ui/ScaledText';
 import { fonts, size as S, useInputColors, useTheme } from '@/ui';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 type Props = {
   value: string;
@@ -48,7 +49,7 @@ export const Field = forwardRef<TextInput, Props>(function Field(
     <View
       style={[
         styles.box,
-        { backgroundColor: c.panel },
+        framed && { backgroundColor: c.panel },
         framed && styles.framed,
         framed && { borderColor: invalid ? c.red : c.border },
         divider && { borderTopWidth: S.hairline, borderTopColor: c.hair },
@@ -93,12 +94,12 @@ export const Field = forwardRef<TextInput, Props>(function Field(
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  box: { minHeight: hit(S.row), flexDirection: 'row', alignItems: 'center', paddingHorizontal: px(12) },
-  framed: { borderWidth: S.border },
-  eye: { width: 44, height: 44, marginRight: -px(10), alignItems: 'center', justifyContent: 'center' },
+  box: { minHeight: hit(S.row), flexDirection: 'row', alignItems: 'center', paddingHorizontal: px(spacing[12]) },
+  framed: { borderRadius: radius.control, borderWidth: S.border },
+  eye: { width: controlSize[44], height: controlSize[44], marginRight: -px(spacing[10]), alignItems: 'center', justifyContent: 'center' },
   strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
   text: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
-  prefix: { marginRight: px(2) },
+  prefix: { marginRight: px(spacing[2]) },
   /** outlineWidth 0 — без рамки фокуса браузера (стенд сверки); рамка поля — у обёртки */
-  input: { flex: 1, minWidth: 0, paddingVertical: px(10), paddingHorizontal: 0, outlineWidth: 0 },
+  input: { flex: 1, minWidth: 0, paddingVertical: px(spacing[10]), paddingHorizontal: 0, outlineWidth: 0 },
 }));

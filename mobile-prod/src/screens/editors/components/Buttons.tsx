@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'rea
 import { Text } from '@/ui/ScaledText';
 import { Icon, Marquee, size as S, useTheme } from '@/ui';
 import { ET } from './text';
+import { radius, controlSize, spacing } from '@/ui/tokens';
 
 type LinkButtonProps = {
   label: string;
@@ -86,21 +87,22 @@ export const NoTimeButton = memo(function NoTimeButton({ active, onPress }: NoTi
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   link: {
+    borderRadius: radius.control,
     borderWidth: S.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  linkValue: { height: hit(40), paddingHorizontal: px(10) },
-  linkAction: { height: hit(40), paddingHorizontal: px(12) },
-  stepper: { flexDirection: 'row', height: hit(40), borderWidth: S.border, overflow: 'hidden' },
-  stepButton: { width: hit(40), alignItems: 'center', justifyContent: 'center' },
+  linkValue: { height: hit(controlSize[40]), paddingHorizontal: px(spacing[10]) },
+  linkAction: { height: hit(controlSize[40]), paddingHorizontal: px(spacing[12]) },
+  stepper: { flexDirection: 'row', height: hit(controlSize[40]), borderRadius: radius.control, borderWidth: S.border, overflow: 'hidden' },
+  stepButton: { width: hit(controlSize[40]), alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
   stepValue: {
-    width: 28,
+    width: controlSize[28],
     borderLeftWidth: S.border,
     borderRightWidth: S.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  noTime: { width: 104, height: hit(40), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  noTime: { width: 104, height: hit(controlSize[40]), borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
 }));

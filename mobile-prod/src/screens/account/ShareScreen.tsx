@@ -14,6 +14,7 @@ import { BottomSheet, Icon, Marquee, ScreenTitle, SectionBox, TopBar, fonts, pad
 import { Segmented, type SegmentItem } from '../editors/components/Segmented';
 import { ET } from '../editors/components/text';
 import { AccountHeader } from './components/AccountHeader';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 export type ShareTask = {
   /** id дела */
@@ -100,7 +101,7 @@ const Row = memo(function Row({ t, first, onToggle }: { t: ShareTask; first: boo
       {t.onlyMe ? (
         <Icon name="lock" size={11} color={c.muted} />
       ) : (
-        <View style={[styles.check, { borderColor: t.visible ? c.text : c.border, backgroundColor: t.visible ? c.text : c.bg }]}>
+        <View style={[styles.check, { borderColor: t.visible ? c.text : c.hairStrong, backgroundColor: t.visible ? c.text : c.bg }]}>
           {t.visible ? <Icon name="check" size={11} color={c.bg} /> : null}
         </View>
       )}
@@ -122,7 +123,7 @@ const AllRow = memo(function AllRow({ all, onPress }: { all: ShareScreenProps['a
       style={[styles.allRow, { backgroundColor: c.panel, borderTopColor: c.hair }]}
     >
       <Text style={[styles.allText, { color: c.text }]}>Все дела</Text>
-      <View style={[styles.check, { borderColor: on ? c.text : c.border, backgroundColor: on ? c.text : c.bg }]}>
+      <View style={[styles.check, { borderColor: on ? c.text : c.hairStrong, backgroundColor: on ? c.text : c.bg }]}>
         {on ? <Icon name="check" size={11} color={c.bg} /> : null}
         {all === 'some' ? <View style={[styles.dash, { backgroundColor: c.text }]} /> : null}
       </View>
@@ -173,7 +174,7 @@ export const ShareScreen = memo(function ShareScreen(props: ShareScreenProps) {
       )}
       <ScrollView
         style={[styles.scroll, { top, bottom: barHeight }]}
-        contentContainerStyle={[styles.content, { paddingBottom: join ? 16 : insets.bottom + 16 }]}
+        contentContainerStyle={[styles.content, { paddingBottom: join ? spacing[16] : insets.bottom + 16 }]}
         showsVerticalScrollIndicator={false}
       >
         <Segmented items={MODES} value={selectOnly ? 'selected' : 'all'} onChange={props.onMode ? (k) => props.onMode?.(k === 'selected') : undefined} />
@@ -205,28 +206,28 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
   side: { position: 'absolute', left: px(space.side), right: px(space.side) },
   scroll: { position: 'absolute', left: 0, right: 0, ...WEB_SCROLL },
-  content: { paddingHorizontal: px(space.side), gap: px(8) },
+  content: { paddingHorizontal: px(space.side), gap: px(spacing[8]) },
   /** Кнопка 44 вместе с разделителем (border-box) */
-  row: { height: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(10), paddingLeft: px(12), paddingRight: px(10), borderTopWidth: S.hairline },
+  row: { height: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]), paddingLeft: px(spacing[12]), paddingRight: px(spacing[10]), borderTopWidth: S.hairline },
   firstRow: {},
   /** «ВСЕ ДЕЛА» — 36 вместе с разделителем */
-  allRow: { height: 36, flexDirection: 'row', alignItems: 'center', gap: px(10), paddingLeft: px(12), paddingRight: px(10), borderTopWidth: S.hairline },
+  allRow: { height: controlSize[36], flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]), paddingLeft: px(spacing[12]), paddingRight: px(spacing[10]), borderTopWidth: S.hairline },
   allText: { flex: 1, fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.72 },
   dash: { width: 8, height: S.border },
   strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
   stripPart: { flex: 1 },
-  text: { flex: 1, minWidth: 0, gap: px(1) },
-  check: { width: px(S.checkbox), height: px(S.checkbox), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  text: { flex: 1, minWidth: 0, gap: px(spacing[1]) },
+  check: { width: px(S.checkbox), height: px(S.checkbox), borderRadius: radius.mark, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.hairline },
-  button: { height: hit(44), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  button: { height: hit(controlSize[44]), borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   done: {},
-  askSheet: { gap: px(12) },
+  askSheet: { borderRadius: radius.section, gap: px(spacing[12]) },
   askTitle: { fontFamily: fonts.sans600, fontSize: 20, lineHeight: 24, letterSpacing: -0.4 },
   /** В макете 40 — высота содержимого (content-box); рамку 1.5 Chromium рисует в 1px — эталон 42 */
-  askBox: { height: hit(42), borderWidth: S.border, paddingHorizontal: px(12), flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  askBox: { height: hit(controlSize[42]), borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: px(spacing[12]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
   askLabel: { flex: 1, fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.72 },
   askNum: { fontFamily: fonts.mono600, fontSize: 13 },
-  askButtons: { flexDirection: 'row', gap: px(8) },
+  askButtons: { flexDirection: 'row', gap: px(spacing[8]) },
   cancel: { flexGrow: 1, flexShrink: 1, flexBasis: 15 },
   confirm: { flexGrow: 1, flexShrink: 1, flexBasis: 15 },
 }));

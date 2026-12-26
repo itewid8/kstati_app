@@ -13,6 +13,7 @@ import { MonthCalendar } from '../components/MonthCalendar';
 import { TimeWheel, type TimeValue } from '../components/TimeWheel';
 import { ET } from '../components/text';
 import { YearPicker } from '../components/YearPicker';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 export type DateView = 'month' | 'year';
 
@@ -65,7 +66,7 @@ export const DatePicker = memo(function DatePicker(p: DatePickerProps) {
     );
   }
   return (
-    <View style={[styles.panel, { backgroundColor: c.panel, borderColor: c.border, padding: px(8) }]}>
+    <View style={[styles.panel, { backgroundColor: c.panel, borderColor: c.border, padding: px(spacing[8]) }]}>
       <MonthCalendar
         year={p.year}
         month={p.month}
@@ -77,8 +78,8 @@ export const DatePicker = memo(function DatePicker(p: DatePickerProps) {
         onNextMonth={next}
         onOpenYear={p.onToggleView}
       />
-      <View style={[styles.divider, { backgroundColor: c.hair, marginVertical: px(8) }]} />
-      <View style={[styles.timeRow, { gap: px(8) }]}>
+      <View style={[styles.divider, { backgroundColor: c.hair, marginVertical: px(spacing[8]) }]} />
+      <View style={[styles.timeRow, { gap: px(spacing[8]) }]}>
         <View style={styles.wheel}>
           <TimeWheel
             sheet
@@ -106,9 +107,9 @@ export const DatePicker = memo(function DatePicker(p: DatePickerProps) {
 });
 
 const styles = StyleSheet.create({
-  panel: { borderWidth: S.border },
+  panel: { borderRadius: radius.section, borderWidth: S.border },
   divider: { height: 1 },
   timeRow: { flexDirection: 'row', alignItems: 'center' },
   wheel: { flex: 1, minWidth: 0 },
-  noTime: { height: 40, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  noTime: { height: controlSize[40], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
 });

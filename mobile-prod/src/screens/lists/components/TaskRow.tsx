@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'rea
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { TaskKind } from '@/lib/types';
 import { Checkbox, Hatch, Icon, KIND_ICON, LONG_PRESS_MS, SelectBox, size as S, type as T, useLift, useTheme, type LiftHandler } from '@/ui';
+import { spacing, controlSize } from '@/ui/tokens';
 
 export type TaskRowKind = 'task' | 'plan' | 'step';
 
@@ -137,15 +138,15 @@ export const TaskRow = memo(function TaskRow(props: Props) {
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', paddingRight: px(10) },
+  row: { flexDirection: 'row', alignItems: 'center', paddingRight: px(spacing[10]) },
   /** Шаг плана сдвинут под название плана */
-  step: { paddingLeft: px(16) },
+  step: { paddingLeft: px(spacing[16]) },
   strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
   half: { flex: 1 },
-  target: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
-  copy: { flex: 1, minWidth: 0, gap: px(2), paddingVertical: px(6), paddingRight: px(8) },
-  titleBox: { flexDirection: 'row', alignItems: 'center', gap: px(4) },
+  target: { width: hit(controlSize[44]), height: hit(controlSize[44]), alignItems: 'center', justifyContent: 'center' },
+  copy: { flex: 1, minWidth: 0, gap: px(spacing[2]), paddingVertical: px(spacing[6]), paddingRight: px(spacing[8]) },
+  titleBox: { flexDirection: 'row', alignItems: 'center', gap: px(spacing[4]) },
   title: { flexShrink: 1 },
   done: { textDecorationLine: 'line-through' },
-  expand: { width: 40, height: hit(44), marginRight: -px(10), justifyContent: 'center', alignItems: 'center' },
+  expand: { width: controlSize[40], height: hit(controlSize[44]), marginRight: -px(spacing[10]), justifyContent: 'center', alignItems: 'center' },
 }));

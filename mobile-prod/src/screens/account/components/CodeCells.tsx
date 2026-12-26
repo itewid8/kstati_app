@@ -4,6 +4,7 @@ import { Text, TextInput } from '@/ui/ScaledText';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { fonts, size as S, useTheme } from '@/ui';
 import { gridColumn } from './accountTheme';
+import { radius, controlSize } from '@/ui/tokens';
 
 type Props = {
   /** Введённые цифры */
@@ -99,8 +100,8 @@ export const CodeCells = forwardRef<TextInput, Props>(function CodeCells(
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', borderWidth: S.border },
-  cell: { height: 60, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', borderRadius: radius.control, borderWidth: S.border },
+  cell: { height: controlSize[60], alignItems: 'center', borderRadius: radius.compact, justifyContent: 'center' },
   digit: { fontFamily: fonts.mono600, fontSize: 28 },
   caret: { position: 'absolute', left: 9, right: 9, bottom: 10, height: 3 },
   /** Невидимое поле на всю площадь ячеек: нажатие и долгое нажатие (вставка) попадают в него */

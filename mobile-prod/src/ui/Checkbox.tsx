@@ -3,7 +3,7 @@ import { memo, useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { Icon } from './Icon';
-import { size as S } from './tokens';
+import { radius, size as S } from './tokens';
 import { useTheme } from './useTheme';
 
 type Props = {
@@ -59,7 +59,7 @@ export const Checkbox = memo(function Checkbox({
           styles.box,
           checked
             ? { backgroundColor: checkedFill ?? (accessibilityLabel?.startsWith('Выбрать') ? c.accent : c.success) }
-            : [styles.empty, { borderColor: c.text, backgroundColor: 'transparent' }],
+            : [styles.empty, { borderColor: c.hairStrong, backgroundColor: 'transparent' }],
           pop,
         ]}
       >
@@ -71,6 +71,6 @@ export const Checkbox = memo(function Checkbox({
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   tap: { flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
-  box: { width: px(S.checkbox), height: px(S.checkbox), alignItems: 'center', justifyContent: 'center' },
+  box: { width: px(S.checkbox), height: px(S.checkbox), borderRadius: radius.mark, alignItems: 'center', justifyContent: 'center' },
   empty: { borderWidth: S.border },
 }));

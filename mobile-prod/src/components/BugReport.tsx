@@ -31,6 +31,7 @@ import { collectContext, logError } from '@/lib/diag';
 import { captureView, cropImage, imageSize, jpegBase64 } from '@/lib/screenshot';
 import { useStore } from '@/lib/store';
 import { Icon, fonts, size as S, type as T, useInputColors, useTheme, type IconName } from '@/ui';
+import { controlSize, spacing, radius } from '@/ui/tokens';
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Mode = 'frame' | 'crop';
@@ -81,7 +82,7 @@ function Tool({ label, icon, on, strong, disabled, onPress, a11y, style }: Btn) 
       accessibilityState={{ selected: !!on, disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.tool, icon && !label ? styles.toolIcon : styles.flex, { borderColor: strong ? c.text : c.border, backgroundColor: on ? c.text : c.panel }, disabled && styles.off, style]}
+      style={[styles.tool, icon && !label ? styles.toolIcon : styles.flex, { borderColor: strong ? c.hairStrong : c.border, backgroundColor: on ? c.text : c.panel }, disabled && styles.off, style]}
     >
       {icon ? <Icon name={icon} size={18} color={on ? c.bg : c.text} /> : null}
       {label ? <Text style={[T.small, { color: on ? c.bg : c.text }]}>{label}</Text> : null}
@@ -572,43 +573,43 @@ export function BugReport() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   flex: { flex: 1 },
-  head: { height: 40, marginTop: 16, marginHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  sq: { borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  head: { height: controlSize[40], marginTop: spacing[16], marginHorizontal: spacing[16], flexDirection: 'row', alignItems: 'center', gap: spacing[10] },
+  sq: { borderRadius: radius.mark, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   title: T.innerTitle,
-  body: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, gap: 12 },
-  box: { borderWidth: S.border, overflow: 'hidden' },
-  link: { minHeight: 44, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
-  shotHead: { minHeight: 44, paddingLeft: 12, paddingRight: 4, flexDirection: 'row', alignItems: 'center', borderBottomWidth: S.hairline },
-  shotRow: { minHeight: 130, paddingVertical: 12, paddingLeft: 24, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 26 },
-  shotEdit: { minHeight: 44, marginBottom: -8, flexDirection: 'row', alignItems: 'center', gap: 7 },
-  shotOff: { position: 'absolute', top: 9, right: 9, width: 28, height: 28, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  thumb: { overflow: 'hidden' },
-  restore: { flexDirection: 'row', padding: 8 },
-  shotWrap: { padding: 8, alignItems: 'center' },
-  shot: { borderWidth: 1, overflow: 'hidden' },
+  body: { paddingHorizontal: spacing[16], paddingTop: spacing[12], paddingBottom: spacing[16], gap: spacing[12] },
+  box: { borderRadius: radius.control, borderWidth: S.border, overflow: 'hidden' },
+  link: { minHeight: controlSize[44], paddingHorizontal: spacing[8], alignItems: 'center', justifyContent: 'center' },
+  shotHead: { minHeight: controlSize[44], paddingLeft: spacing[12], paddingRight: spacing[4], flexDirection: 'row', alignItems: 'center', borderBottomWidth: S.hairline },
+  shotRow: { minHeight: 130, paddingVertical: spacing[12], paddingLeft: spacing[24], paddingRight: spacing[12], flexDirection: 'row', alignItems: 'center', gap: spacing[26] },
+  shotEdit: { minHeight: controlSize[44], marginBottom: -spacing[8], flexDirection: 'row', alignItems: 'center', gap: spacing[7] },
+  shotOff: { position: 'absolute', top: 9, right: 9, width: controlSize[28], height: controlSize[28], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  thumb: { borderRadius: radius.compact, overflow: 'hidden' },
+  restore: { flexDirection: 'row', padding: spacing[8] },
+  shotWrap: { padding: spacing[8], alignItems: 'center' },
+  shot: { borderRadius: radius.control, borderWidth: 1, overflow: 'hidden' },
   rect: { position: 'absolute', borderWidth: 2.5 },
   cropRect: { borderWidth: 2 },
   dim: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.45)' },
   handle: { position: 'absolute', width: 10, height: 10, borderWidth: 1.5 },
-  tools: { flexDirection: 'row', gap: 8, padding: 8, borderTopWidth: S.hairline },
-  seg: { flexDirection: 'row', borderWidth: S.border },
+  tools: { flexDirection: 'row', gap: spacing[8], padding: spacing[8], borderTopWidth: S.hairline },
+  seg: { flexDirection: 'row', borderRadius: radius.control, borderWidth: S.border },
   segItem: { height: 37, borderWidth: 0 },
   segNext: { borderLeftWidth: S.border },
-  tool: { height: 40, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  toolIcon: { width: 40 },
+  tool: { height: controlSize[40], borderRadius: radius.control, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[6] },
+  toolIcon: { width: controlSize[40] },
   wide: { flex: 1.3 },
   loading: { height: 80, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.35 },
   dimmed: { opacity: 0.4 },
-  input: { minHeight: 150, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8, fontFamily: fonts.sans400, fontSize: 15, lineHeight: 20 },
-  inputFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 12, paddingRight: 6, paddingBottom: 6 },
-  mic: { width: 40, height: 40, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  stop: { width: 12, height: 12,},
-  infoRow: { minHeight: 46, paddingVertical: 6, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  input: { minHeight: 150, paddingHorizontal: spacing[12], paddingTop: spacing[12], paddingBottom: spacing[8], fontFamily: fonts.sans400, fontSize: 15, lineHeight: 20 },
+  inputFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: spacing[12], paddingRight: spacing[6], paddingBottom: spacing[6] },
+  mic: { width: controlSize[40], height: controlSize[40], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  stop: { width: controlSize[12], height: controlSize[12],},
+  infoRow: { minHeight: controlSize[46], paddingVertical: spacing[6], paddingHorizontal: spacing[12], flexDirection: 'row', alignItems: 'center', gap: spacing[8] },
   kv: { flexDirection: 'row', borderTopWidth: S.hairline },
-  kvKey: { width: 100, paddingLeft: 12, paddingRight: 8, paddingVertical: 8, borderRightWidth: S.hairline, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 14 },
-  kvValue: { flex: 1, paddingLeft: 8, paddingRight: 12, paddingVertical: 8, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 14 },
+  kvKey: { width: 100, paddingLeft: spacing[12], paddingRight: spacing[8], paddingVertical: spacing[8], borderRightWidth: S.hairline, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 14 },
+  kvValue: { flex: 1, paddingLeft: spacing[8], paddingRight: spacing[12], paddingVertical: spacing[8], fontFamily: fonts.mono400, fontSize: 10, lineHeight: 14 },
   error: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
-  buttons: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: S.hairline },
-  button: { flex: 1, height: 46, alignItems: 'center', justifyContent: 'center' },
+  buttons: { flexDirection: 'row', paddingHorizontal: spacing[16], paddingVertical: spacing[12], borderTopWidth: S.hairline },
+  button: { flex: 1, height: controlSize[46], alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
 });

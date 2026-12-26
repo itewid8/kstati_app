@@ -7,6 +7,7 @@ import { Icon, SectionBox, size as S, space, type as T, useTheme } from '@/ui';
 import { AccountHeader } from './AccountHeader';
 import { accountText, useAccountPalette } from './accountTheme';
 import { ToggleFace } from './Toggle';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 /** Строки уже в секции: своя рамка карточке не нужна */
 const InSection = createContext(false);
@@ -85,9 +86,9 @@ export function AccountPage({ title, caption, insets, onBack, right, status, onS
         style={{ flex: 1 }}
         contentContainerStyle={{
           paddingHorizontal: space.side,
-          paddingTop: px(pinned ? 10 : 14),
+          paddingTop: px(pinned ? spacing[10] : spacing[14]),
           paddingBottom: px(20) + (footer ? 0 : (insets?.bottom ?? 0)),
-          gap: px(10),
+          gap: px(spacing[10]),
         }}
         showsVerticalScrollIndicator={false}
       >
@@ -223,12 +224,12 @@ export function QuotaCard({ quota, onPress }: { quota?: { used: number; limit: n
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   head: { marginTop: S.innerTop, marginHorizontal: space.side },
-  sync: { flexDirection: 'row', gap: px(5), alignItems: 'center', minHeight: hit(44), maxWidth: '43%' },
-  card: { borderWidth: S.border },
-  row: { flexDirection: 'row', alignItems: 'center', gap: px(8), paddingLeft: px(8), paddingRight: px(10), paddingVertical: px(6) },
-  copy: { flex: 1, minWidth: 0, gap: px(2) },
+  sync: { flexDirection: 'row', gap: px(spacing[5]), alignItems: 'center', minHeight: hit(controlSize[44]), maxWidth: '43%' },
+  card: { borderRadius: radius.section, borderWidth: S.border },
+  row: { flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]), paddingLeft: px(spacing[8]), paddingRight: px(spacing[10]), paddingVertical: px(spacing[6]) },
+  copy: { flex: 1, minWidth: 0, gap: px(spacing[2]) },
   value: { maxWidth: '50%', textAlign: 'right' },
-  meterBox: { paddingVertical: px(10), paddingHorizontal: px(8) },
-  meter: { flexDirection: 'row', gap: 2, height: px(12) },
+  meterBox: { paddingVertical: px(spacing[10]), borderRadius: radius.compact, paddingHorizontal: px(spacing[8]) },
+  meter: { flexDirection: 'row', gap: spacing[2], height: px(controlSize[12]) },
   cell: { flex: 1, minWidth: 0 },
 }));

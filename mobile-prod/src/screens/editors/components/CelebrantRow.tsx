@@ -9,6 +9,7 @@ import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
 import { fonts, size as S, space, useTheme } from '@/ui';
 import { FieldInputRow } from './FieldTable';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 export type CelebrantOption = { id: ID; name: string; color: PersonColor; selected: boolean };
 
@@ -63,7 +64,7 @@ const noop = () => {};
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   chips: { borderTopWidth: S.hairline, flexGrow: 0 },
-  chipsRow: { gap: px(6), paddingHorizontal: space.side / 2 + 4, paddingVertical: px(8) },
-  chip: { height: 26, paddingHorizontal: px(10), borderWidth: S.border, justifyContent: 'center' },
+  chipsRow: { gap: px(spacing[6]), paddingHorizontal: space.side / 2 + 4, paddingVertical: px(spacing[8]) },
+  chip: { height: controlSize[26], paddingHorizontal: px(spacing[10]), borderRadius: radius.compact, borderWidth: S.border, justifyContent: 'center' },
   chipText: { fontFamily: fonts.mono600, fontSize: 10, letterSpacing: 0.8 },
 }));

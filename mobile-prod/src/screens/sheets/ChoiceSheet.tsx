@@ -8,6 +8,7 @@ import { WEEKDAY_SHORT, weekdayOf } from '@/lib/recur';
 import { Icon, PushButton, SheetHead, fonts, size as S, type as T, useTheme } from '@/ui';
 import { createDensityStyles } from '@/ui/density';
 import { Text } from '@/ui/ScaledText';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 export type ChoiceItem = { label: string; sub?: string; /** Крупно справа: «16:00» */ value?: string; /** Затронутые даты */ dates?: readonly string[]; confirm?: string; danger?: boolean };
 export type ChoiceInfo = {
@@ -66,7 +67,7 @@ export const ChoiceSheet = memo(function ChoiceSheet({ title, info, items, onPic
         {items.map((x, i) => {
           const on = i === picked;
           const ring = (
-            <View style={[s.ring, { borderColor: c.text }]}>{on ? <View style={[s.dot, { backgroundColor: c.text }]} /> : null}</View>
+            <View style={[s.ring, { borderColor: c.hairStrong }]}>{on ? <View style={[s.dot, { backgroundColor: c.text }]} /> : null}</View>
           );
           return (
             <Pressable key={x.label} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} onPress={() => setPicked(i)}
@@ -101,24 +102,24 @@ export const ChoiceSheet = memo(function ChoiceSheet({ title, info, items, onPic
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  root: { gap: px(12) },
+  root: { gap: px(spacing[12]) },
   text: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
-  lead: { flexDirection: 'row', gap: px(9) },
+  lead: { flexDirection: 'row', gap: px(spacing[9]) },
   stripe: { width: S.strip, alignSelf: 'stretch' },
-  grow: { flex: 1, minWidth: 0, gap: px(2) },
+  grow: { flex: 1, minWidth: 0, gap: px(spacing[2]) },
   leadT: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 21 },
-  days: { flexDirection: 'row', borderWidth: S.border },
-  day: { flex: 1, minWidth: 0, minHeight: px(48), alignItems: 'center', justifyContent: 'center', gap: px(3) },
-  wd: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  days: { flexDirection: 'row', borderRadius: radius.control, borderWidth: S.border },
+  day: { flex: 1, minWidth: 0, minHeight: px(controlSize[48]), alignItems: 'center', justifyContent: 'center', gap: px(spacing[3]) },
+  wd: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   num: { fontFamily: fonts.mono600, fontSize: 15, lineHeight: 19 },
-  options: { borderWidth: S.border },
-  option: { minHeight: hit(52), flexDirection: 'row', alignItems: 'center', gap: px(12), paddingHorizontal: px(12), paddingVertical: px(8) },
-  tall: { minHeight: hit(60) },
+  options: { borderRadius: radius.control, borderWidth: S.border },
+  option: { minHeight: hit(controlSize[52]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[12]), paddingHorizontal: px(spacing[12]), paddingVertical: px(spacing[8]) },
+  tall: { minHeight: hit(controlSize[60]) },
   /** Переключатель выбора: в макете он круглый */
-  ring: { width: 20, height: 20, borderRadius: 10, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  ring: { width: controlSize[20], height: controlSize[20], borderRadius: 10, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5 },
   label: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 19 },
   value: { fontFamily: fonts.mono600, fontSize: 22, lineHeight: 26, letterSpacing: -0.66 },
   wide: { flexShrink: 1, fontFamily: fonts.mono500, fontSize: 12, lineHeight: 16, textAlign: 'right' },
-  actions: { flexDirection: 'row', gap: px(8) },
+  actions: { flexDirection: 'row', gap: px(spacing[8]) },
 }));

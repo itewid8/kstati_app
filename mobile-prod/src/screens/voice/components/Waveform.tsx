@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@/ui';
+import { spacing, controlSize } from '@/ui/tokens';
 
 type Props = {
   /** Громкость по столбикам, 0–100 */
@@ -48,9 +49,9 @@ export const Waveform = memo(function Waveform({ levels, live = false, bars = le
 });
 
 const styles = StyleSheet.create({
-  wave: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 2, overflow: 'hidden' },
-  live: { height: 32, justifyContent: 'center' },
-  muted: { height: 24 },
+  wave: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[2], overflow: 'hidden' },
+  live: { height: controlSize[32], justifyContent: 'center' },
+  muted: { height: controlSize[24] },
   /** На узком экране столбики сжимаются, чтобы края волны не обрезались */
   bar: { width: 3, minWidth: 1, flexShrink: 1,},
 });

@@ -13,6 +13,7 @@ import { IdeasContainer } from '@/containers/lists/IdeasContainer';
 import { WatchContainer } from '@/containers/lists/WatchContainer';
 import { WishesContainer } from '@/containers/lists/WishesContainer';
 import TasksTab from '../(tabs)/tasks';
+import { spacing } from '@/ui/tokens';
 
 type ListTab = 'wishes' | 'tasks' | 'ideas' | 'watch';
 
@@ -99,9 +100,9 @@ export default function SharedList() {
   return (
     <GroupReturn.Provider value={groupReturn}>
       {ready ? <Content /> : (
-        <SafeAreaView style={{ flex: 1, paddingHorizontal: 16, backgroundColor: c.bg }}>
+        <SafeAreaView style={{ flex: 1, paddingHorizontal: spacing[16], backgroundColor: c.bg }}>
           <GroupBack />
-          {meId && !availableId ? <Text style={{ color: c.text, fontFamily: fonts.sans400, fontSize: 16, marginTop: 12 }}>Группа недоступна</Text> : null}
+          {meId && !availableId ? <Text style={{ color: c.text, fontFamily: fonts.sans400, fontSize: 16, marginTop: spacing[12] }}>Группа недоступна</Text> : null}
         </SafeAreaView>
       )}
     </GroupReturn.Provider>

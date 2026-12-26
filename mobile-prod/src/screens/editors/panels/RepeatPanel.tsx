@@ -11,6 +11,7 @@ import { LinkButton, Stepper } from '../components/Buttons';
 import { ChipGrid, type ChipItem } from '../components/ChipGrid';
 import { PanelLabel } from '../components/FieldTable';
 import { Segmented, type SegmentItem } from '../components/Segmented';
+import { spacing } from '@/ui/tokens';
 
 export type RepeatPreset = 'none' | 'day' | 'weekdays' | 'week' | 'month' | 'year' | 'custom';
 export type RepeatUnit = Repeat['freq'];
@@ -118,6 +119,6 @@ export const RepeatPanel = memo(function RepeatPanel(p: RepeatPanelProps) {
 });
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
-  every: { flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  every: { flexDirection: 'row', alignItems: 'center', gap: px(spacing[6]) },
   flex: { flex: 1, minWidth: 0 },
 }));

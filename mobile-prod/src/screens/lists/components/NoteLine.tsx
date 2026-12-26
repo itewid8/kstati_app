@@ -5,6 +5,7 @@ import { useStore } from '@/lib/store';
 import { Icon, LONG_PRESS_MS, Marquee, SelectBox, contextMenu, fonts, size as S, type as T, useLift, useTheme, type LiftHandler } from '@/ui';
 import { createDensityStyles } from '@/ui/density';
 import { Text, useRowHeight } from '@/ui/ScaledText';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 export type NoteLineProps = {
   title: string;
@@ -86,12 +87,12 @@ export const NoteLine = memo(function NoteLine(p: NoteLineProps) {
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   row: { flexDirection: 'row' },
-  main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: px(8), paddingLeft: px(12), paddingRight: px(10), paddingVertical: px(6) },
+  main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]), paddingLeft: px(spacing[12]), paddingRight: px(spacing[10]), paddingVertical: px(spacing[6]) },
   strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
-  thumb: { width: 36, height: 36 },
-  text: { flex: 1, minWidth: 0, gap: px(3) },
+  thumb: { width: controlSize[36], borderRadius: radius.compact, height: controlSize[36] },
+  text: { flex: 1, minWidth: 0, gap: px(spacing[3]) },
   owner: { fontFamily: fonts.mono600 },
-  checks: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(4) },
+  checks: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(spacing[4]) },
   checksText: { fontFamily: fonts.mono600, fontSize: 10, lineHeight: 12, letterSpacing: 0.6 },
   value: { flexShrink: 0, fontFamily: fonts.mono500, fontSize: 11, lineHeight: 14 },
 }));

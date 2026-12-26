@@ -10,6 +10,7 @@ import { LINK_LIMIT, type LinkFilter, type LinkRow } from '@/adapters/links';
 import { fonts, Icon, IconButton, SectionBox, size as S, space, Tabs, type as T, useTheme } from '@/ui';
 import { SearchField } from './Found';
 import { LinkRowView } from './LinkRowView';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 export type LinkPickerSheetProps = {
   visible: boolean;
@@ -92,11 +93,11 @@ export const LinkPickerSheet = memo(function LinkPickerSheet({ visible, query, r
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   fill: { flex: 1 },
-  page: { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: space.side, gap: px(10) },
-  bar: { marginTop: S.innerTop, marginBottom: px(4), minHeight: S.topBarHeight, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  names: { flex: 1, minWidth: 0, gap: 1 },
+  page: { flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: space.side, gap: px(spacing[10]) },
+  bar: { marginTop: S.innerTop, marginBottom: px(spacing[4]), minHeight: S.topBarHeight, flexDirection: 'row', alignItems: 'center', gap: spacing[10] },
+  names: { flex: 1, minWidth: 0, gap: spacing[1] },
   self: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 12 },
-  list: { gap: px(14) },
-  add: { width: hit(44), minHeight: hit(44), alignItems: 'center', justifyContent: 'center' },
-  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19, paddingVertical: px(6) },
+  list: { gap: px(spacing[14]) },
+  add: { width: hit(controlSize[44]), minHeight: hit(controlSize[44]), alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
+  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19, paddingVertical: px(spacing[6]) },
 }));

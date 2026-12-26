@@ -1,3 +1,5 @@
+import { size } from '@/ui/tokens';
+
 /** Проценты от базового размера интерфейса. Настройка локальная, доступность ОС остаётся поверх неё. */
 export const UI_SCALES = [75, 80, 85, 90, 95, 100, 105, 110] as const;
 export type UiScale = (typeof UI_SCALES)[number];
@@ -24,9 +26,7 @@ export function scaleSpace(px: number, scale: UiScale): number {
   return Math.max(Math.min(1, px), Math.round((px * scale) / 100));
 }
 
-/** Минимальная высота зоны нажатия; строки, которые изначально ниже, не уменьшаются. */
-const MIN_TOUCH = 38;
-
+/** Не ниже минимальной зоны нажатия size.touchMin; строки, которые изначально ниже, не уменьшаются. */
 export function scaleRow(height: number, scale: UiScale): number {
-  return Math.max(Math.min(MIN_TOUCH, height), Math.round((height * scale) / 100));
+  return Math.max(Math.min(size.touchMin, height), Math.round((height * scale) / 100));
 }

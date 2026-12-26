@@ -16,6 +16,7 @@ import { QuickSegments, QuickTiles } from './components/QuickTiles';
 import { FilmPreview, LinkCards, capitalize } from './components/LinkCards';
 import type { QuickActionsSheetProps } from './types';
 import { KIND_LABEL, type WatchItem } from '@/lib/types';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 type FilmDetails = { item: WatchItem; group: string; author: string };
 /** Подробности дела для телефона; links — готовая кнопка связи с окном выбора */
@@ -70,7 +71,7 @@ function FilmSheet({ film, deletable, bottomInset = 0, onTile, onClose, onDelete
         style={[styles.filmSheet, narrow && styles.filmNarrow, { maxHeight: Math.round(win.height * 0.9), borderTopColor: c.border, backgroundColor: c.bg, paddingBottom: (narrow ? 14 : 17) + bottomInset }]}
       >
         <View style={[styles.filmGrabber, { backgroundColor: c.hairStrong }]} />
-        <View style={[styles.filmHeader, narrow && { marginBottom: 6 }]}>
+        <View style={[styles.filmHeader, narrow && { marginBottom: spacing[6] }]}>
           <Text style={[T.caption, styles.filmKind, { color: c.muted }]}>{item.kind ? capitalize(KIND_LABEL[item.kind]) : 'Фильм'}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={onClose} style={[styles.filmClose, { borderColor: c.border, backgroundColor: c.panel }]}>
             <Icon name="close" size={S.iconSmall} color={c.text} />
@@ -97,7 +98,7 @@ function FilmSheet({ film, deletable, bottomInset = 0, onTile, onClose, onDelete
           </Pressable>
         </View>
         {deletable ? (
-          <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.filmDelete, { borderColor: c.red, backgroundColor: c.panel }]}>
+          <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.filmDelete, { borderColor: c.border, backgroundColor: c.panel }]}>
             <Text style={[T.action, styles.label, { color: c.red }]}>Удалить</Text>
           </Pressable>
         ) : null}
@@ -168,7 +169,7 @@ function WishSheet({ wish, card, tiles, deletable, bottomInset = 0, onTile, onCl
           </Pressable>
         ) : null}
         {deletable ? (
-          <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.filmDelete, { borderColor: c.red, backgroundColor: c.panel }]}>
+          <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.filmDelete, { borderColor: c.border, backgroundColor: c.panel }]}>
             <Text style={[T.action, styles.label, { color: c.red }]}>Удалить</Text>
           </Pressable>
         ) : null}
@@ -334,7 +335,7 @@ function TaskSheet({ task, card, tiles, section, deletable, bottomInset = 0, onT
               </Pressable>
             ) : null}
             {deletable ? (
-              <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.taskFootButton, { borderColor: c.red, backgroundColor: c.panel }]}>
+              <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.taskFootButton, { borderColor: c.border, backgroundColor: c.panel }]}>
                 <Text style={[T.action, styles.label, { color: c.red }]}>Удалить</Text>
               </Pressable>
             ) : null}
@@ -423,7 +424,7 @@ export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickAct
             <Text style={[T.action, { color: c.text }]}>Закрыть</Text>
           </Pressable>
           {deletable ? (
-            <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.button, { borderColor: c.red, backgroundColor: c.panel }]}>
+            <Pressable accessibilityRole="button" onPress={onDelete} style={[styles.button, { borderColor: c.border, backgroundColor: c.panel }]}>
               <Text style={[T.action, { color: c.red }]}>Удалить</Text>
             </Pressable>
           ) : null}
@@ -441,65 +442,67 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     right: 0,
     bottom: 0,
     borderTopWidth: S.border,
-    paddingTop: px(8),
+    paddingTop: px(spacing[8]),
     paddingHorizontal: px(space.side),
-    gap: px(10),
+    borderRadius: radius.section,
+    gap: px(spacing[10]),
   },
-  menu: { position: 'absolute', width: MENU_WIDTH, borderWidth: S.border, padding: px(10), gap: px(10) },
-  menuDelete: { flexGrow: 0, flexBasis: 'auto', height: hit(44) },
+  menu: { position: 'absolute', width: MENU_WIDTH, borderRadius: radius.control, borderWidth: S.border, padding: px(spacing[10]), gap: px(spacing[10]) },
+  menuDelete: { flexGrow: 0, flexBasis: 'auto', height: hit(controlSize[44]) },
   grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight,},
-  actions: { flexDirection: 'row', gap: px(8), height: hit(44) },
-  button: { flex: 1, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  actions: { flexDirection: 'row', gap: px(spacing[8]), height: hit(controlSize[44]) },
+  button: { flex: 1, borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   filmSheet: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
     borderTopWidth: S.border,
-    paddingTop: px(8),
+    paddingTop: px(spacing[8]),
+    borderRadius: radius.section,
     paddingHorizontal: px(space.side),
   },
-  filmNarrow: { paddingHorizontal: px(12) },
-  filmFactsNarrow: { marginTop: px(12) },
-  filmGrabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: px(8) },
-  filmHeader: { minHeight: S.iconButton, gap: px(8), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: px(8) },
+  filmNarrow: { paddingHorizontal: px(spacing[12]) },
+  filmFactsNarrow: { marginTop: px(spacing[12]) },
+  filmGrabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: px(spacing[8]) },
+  filmHeader: { minHeight: S.iconButton, gap: px(spacing[8]), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: px(spacing[8]) },
   filmKind: { flex: 1, minWidth: 0 },
-  filmClose: { width: S.iconButton, height: S.iconButton, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  filmClose: { width: S.iconButton, height: S.iconButton, borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   filmScroll: { flexGrow: 0, flexShrink: 1 },
-  filmFacts: { marginTop: px(14), borderWidth: S.border },
-  filmFact: { minHeight: px(34), paddingVertical: px(6), paddingHorizontal: px(8), flexDirection: 'row', alignItems: 'center', gap: px(12) },
+  filmFacts: { marginTop: px(spacing[14]), borderRadius: radius.control, borderWidth: S.border },
+  filmFact: { minHeight: px(controlSize[34]), paddingVertical: px(spacing[6]), paddingHorizontal: px(spacing[8]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[12]) },
   filmFactValue: { flex: 1, minWidth: 0, textAlign: 'right' },
-  filmActions: { flexDirection: 'row', gap: px(8), marginTop: px(12) },
-  filmButton: { flex: 1, borderWidth: S.border, flexDirection: 'row', gap: px(5), minHeight: hit(46), paddingHorizontal: px(6), alignItems: 'center', justifyContent: 'center' },
+  filmActions: { flexDirection: 'row', gap: px(spacing[8]), marginTop: px(spacing[12]) },
+  filmButton: { flex: 1, borderRadius: radius.control, borderWidth: S.border, flexDirection: 'row', gap: px(spacing[5]), minHeight: hit(controlSize[46]), paddingHorizontal: px(spacing[6]), alignItems: 'center', justifyContent: 'center' },
   label: { flexShrink: 1, textAlign: 'center' },
-  filmDelete: { marginTop: px(8), minHeight: 46, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  wishMark: { width: 8, height: 8, marginRight: 8 },
-  wishLabel: { marginTop: px(16), marginBottom: px(4) },
-  wishHint: { marginTop: px(12) },
+  filmDelete: { marginTop: px(spacing[8]), minHeight: controlSize[46], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  wishMark: { width: 8, height: 8, marginRight: spacing[8] },
+  wishLabel: { marginTop: px(spacing[16]), marginBottom: px(spacing[4]) },
+  wishHint: { marginTop: px(spacing[12]) },
   wishText: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21 },
   taskKind: { flex: 1, minWidth: 0, fontFamily: fonts.sans700, fontSize: 24, lineHeight: 28, letterSpacing: -0.96 },
-  taskFoot: { flexDirection: 'row', gap: px(8), marginTop: px(12) },
-  taskFootButton: { flex: 1, minHeight: 46, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  taskMore: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: px(12) },
-  taskMoreButton: { flexGrow: 1, minHeight: 40, borderWidth: S.border, paddingHorizontal: 12, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
+  taskFoot: { flexDirection: 'row', gap: px(spacing[8]), marginTop: px(spacing[12]) },
+  taskFootButton: { flex: 1, minHeight: controlSize[46], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  taskMore: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[5], marginTop: px(spacing[12]) },
+  taskMoreButton: { flexGrow: 1, minHeight: controlSize[40], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[12], paddingVertical: spacing[4], alignItems: 'center', justifyContent: 'center' },
   taskTitle: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
-  taskMeta: { marginTop: px(4) },
-  taskNote: { marginTop: px(10), fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
-  taskLocked: { marginTop: px(14), paddingTop: px(12), borderTopWidth: S.hairline, flexDirection: 'row', gap: px(8) },
+  taskMeta: { marginTop: px(spacing[4]) },
+  taskNote: { marginTop: px(spacing[10]), fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
+  taskLocked: { marginTop: px(spacing[14]), paddingTop: px(spacing[12]), borderTopWidth: S.hairline, flexDirection: 'row', gap: px(spacing[8]) },
   taskLockedT: { flexShrink: 1, fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
-  taskUnsent: { marginTop: px(12), borderWidth: S.border, paddingHorizontal: px(12), paddingVertical: px(9), flexDirection: 'row', alignItems: 'center', gap: px(8) },
-  taskUnsentText: { flex: 1, minWidth: 0, gap: px(2) },
-  taskRemind: { marginTop: px(12), minHeight: hit(46), paddingHorizontal: px(10), borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  taskUnsent: { marginTop: px(spacing[12]), borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: px(spacing[12]), paddingVertical: px(spacing[9]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]) },
+  taskUnsentText: { flex: 1, minWidth: 0, gap: px(spacing[2]) },
+  taskRemind: { marginTop: px(spacing[12]), minHeight: hit(controlSize[46]), paddingHorizontal: px(spacing[10]), borderRadius: radius.control, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
   taskRemindV: { flexShrink: 1, textAlign: 'right' },
   taskRemindT: { flexGrow: 1, flexShrink: 0 },
-  taskActions: { flexDirection: 'row', gap: 8, marginTop: px(16) },
-  taskButton: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', gap: 6, minHeight: 46, borderWidth: S.border, paddingHorizontal: 6, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
+  taskActions: { flexDirection: 'row', gap: spacing[8], marginTop: px(spacing[16]) },
+  taskButton: { flexGrow: 1, flexShrink: 1, flexBasis: 0, flexDirection: 'row', gap: spacing[6], minHeight: controlSize[46], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[6], paddingVertical: spacing[6], alignItems: 'center', justifyContent: 'center' },
   taskDone: { flexGrow: 1.35 },
   taskDisabled: { opacity: 0.4 },
-  taskMoveHeader: { minHeight: 28, marginTop: px(10), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  taskUndo: { minHeight: 44, paddingLeft: 12, justifyContent: 'center' },
-  taskMoves: { flexDirection: 'row', gap: 5 },
-  taskMove: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 40, borderWidth: S.border, paddingHorizontal: 4, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
+  taskMoveHeader: { minHeight: controlSize[28], marginTop: px(spacing[10]), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  taskUndo: { minHeight: controlSize[44], paddingLeft: spacing[12], justifyContent: 'center' },
+  taskMoves: { flexDirection: 'row', gap: spacing[5] },
+  taskMove: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: controlSize[40], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[4], paddingVertical: spacing[4], alignItems: 'center', justifyContent: 'center' },
   taskMoveWide: { flexGrow: 1.7 },
-  taskLinks: { marginTop: px(16), paddingTop: px(4), borderTopWidth: S.hairline },
+  taskLinks: { marginTop: px(spacing[16]), paddingTop: px(spacing[4]), borderTopWidth: S.hairline },
 }));

@@ -3,6 +3,7 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { size as S, space, useTheme } from '@/ui';
 import { WideButton } from './WideButton';
+import { spacing, radius } from '@/ui/tokens';
 
 /** Резерв высоты под плашку: кнопки 46 и поля 14 */
 export const SAVE_BAR = 76;
@@ -35,6 +36,6 @@ export const SaveBar = memo(function SaveBar({ canSave, busy = false, saveLabel 
 });
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
-  bar: { paddingVertical: px(14), paddingHorizontal: space.side, borderTopWidth: S.hairline, flexDirection: 'row', gap: px(8) },
-  button: { flex: 1, minWidth: 0 },
+  bar: { paddingVertical: px(spacing[14]), paddingHorizontal: space.side, borderTopWidth: S.hairline, flexDirection: 'row', gap: px(spacing[8]) },
+  button: { flex: 1, borderRadius: radius.control, minWidth: 0 },
 }));

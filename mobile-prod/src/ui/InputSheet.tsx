@@ -3,7 +3,7 @@ import { memo, useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
 import { BottomSheet } from './BottomSheet';
-import { size as S, fonts, type as T } from './tokens';
+import { size as S, fonts, type as T, spacing, radius, controlSize } from './tokens';
 import { useTheme } from './useTheme';
 import { useInputColors } from './inputColors';
 
@@ -94,15 +94,16 @@ export const InputSheet = memo(function InputSheet({ visible, value, multiline =
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   fill: { flex: 1 },
   input: {
+    borderRadius: radius.control,
     borderWidth: S.border,
-    paddingHorizontal: px(12),
-    paddingVertical: px(11),
+    paddingHorizontal: px(spacing[12]),
+    paddingVertical: px(spacing[11]),
     fontFamily: fonts.sans400,
     fontSize: 15,
     lineHeight: 20,
   },
   multiline: { minHeight: 112, maxHeight: 240 },
-  actions: { flexDirection: 'row', gap: px(8), height: hit(44) },
-  button: { flex: 1, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  actions: { flexDirection: 'row', gap: px(spacing[8]), height: hit(controlSize[44]) },
+  button: { flex: 1, borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   primary: { flex: 1 },
 }));

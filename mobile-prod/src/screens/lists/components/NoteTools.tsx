@@ -7,6 +7,7 @@ import { fonts, Icon, PushButton, SheetHead, size as S, type as T, useTheme } fr
 import { Text, TextInput } from '@/ui/ScaledText';
 import { NOTE_TYPE } from './NoteEditor';
 import { NoteTable } from './NoteTable';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 type Range = { start: number; end: number };
 type Props = {
@@ -257,19 +258,19 @@ export function NoteTools({ editor, onClose, onSketch, canSketch }: Props) {
 const s = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
   tall: { height: '85%' },
-  section: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  section: { flexDirection: 'row', alignItems: 'center', gap: spacing[8] },
   sectionText: { flex: 1 },
-  arrow: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  arrow: { minWidth: controlSize[44], minHeight: controlSize[44], alignItems: 'center', justifyContent: 'center' },
   h1: { fontFamily: fonts.sans700, fontSize: NOTE_TYPE.title, lineHeight: NOTE_TYPE.titleLine },
   h2: { fontFamily: fonts.sans700, fontSize: NOTE_TYPE.heading, lineHeight: NOTE_TYPE.headingLine },
   h3: { fontFamily: fonts.sans700, fontSize: NOTE_TYPE.subheading, lineHeight: NOTE_TYPE.line },
   body: { fontFamily: fonts.sans400, fontSize: NOTE_TYPE.body, lineHeight: NOTE_TYPE.line },
   bold: { fontFamily: fonts.sans700 },
   mono: { fontFamily: fonts.mono400, fontSize: NOTE_TYPE.mono },
-  quote: { borderLeftWidth: 2, paddingLeft: 12 },
-  sheet: { width: '100%', maxWidth: 560, maxHeight: '85%', alignSelf: 'center', borderTopWidth: S.border, padding: 16, paddingBottom: 28, gap: 12 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  button: { flexGrow: 1, flexBasis: '45%' },
-  input: { width: '100%', minHeight: 48, borderWidth: S.border, paddingHorizontal: 12, fontSize: 16 },
-  note: { width: '100%', fontSize: 14, paddingVertical: 4 },
+  quote: { borderLeftWidth: 2, paddingLeft: spacing[12] },
+  sheet: { width: '100%', maxWidth: 560, maxHeight: '85%', alignSelf: 'center', borderTopWidth: S.border, padding: spacing[16], paddingBottom: spacing[28], borderRadius: radius.section, gap: spacing[12] },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[8] },
+  button: { flexGrow: 1, borderRadius: radius.control, flexBasis: '45%' },
+  input: { width: '100%', minHeight: controlSize[48], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[12], fontSize: 16 },
+  note: { width: '100%', fontSize: 14, paddingVertical: spacing[4] },
 });

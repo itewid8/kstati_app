@@ -10,6 +10,7 @@ import { size as S, tint, useTheme } from '@/ui';
 import { CalendarHeader, type DateRange } from './MonthCalendar';
 import { MONTHS_A11Y, MONTHS_SHORT, monthCells, within } from './calendarMath';
 import { ET } from './text';
+import { spacing, radius } from '@/ui/tokens';
 
 export type YearPickerProps = {
   year: number;
@@ -61,7 +62,7 @@ export const YearPicker = memo(function YearPicker(props: YearPickerProps) {
                   style={[
                     styles.month,
                     cur ? styles.current : styles.other,
-                    { borderColor: cur ? c.text : c.hair, backgroundColor: c.panel },
+                    { borderColor: c.border, backgroundColor: cur ? c.alt : c.panel },
                   ]}
                 >
                   <Text style={[cur ? ET.miniMonthStrong : ET.miniMonth, styles.name, { color: c.text }]}>{MONTHS_SHORT[m]}</Text>
@@ -92,13 +93,13 @@ export const YearPicker = memo(function YearPicker(props: YearPickerProps) {
 });
 
 const styles = StyleSheet.create({
-  grid: { gap: 4 },
-  row: { flexDirection: 'row', gap: 4 },
-  month: { flex: 1, minWidth: 0, paddingTop: 5, paddingHorizontal: 5, paddingBottom: 6, gap: 4 },
-  current: { borderWidth: S.border },
-  other: { borderWidth: S.hairline },
+  grid: { gap: spacing[4] },
+  row: { flexDirection: 'row', gap: spacing[4] },
+  month: { flex: 1, minWidth: 0, paddingTop: spacing[5], paddingHorizontal: spacing[5], paddingBottom: spacing[6], gap: spacing[4] },
+  current: { borderRadius: radius.control, borderWidth: S.border },
+  other: { borderRadius: radius.control, borderWidth: S.hairline },
   name: { textAlign: 'center' },
-  days: { gap: 1 },
-  week: { flexDirection: 'row', gap: 1 },
-  cell: { flex: 1, minWidth: 0, height: 7 },
+  days: { gap: spacing[1] },
+  week: { flexDirection: 'row', gap: spacing[1] },
+  cell: { flex: 1, minWidth: 0, borderRadius: radius.compact, height: 7 },
 });

@@ -5,6 +5,7 @@ import { FRESH_LABEL, GENRE_LABEL, KIND_LABEL, ORIGIN_LABEL, type Freshness, typ
 import { SheetHead, size as S, space, type as T, useTheme } from '@/ui';
 import { Text } from '@/ui/ScaledText';
 import { Sheet } from './Sheet';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 export type FilterKey = keyof WatchFilters;
 
@@ -101,7 +102,7 @@ export function FilterSheet({
       {!count && active ? (
         <Text style={[T.rowMeta, styles.empty, { color: c.muted }]}>ничего не найдено</Text>
       ) : null}
-      <View style={[styles.row, { gap: 8 }]}>
+      <View style={[styles.row, { gap: spacing[8] }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled: !active }}
@@ -160,12 +161,12 @@ export function FilterSheet({
 }
 
 const styles = StyleSheet.create({
-  body: { paddingHorizontal: space.side, gap: 6 },
-  section: { paddingVertical: 6, gap: 5 },
-  row: { flexDirection: 'row', gap: 5 },
-  option: { flex: 1, minHeight: 40, borderWidth: S.border, paddingHorizontal: 4, paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
+  body: { paddingHorizontal: space.side, gap: spacing[6] },
+  section: { paddingVertical: spacing[6], gap: spacing[5] },
+  row: { flexDirection: 'row', gap: spacing[5] },
+  option: { flex: 1, minHeight: controlSize[40], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[4], paddingVertical: spacing[6], alignItems: 'center', justifyContent: 'center' },
   optionText: { textAlign: 'center' },
-  footer: { paddingHorizontal: space.side, paddingTop: 10, paddingBottom: 12, gap: 8, borderTopWidth: S.hairline },
+  footer: { paddingHorizontal: space.side, paddingTop: spacing[10], paddingBottom: spacing[12], gap: spacing[8], borderTopWidth: S.hairline },
   empty: { textAlign: 'center' },
-  action: { height: 46, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  action: { height: controlSize[46], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
 });

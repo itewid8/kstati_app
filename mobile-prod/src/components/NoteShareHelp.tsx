@@ -7,6 +7,7 @@ import { Text } from '@/ui/ScaledText';
 import { Platform } from 'react-native';
 import { fonts, size as S, useTheme } from '@/ui';
 import { Sheet } from './Sheet';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 const STEPS = [
   'Откройте заметку в Google Keep, Samsung Notes, Xiaomi Notes или другом приложении',
@@ -66,19 +67,19 @@ export function NoteShareHelp({ visible, onClose }: { visible: boolean; onClose:
 }
 
 const styles = StyleSheet.create({
-  gap4: { gap: 4 },
+  gap4: { gap: spacing[4] },
   cap: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.72 },
   title: { fontFamily: fonts.sans700, fontSize: 24, lineHeight: 28, letterSpacing: -0.9 },
-  box: { borderWidth: S.border },
-  head: { height: S.sectionHeader, paddingHorizontal: 8, justifyContent: 'center' },
+  box: { borderRadius: radius.control, borderWidth: S.border },
+  head: { height: S.sectionHeader, paddingHorizontal: spacing[8], justifyContent: 'center' },
   headText: { fontFamily: fonts.mono600, fontSize: 9, letterSpacing: 0.72 },
-  step: { paddingHorizontal: 10, paddingVertical: 10, flexDirection: 'row', gap: 10 },
-  num: { width: 20, fontFamily: fonts.mono600, fontSize: 11, lineHeight: 19 },
+  step: { paddingHorizontal: spacing[10], paddingVertical: spacing[10], flexDirection: 'row', gap: spacing[10] },
+  num: { width: controlSize[20], fontFamily: fonts.mono600, fontSize: 11, lineHeight: 19 },
   text: { flex: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
-  tips: { gap: 6 },
-  tip: { flexDirection: 'row', gap: 6 },
+  tips: { gap: spacing[6] },
+  tip: { flexDirection: 'row', gap: spacing[6] },
   dot: { fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
   tipText: { flex: 1, fontFamily: fonts.sans400, fontSize: 13, lineHeight: 18 },
-  button: { height: 44, marginTop: 10, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  button: { height: controlSize[44], marginTop: spacing[10], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: 1 },
 });

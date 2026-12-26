@@ -15,6 +15,7 @@ import { DIALOG_WIDTH, PushButton, SheetHead, WIN, fonts, size as S, space, type
 import { Meter } from '../account/components/AccountMenu';
 import type { RecDrag } from '@/ui/BottomNav';
 import type { RecordingMode, SheetAction, VoiceSheetHeader } from './types';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 export type RecordingSheetProps = {
   /** live — идёт запись; иначе разбор */
@@ -227,21 +228,21 @@ const styles = StyleSheet.create({
   area: { position: 'absolute', left: 0, right: 0, top: 0 },
   end: { justifyContent: 'flex-end' },
   center: { alignItems: 'center', justifyContent: 'center' },
-  panel: { maxHeight: '94%', paddingTop: 8, paddingHorizontal: space.side, gap: 10 },
-  sheet: { width: '100%', borderTopWidth: S.border },
-  dialog: { width: DIALOG_WIDTH, maxWidth: '92%', borderWidth: S.border },
-  grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: 4 },
+  panel: { maxHeight: '94%', paddingTop: spacing[8], paddingHorizontal: space.side, gap: spacing[10] },
+  sheet: { width: '100%', borderTopLeftRadius: radius.section, borderTopRightRadius: radius.section, borderTopWidth: S.border },
+  dialog: { width: DIALOG_WIDTH, maxWidth: '92%', borderRadius: radius.control, borderWidth: S.border },
+  grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: spacing[4] },
   scroll: { flexGrow: 0, flexShrink: 1 },
-  scrollBody: { gap: 10 },
-  meter: { gap: 6 },
-  meterRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 4, columnGap: 7 },
+  scrollBody: { gap: spacing[10] },
+  meter: { gap: spacing[6] },
+  meterRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: spacing[4], columnGap: spacing[7] },
   actionRow: { flex: 1 },
-  actions: { flexDirection: 'row', gap: 8 },
-  sound: { height: 52, flexDirection: 'row', alignItems: 'center', gap: 14 },
-  wave: { flex: 1, minWidth: 0, height: BAR_MAX, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  actions: { flexDirection: 'row', gap: spacing[8] },
+  sound: { height: controlSize[52], flexDirection: 'row', alignItems: 'center', gap: spacing[14] },
+  wave: { flex: 1, minWidth: 0, height: BAR_MAX, flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   bar: { flex: 1, maxWidth: 5,},
   duration: { fontFamily: fonts.mono600, fontSize: 22, lineHeight: 28, letterSpacing: -0.66 },
-  hold: { alignItems: 'center', gap: 8, paddingTop: 7, paddingBottom: 3 },
+  hold: { alignItems: 'center', gap: spacing[8], paddingTop: spacing[7], paddingBottom: spacing[3] },
   prompt: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 20, textAlign: 'center' },
   hintBox: { minHeight: 21, justifyContent: 'center' },
   hintOver: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'center' },
@@ -249,5 +250,5 @@ const styles = StyleSheet.create({
   gesture: { width: TRACK, height: THUMB, justifyContent: 'center' },
   gestureTrack: { width: TRACK, height: 3, overflow: 'hidden' },
   gestureFill: { position: 'absolute', right: 0, top: 0, bottom: 0 },
-  thumb: { position: 'absolute', right: 0, top: 0, width: THUMB, height: THUMB,},
+  thumb: { position: 'absolute', right: 0, top: 0, width: THUMB, borderRadius: radius.control, height: THUMB,},
 });

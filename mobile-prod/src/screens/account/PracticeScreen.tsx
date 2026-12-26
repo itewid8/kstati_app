@@ -10,6 +10,7 @@ import { Text } from '@/ui/ScaledText';
 import type { PracticeCard, PracticeProgress, PracticeVerdict } from '@/lib/api';
 import { Icon, SectionBox, fonts, size as S, space, useTheme } from '@/ui';
 import { AccountHeader } from './components/AccountHeader';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 export type PracticePhase = 'idle' | 'listening' | 'sending' | 'done';
 
@@ -194,20 +195,20 @@ export const PracticeScreen = memo(function PracticeScreen({ view, progress, ins
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: px(space.side) },
-  body: { marginTop: px(12), gap: px(8) },
-  wait: { marginVertical: px(20) },
-  box: { borderWidth: S.border, padding: px(12), gap: px(8) },
+  body: { marginTop: px(spacing[12]), gap: px(spacing[8]) },
+  wait: { marginVertical: px(spacing[20]) },
+  box: { borderRadius: radius.control, borderWidth: S.border, padding: px(spacing[12]), gap: px(spacing[8]) },
   meta: { fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.4 },
   phrase: { fontFamily: fonts.sans500, fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
   brief: { fontFamily: fonts.sans500, fontSize: 17, lineHeight: 23 },
   text: { fontFamily: fonts.sans500, fontSize: 15, lineHeight: 21 },
   small: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
-  row: { minHeight: hit(44), paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(10) },
+  row: { minHeight: hit(controlSize[44]), paddingHorizontal: px(spacing[10]), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(spacing[10]) },
   rowLabel: { fontFamily: fonts.sans500, fontSize: 14 },
   value: { fontFamily: fonts.mono500, fontSize: 11, letterSpacing: 0.6 },
-  detail: { padding: px(10), gap: px(4), borderTopWidth: S.hairline },
-  gap: { marginTop: px(6) },
-  buttons: { flexDirection: 'row', gap: px(6) },
-  button: { flex: 1, minHeight: hit(44), paddingHorizontal: px(8), borderWidth: S.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: px(6) },
+  detail: { padding: px(spacing[10]), gap: px(spacing[4]), borderTopWidth: S.hairline },
+  gap: { marginTop: px(spacing[6]) },
+  buttons: { flexDirection: 'row', gap: px(spacing[6]) },
+  button: { flex: 1, minHeight: hit(controlSize[44]), paddingHorizontal: px(spacing[8]), borderRadius: radius.control, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: px(spacing[6]) },
   buttonText: { fontFamily: fonts.mono500, fontSize: 10, letterSpacing: 0.8 },
 }));

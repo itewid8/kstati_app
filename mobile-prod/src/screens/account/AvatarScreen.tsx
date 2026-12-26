@@ -18,6 +18,7 @@ import { ErrorLine } from './components/ErrorLine';
 import { Field } from './components/Field';
 import { OptionGrid, type Option } from './components/OptionGrid';
 import type { NickState } from './EditFieldScreen';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 /** Поля «Личных данных»; имя — общее с превью */
 export type PersonalFields = {
@@ -373,7 +374,7 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
       </Group>
 
       <Group title="Цвет" hint={colorLabel}>
-        <View accessibilityRole="radiogroup" style={[styles.swatches, { marginTop: narrow ? 0 : 2 }, narrow && styles.swatchesNarrow]}>
+        <View accessibilityRole="radiogroup" style={[styles.swatches, { marginTop: narrow ? 0 : spacing[2] }, narrow && styles.swatchesNarrow]}>
           {SWATCH_ROWS.map((row, index) => (
             <View key={index} style={[styles.swatchRow, narrow && styles.swatchesNarrow]}>
               {row.map((key) => {
@@ -403,7 +404,7 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
             </View>
           ))}
         </View>
-        <View style={[styles.hueRow, narrow && { gap: 11, marginTop: 6 }]}>
+        <View style={[styles.hueRow, narrow && { gap: spacing[11], marginTop: spacing[6] }]}>
           <Text style={[T.fieldLabel, styles.hueLabel, { color: c.text }]}>Свой оттенок</Text>
           <Spectrum hue={dragHue ?? hexHue(person(shown))} onDrag={setDragHue} onPick={pick} />
         </View>
@@ -423,52 +424,53 @@ export const AvatarScreen = memo(function AvatarScreen(props: AvatarScreenProps)
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
 
-  pinned: { marginHorizontal: px(18), paddingTop: px(9), paddingBottom: px(16), gap: px(6), borderBottomWidth: 1 },
-  pinnedNarrow: { marginHorizontal: px(13), paddingTop: px(6), paddingBottom: px(10) },
-  pinnedRow: { flexDirection: 'row', alignItems: 'center', gap: px(14) },
-  pinnedRowNarrow: { gap: px(12) },
-  pinnedText: { flex: 1, minWidth: 0, gap: px(4) },
+  pinned: { marginHorizontal: px(spacing[18]), paddingTop: px(spacing[9]), paddingBottom: px(spacing[16]), gap: px(spacing[6]), borderBottomWidth: 1 },
+  pinnedNarrow: { marginHorizontal: px(spacing[13]), paddingTop: px(spacing[6]), paddingBottom: px(spacing[10]) },
+  pinnedRow: { flexDirection: 'row', alignItems: 'center', gap: px(spacing[14]) },
+  pinnedRowNarrow: { gap: px(spacing[12]) },
+  pinnedText: { flex: 1, minWidth: 0, gap: px(spacing[4]) },
   pinnedName: { fontFamily: fonts.sans600, fontSize: 20, lineHeight: 23, letterSpacing: -0.5 },
   pinnedNameNarrow: { fontSize: 18, lineHeight: 21 },
-    previewSmall: { width: px(60), height: px(60),},
-  previewSmallNarrow: { width: px(48), height: px(48) },
+    previewSmall: { width: px(controlSize[60]), height: px(controlSize[60]),},
+  previewSmallNarrow: { width: px(controlSize[48]), height: px(controlSize[48]) },
   letterSmall: { fontSize: 28, lineHeight: 34, letterSpacing: -1 },
   letterSmallNarrow: { fontSize: 23, lineHeight: 27 },
   letterMulti: { fontSize: 22, lineHeight: 27 },
   letterMultiNarrow: { fontSize: 17, lineHeight: 21 },
-  group: { marginBottom: px(14) },
-  groupNarrow: { marginBottom: px(9) },
+  group: { marginBottom: px(spacing[14]) },
+  groupNarrow: { marginBottom: px(spacing[9]) },
   groupLast: { marginBottom: 0 },
-  groupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(5), marginBottom: px(6) },
-  groupHeadNarrow: { marginBottom: px(4) },
+  groupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(spacing[5]), marginBottom: px(spacing[6]) },
+  groupHeadNarrow: { marginBottom: px(spacing[4]) },
   groupHint: { flexShrink: 1, textAlign: 'right' },
-  divider: { height: 1, marginTop: px(20), marginBottom: px(18) },
-  dividerNarrow: { marginTop: px(12), marginBottom: px(11) },
-  avatarTitle: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 23, letterSpacing: -0.5, marginBottom: px(10) },
-  avatarTitleNarrow: { marginBottom: px(6) },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: px(12), marginBottom: px(6) },
-  preview: { width: 64, height: hit(64), borderWidth: S.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  divider: { height: 1, marginTop: px(spacing[20]), marginBottom: px(spacing[18]) },
+  dividerNarrow: { marginTop: px(spacing[12]), marginBottom: px(spacing[11]) },
+  avatarTitle: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 23, letterSpacing: -0.5, marginBottom: px(spacing[10]) },
+  avatarTitleNarrow: { marginBottom: px(spacing[6]) },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: px(spacing[12]), marginBottom: px(spacing[6]) },
+  preview: { width: controlSize[64], height: hit(controlSize[64]), borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   letter: { fontFamily: fonts.sans600, fontSize: 30, letterSpacing: -1.2 },
   name: { flex: 1, ...T.innerTitle },
-  swatches: { gap: px(8) },
-  swatchesNarrow: { gap: px(6) },
-  swatchRow: { flexDirection: 'row', gap: px(8) },
+  swatches: { gap: px(spacing[8]) },
+  swatchesNarrow: { gap: px(spacing[6]) },
+  swatchRow: { flexDirection: 'row', gap: px(spacing[8]) },
   swatch: {
     flex: 1,
     minWidth: 0,
-    height: hit(44),
+    height: hit(controlSize[44]),
+    borderRadius: radius.compact,
     borderWidth: S.border,
     overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: px(4),
+    gap: px(spacing[4]),
   },
-  ring: { borderWidth: 2,},
-  hueRow: { minHeight: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(15), marginTop: px(10) },
+  ring: { borderRadius: radius.compact, borderWidth: 2,},
+  hueRow: { minHeight: hit(controlSize[44]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[15]), marginTop: px(spacing[10]) },
   hueLabel: { flexShrink: 0 },
   /** Зона касания 44, сама полоска тонкая */
-  stripZone: { flex: 1, minWidth: 0, height: hit(44), justifyContent: 'center' },
+  stripZone: { flex: 1, minWidth: 0, height: hit(controlSize[44]), justifyContent: 'center' },
   strip: { height: 9, overflow: 'hidden' },
   thumb: {
     position: 'absolute',
@@ -476,6 +478,7 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     marginTop: -THUMB / 2,
     width: THUMB,
     height: THUMB,
+    borderRadius: radius.control,
     borderWidth: S.border,
   },
 }));

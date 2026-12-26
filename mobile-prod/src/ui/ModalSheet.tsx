@@ -4,7 +4,7 @@ import { createDensityStyles } from './density';
 import { DIALOG_WIDTH, useDesktop } from './desktop';
 import { SheetHead } from './SheetHead';
 import { Text } from './ScaledText';
-import { fonts, size as S, space } from './tokens';
+import { fonts, radius, size as S, space, spacing } from './tokens';
 import { useTheme } from './useTheme';
 
 type Props = {
@@ -52,10 +52,10 @@ export function ModalSheet({ title, text, bottom = 0, visible = true, animation 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
   center: { alignItems: 'center', justifyContent: 'center' },
-  sheet: { maxHeight: '92%', borderTopWidth: S.border },
-  dialog: { width: DIALOG_WIDTH, maxWidth: '92%', borderWidth: S.border },
+  sheet: { maxHeight: '92%', borderTopWidth: S.border, borderTopLeftRadius: radius.section, borderTopRightRadius: radius.section },
+  dialog: { width: DIALOG_WIDTH, maxWidth: '92%', borderWidth: S.border, borderRadius: radius.section },
   scroll: { flexGrow: 0, flexShrink: 1 },
-  body: { paddingTop: 8, paddingHorizontal: space.side, gap: px(10) },
-  grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: px(4) },
-  text: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20, marginBottom: px(4) },
+  body: { paddingTop: spacing[8], paddingHorizontal: space.side, gap: px(spacing[10]) },
+  grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: px(spacing[4]) },
+  text: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20, marginBottom: px(spacing[4]) },
 }));

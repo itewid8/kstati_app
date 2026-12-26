@@ -14,6 +14,7 @@ import { OptionGrid } from '@/screens/account/components/OptionGrid';
 import { destsOf, repeatLabel, whenText } from '@/screens/phone/phoneText';
 import { Icon, fonts, size as S, useTheme } from '@/ui';
 import { Sheet } from './Sheet';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 const close = () => useStore.getState().setPhoneSheet(null);
 
@@ -100,20 +101,20 @@ function Row({ label, value, line, text }: { label: string; value: string; line?
 }
 
 const styles = StyleSheet.create({
-  head: { gap: 4 },
-  capRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  head: { gap: spacing[4] },
+  capRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[6] },
   cap: { flexShrink: 1, fontFamily: fonts.mono400, fontSize: 9, letterSpacing: 0.72 },
   title: { fontFamily: fonts.sans700, fontSize: 26, lineHeight: 30, letterSpacing: -1 },
-  box: { borderWidth: S.border },
-  row: { minHeight: 40, paddingVertical: 8, flexDirection: 'row', alignItems: 'center' },
-  rowLabel: { width: 84, paddingLeft: 10, fontFamily: fonts.mono400, fontSize: 9.5, letterSpacing: 0.4 },
-  rowValue: { flex: 1, paddingRight: 10, fontFamily: fonts.mono500, fontSize: 11 },
-  rowText: { flex: 1, paddingRight: 10, fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17 },
-  dest: { gap: 6 },
-  link: { height: S.row, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  box: { borderRadius: radius.control, borderWidth: S.border },
+  row: { minHeight: controlSize[40], paddingVertical: spacing[8], flexDirection: 'row', alignItems: 'center' },
+  rowLabel: { width: 84, paddingLeft: spacing[10], fontFamily: fonts.mono400, fontSize: 9.5, letterSpacing: 0.4 },
+  rowValue: { flex: 1, paddingRight: spacing[10], fontFamily: fonts.mono500, fontSize: 11 },
+  rowText: { flex: 1, paddingRight: spacing[10], fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17 },
+  dest: { gap: spacing[6] },
+  link: { height: S.row, paddingHorizontal: spacing[10], flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[8] },
   linkText: { flexShrink: 1, fontFamily: fonts.sans500, fontSize: 14 },
-  buttons: { flexDirection: 'row', gap: 8, paddingTop: 10 },
-  button: { flex: 1, height: 44, borderWidth: S.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  buttons: { flexDirection: 'row', gap: spacing[8], paddingTop: spacing[10] },
+  button: { flex: 1, height: controlSize[44], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing[8] },
   main: { flex: 1.6 },
   buttonText: { fontFamily: fonts.mono600, fontSize: 10.5, letterSpacing: 1 },
 });

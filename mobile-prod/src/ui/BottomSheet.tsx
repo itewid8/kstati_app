@@ -1,6 +1,6 @@
 import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { size as S, space } from './tokens';
+import { radius, size as S, space, spacing } from './tokens';
 import { useTheme } from './useTheme';
 import { DIALOG_WIDTH, useDesktop, useEscape } from './desktop';
 
@@ -62,11 +62,13 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     borderTopWidth: S.border,
-    paddingTop: 8,
+    borderTopLeftRadius: radius.section,
+    borderTopRightRadius: radius.section,
+    paddingTop: spacing[8],
     paddingHorizontal: space.side,
-    gap: 10,
+    gap: spacing[10],
   },
   grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight },
   center: { alignItems: 'center', justifyContent: 'center' },
-  dialog: { width: DIALOG_WIDTH, maxWidth: '92%', maxHeight: '85%', borderWidth: S.border, padding: space.side, gap: 10 },
+  dialog: { width: DIALOG_WIDTH, maxWidth: '92%', maxHeight: '85%', borderWidth: S.border, borderRadius: radius.section, padding: space.side, gap: spacing[10] },
 });

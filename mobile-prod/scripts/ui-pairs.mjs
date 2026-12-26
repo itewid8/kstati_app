@@ -2,6 +2,7 @@
 // EXPO_PUBLIC_API_URL=https://fixture.test npx expo export -p web --output-dir dist-web
 // SHOTS=<папка> node scripts/ui-pairs.mjs [dist-web] [id…]. Данные вымышленные, сеть перехвачена.
 import path from 'node:path';
+import { writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 
 const [arg, ...only] = process.argv.slice(2);
@@ -179,6 +180,16 @@ async function shoot(id, scene, width, theme) {
     userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/132.0.0.0 Mobile Safari/537.36' });
   page.setDefaultTimeout(3500);
   const errors = [];
+  if (scene === voicePair) await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx = new AudioContext();
+      const stream = ctx.createMediaStreamDestination();
+      const tone = ctx.createOscillator();
+      tone.connect(stream);
+      tone.start();
+      return stream.stream;
+    };
+  });
   let syncs = 0;
   page.on('pageerror', e => errors.push(e.message));
   await page.clock.setSystemTime(new Date(scene.now ?? at('14:15')));
@@ -222,6 +233,17 @@ async function shoot(id, scene, width, theme) {
   if (sw !== width) note += ' ширина ' + sw;
   if (errors.length && !scene.crash) note += ' ошибка ' + errors.join('|').slice(0, 160);
   if (note) { bad++; console.log('!', id, width, theme, note); }
+  if (process.env.GEOMETRY) {
+    // Сравнение двух сборок на тех же данных. Сохраняем и порядок, и фактические зоны нажатия.
+    const boxes = await page.evaluate(() => {
+      const elements = document.querySelectorAll('[role=button],[role=tab],[role=checkbox],[role=switch],[role=radio],input,textarea,[contenteditable=true]');
+      return Array.from(elements).filter(el => el.getClientRects().length && !el.closest('[aria-hidden=true]')).map(el => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return [el.getAttribute('role') || el.tagName, el.getAttribute('aria-label') || '', x, y, width, height];
+      });
+    });
+    await writeFile(path.join(process.env.GEOMETRY, `${id}-${width}-${theme}.json`), JSON.stringify(boxes));
+  }
   if (out) await page.screenshot({ path: path.join(out, `${id}-${width}-${theme}.png`) });
   await page.close();
 }

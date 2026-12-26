@@ -15,6 +15,7 @@ import { accountText } from './components/accountTheme';
 import type { PageInsets } from './components/AccountPage';
 import { OptionGrid } from './components/OptionGrid';
 import { SaveBar } from './components/SaveBar';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 export type ReminderKind = 'timed' | 'allDay';
 /** Свои правила: за N минут/часов до начала (только у дел со временем) или за N дней в заданное время */
@@ -243,15 +244,15 @@ export const RemindersScreen = memo(function RemindersScreen(props: RemindersScr
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   fit: { flexShrink: 0 },
   grow: { flex: 1, minWidth: 0 },
-  web: { minHeight: hit(S.row), borderWidth: S.border, padding: px(10), flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  web: { minHeight: hit(S.row), borderRadius: radius.control, borderWidth: S.border, padding: px(spacing[10]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
   rule: { minHeight: hit(S.row), borderTopWidth: S.hairline, flexDirection: 'row', alignItems: 'center' },
-  example: { minHeight: px(28), borderTopWidth: 0, paddingHorizontal: px(8), gap: px(8) },
-  ruleBody: { flex: 1, minWidth: 0, minHeight: hit(S.row), paddingLeft: px(8), paddingVertical: px(4), flexDirection: 'row', alignItems: 'center', gap: px(8) },
-  remove: { width: hit(40), alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
-  late: { paddingHorizontal: px(8), paddingBottom: px(8) },
-  presets: { gap: px(5), padding: px(7), borderTopWidth: S.hairline },
-  presetRow: { flexDirection: 'row', gap: px(5) },
-  preset: { flex: 1, minWidth: 0, minHeight: hit(40), borderWidth: S.border, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center' },
+  example: { minHeight: px(controlSize[28]), borderTopWidth: 0, paddingHorizontal: px(spacing[8]), gap: px(spacing[8]) },
+  ruleBody: { flex: 1, minWidth: 0, minHeight: hit(S.row), paddingLeft: px(spacing[8]), paddingVertical: px(spacing[4]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]) },
+  remove: { width: hit(controlSize[40]), alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  late: { paddingHorizontal: px(spacing[8]), paddingBottom: px(spacing[8]) },
+  presets: { gap: px(spacing[5]), padding: px(spacing[7]), borderTopWidth: S.hairline },
+  presetRow: { flexDirection: 'row', gap: px(spacing[5]) },
+  preset: { flex: 1, minWidth: 0, minHeight: hit(controlSize[40]), borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[2], alignItems: 'center', justifyContent: 'center' },
   presetEmpty: { flex: 1, minWidth: 0 },
   presetText: { fontSize: 9, letterSpacing: 0, lineHeight: 12, textAlign: 'center' },
 }));

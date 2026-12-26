@@ -33,6 +33,7 @@ import {
   weekday,
 } from './format';
 import type { CalendarChromeProps, CalendarPerson, PhoneLayerProps } from './types';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 /** Дело в ячейке месяца: короткое название */
 export type MonthItem = {
@@ -275,7 +276,7 @@ const MonthCell = memo(function MonthCell({ cell, onOpenEvent, onOpenPhone, widt
         ))}
       </View>
       {more ? <Text onPress={select} style={[styles.more, { color: c.muted }]}>{`+${more}`}</Text> : null}
-      {selected ? <View pointerEvents="none" style={[styles.selected, { borderColor: c.text }]} /> : null}
+      {selected ? <View pointerEvents="none" style={[styles.selected, { borderColor: c.hairStrong }]} /> : null}
     </View>
   );
 });
@@ -496,33 +497,33 @@ export const MonthScreen = memo(function MonthScreen(props: MonthScreenProps) {
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   side: { position: 'absolute', left: px(space.side), right: px(space.side) },
-  periodTitle: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  periodTitle: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing[6] },
   /** Узкий экран: год под названием, чтобы оно не обрезалось */
   periodStack: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
   grid: { position: 'absolute', left: GRID.left, right: GRID.right, borderTopWidth: S.border, borderLeftWidth: S.hairline },
   week: { flexDirection: 'row' },
   cell: { flex: 1, minWidth: 0, borderBottomWidth: S.hairline, borderRightWidth: S.hairline, overflow: 'hidden' },
   /** Рамка поверх ячейки: содержимое не сдвигается */
-  selected: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderWidth: S.border },
-  number: { alignSelf: 'flex-start', marginLeft: 3, marginTop: 3, minWidth: 18, height: 16, paddingHorizontal: 2, justifyContent: 'center', alignItems: 'center' },
+  selected: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: radius.control, borderWidth: S.border },
+  number: { alignSelf: 'flex-start', marginLeft: spacing[3], marginTop: spacing[3], minWidth: controlSize[18], height: controlSize[16], paddingHorizontal: spacing[2], justifyContent: 'center', borderRadius: radius.mark, alignItems: 'center' },
   numberText: { fontFamily: fonts.mono600, fontSize: 10.5, lineHeight: 14 },
   dot: { position: 'absolute', bottom: 2, right: 3, width: 4, height: 4, borderRadius: 2 },
-  planBar: { position: 'absolute', left: 0, top: 0, right: 0, height: 2 },
+  planBar: { position: 'absolute', left: 0, top: 0, right: 0, borderRadius: radius.compact, height: 2 },
   items: { position: 'absolute', left: 2, right: 2, top: CELL_ITEMS.top, gap: CELL_ITEMS.gap },
-  item: { paddingLeft: px(3), overflow: 'hidden' },
-  itemLine: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  item: { paddingLeft: px(spacing[3]), borderRadius: radius.mark, overflow: 'hidden' },
+  itemLine: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   itemTitle: { flex: 1, minWidth: 0 },
   itemDone: { width: 6, height: 6, alignItems: 'center', justifyContent: 'center' },
-  phoneItem: { borderWidth: 0.5, borderStyle: 'dashed', paddingLeft: px(2) },
+  phoneItem: { borderRadius: radius.mark, borderWidth: 0.5, borderStyle: 'dashed', paddingLeft: px(spacing[2]) },
   /** Название обрезается краем ячейки без многоточия (как в макете), не влезает — бегущая строка */
   itemText: { fontFamily: fonts.sans600, fontSize: 6.5, lineHeight: 9, letterSpacing: -0.065 },
   more: { position: 'absolute', top: 3, right: 3, fontFamily: fonts.mono400, fontSize: 6.5, lineHeight: 8, letterSpacing: -0.4 },
   panelScroll: { flexShrink: 1 },
-  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 18, padding: px(12) },
+  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 18, padding: px(spacing[12]) },
   agenda: { minHeight: hit(S.row), flexDirection: 'row', alignItems: 'center' },
-  agendaBody: { flex: 1, minWidth: 0, minHeight: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(8), paddingRight: px(10) },
-  phoneAgenda: { gap: px(8), paddingLeft: px(14), paddingRight: px(10) },
-  lead: { width: 14 },
-  agendaMain: { flex: 1, minWidth: 0, justifyContent: 'center', gap: px(2), paddingVertical: px(6) },
+  agendaBody: { flex: 1, minWidth: 0, minHeight: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]), paddingRight: px(spacing[10]) },
+  phoneAgenda: { gap: px(spacing[8]), paddingLeft: px(spacing[14]), paddingRight: px(spacing[10]) },
+  lead: { width: controlSize[14] },
+  agendaMain: { flex: 1, minWidth: 0, justifyContent: 'center', gap: px(spacing[2]), paddingVertical: px(spacing[6]) },
   done: { textDecorationLine: 'line-through' },
 }));

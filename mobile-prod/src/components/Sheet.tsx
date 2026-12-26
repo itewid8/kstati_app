@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DIALOG_WIDTH, size as S, space, useDesktop, useTheme } from '@/ui';
+import { spacing, radius } from '@/ui/tokens';
 
 const OPEN_MS = 220;
 const CLOSE_MS = 150;
@@ -193,7 +194,7 @@ export function Sheet({ visible, onClose, children, header, footer, inset = fals
             bounces={false}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={[inset && styles.inset, { paddingBottom: footer ? 10 : bottom }]}
+            contentContainerStyle={[inset && styles.inset, { paddingBottom: footer ? spacing[10] : bottom }]}
             scrollEventThrottle={32}
             onScroll={(e) => (scrollY.current = e.nativeEvent.contentOffset.y)}
           >
@@ -210,12 +211,12 @@ export function Sheet({ visible, onClose, children, header, footer, inset = fals
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  sheet: { paddingTop: 8, borderTopWidth: S.border },
-  grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: 12 },
-  inset: { paddingHorizontal: space.side, gap: 10 },
+  sheet: { paddingTop: spacing[8], borderTopLeftRadius: radius.section, borderTopRightRadius: radius.section, borderTopWidth: S.border },
+  grabber: { alignSelf: 'center', width: S.grabberWidth, height: S.grabberHeight, marginBottom: spacing[12] },
+  inset: { paddingHorizontal: space.side, gap: spacing[10] },
   footerInset: { paddingHorizontal: space.side },
   center: { alignItems: 'center', justifyContent: 'center' },
-  dialog: { width: DIALOG_WIDTH, maxWidth: '92%', borderWidth: S.border },
-  dialogBody: { paddingTop: 16, paddingBottom: 12 },
-  dialogFooter: { paddingBottom: 16 },
+  dialog: { width: DIALOG_WIDTH, maxWidth: '92%', borderRadius: radius.control, borderWidth: S.border },
+  dialogBody: { paddingTop: spacing[16], paddingBottom: spacing[12] },
+  dialogFooter: { paddingBottom: spacing[16] },
 });

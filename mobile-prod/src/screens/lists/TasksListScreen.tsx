@@ -11,6 +11,7 @@ import { PeriodDay, PeriodTitle } from '@/screens/calendar/components/PeriodBar'
 import { ViewSwitch, VIEW_HEIGHT, type TasksSwitchValue } from '@/screens/calendar/components/ViewSwitch';
 import { MONTHS_GEN, MONTHS_SHORT, WEEKDAYS, addDays, parts, weekday } from '@/screens/calendar/format';
 import { TaskRow } from './components/TaskRow';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 export type Owners = readonly [PersonColor] | readonly [PersonColor, PersonColor];
 
@@ -292,20 +293,20 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
   // Период и переключатель — на тех же полях при любом масштабе, как в календаре.
   edge: { position: 'absolute', left: space.side, right: space.side },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing[14] },
   /** Справа место снеговика на переключателе */
-  progress: { flex: 1, minWidth: 0, marginRight: 60, gap: 6 },
+  progress: { flex: 1, minWidth: 0, marginRight: 60, gap: spacing[6] },
   progressHead: { flexDirection: 'row', justifyContent: 'space-between' },
   progressText: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 12, letterSpacing: 0.6, textTransform: 'uppercase' },
   progressCount: { fontFamily: fonts.mono600 },
-  ticks: { height: 12, flexDirection: 'row', gap: 2 },
+  ticks: { height: controlSize[12], flexDirection: 'row', gap: spacing[2] },
   tick: { flex: 1 },
   filter: { flex: 1, minWidth: 0, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 12 },
-  reset: { height: 26, borderWidth: S.border, paddingHorizontal: 8, justifyContent: 'center' },
+  reset: { height: controlSize[26], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[8], justifyContent: 'center' },
   off: { opacity: 0.4 },
   scroll: { position: 'absolute', left: 0, right: 0 },
   /** Зимой сверху место под сугроб первой секции */
-  list: { paddingTop: WINTER ? 26 : 10, paddingHorizontal: px(space.side), paddingBottom: px(10) },
-  section: { marginBottom: px(9) },
-  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 18, padding: px(12) },
+  list: { paddingTop: WINTER ? spacing[26] : spacing[10], paddingHorizontal: px(space.side), paddingBottom: px(spacing[10]) },
+  section: { borderRadius: radius.section, marginBottom: px(spacing[9]) },
+  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 18, padding: px(spacing[12]) },
 }));

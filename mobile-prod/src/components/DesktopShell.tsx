@@ -14,6 +14,7 @@ import { useSignedIn } from '@/containers/common/signedIn';
 import { cancelVoice, toggleRecording } from '@/lib/voice';
 import { useStore } from '@/lib/store';
 import { CONTENT_MAX, Icon, SIDEBAR_WIDTH, SagGarland, SnowCap, Snowfall, SunkSprite, WINTER, fonts, hovered, personColor, personInk, size as S, type as T, useDesktop, useTheme, type IconName, type NavTab } from '@/ui';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 const TABS: ReadonlyArray<{ key: NavTab; label: string; key1: string }> = [
   { key: 'tasks', label: 'Дела', key1: '1' },
@@ -196,25 +197,25 @@ const styles = StyleSheet.create({
   content: { flex: 1, width: '100%' },
   narrow: { maxWidth: CONTENT_MAX, alignSelf: 'center' },
   flex: { flex: 1 },
-  side: { width: SIDEBAR_WIDTH, paddingHorizontal: 16, paddingTop: 20, paddingBottom: 16, gap: 10 },
-  brand: { fontFamily: fonts.sans700, fontSize: 24, letterSpacing: -1, marginBottom: 6 },
-  group: { height: 40, borderWidth: S.border, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  tabs: { gap: 6, marginTop: 6 },
+  side: { width: SIDEBAR_WIDTH, paddingHorizontal: spacing[16], paddingTop: spacing[20], paddingBottom: spacing[16], gap: spacing[10] },
+  brand: { fontFamily: fonts.sans700, fontSize: 24, letterSpacing: -1, marginBottom: spacing[6] },
+  group: { height: controlSize[40], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[12], flexDirection: 'row', alignItems: 'center', gap: spacing[8] },
+  tabs: { gap: spacing[6], marginTop: spacing[6] },
   /** Под выбором группы висит гирлянда */
   tabsWinter: { marginTop: 44 },
   rel: { position: 'relative' },
   /** Над записью стоят ёлка и снеговик */
   recWinter: { marginTop: 92 },
   recFlat: { marginTop: 0 },
-  tab: { height: 40, borderWidth: S.border, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center' },
+  tab: { height: controlSize[40], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[12], flexDirection: 'row', alignItems: 'center' },
   tabLabel: { flex: 1 },
   hint: { fontFamily: fonts.mono400, fontSize: 10, letterSpacing: 0.8 },
-  link: { height: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8 },
+  link: { height: controlSize[40], flexDirection: 'row', alignItems: 'center', gap: spacing[10], paddingHorizontal: spacing[8] },
   linkLabel: { fontFamily: fonts.sans500, fontSize: 14 },
-  icon: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: controlSize[24], height: controlSize[24], alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', top: 1, right: 1, width: 7, height: 7, borderRadius: 4 },
-  avatar: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: controlSize[24], height: controlSize[24], alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
   avatarText: { fontFamily: fonts.mono600, fontSize: 11 },
-  rec: { height: 52, borderWidth: S.border, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
-  recDot: { width: 16, height: 16, borderRadius: 8 },
+  rec: { height: controlSize[52], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[14], flexDirection: 'row', alignItems: 'center', gap: spacing[12], marginTop: spacing[6] },
+  recDot: { width: controlSize[16], height: controlSize[16], borderRadius: 8 },
 });

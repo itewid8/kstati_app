@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { size as S, type as T, useTheme } from '@/ui';
 import { sentenceCase } from './SheetActions';
+import { radius, controlSize, spacing } from '@/ui/tokens';
 
 export type ScopeOption<K extends string> = { key: K; label: string };
 
@@ -48,12 +49,13 @@ function ScopeSwitchImpl<K extends string>({ options, value, onChange }: Props<K
 export const ScopeSwitch = memo(ScopeSwitchImpl) as typeof ScopeSwitchImpl;
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  row: { flexDirection: 'row', borderWidth: S.border },
+  row: { flexDirection: 'row', borderRadius: radius.control, borderWidth: S.border },
   option: {
     flex: 1,
-    minHeight: hit(44),
-    paddingHorizontal: px(4),
+    minHeight: hit(controlSize[44]),
+    paddingHorizontal: px(spacing[4]),
     alignItems: 'center',
+    borderRadius: radius.control,
     justifyContent: 'center',
   },
   label: { textAlign: 'center' },

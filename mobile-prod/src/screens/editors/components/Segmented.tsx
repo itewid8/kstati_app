@@ -10,6 +10,7 @@ import { Text } from '@/ui/ScaledText';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { Marquee, size as S, tint, useTheme } from '@/ui';
 import { ET } from './text';
+import { controlSize, radius, spacing } from '@/ui/tokens';
 
 export type SegmentItem<K extends string> = {
   key: K;
@@ -70,7 +71,7 @@ function SegmentedInner<K extends string>({ items, value, onChange, flash, style
   const { c } = useTheme();
   const tall = items.some((i) => i.caption);
   return (
-    <View style={[styles.row, { height: tall ? 48 : 40 }, style]}>
+    <View style={[styles.row, { height: tall ? controlSize[48] : controlSize[40] }, style]}>
       {items.map((item, i) => {
         const on = isOn(value, item.key);
         const ink = on ? c.bg : c.text;
@@ -116,9 +117,9 @@ export const Segmented = memo(SegmentedInner) as typeof SegmentedInner;
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   row: { flexDirection: 'row' },
   cell: { flex: 1, minWidth: 0 },
-  button: { flex: 1, borderWidth: S.border, overflow: 'hidden' },
-  plain: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: px(2) },
-  tall: { alignItems: 'flex-start', justifyContent: 'center', paddingHorizontal: px(8), gap: px(2) },
+  button: { flex: 1, borderRadius: radius.control, borderWidth: S.border, overflow: 'hidden' },
+  plain: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: px(spacing[2]) },
+  tall: { alignItems: 'flex-start', justifyContent: 'center', paddingHorizontal: px(spacing[8]), gap: px(spacing[2]) },
   caption: { opacity: 0.7 },
   overlap: { marginLeft: -S.border },
 }));

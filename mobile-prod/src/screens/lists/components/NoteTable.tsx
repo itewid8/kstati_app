@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { fonts, PushButton, size as S, type as T, useTheme } from '@/ui';
 import { Text, TextInput } from '@/ui/ScaledText';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 // Редактирование таблицы в заметке.
 type Grid = { rows: string[][]; sep: string[] | null };
@@ -158,7 +159,7 @@ export function NoteTable({ text, onSave, onCancel }: {
               {row.map((cell, x) => (
                 <TextInput key={x} value={cell} onChangeText={(value) => setCell(y, x, value)}
                   accessibilityLabel={`Строка ${y + 1}, столбец ${x + 1}`}
-                  style={[styles.cell, { color: c.text, backgroundColor: c.panel, borderColor: c.border, fontFamily: grid.sep && y === 0 ? fonts.sans600 : fonts.sans400 }]} />
+                  style={[styles.cell, { color: c.text, backgroundColor: c.panel, borderColor: c.hair, fontFamily: grid.sep && y === 0 ? fonts.sans600 : fonts.sans400 }]} />
               ))}
             </View>
           ))}
@@ -188,13 +189,13 @@ export function NoteTable({ text, onSave, onCancel }: {
 }
 
 const styles = StyleSheet.create({
-  panel: { width: '100%', minWidth: 0, gap: 12 },
+  panel: { width: '100%', minWidth: 0, gap: spacing[12] },
   label: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
   scroll: { width: '100%', flexGrow: 0 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[8] },
   row: { flexDirection: 'row' },
-  corner: { width: 48, paddingRight: 4 },
-  column: { width: 132, paddingHorizontal: 2, paddingBottom: 4 },
-  button: { flexGrow: 1 },
-  cell: { width: 132, minHeight: 44, paddingHorizontal: 8, paddingVertical: 8, borderWidth: S.border, fontSize: 16 },
+  corner: { width: controlSize[48], paddingRight: spacing[4] },
+  column: { width: 132, paddingHorizontal: spacing[2], paddingBottom: spacing[4] },
+  button: { borderRadius: radius.control, flexGrow: 1 },
+  cell: { width: 132, minHeight: controlSize[44], paddingHorizontal: spacing[8], paddingVertical: spacing[8], borderWidth: S.border, fontSize: 16 },
 });

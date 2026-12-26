@@ -20,6 +20,7 @@ import { DiagonalFill, DiagonalSwatch, usePeopleColors, usePeopleMap } from './c
 import { PeriodArrows, PeriodTitle, TodayButton } from './components/PeriodBar';
 import { MONTHS, addDays, daysInMonth, isoDate, parts, tasksWord, weekday } from './format';
 import type { CalendarChromeProps, CalendarPerson } from './types';
+import { spacing, radius } from '@/ui/tokens';
 
 /** Занятость дня: кто занят и насколько (0…1 — прозрачность цвета) */
 export type YearDay = {
@@ -150,7 +151,7 @@ const MonthCard = memo(function MonthCard({ year, month, count, selected, width,
       accessibilityLabel={`${name}, ${count} ${tasksWord(count).toLowerCase()}`}
       accessibilityState={{ selected }} aria-selected={selected}
       onPress={onOpenMonth ? open : undefined}
-      style={[styles.card, { width, height, borderWidth: border, borderColor: selected ? c.border : c.hairStrong, backgroundColor: c.panel }]}
+      style={[styles.card, { width, height, borderWidth: border, borderColor: c.border, backgroundColor: selected ? c.alt : c.panel }]}
     >
       <View style={styles.cardHead}>
         <Text numberOfLines={1} style={[styles.cardName, { color: c.text }]}>{title}</Text>
@@ -333,18 +334,18 @@ const YearGridFrame = ({ scrolls, top, bottom, onScroll, children }: GridFramePr
 
 const styles = StyleSheet.create({
   side: { position: 'absolute', left: space.side, right: space.side },
-  legend: { height: CHIP_H, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  legend: { height: CHIP_H, flexDirection: 'row', alignItems: 'center', gap: spacing[12] },
   legendScroll: { flex: 1, minWidth: 0, height: CHIP_H },
-  legendRow: { gap: 4, alignItems: 'center' },
+  legendRow: { gap: spacing[4], alignItems: 'center' },
   total: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13, letterSpacing: 0.6, textTransform: 'uppercase' },
-  chip: { height: CHIP_H, flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 10 },
+  chip: { height: CHIP_H, flexDirection: 'row', alignItems: 'center', gap: spacing[6], borderRadius: radius.compact, paddingRight: spacing[10] },
   chipText: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13, letterSpacing: 0.6, textTransform: 'uppercase', maxWidth: 120 },
   swatchOff: { opacity: 0.3 },
   grid: { gap: Y.gap },
   scroll: { position: 'absolute', left: 0, right: 0 },
   scrollContent: { paddingHorizontal: space.side },
   gridRow: { flexDirection: 'row', gap: Y.gap },
-  card: { paddingTop: Y.pad, paddingHorizontal: Y.pad, gap: Y.headGap },
+  card: { paddingTop: Y.pad, paddingHorizontal: Y.pad, borderRadius: radius.section, gap: Y.headGap },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: HEAD_GAP, height: Y.head },
   cardName: { flexShrink: 1, fontFamily: fonts.mono600, fontSize: 10, letterSpacing: 0.6, textTransform: 'uppercase', lineHeight: Y.head },
   cardCount: { flexShrink: 0, fontFamily: fonts.mono400, fontSize: 10, lineHeight: Y.head },

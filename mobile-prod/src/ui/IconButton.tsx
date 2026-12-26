@@ -3,7 +3,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { Icon, type IconName } from './Icon';
-import { size as S, type as T } from './tokens';
+import { size as S, type as T, radius } from './tokens';
 import { useTheme } from './useTheme';
 import { SnowCap } from './winter/Winter';
 
@@ -61,6 +61,6 @@ export const IconButton = memo(function IconButton({
 });
 
 const styles = StyleSheet.create({
-  button: { flexShrink: 0, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  button: { flexShrink: 0, borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 6, right: 6, width: 7, height: 7, borderRadius: 4 },
 });

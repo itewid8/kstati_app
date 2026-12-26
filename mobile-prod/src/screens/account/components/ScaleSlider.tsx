@@ -4,6 +4,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { UI_SCALES, type UiScale } from '@/lib/uiScale';
 import { fonts, size as S, useTheme } from '@/ui';
 import { Text } from '@/ui/ScaledText';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 const THUMB = 16;
 const AREA = 30;
@@ -47,7 +48,7 @@ export const ScaleSlider = memo(function ScaleSlider({ value, onChange }: Props)
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
         >
-          <View style={[styles.track, { backgroundColor: c.border }]} />
+          <View style={[styles.track, { backgroundColor: c.hairStrong }]} />
           <View style={[styles.thumb, { left: (index / last) * track, backgroundColor: c.text }]} />
         </View>
       </GestureDetector>
@@ -61,10 +62,10 @@ export const ScaleSlider = memo(function ScaleSlider({ value, onChange }: Props)
 });
 
 const styles = StyleSheet.create({
-  box: { paddingHorizontal: 12, paddingBottom: 7 },
+  box: { paddingHorizontal: spacing[12], paddingBottom: spacing[7] },
   area: { height: AREA },
   track: { position: 'absolute', left: 0, right: 0, top: (AREA - S.border) / 2, height: S.border },
-  thumb: { position: 'absolute', top: (AREA - 20) / 2, width: THUMB, height: 20 },
-  labels: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: -4 },
-  label: { width: 24, textAlign: 'center', fontFamily: fonts.mono400, fontSize: 10, lineHeight: 12 },
+  thumb: { position: 'absolute', top: (AREA - 20) / 2, width: THUMB, borderRadius: radius.mark, height: controlSize[20] },
+  labels: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: -spacing[4] },
+  label: { width: controlSize[24], textAlign: 'center', fontFamily: fonts.mono400, fontSize: 10, lineHeight: 12 },
 });

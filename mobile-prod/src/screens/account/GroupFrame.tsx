@@ -8,6 +8,7 @@ import { Text } from '@/ui/ScaledText';
 import { createDensityStyles } from '@/ui/density';
 import { AccountHeader } from './components/AccountHeader';
 import type { FrameProps } from './GroupAccess';
+import { spacing } from '@/ui/tokens';
 
 export function GroupFrame(props: FrameProps) {
   const { title, caption, insets, onBack, onCancel, submit, onSubmit, disabled = false, busy = false, status, children } = props;
@@ -48,8 +49,8 @@ export function GroupFrame(props: FrameProps) {
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   root: { flex: 1 },
   header: { marginTop: S.innerTop, marginHorizontal: space.side },
-  body: { paddingTop: px(14), paddingHorizontal: space.side, paddingBottom: px(22), gap: px(10) },
+  body: { paddingTop: px(spacing[14]), paddingHorizontal: space.side, paddingBottom: px(spacing[22]), gap: px(spacing[10]) },
   footer: { borderTopWidth: S.hairline },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: px(8), paddingVertical: px(14), paddingHorizontal: space.side },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]), paddingVertical: px(spacing[14]), paddingHorizontal: space.side },
   action: { flex: 1, minWidth: 0 },
 }));

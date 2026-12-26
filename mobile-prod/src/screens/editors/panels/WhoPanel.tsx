@@ -10,6 +10,7 @@ import type { ID, PersonColor } from '@/lib/types';
 import { Icon, Marquee, size as S, useTheme } from '@/ui';
 import { Segmented, type SegmentItem } from '../components/Segmented';
 import { ET } from '../components/text';
+import { radius, spacing, controlSize } from '@/ui/tokens';
 
 export type WhoMode = 'all' | 'pick';
 
@@ -72,7 +73,7 @@ export const WhoPanel = memo(function WhoPanel({ mode, members, onMode, onToggle
               <View
                 style={[
                   styles.check,
-                  { borderColor: m.selected ? fill : c.border, backgroundColor: m.selected ? fill : c.bg },
+                  { borderColor: m.selected ? fill : c.hairStrong, backgroundColor: m.selected ? fill : c.bg },
                 ]}
               >
                 {m.selected ? <Icon name="check" size={11} color={ink} /> : null}
@@ -86,15 +87,16 @@ export const WhoPanel = memo(function WhoPanel({ mode, members, onMode, onToggle
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  box: { borderWidth: S.border },
+  box: { borderRadius: radius.control, borderWidth: S.border },
   /** Кнопка 44 вместе с разделителем (border-box) */
-  member: { height: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(10), paddingHorizontal: px(8) },
+  member: { height: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]), paddingHorizontal: px(spacing[8]) },
   divided: { borderTopWidth: S.hairline },
-  avatar: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-  text: { flex: 1, minWidth: 0, gap: px(1) },
+  avatar: { width: controlSize[28], height: controlSize[28], alignItems: 'center', borderRadius: radius.compact, justifyContent: 'center' },
+  text: { flex: 1, minWidth: 0, gap: px(spacing[1]) },
   check: {
     width: px(S.checkbox),
     height: px(S.checkbox),
+    borderRadius: radius.mark,
     borderWidth: S.border,
     alignItems: 'center',
     justifyContent: 'center',

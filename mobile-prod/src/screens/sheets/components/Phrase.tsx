@@ -6,6 +6,7 @@ import { memo, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
 import { fonts, size as S, type as T, useInputColors, useTheme } from '@/ui';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 type Props = {
   text: string;
@@ -59,17 +60,18 @@ export const Phrase = memo(function Phrase({ text, onReparse }: Props) {
 
 const styles = StyleSheet.create({
   phrase: { fontFamily: fonts.sans600, fontSize: 18, lineHeight: 22, letterSpacing: -0.36 },
-  edit: { gap: 8 },
+  edit: { gap: spacing[8] },
   input: {
+    borderRadius: radius.control,
     borderWidth: S.border,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    minHeight: 64,
+    paddingHorizontal: spacing[12],
+    paddingVertical: spacing[10],
+    minHeight: controlSize[64],
     maxHeight: 160,
     fontFamily: fonts.sans400,
     fontSize: 15,
     lineHeight: 20,
     textAlignVertical: 'top',
   },
-  button: { height: 46, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  button: { height: controlSize[46], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
 });

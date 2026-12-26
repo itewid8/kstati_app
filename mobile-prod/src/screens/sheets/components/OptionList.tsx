@@ -9,6 +9,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { Checkbox, Icon, Marquee, size as S, type as T, useTheme } from '@/ui';
+import { radius, spacing } from '@/ui/tokens';
 
 export type OptionItem = {
   key: string;
@@ -74,11 +75,11 @@ export const OptionEmpty = memo(function OptionEmpty({ text }: { text: string })
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  box: { borderWidth: S.border, overflow: 'hidden' },
+  box: { borderRadius: radius.control, borderWidth: S.border, overflow: 'hidden' },
   label: T.rowTitle,
   meta: T.rowMeta,
-  row: { minHeight: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(8), paddingHorizontal: px(12), paddingVertical: px(4) },
+  row: { minHeight: hit(S.row), flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]), paddingHorizontal: px(spacing[12]), borderRadius: radius.control, paddingVertical: px(spacing[4]) },
   divided: { minHeight: S.row + S.hairline, borderTopWidth: S.hairline },
-  check: { marginLeft: -7 },
+  check: { marginLeft: -spacing[7] },
   flex: { flex: 1, minWidth: 0 },
 }));

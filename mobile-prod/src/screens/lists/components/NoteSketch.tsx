@@ -7,6 +7,7 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import { fonts, PushButton, size as S, type as T, useTheme } from '@/ui';
 import { Text } from '@/ui/ScaledText';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 type Stroke = { color: string; d: string };
 const W = 400;
@@ -167,12 +168,12 @@ export function NoteSketch({ onSave, onCancel }: { onSave: (jpeg: string) => voi
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)' },
-  sheet: { padding: 14.5, gap: 10, borderWidth: S.border },
+  sheet: { padding: 14.5, gap: spacing[10], borderRadius: radius.section, borderWidth: S.border },
   frame: { borderWidth: S.border, alignSelf: 'center' },
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[8] },
   actions: {},
-  swatch: { width: 44, height: 44, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 28, height: 28 },
-  button: { flexGrow: 1 },
+  swatch: { width: controlSize[44], height: controlSize[44], borderRadius: radius.control, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: controlSize[28], height: controlSize[28] },
+  button: { borderRadius: radius.control, flexGrow: 1 },
   label: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
 });

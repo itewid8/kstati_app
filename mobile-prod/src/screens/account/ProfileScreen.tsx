@@ -13,6 +13,7 @@ import { Text } from '@/ui/ScaledText';
 import { EditIcon } from './components/AccountIcons';
 import { AccountPage, Mark, MenuRow, MenuSection, QuotaCard } from './components/AccountMenu';
 import { WideButton } from './components/WideButton';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 export type ProfileUser = {
   name: string;
@@ -202,19 +203,19 @@ export const ProfileScreen = memo(function ProfileScreen(props: ProfileScreenPro
 });
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
-  page: { paddingHorizontal: space.side, gap: px(14) },
-  head: { minHeight: 64, marginBottom: px(2), flexDirection: 'row', alignItems: 'center', gap: 10 },
+  page: { paddingHorizontal: space.side, gap: px(spacing[14]) },
+  head: { minHeight: controlSize[64], marginBottom: px(spacing[2]), flexDirection: 'row', alignItems: 'center', gap: spacing[10] },
   names: { flex: 1, minWidth: 0 },
   name: { fontFamily: fonts.sans700, fontSize: 34, lineHeight: 38, letterSpacing: -1.7 },
   nameLong: { fontSize: 22, lineHeight: 26, letterSpacing: -0.9 },
   subline: { flexShrink: 1, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13 },
-  sync: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
+  sync: { flexDirection: 'row', alignItems: 'center', gap: spacing[4], marginTop: spacing[3] },
   pressed: { opacity: 0.6 },
-  avatar: { width: 64, height: 64, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: controlSize[64], height: controlSize[64], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontFamily: fonts.mono600, fontSize: 24, lineHeight: 30 },
   avatarTextDouble: { fontSize: 20 },
-  edit: { position: 'absolute', right: -S.border, bottom: -S.border, width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
-  groupButtons: { flexDirection: 'row', gap: px(7), padding: px(7), borderTopWidth: S.hairline },
+  edit: { position: 'absolute', right: -S.border, bottom: -S.border, width: controlSize[24], height: controlSize[24], alignItems: 'center', justifyContent: 'center' },
+  groupButtons: { flexDirection: 'row', gap: px(spacing[7]), padding: px(spacing[7]), borderTopWidth: S.hairline },
   groupButton: { flex: 1, minWidth: 0 },
   groupButtonWide: { flexGrow: 1.45 },
 }));

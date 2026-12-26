@@ -4,6 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 import { size as S, space, useTheme } from '@/ui';
 import { createDensityStyles } from '@/ui/density';
 import { FeedRow } from './FeedRow';
+import { radius, spacing, controlSize } from '@/ui/tokens';
 
 type Props = ComponentProps<typeof FeedRow>;
 const NARROW_WIDTH = 350;
@@ -153,10 +154,11 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
     right: space.side,
     flexDirection: 'row',
     alignItems: 'flex-start',
+    borderRadius: radius.control,
     borderWidth: S.border,
   },
-  bannerRow: { flex: 1, minWidth: 0, paddingVertical: px(13), paddingLeft: 12 },
-  bannerRowNarrow: { paddingLeft: 10 },
-  close: { width: 44, height: 44, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
+  bannerRow: { flex: 1, minWidth: 0, paddingVertical: px(spacing[13]), paddingLeft: spacing[12] },
+  bannerRowNarrow: { paddingLeft: spacing[10] },
+  close: { width: controlSize[44], height: controlSize[44], flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.6 },
 }));

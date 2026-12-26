@@ -32,6 +32,7 @@ import { PhoneBlock, WEEK_PHONE } from './components/PhoneBlock';
 import { useWeekLineHeights, WeekEventBlock } from './components/WeekEventBlock';
 import { MONTHS_SHORT, addDays, namesOf, pad2, parts, peopleOf, timeRange } from './format';
 import type { CalendarBar, CalendarChromeProps, CalendarPerson, PersonFilterProps, PhoneLayerProps, PhoneSlot, TimedEvent } from './types';
+import { spacing } from '@/ui/tokens';
 
 export type WeekScreenProps = CalendarChromeProps &
   PersonFilterProps &
@@ -422,7 +423,7 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
 });
 
 const styles = StyleSheet.create({
-  note: { marginLeft: 4 },
+  note: { marginLeft: spacing[4] },
   shade: { position: 'absolute' },
   rule: { position: 'absolute', left: 0, right: 0, height: 1.5 },
 });

@@ -8,6 +8,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
 import { Icon, Marquee, PersonTag, fonts, size as S, type as T, useInputColors, useTheme } from '@/ui';
 import type { RecognizedField } from '../../voice/VoiceCreateSheet';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 const WEB = Platform.OS === 'web';
 /** Многострочное поле: не ниже двух строк, выше — прокрутка внутри */
@@ -134,7 +135,7 @@ export const FieldText = memo(function FieldText({ text, plain }: { text: string
 });
 
 const valueStyles = StyleSheet.create({
-  plain: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20, paddingVertical: 8 },
+  plain: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20, paddingVertical: spacing[8] },
   tag: { fontFamily: fonts.mono500, fontSize: 12 },
   title: { fontFamily: fonts.sans600, fontSize: 14 },
   text: { fontFamily: fonts.mono500, fontSize: 12 },
@@ -193,22 +194,22 @@ export const RecognizedRows = memo(function RecognizedRows({ fields, faded, onRe
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  table: { borderWidth: S.border, overflow: 'hidden' },
+  table: { borderRadius: radius.control, borderWidth: S.border, overflow: 'hidden' },
   faded: { opacity: 0.5 },
   row: { flexDirection: 'row', alignItems: 'stretch', minHeight: hit(S.row) },
   /** 46 + разделитель 1 */
   rowSep: { minHeight: hit(S.row) + S.hairline, borderTopWidth: S.hairline },
-  labelCell: { width: px(96), flexShrink: 0, justifyContent: 'center', paddingLeft: px(10), paddingRight: px(4) },
-  valueCell: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: px(10), paddingHorizontal: px(10) },
-  trailing: { width: hit(44), alignItems: 'center', justifyContent: 'center' },
+  labelCell: { width: px(96), flexShrink: 0, justifyContent: 'center', paddingLeft: px(spacing[10]), paddingRight: px(spacing[4]) },
+  valueCell: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]), paddingHorizontal: px(spacing[10]) },
+  trailing: { width: hit(controlSize[44]), alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1, minWidth: 0 },
-  input: { flex: 1, minWidth: 0, minHeight: hit(44), paddingVertical: px(6), paddingHorizontal: 0 },
+  input: { flex: 1, minWidth: 0, minHeight: hit(controlSize[44]), paddingVertical: px(spacing[6]), paddingHorizontal: 0 },
   inputSans: { fontFamily: fonts.sans500, fontSize: 14 },
   inputMono: { fontFamily: fonts.mono500, fontSize: 13 },
-  block: { paddingHorizontal: px(10), paddingTop: px(8), paddingBottom: px(4) },
-  blockLabel: { marginBottom: px(2) },
+  block: { paddingHorizontal: px(spacing[10]), paddingTop: px(spacing[8]), paddingBottom: px(spacing[4]) },
+  blockLabel: { marginBottom: px(spacing[2]) },
   /** Длинные ссылки переносятся по любому символу, а не уезжают за край */
-  inputArea: { flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minHeight: AREA_MIN, maxHeight: AREA_MAX, paddingVertical: px(4), wordBreak: 'break-all' } as never,
+  inputArea: { flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minHeight: AREA_MIN, maxHeight: AREA_MAX, paddingVertical: px(spacing[4]), wordBreak: 'break-all' } as never,
   areaSans: { fontSize: 14, lineHeight: 20, wordBreak: 'normal' } as never,
   areaMono: { fontSize: 13, lineHeight: 20 },
 }));

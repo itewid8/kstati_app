@@ -11,6 +11,7 @@ import { Text } from '@/ui/ScaledText';
 import { SectionBox, size as S, space, type as T, useTheme } from '@/ui';
 import { Tick } from '../phone/PhoneParts';
 import { AccountHeader } from './components/AccountHeader';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 export type TrashRow = { key: string; type: string; title: string; meta: string; checked: boolean };
 export type TrashDay = { key: string; title: string; rows: readonly TrashRow[] };
@@ -123,7 +124,7 @@ export const TrashScreen = memo(function TrashScreen(props: TrashScreenProps) {
           >
             <Text style={[styles.buttonText, { color: c.bg }]}>{selected || restorable !== total ? `Вернуть ${restorable}` : 'Вернуть всё'}</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={props.onPurge} style={[styles.button, { borderColor: c.red, backgroundColor: c.panel }]}>
+          <Pressable accessibilityRole="button" onPress={props.onPurge} style={[styles.button, { borderColor: c.border, backgroundColor: c.panel }]}>
             <Text style={[styles.buttonText, { color: c.red }]}>{selected ? `Удалить ${selected}` : 'Очистить всё'}</Text>
           </Pressable>
         </View>
@@ -135,21 +136,21 @@ export const TrashScreen = memo(function TrashScreen(props: TrashScreenProps) {
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: px(space.side) },
-  body: { marginTop: px(12), gap: px(10) },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: px(6) },
-  chip: { height: hit(38), paddingHorizontal: px(10), borderWidth: S.border, justifyContent: 'center' },
+  body: { marginTop: px(spacing[12]), gap: px(spacing[10]) },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: px(spacing[6]) },
+  chip: { height: hit(controlSize[38]), paddingHorizontal: px(spacing[10]), borderRadius: radius.compact, borderWidth: S.border, justifyContent: 'center' },
   chipText: T.small,
-  empty: { borderWidth: S.border, padding: px(12), gap: px(4) },
+  empty: { borderRadius: radius.control, borderWidth: S.border, padding: px(spacing[12]), gap: px(spacing[4]) },
   // зона нажатия 36 при видимой полосе 26: низ прозрачно заходит на строку, вёрстка не сдвигается
-  dayHit: { height: 36, marginBottom: -10, zIndex: 1 },
-  day: { height: 26, paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline },
+  dayHit: { height: controlSize[36], marginBottom: -spacing[10], zIndex: 1 },
+  day: { height: controlSize[26], paddingHorizontal: px(spacing[10]), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline },
   dayText: T.section,
-  row: { minHeight: hit(52), paddingHorizontal: px(10), paddingVertical: px(6), flexDirection: 'row', alignItems: 'center', gap: px(10) },
-  text: { flex: 1, minWidth: 0, gap: px(3) },
+  row: { minHeight: hit(controlSize[52]), paddingHorizontal: px(spacing[10]), paddingVertical: px(spacing[6]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
+  text: { flex: 1, minWidth: 0, gap: px(spacing[3]) },
   title: { ...T.rowTitle },
   meta: T.rowMeta,
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: px(16), paddingHorizontal: px(space.side), flexDirection: 'row', gap: px(8), borderTopWidth: S.hairline },
-  button: { flex: 1, height: hit(46), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: px(spacing[16]), paddingHorizontal: px(space.side), flexDirection: 'row', gap: px(spacing[8]), borderTopWidth: S.hairline },
+  button: { flex: 1, height: hit(controlSize[46]), borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   buttonText: T.action,
   disabled: { opacity: 0.4 },
 }));

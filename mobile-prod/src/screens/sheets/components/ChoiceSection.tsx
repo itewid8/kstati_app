@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { type as T, useTheme } from '@/ui';
 import { ChipGrid, type ChipItem } from '../../editors/components/ChipGrid';
+import { spacing } from '@/ui/tokens';
 
 /** Подпись блока и содержимое под ней */
 export const SheetSection = memo(function SheetSection({ label, children }: { label: string; children: ReactNode }) {
@@ -36,5 +37,5 @@ function ChoiceSectionInner<K extends string>({ label, items, columns = 3, onPre
 export const ChoiceSection = memo(ChoiceSectionInner) as typeof ChoiceSectionInner;
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
-  section: { gap: px(6) },
+  section: { gap: px(spacing[6]) },
 }));

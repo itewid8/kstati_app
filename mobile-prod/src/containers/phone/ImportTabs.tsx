@@ -7,6 +7,7 @@ import { NoteImportContainer } from '@/containers/notes/NoteImportContainer';
 import { PhoneImportContainer } from '@/containers/phone/PhoneImportContainer';
 import { useStore } from '@/lib/store';
 import { size as S, type as T, useTheme } from '@/ui';
+import { spacing, radius } from '@/ui/tokens';
 
 type ImportTab = 'events' | 'notes';
 const TABS: { key: ImportTab; label: string; hint: string }[] = [
@@ -78,6 +79,6 @@ export function ImportTabs({ initial = 'events' }: { initial?: ImportTab }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   hidden: { display: 'none' },
-  tabs: { marginTop: 12, flexDirection: 'row', borderWidth: S.border},
-  tab: { flex: 1, height: 37, alignItems: 'center', justifyContent: 'center' },
+  tabs: { marginTop: spacing[12], flexDirection: 'row', borderRadius: radius.control, borderWidth: S.border},
+  tab: { flex: 1, height: 37, alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
 });

@@ -19,6 +19,7 @@ import type { CustomReminder } from '@/screens/editors/panels/RemindPanel';
 import { DatePicker, type DateView } from '@/screens/editors/panels/DatePanel';
 import { BottomSheet, Marquee, size as S, type as T, useTheme } from '@/ui';
 import type { EditorDispatch } from './useEditorState';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 /** Пока окно открыто, «назад» Android закрывает его, а не экран */
 function useBackClose(visible: boolean, onClose: () => void) {
@@ -265,10 +266,10 @@ export const CustomRemindSheet = memo(function CustomRemindSheet({ kind, replace
 });
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', gap: 8, height: S.row },
-  button: { flex: 1, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  actions: { flexDirection: 'row', gap: spacing[8], height: S.row },
+  button: { flex: 1, borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   primary: { flex: 1 },
-  value: { height: 36, borderWidth: S.border, paddingHorizontal: 10, justifyContent: 'center' },
-  days: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  value: { height: controlSize[36], borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[10], justifyContent: 'center' },
+  days: { flexDirection: 'row', alignItems: 'center', gap: spacing[8] },
   flex: { flex: 1, minWidth: 0 },
 });

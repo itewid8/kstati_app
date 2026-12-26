@@ -101,7 +101,9 @@ async function check(width, theme, rights, scale=100) {
       const button=btn('Назад в группу «'+group.name+'»');
       await button.waitFor();
       await capture('large-watch-'+scale);
-      assert.equal((await button.boundingBox()).x,scale<100?12:16);
+      // Возврат из общей вкладки выровнен с кнопкой «Назад» в карточке при любом масштабе.
+      const back = await button.boundingBox();
+      assert.deepEqual([back.x,back.width,back.height],[originBack.x,originBack.width,originBack.height]);
       await button.click();
       await card();
       await btn(/^Видимость моих дел/).click();

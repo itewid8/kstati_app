@@ -12,6 +12,7 @@ import type { PersonColor } from '@/lib/types';
 import { PersonStrip } from './components/PersonStrip';
 import { VoicePanel } from './RecordingSheet';
 import type { VoicePerson, VoiceRate } from './types';
+import { radius, spacing, controlSize } from '@/ui/tokens';
 
 export type VoiceRow = {
   key: string;
@@ -177,7 +178,7 @@ function ResultRow({ row, first }: { row: VoiceRow; first: boolean }) {
             accessibilityState={{ checked: !off }}
             aria-checked={!off}
           >
-            <View style={[s.check, { borderColor: c.text, backgroundColor: off ? 'transparent' : c.text }]}>
+            <View style={[s.check, { borderColor: c.hairStrong, backgroundColor: off ? 'transparent' : c.text }]}>
               {off ? null : <Icon name='check' size={13} color={c.bg} strokeWidth={3} />}
             </View>
           </Pressable>
@@ -391,27 +392,27 @@ export const VoiceCreateSheet = memo(function VoiceCreateSheet({
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   fit: { flexShrink: 0 },
   grow: { flex: 1, minWidth: 0 },
-  box: { borderWidth: S.border },
-  quoteHead: { minHeight: px(S.sectionHeader), paddingLeft: px(8), flexDirection: 'row', alignItems: 'center' },
+  box: { borderRadius: radius.control, borderWidth: S.border },
+  quoteHead: { minHeight: px(S.sectionHeader), paddingLeft: px(spacing[8]), flexDirection: 'row', alignItems: 'center' },
   rates: { flexDirection: 'row', alignSelf: 'stretch' },
-  rate: { width: hit(40), minHeight: px(S.sectionHeader), alignItems: 'center', justifyContent: 'center' },
-  phrase: { paddingHorizontal: px(10), paddingVertical: px(12), fontFamily: fonts.sans500, fontSize: 16, lineHeight: 23, ...(Platform.OS === 'web' && { textWrap: 'pretty' }) },
-  reparse: { minHeight: hit(S.row), borderTopWidth: S.hairline, paddingLeft: px(8), paddingRight: px(10), flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  rate: { width: hit(controlSize[40]), minHeight: px(S.sectionHeader), alignItems: 'center', justifyContent: 'center' },
+  phrase: { paddingHorizontal: px(spacing[10]), paddingVertical: px(spacing[12]), fontFamily: fonts.sans500, fontSize: 16, lineHeight: 23, ...(Platform.OS === 'web' && { textWrap: 'pretty' }) },
+  reparse: { minHeight: hit(S.row), borderTopWidth: S.hairline, paddingLeft: px(spacing[8]), paddingRight: px(spacing[10]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]) },
   reparseText: { flex: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 17 },
-  row: { minHeight: hit(52), paddingLeft: px(14), flexDirection: 'row', alignItems: 'stretch' },
-  rowMain: { flex: 1, minWidth: 0, paddingVertical: px(8), paddingRight: px(12), flexDirection: 'row', alignItems: 'center', gap: px(12) },
-  rowText: { flex: 1, minWidth: 0, gap: px(2) },
+  row: { minHeight: hit(controlSize[52]), paddingLeft: px(spacing[14]), flexDirection: 'row', alignItems: 'stretch' },
+  rowMain: { flex: 1, minWidth: 0, paddingVertical: px(spacing[8]), paddingRight: px(spacing[12]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[12]) },
+  rowText: { flex: 1, minWidth: 0, gap: px(spacing[2]) },
   now: { fontFamily: fonts.mono600 },
-  checkHit: { width: hit(44), alignItems: 'center', justifyContent: 'center' },
-  check: { width: 20, height: 20, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
-  duplicate: { paddingLeft: px(14), paddingBottom: px(8) },
+  checkHit: { width: hit(controlSize[44]), alignItems: 'center', justifyContent: 'center' },
+  check: { width: controlSize[20], height: controlSize[20], borderRadius: radius.mark, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  duplicate: { paddingLeft: px(spacing[14]), paddingBottom: px(spacing[8]) },
   description: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21 },
-  usage: { gap: px(6) },
-  usageLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8) },
+  usage: { gap: px(spacing[6]) },
+  usageLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(spacing[8]) },
   count: { fontFamily: fonts.mono600 },
-  usageLink: { flexDirection: 'row', alignItems: 'center', gap: px(4) },
-  actions: { flexDirection: 'row', gap: px(8) },
-  retry: { width: 56, minHeight: hit(46), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  usageLink: { flexDirection: 'row', alignItems: 'center', gap: px(spacing[4]) },
+  actions: { flexDirection: 'row', gap: px(spacing[8]) },
+  retry: { width: controlSize[56], minHeight: hit(controlSize[46]), borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.45 },
 }));

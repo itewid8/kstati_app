@@ -20,6 +20,7 @@ import { personTile } from '@/ui/useTheme';
 import { NO_INSETS, useScreenSize } from './components/CalendarScaffold';
 import { useLongPressId } from './components/longPress';
 import { WEEKDAYS, addDays, parts, timeRange, weekday } from './format';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 export type PlanStepEvent = {
   id: ID;
@@ -172,7 +173,7 @@ const PlanRow = memo(function PlanRow({ item, onOpenStep, onToggleStep }: PlanRo
 function PlanBox({ done }: { done: boolean }) {
   const { c } = useTheme();
   return (
-    <View style={[styles.box, { borderColor: c.text, backgroundColor: done ? c.text : 'transparent' }]}>
+    <View style={[styles.box, { borderColor: c.hairStrong, backgroundColor: done ? c.text : 'transparent' }]}>
       {done ? <Icon name="check" size={13} strokeWidth={2.2} color={c.bg} /> : null}
     </View>
   );
@@ -428,9 +429,9 @@ export const PlanScreen = memo(function PlanScreen(props: PlanScreenProps) {
           style={styles.progress}
         >
           {all.length <= P.maxSegments ? (
-            all.map((item, i) => <View key={item.id} style={[styles.segment, { borderColor: c.border, backgroundColor: i < done ? fill : 'transparent' }]} />)
+            all.map((item, i) => <View key={item.id} style={[styles.segment, { borderColor: c.border, backgroundColor: i < done ? fill : c.hairStrong }]} />)
           ) : (
-            <View style={[styles.segment, { borderColor: c.border }]}>
+            <View style={[styles.segment, { borderColor: c.border, backgroundColor: c.hairStrong }]}>
               <View style={[styles.progressFill, { width: `${(done / all.length) * 100}%`, backgroundColor: fill }]} />
             </View>
           )}
@@ -517,49 +518,49 @@ const styles = StyleSheet.create({
   side: { position: 'absolute', left: space.side, right: space.side },
   flex: { flex: 1 },
   bar: { height: S.topBarHeight, flexDirection: 'row', alignItems: 'center', gap: space.barGap },
-  head: { paddingLeft: 10, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  head: { paddingLeft: spacing[10], flexDirection: 'row', alignItems: 'center', gap: spacing[10] },
   headStrip: { position: 'absolute', left: 0, top: 2, bottom: 1, width: S.strip },
-  meta: { marginTop: 4 },
+  meta: { marginTop: spacing[4] },
   owners: { flexDirection: 'row' },
-  owner: { width: 30, height: 30, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  ownerNext: { marginLeft: -6 },
+  owner: { width: controlSize[30], height: controlSize[30], borderRadius: radius.compact, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  ownerNext: { marginLeft: -spacing[6] },
   ownerText: { fontFamily: fonts.mono600, fontSize: 12, lineHeight: 16 },
-  progress: { marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  segment: { flex: 1, height: 8, borderWidth: S.border },
+  progress: { marginTop: spacing[10], flexDirection: 'row', alignItems: 'center', gap: spacing[4] },
+  segment: { flex: 1, height: 8, borderRadius: radius.mark, borderWidth: S.border },
   progressFill: { height: '100%' },
-  progressText: { marginLeft: 6, fontFamily: fonts.mono600, fontSize: 11, lineHeight: 14 },
-  modes: { marginTop: 6, alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 4 },
+  progressText: { marginLeft: spacing[6], fontFamily: fonts.mono600, fontSize: 11, lineHeight: 14 },
+  modes: { marginTop: spacing[6], alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing[4] },
   tabs: { flexDirection: 'row' },
   mode: { height: P.toggleHit, justifyContent: 'center' },
-  modePill: { height: P.toggle, borderWidth: S.border, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  modePill: { height: P.toggle, borderRadius: radius.compact, borderWidth: S.border, paddingHorizontal: spacing[10], flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[6] },
   modeNext: { borderLeftWidth: 0 },
-  add: { height: P.toggle, borderWidth: S.border, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  chips: { marginTop: 4, marginBottom: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { minHeight: 34, borderWidth: S.border, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  pager: { marginBottom: 8,  flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  pagerButton: { width: 36, height: 36, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  add: { height: P.toggle, borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: spacing[10], flexDirection: 'row', alignItems: 'center', gap: spacing[6] },
+  chips: { marginTop: spacing[4], marginBottom: spacing[8], flexDirection: 'row', flexWrap: 'wrap', gap: spacing[6] },
+  chip: { minHeight: controlSize[34], borderRadius: radius.compact, borderWidth: S.border, paddingHorizontal: spacing[10], flexDirection: 'row', alignItems: 'center', gap: spacing[6] },
+  pager: { marginBottom: spacing[8],  flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pagerButton: { width: controlSize[36], height: controlSize[36], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   pagerText: { fontFamily: fonts.mono600, fontSize: 12, lineHeight: 16 },
   dim: { opacity: 0.3 },
   scroll: { position: 'absolute', left: 0, right: 0 },
-  scrollBody: { paddingBottom: 12 },
+  scrollBody: { paddingBottom: spacing[12] },
   dayHead: { height: P.dayHead, flexDirection: 'row', alignItems: 'center', gap: P.colGap, paddingHorizontal: P.gridSide, borderBottomWidth: S.border },
   dayLabel: { textAlign: 'center', textTransform: 'uppercase', fontFamily: fonts.mono600, fontSize: 11, lineHeight: 14 },
   track: { position: 'absolute', top: 4, bottom: 0,},
-  step: { position: 'absolute', overflow: 'hidden', paddingTop: 7, paddingLeft: 7, paddingRight: 2 },
+  step: { position: 'absolute', overflow: 'hidden', paddingTop: spacing[7], paddingLeft: spacing[7], borderRadius: radius.compact, paddingRight: spacing[2] },
   tip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },
   stepTitle: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 16, letterSpacing: -0.35 },
   stepTime: { position: 'absolute', left: 7, bottom: 7, fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13 },
   stepBox: { position: 'absolute', right: 7, bottom: 8 },
   stepCheckHit: { position: 'absolute', width: P.checkHit, height: P.checkHit },
-  box: { width: 20, height: 20, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  sectionHead: { minHeight: S.sectionHeader, paddingHorizontal: P.gridSide, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  box: { width: controlSize[20], height: controlSize[20], borderRadius: radius.mark, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  sectionHead: { minHeight: S.sectionHeader, paddingHorizontal: P.gridSide, flexDirection: 'row', alignItems: 'center', borderRadius: radius.compact, justifyContent: 'space-between' },
   sectionRows: { paddingHorizontal: P.gridSide },
   row: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: S.hairline },
-  rowBody: { flex: 1, minHeight: 50, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  rowWhen: { width: 50 },
+  rowBody: { flex: 1, minHeight: controlSize[50], paddingVertical: spacing[7], flexDirection: 'row', alignItems: 'center', gap: spacing[10] },
+  rowWhen: { width: controlSize[50] },
   rowDay: { fontFamily: fonts.mono600, fontSize: 11, lineHeight: 14 },
   rowStripe: { width: 3, alignSelf: 'stretch',},
   rowTitle: { flex: 1, minWidth: 0 },
-  rowCheck: { width: 44, height: 48, alignItems: 'flex-end', justifyContent: 'center' },
-  empty: { paddingVertical: 16 },
+  rowCheck: { width: controlSize[44], height: controlSize[48], alignItems: 'flex-end', justifyContent: 'center' },
+  empty: { paddingVertical: spacing[16] },
 });

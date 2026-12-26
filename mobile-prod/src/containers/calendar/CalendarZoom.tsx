@@ -61,6 +61,7 @@ import { nextDay, prevDay } from './DayContainer';
 import { nextMonth, prevMonth } from './MonthContainer';
 import { nextWeek, prevWeek } from './WeekContainer';
 import { nextYear, prevYear } from './YearContainer';
+import { controlSize, radius, spacing } from '@/ui/tokens';
 
 /** Пружины: «мягкая» для появления вида, «упругая» для возврата под пальцем (близко к UISpringTimingParameters) */
 const ENTER = { damping: 26, stiffness: 260, mass: 1 } as const;
@@ -370,7 +371,7 @@ function DragLayer(p: { card: ArmCard; pv: Pv; view: ZoomView; date: string; top
   return (
     <View pointerEvents="none" style={[styles.abs, { left: -p.org.x, top: -p.org.y, width, height }]}>
       {p.view !== 'month' && col >= 0 && col < 7 ? (
-        <View style={[styles.abs, { left: GRID.left + col * colW, top: top + 136, width: colW, height: wk ? mid - 136 : 48, backgroundColor: c.accent, opacity: 0.18,}]} />
+        <View style={[styles.abs, { left: GRID.left + col * colW, top: top + 136, width: colW, height: wk ? mid - 136 : controlSize[48], backgroundColor: c.accent, opacity: 0.18,}]} />
       ) : null}
       {pv.edge ? (
         <View style={[styles.abs, styles.edge, { top, height: mid, left: pv.edge < 0 ? 0 : width - 28, backgroundColor: c.panel, borderColor: c.hair }]}>
@@ -413,7 +414,7 @@ function DragLayer(p: { card: ArmCard; pv: Pv; view: ZoomView; date: string; top
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   abs: { position: 'absolute' },
-  edge: { width: 28, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  edge: { width: controlSize[28], alignItems: 'center', justifyContent: 'center', borderRadius: radius.control, borderWidth: StyleSheet.hairlineWidth },
   cancel: { left: 0, alignItems: 'center', justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth },
-  plate: { paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1 },
+  plate: { paddingHorizontal: spacing[8], paddingVertical: spacing[4], borderRadius: radius.control, borderWidth: 1 },
 });

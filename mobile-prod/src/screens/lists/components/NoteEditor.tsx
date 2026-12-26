@@ -22,6 +22,7 @@ import {
 } from 'react-native-enriched-html';
 import { htmlToNote, listExit, noteToHtml, safeHref, stripInline } from '@/lib/noteHtml';
 import { Icon, fonts, size as S, type as T, useInputColors, useTheme } from '@/ui';
+import { radius, spacing, controlSize } from '@/ui/tokens';
 
 
 /** Размеры стилей заметки: ритм «Заметок», крупность — наша */
@@ -554,12 +555,12 @@ const useToolbarStyles = createDensityStyles(({ px, noteTool }) => StyleSheet.cr
   row: { height: noteTool, flexDirection: 'row', borderTopWidth: S.border },
   blocks: { height: noteTool, flexGrow: 0, borderTopWidth: S.border },
   blocksRow: { flexGrow: 1 },
-  tool: { alignSelf: 'stretch', borderLeftWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  tool: { alignSelf: 'stretch', borderLeftWidth: S.border, alignItems: 'center', borderRadius: radius.compact, justifyContent: 'center' },
   first: { borderLeftWidth: 0 },
-  blockCell: { flexGrow: 1, paddingHorizontal: px(10) },
-  styleCell: { flex: 1 },
+  blockCell: { flexGrow: 1, borderRadius: radius.compact, paddingHorizontal: px(spacing[10]) },
+  styleCell: { borderRadius: radius.compact, flex: 1 },
   main: { flex: 1, minWidth: 0 },
-  done: { flex: 1.9, minWidth: 60 },
+  done: { flex: 1.9, minWidth: controlSize[60] },
   aa: { fontFamily: fonts.sans700, fontSize: 16 },
   num: { fontFamily: fonts.sans700, fontSize: 16 },
 }));

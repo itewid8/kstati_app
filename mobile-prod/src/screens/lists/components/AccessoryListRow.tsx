@@ -9,6 +9,7 @@ import { useStore } from '@/lib/store';
 import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Checkbox, Icon, LONG_PRESS_MS, Marquee, contextMenu, size as S, type as T, useTheme, type IconName } from '@/ui';
+import { spacing } from '@/ui/tokens';
 
 type Props = {
   title: string;
@@ -85,14 +86,14 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
     height: hit(S.row),
     flexDirection: 'row',
     alignItems: 'center',
-    gap: px(8),
-    paddingLeft: px(12),
-    paddingRight: px(8),
+    gap: px(spacing[8]),
+    paddingLeft: px(spacing[12]),
+    paddingRight: px(spacing[8]),
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  check: { marginRight: -3 },
-  text: { flex: 1, minWidth: 0, gap: px(1) },
-  titleLine: { flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  check: { marginRight: -spacing[3] },
+  text: { flex: 1, minWidth: 0, gap: px(spacing[1]) },
+  titleLine: { flexDirection: 'row', alignItems: 'center', gap: px(spacing[6]) },
   title: { flexShrink: 1, minWidth: 0 },
   icon: { flexShrink: 0 },
 }));

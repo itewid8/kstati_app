@@ -6,6 +6,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, type StyleProp, type TextStyle } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
 import { useInputColors, useTheme } from '@/ui';
+import { spacing } from '@/ui/tokens';
 
 /** В вебе ref поля — сам <input> */
 type WebInput = { value: string; setSelectionRange?: (start: number, end: number) => void };
@@ -68,7 +69,7 @@ export const TitleField = memo(function TitleField({ value, onChange, onNext, au
 const WEB_INPUT = Platform.OS === 'web' ? ({ width: '100%', minWidth: 0, outlineStyle: 'none' } as unknown as TextStyle) : null;
 
 const styles = StyleSheet.create({
-  input: { padding: 0, margin: 0, includeFontPadding: false, paddingRight: 2 },
+  input: { padding: 0, margin: 0, includeFontPadding: false, paddingRight: spacing[2] },
   /** Хвост последней буквы при отрицательном межбуквенном не срезается */
-  text: { includeFontPadding: false, paddingRight: 2 },
+  text: { includeFontPadding: false, paddingRight: spacing[2] },
 });

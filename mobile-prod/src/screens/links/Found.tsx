@@ -5,6 +5,7 @@ import { markParts } from '@/adapters/links';
 import { Checkbox, fonts, Icon, size as S, type as T, useInputColors, useTheme } from '@/ui';
 import { createDensityStyles } from '@/ui/density';
 import { Text, TextInput, useRowHeight } from '@/ui/ScaledText';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 /** Подсветка совпадения, как в макете поиска */
 const HIGHLIGHT = '#F2D675';
@@ -84,14 +85,14 @@ export const FoundRow = memo(function FoundRow({ label, title, context, snippet,
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  field: { height: hit(S.row), borderWidth: S.border, flexDirection: 'row', alignItems: 'center', paddingLeft: px(12), gap: px(10) },
+  field: { height: hit(S.row), borderRadius: radius.control, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', paddingLeft: px(spacing[12]), gap: px(spacing[10]) },
   input: { flex: 1, minWidth: 0, alignSelf: 'stretch', paddingVertical: 0, fontFamily: fonts.sans500, fontSize: 16 },
-  clear: { width: 44, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  clear: { width: controlSize[44], alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center' },
   strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
-  lead: { width: 14 },
-  main: { flex: 1, minWidth: 0, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: px(8), paddingVertical: px(6), paddingRight: px(10) },
-  text: { flex: 1, minWidth: 0, gap: px(2) },
+  lead: { width: controlSize[14] },
+  main: { flex: 1, minWidth: 0, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]), paddingVertical: px(spacing[6]), paddingRight: px(spacing[10]) },
+  text: { flex: 1, minWidth: 0, gap: px(spacing[2]) },
   doneTitle: { textDecorationLine: 'line-through' },
   meta: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 12 },
 }));

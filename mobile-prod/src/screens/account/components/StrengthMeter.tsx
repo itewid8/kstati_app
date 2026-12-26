@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '@/ui';
 import { useAccountPalette } from './accountTheme';
+import { spacing } from '@/ui/tokens';
 
 /** 0 — ненадёжный, 1 — средний, 2 — надёжный (lib/password) */
 export type Strength = 0 | 1 | 2;
@@ -28,6 +29,6 @@ export const StrengthMeter = memo(function StrengthMeter({ strength }: { strengt
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 2, padding: 8, borderTopWidth: 1 },
+  row: { flexDirection: 'row', gap: spacing[2], padding: spacing[8], borderTopWidth: 1 },
   cell: { flex: 1, flexBasis: 0, height: 4 },
 });

@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { PushButton } from '@/ui';
 import type { SheetAction } from '../types';
+import { spacing } from '@/ui/tokens';
 
 type Props = { actions: readonly SheetAction[] };
 
@@ -20,4 +21,4 @@ export const SheetActions = memo(function SheetActions({ actions }: Props) {
   );
 });
 
-const styles = StyleSheet.create({ row: { flexDirection: 'row', gap: 8 } });
+const styles = StyleSheet.create({ row: { flexDirection: 'row', gap: spacing[8] } });

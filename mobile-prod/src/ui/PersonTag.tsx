@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Marquee } from './Marquee';
-import { type as T } from './tokens';
+import { type as T, spacing, radius } from './tokens';
 import { useTheme } from './useTheme';
 
 type Props = {
@@ -26,9 +26,9 @@ export const PersonTag = memo(function PersonTag({ color, name, size = 'sm', sty
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  rowMd: { gap: 6 },
-  square: { width: 9, height: 9 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing[5] },
+  rowMd: { gap: spacing[6] },
+  square: { width: 9, borderRadius: radius.mark, height: 9 },
   squareMd: { width: 10, height: 10 },
   /** Имя сжимается и едет, квадрат остаётся */
   text: { flexShrink: 1 },

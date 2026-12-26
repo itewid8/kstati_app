@@ -10,6 +10,7 @@ import { Text } from '@/ui/ScaledText';
 import { NEW_NOTE, nav } from '../common';
 import { toTopic } from '../common/go';
 import { holdIdea } from '../quick/quickStore';
+import { controlSize, spacing } from '@/ui/tokens';
 
 /** В основной заметке — последние вложенные записи. Вся тема, доступ и выбор — по заголовку. */
 export function NoteChildren({ topicId, rootId, editable }: { topicId: ID; rootId: ID; editable: boolean }) {
@@ -43,9 +44,9 @@ export function NoteChildren({ topicId, rootId, editable }: { topicId: ID; rootI
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth },
-  open: { flex: 1, minHeight: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  open: { flex: 1, minHeight: hit(controlSize[44]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[6]) },
   title: { flexShrink: 1, fontFamily: fonts.sans600, fontSize: 15 },
-  add: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
-  child: { flexDirection: 'row', alignItems: 'center', minHeight: hit(44), gap: px(8), borderTopWidth: StyleSheet.hairlineWidth },
+  add: { width: hit(controlSize[44]), height: hit(controlSize[44]), alignItems: 'center', justifyContent: 'center' },
+  child: { flexDirection: 'row', alignItems: 'center', minHeight: hit(controlSize[44]), gap: px(spacing[8]), borderTopWidth: StyleSheet.hairlineWidth },
   label: { flex: 1, fontFamily: fonts.sans500, fontSize: 14 },
 }));

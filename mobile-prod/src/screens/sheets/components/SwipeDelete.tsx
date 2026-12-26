@@ -8,6 +8,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Icon, size as S, useTheme } from '@/ui';
+import { spacing, radius } from '@/ui/tokens';
 
 const THRESHOLD = 84;
 const BACK_MS = 150;
@@ -53,5 +54,5 @@ export const SwipeDelete = memo(function SwipeDelete({ children, onDelete }: Pro
 
 const styles = StyleSheet.create({
   clip: { overflow: 'hidden' },
-  under: { borderWidth: S.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: 18 },
+  under: { borderRadius: radius.control, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingHorizontal: spacing[18] },
 });

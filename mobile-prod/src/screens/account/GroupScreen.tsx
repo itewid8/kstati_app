@@ -12,6 +12,7 @@ import { fonts, Icon, IconButton, ModalSheet, PushButton, SectionBox, pad2, size
 import { AccountHeader } from './components/AccountHeader';
 import { AccountRow } from './components/AccountRow';
 import { MemberRow } from './components/MemberRow';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 export type GroupRole = 'owner' | 'admin' | 'member';
 
@@ -396,13 +397,13 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   fit: { flexShrink: 0 },
   shrink: { flexShrink: 1 },
   header: { paddingHorizontal: space.side },
-  content: { paddingTop: px(14), paddingHorizontal: space.side, gap: px(10) },
+  content: { paddingTop: px(spacing[14]), paddingHorizontal: space.side, gap: px(spacing[10]) },
   /** Поверх названия: экран не сдвигается */
-  notice: { position: 'absolute', left: space.side + S.iconButton + px(10), right: space.side, minHeight: S.iconButton, borderWidth: S.border, paddingHorizontal: px(10), paddingVertical: px(8), flexDirection: 'row', alignItems: 'center', gap: px(8) },
-  sheetRow: { flexDirection: 'row', gap: px(8) },
+  notice: { position: 'absolute', left: space.side + S.iconButton + px(10), right: space.side, minHeight: S.iconButton, borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: px(spacing[10]), paddingVertical: px(spacing[8]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]) },
+  sheetRow: { flexDirection: 'row', gap: px(spacing[8]) },
   half: { flex: 1, minWidth: 0 },
-  code: { flexDirection: 'row', borderWidth: S.border },
-  codeCell: { flex: 1, height: px(56), alignItems: 'center', justifyContent: 'center' },
+  code: { flexDirection: 'row', borderRadius: radius.control, borderWidth: S.border },
+  codeCell: { flex: 1, height: px(controlSize[56]), alignItems: 'center', justifyContent: 'center' },
   codeText: { fontFamily: fonts.mono600, fontSize: 26 },
   /** Целый код — для выделения и чтения с экрана, поверх ячеек */
   codeWhole: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 1, opacity: 0.011, textAlign: 'center' },

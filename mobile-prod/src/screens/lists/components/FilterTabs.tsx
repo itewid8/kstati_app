@@ -8,6 +8,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { Icon, SnowCap, size as S, type as T, useTheme } from '@/ui';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 export type FilterTab<K extends string> = {
   key: K;
@@ -76,9 +77,9 @@ function FilterTabsInner<K extends string>({ items, value, onChange, onOpenFilte
 export const FilterTabs = memo(FilterTabsInner) as typeof FilterTabsInner;
 
 const useStyles = createDensityStyles(({ tab, px }) => StyleSheet.create({
-  row: { height: tab, flexDirection: 'row', gap: px(8) },
-  tabs: { flex: 1, minWidth: 0, flexDirection: 'row', borderWidth: S.border },
-  tab: { minWidth: 0, paddingHorizontal: px(2), alignItems: 'center', justifyContent: 'center' },
+  row: { height: tab, flexDirection: 'row', gap: px(spacing[8]) },
+  tabs: { flex: 1, minWidth: 0, flexDirection: 'row', borderRadius: radius.control, borderWidth: S.border },
+  tab: { minWidth: 0, paddingHorizontal: px(spacing[2]), alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
   next: { borderLeftWidth: S.border },
-  filter: { width: 40, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  filter: { width: controlSize[40], borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
 }));

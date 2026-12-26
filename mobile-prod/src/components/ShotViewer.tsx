@@ -10,6 +10,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-g
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, fonts, useTheme } from '@/ui';
+import { controlSize, radius } from '@/ui/tokens';
 
 const MAX = 5;
 
@@ -128,5 +129,5 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   frame: { position: 'absolute', borderWidth: 2.5 },
   zoom: { position: 'absolute', left: 16, top: 60, fontFamily: fonts.mono400, fontSize: 10, letterSpacing: 0.8, color: '#FFFFFF', opacity: 0.7 },
-  close: { position: 'absolute', top: 52, right: 16, width: 40, height: 40, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
+  close: { position: 'absolute', top: 52, right: 16, width: controlSize[40], height: controlSize[40], backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
 });

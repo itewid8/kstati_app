@@ -5,6 +5,7 @@ import { Text } from '@/ui/ScaledText';
 import { fonts, Icon, ModalSheet, PushButton, SectionBox, pad2, size as S, type as T, useTheme } from '@/ui';
 import { AccountPage, MenuCard, MenuRow, Meter } from './components/AccountMenu';
 import { OptionGrid } from './components/OptionGrid';
+import { controlSize, spacing, radius } from '@/ui/tokens';
 
 export type UsageDay = { date: string; label: string; weekday: string; charged: number | null; missed: number | null };
 export type UsageEntry = {
@@ -267,7 +268,7 @@ export function VoiceUsageScreen({ insets, onBack, quota, period, onPeriod, days
                   >
                     <View style={s.column}>
                       {(week || d.date === day?.date) && (
-                        <Text numberOfLines={1} allowFontScaling={false} style={[T.rowValue, { fontSize: 11, lineHeight: 17, color: d.date === day?.date ? c.text : c.muted, backgroundColor: c.panel }, !week && { minWidth: 26, textAlign: 'center', alignSelf: i < 2 ? 'flex-start' : i >= days.length - 2 ? 'flex-end' : 'center' }]}>
+                        <Text numberOfLines={1} allowFontScaling={false} style={[T.rowValue, { fontSize: 11, lineHeight: 17, color: d.date === day?.date ? c.text : c.muted, backgroundColor: c.panel }, !week && { minWidth: controlSize[26], textAlign: 'center', alignSelf: i < 2 ? 'flex-start' : i >= days.length - 2 ? 'flex-end' : 'center' }]}>
                           {num(d.charged)}
                         </Text>
                       )}
@@ -404,19 +405,19 @@ export function VoiceUsageScreen({ insets, onBack, quota, period, onPeriod, days
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   fit: { flexShrink: 0 },
   flex: { flex: 1, minWidth: 0 },
-  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(8) },
-  notice: { borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(10), padding: px(10) },
-  loader: { marginBottom: px(4) },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: px(spacing[8]) },
+  notice: { borderRadius: radius.control, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]), padding: px(spacing[10]) },
+  loader: { marginBottom: px(spacing[4]) },
   loaderBig: { marginVertical: px(48) },
-  meter: { gap: px(8), paddingHorizontal: px(8), paddingVertical: px(10) },
+  meter: { gap: px(spacing[8]), paddingHorizontal: px(spacing[8]), paddingVertical: px(spacing[10]) },
   note: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
   strong: { fontFamily: fonts.sans600 },
   phrase: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 22 },
-  stats: { flexDirection: 'row', borderWidth: S.border },
-  stat: { flex: 1, minWidth: 0, gap: px(4), paddingVertical: px(10), paddingHorizontal: px(8) },
+  stats: { flexDirection: 'row', borderRadius: radius.section, borderWidth: S.border },
+  stat: { flex: 1, minWidth: 0, gap: px(spacing[4]), paddingVertical: px(spacing[10]), paddingHorizontal: px(spacing[8]) },
   statNext: { borderLeftWidth: S.hairline },
   statValue: { fontFamily: fonts.mono600, fontSize: 20, lineHeight: 24, letterSpacing: -0.6 },
-  chart: { flexDirection: 'row', height: px(132), paddingTop: px(5), paddingHorizontal: px(8) },
+  chart: { flexDirection: 'row', height: px(132), paddingTop: px(spacing[5]), paddingHorizontal: px(spacing[8]) },
   line: { position: 'absolute', left: 0, right: 0, height: S.hairline },
   line1: { top: px(24) },
   line2: { top: px(63) },
@@ -427,14 +428,14 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   tickWide: { left: px(-20), right: px(-20) },
   tickFirst: { right: px(-40), textAlign: 'left' },
   tickLast: { left: px(-40), textAlign: 'right' },
-  nav: { flexDirection: 'row', alignItems: 'stretch', minHeight: hit(S.row), borderTopWidth: S.border },
-  arrow: { width: hit(44), alignItems: 'center', justifyContent: 'center' },
+  nav: { flexDirection: 'row', alignItems: 'stretch', minHeight: hit(S.row), borderRadius: radius.section, borderTopWidth: S.border },
+  arrow: { width: hit(controlSize[44]), alignItems: 'center', justifyContent: 'center' },
   arrowLeft: { borderRightWidth: S.border },
   arrowRight: { borderLeftWidth: S.border },
-  center: { flex: 1, minWidth: 0, minHeight: hit(44), gap: px(2), alignItems: 'center', justifyContent: 'center' },
-  empty: { textAlign: 'center', paddingVertical: px(16) },
-  date: { minHeight: px(24), paddingHorizontal: px(8), borderTopWidth: S.hairline, justifyContent: 'center' },
-  entry: { flexDirection: 'row', alignItems: 'center', gap: px(8), minHeight: hit(S.row), paddingVertical: px(6), paddingLeft: px(8), paddingRight: px(10), borderTopWidth: S.hairline },
-  copy: { flex: 1, minWidth: 0, gap: px(2) },
-  tokens: { alignItems: 'flex-end', gap: px(2) },
+  center: { flex: 1, minWidth: 0, minHeight: hit(controlSize[44]), gap: px(spacing[2]), alignItems: 'center', justifyContent: 'center' },
+  empty: { textAlign: 'center', paddingVertical: px(spacing[16]) },
+  date: { minHeight: px(controlSize[24]), paddingHorizontal: px(spacing[8]), borderTopWidth: S.hairline, justifyContent: 'center' },
+  entry: { flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]), minHeight: hit(S.row), paddingVertical: px(spacing[6]), paddingLeft: px(spacing[8]), paddingRight: px(spacing[10]), borderTopWidth: S.hairline },
+  copy: { flex: 1, minWidth: 0, gap: px(spacing[2]) },
+  tokens: { alignItems: 'flex-end', gap: px(spacing[2]) },
 }));

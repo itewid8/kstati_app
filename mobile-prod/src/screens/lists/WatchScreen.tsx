@@ -34,6 +34,7 @@ import {
 } from '@/ui';
 import { selectAction, type SelectionProps } from './selection';
 import { FilterTabs, type FilterTab } from './components/FilterTabs';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 export type WatchFilter = 'all' | 'movies' | 'series';
 
@@ -414,19 +415,19 @@ const WatchScene = ({ narrow }: { narrow: boolean }) => (
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   screen: { flex: 1 },
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
-  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 18, padding: px(12) },
+  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 18, padding: px(spacing[12]) },
   /** Зимой над «Посмотрели» — ёлки и снеговик в сугробе */
   spacer: { flexGrow: 1, minHeight: WINTER ? 70 : 10 },
-  meta: { flexDirection: 'row', gap: px(8) },
+  meta: { flexDirection: 'row', gap: px(spacing[8]) },
   metaRest: { flex: 1, minWidth: 0, overflow: 'hidden' },
   rating: { flexShrink: 0 },
   /** Невидимый замер полной строки, на раскладку не влияет */
   measure: { position: 'absolute', left: 0, top: 0, width: 1000, flexDirection: 'row', opacity: 0 },
   side: { flexShrink: 0 },
-  tags: { height: 40, flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  tags: { height: controlSize[40], flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]) },
   tagScroll: { flex: 1, minWidth: 0 },
-  tagList: { alignItems: 'center', gap: px(6) },
-  tag: { height: 32, borderWidth: S.border, paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', gap: px(6) },
+  tagList: { alignItems: 'center', gap: px(spacing[6]) },
+  tag: { height: controlSize[32], borderRadius: radius.compact, borderWidth: S.border, paddingHorizontal: px(spacing[10]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[6]) },
   tagText: { fontFamily: fonts.mono500, fontSize: 10, letterSpacing: 0.4 },
-  reset: { height: 40, justifyContent: 'center', paddingLeft: px(4) },
+  reset: { height: controlSize[40], justifyContent: 'center', paddingLeft: px(spacing[4]) },
 }));

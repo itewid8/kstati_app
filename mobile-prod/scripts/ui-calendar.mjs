@@ -78,11 +78,18 @@ async function check(width, theme, uiScale, gestures = false) {
     await btn('Поиск').waitFor();
     const home = await bar();
     assert.equal(home.length,4);
-    if(uiScale<100) {
-      for(const tab of ['Хочу','Смотреть','Заметки']){
-        await view(tab);
-        assert.deepEqual(await bar(),home,tab);
+    const navBoxes = () => role('tab','Домой').evaluate(el => Array.from(
+      el.parentElement.querySelectorAll('[role="tab"], [role="button"]'), item => {
+        const { x, y, width, height } = item.getBoundingClientRect();
+        return [x,y,width,height];
       }
+    ));
+    const homeNav = await navBoxes();
+    assert.equal(homeNav.length,7);
+    for(const tab of ['Хочу','Смотреть','Заметки']){
+      await view(tab);
+      assert.deepEqual(await bar(),home,tab);
+      assert.deepEqual(await navBoxes(),homeNav,tab+' · нижняя панель');
     }
     await view('Дела');
     await view('Неделя');
@@ -90,6 +97,7 @@ async function check(width, theme, uiScale, gestures = false) {
     await page.evaluate(()=>document.fonts.ready);
     await snap(gestures?'gestures':'week');
     assert.deepEqual(await bar(),home,'Дела');
+    assert.deepEqual(await navBoxes(),homeNav,'Дела · нижняя панель');
     const snowman = () => role('tab','Неделя').locator('..').locator('[data-winter="sprite"]').boundingBox();
     const initial = await snowman();
     assert.ok(initial && Math.abs(initial.x+initial.width/2-width/2)<1);
@@ -166,7 +174,8 @@ async function check(width, theme, uiScale, gestures = false) {
       assert.match(family,new RegExp('Geist(Mono)?_'+weight));
       assert.equal(px,Math.round(size*uiScale/10)/10);
     };
-    await expectFont(txt('21—27'),width===390?34:uiScale>100?20:25,700);
+    const weekFont = width >= 390 ? 34 : width >= 360 ? (uiScale > 100 ? 25 : 34) : (uiScale > 100 ? 20 : 25);
+    await expectFont(txt('21—27'),weekFont,700);
     await expectFont(txt('Почта'),8,600);
     await expectFont(btn(/^Вс, 27/).getByText('27',{exact:true}),15,600);
     const buttonBox = async name => {
@@ -207,9 +216,12 @@ async function check(width, theme, uiScale, gestures = false) {
     const allDay = await buttonBox(/^Выбрать подарки/);
     assert.ok(allDay.y + allDay.height <= (await hourly.first().boundingBox()).y + 1);
     await snap('bars');
+    const beforeArrow = await buttonBox('Следующая неделя');
     await btn('Следующая неделя').tap();
     await btn(/^Пн, 28 декабря/).waitFor();
     await snap('newyear');
+    assert.deepEqual(await buttonBox('Следующая неделя'),beforeArrow);
+    assert.ok(await txt('28—03').evaluate(el => el.scrollWidth <= el.clientWidth + 1),'Обрезан диапазон на стыке месяцев');
     assert.deepEqual(await snowman(),initial,'Неделя на стыке месяцев');
 
     await btn('Предыдущая неделя').tap();
@@ -229,7 +241,7 @@ async function check(width, theme, uiScale, gestures = false) {
     await expectFont(txt('Парк'),12,600);
     await view('Месяц');
     await snap('month');
-    await expectFont(txt('Декабрь'),width===390?34:25,700);
+    await expectFont(txt('Декабрь'),width>=360?34:25,700);
     await expectFont(txt('Зал'),6.5,600);
     await checkSwitch();
     const dinner = await buttonBox(/20:15 Ужин/);
@@ -288,6 +300,8 @@ async function check(width, theme, uiScale, gestures = false) {
   }
 }
 try {
+  // Первая ширина с полным кеглем диапазона. Здесь заголовок и два месяца должны помещаться вместе.
+  await check(360,'light',100);
   for(const width of [390,320]){
     await Promise.all([
       check(width,'light',100),

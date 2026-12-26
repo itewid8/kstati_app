@@ -8,6 +8,7 @@ import { BottomNav, PushButton, fonts, size as S, space, type as T, useTheme } f
 import { GroupInvitation } from '@/screens/account/GroupInvitation';
 import { resetTo, signedInOnly, useChrome, useInsets } from '../common';
 import { accountRoutes } from './routes';
+import { spacing, controlSize } from '@/ui/tokens';
 
 const create = () => router.push(accountRoutes.createGroup('onboarding'));
 const join = () => router.push(accountRoutes.joinGroup('onboarding'));
@@ -39,7 +40,7 @@ function LoadingSkeleton() {
           {[1, 2, 3, 4, 5].map((n) => {
             const short = n % 2 === 1;
             return (
-              <View key={n} style={{ gap: 9 }}>
+              <View key={n} style={{ gap: spacing[9] }}>
                 <View style={{ width: short ? '65.5%' : '84%', height: 13, backgroundColor: c.hair }} />
                 <View style={{ width: short ? '32.8%' : '42%', height: 10, backgroundColor: c.alt }} />
               </View>
@@ -97,7 +98,7 @@ export const OnboardingContainer = signedInOnly(function Onboarding() {
         style={{ flex: 1, backgroundColor: c.bg }}
         contentContainerStyle={{ flexGrow: 1, paddingHorizontal: space.side, paddingTop: insets.top + 14, paddingBottom: insets.bottom + 14 }}
       >
-        <View style={{ minHeight: 48, justifyContent: 'center' }}>
+        <View style={{ minHeight: controlSize[48], justifyContent: 'center' }}>
           <Text
             accessibilityRole="header"
             style={{ ...T.innerTitle, color: c.text }}
@@ -105,7 +106,7 @@ export const OnboardingContainer = signedInOnly(function Onboarding() {
             Домой
           </Text>
         </View>
-        <View style={{ flexGrow: 1, paddingTop: 12, paddingBottom: canLogout ? 26 : 70, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ flexGrow: 1, paddingTop: spacing[12], paddingBottom: canLogout ? spacing[26] : 70, alignItems: 'center', justifyContent: 'center' }}>
           {busy ? (
             <LoadingSkeleton />
           ) : (
@@ -128,7 +129,7 @@ export const OnboardingContainer = signedInOnly(function Onboarding() {
                 accessibilityRole="alert"
                 accessibilityLiveRegion="assertive"
                 style={{
-                  marginTop: 10,
+                  marginTop: spacing[10],
                   maxWidth: 285,
                   fontFamily: fonts.sans400,
                   fontSize: 14,
@@ -139,7 +140,7 @@ export const OnboardingContainer = signedInOnly(function Onboarding() {
               >
                 На этом устройстве ещё нет копии данных. Проверьте подключение и попробуйте снова.
               </Text>
-              <PushButton kind="primary" icon="refresh" label="Повторить" onPress={() => void retry()} style={{ marginTop: 24, width: '100%', maxWidth: 240 }} />
+              <PushButton kind="primary" icon="refresh" label="Повторить" onPress={() => void retry()} style={{ marginTop: spacing[24], width: '100%', maxWidth: 240 }} />
             </>
           )}
         </View>
@@ -149,8 +150,8 @@ export const OnboardingContainer = signedInOnly(function Onboarding() {
             onPress={logout}
             style={({ pressed }) => ({
               alignSelf: 'center',
-              minHeight: 44,
-              paddingHorizontal: 16,
+              minHeight: controlSize[44],
+              paddingHorizontal: spacing[16],
               alignItems: 'center',
               justifyContent: 'center',
               opacity: pressed ? 0.7 : 1,
@@ -196,7 +197,7 @@ const GroupGateView = signedInOnly(function GroupGateView({ tab }: { tab: GateTa
         <Text accessibilityRole="header" style={{ ...T.innerTitle, color: c.text }}>
           {GATE_TITLE[tab]}
         </Text>
-        <View style={{ marginTop: 12 }}>
+        <View style={{ marginTop: spacing[12] }}>
           <GroupInvitation onCreate={create} onJoin={join} />
         </View>
       </ScrollView>

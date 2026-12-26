@@ -3,6 +3,7 @@ import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon, Marquee, size as S, useTheme } from '@/ui';
 import { accountText, useAccountPalette } from './accountTheme';
+import { spacing } from '@/ui/tokens';
 
 type Props = {
   label: string;
@@ -76,9 +77,9 @@ export const AccountRow = memo(function AccountRow({
 });
 
 const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
-  row: { minHeight: hit(S.row), paddingVertical: px(4), paddingLeft: px(8), paddingRight: px(10), flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  row: { minHeight: hit(S.row), paddingVertical: px(spacing[4]), paddingLeft: px(spacing[8]), paddingRight: px(spacing[10]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]) },
   label: { flex: 1, minWidth: 0 },
-  main: { flex: 1, minWidth: 0, gap: px(2) },
+  main: { flex: 1, minWidth: 0, gap: px(spacing[2]) },
   /** Длинное значение не вытесняет название */
   value: { flexShrink: 1, maxWidth: '55%' },
 }));

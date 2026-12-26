@@ -32,6 +32,7 @@ import { RemindPanel, type RemindPanelProps } from './panels/RemindPanel';
 import { RepeatPanel, type RepeatPanelProps } from './panels/RepeatPanel';
 import { VisiblePanel, type VisiblePanelProps } from './panels/VisiblePanel';
 import { WhoPanel, type WhoPanelProps } from './panels/WhoPanel';
+import { controlSize, spacing, radius } from '@/ui/tokens';
 
 export type TaskField = 'when' | 'end' | 'repeat' | 'who' | 'visible' | 'remind' | 'note' | 'subtasks';
 
@@ -281,8 +282,8 @@ export const TaskEditorScreen = memo(function TaskEditorScreen(props: TaskEditor
 
 const MOVES = [['today', 'Сегодня'], ['tomorrow', 'Завтра'], ['hour', '+1 час']] as const;
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  notice: { minHeight: hit(44), flexDirection: 'row', alignItems: 'center', gap: px(6), paddingHorizontal: px(8), borderTopWidth: S.hairline },
+  notice: { minHeight: hit(controlSize[44]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[6]), paddingHorizontal: px(spacing[8]), borderTopWidth: S.hairline },
   noticeT: { flex: 1, minWidth: 0, fontFamily: fonts.sans400, fontSize: 13, lineHeight: 17 },
-  moves: { flexDirection: 'row', gap: px(6), padding: px(8), borderTopWidth: S.hairline },
-  move: { flex: 1, minHeight: hit(40), alignItems: 'center', justifyContent: 'center', borderWidth: S.border },
+  moves: { flexDirection: 'row', gap: px(spacing[6]), padding: px(spacing[8]), borderTopWidth: S.hairline },
+  move: { flex: 1, minHeight: hit(controlSize[40]), alignItems: 'center', justifyContent: 'center', borderRadius: radius.control, borderWidth: S.border },
 }));

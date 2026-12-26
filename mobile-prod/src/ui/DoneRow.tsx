@@ -6,7 +6,7 @@ import { memo, useRef } from 'react';
 import { Pressable, StyleSheet, type StyleProp, View, type ViewStyle } from 'react-native';
 import { Checkbox } from './Checkbox';
 import { Marquee } from './Marquee';
-import { size as S, type as T } from './tokens';
+import { size as S, type as T, spacing, controlSize } from './tokens';
 import { useTheme } from './useTheme';
 
 type Props = {
@@ -46,10 +46,10 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
     height: S.doneRow,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: px(8),
-    paddingRight: px(8),
+    gap: px(spacing[8]),
+    paddingRight: px(spacing[8]),
     borderTopWidth: S.hairline,
   },
-  placeholder: { width: hit(40) },
+  placeholder: { width: hit(controlSize[40]) },
   title: { flex: 1, minWidth: 0, textDecorationLine: 'line-through' },
 }));

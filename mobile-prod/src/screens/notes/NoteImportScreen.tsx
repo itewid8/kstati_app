@@ -11,6 +11,7 @@ import { Text } from '@/ui/ScaledText';
 import { Icon, IconButton, SectionBox, fonts, size as S, space, type as T, useTheme } from '@/ui';
 import { AccountHeader } from '../account/components/AccountHeader';
 import { Loading, PhoneNotice, Tick } from '../phone/PhoneParts';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 export type NoteRow = { key: string; title: string; meta: string; state: 'new' | 'done'; checked: boolean };
 export type NoteGroup = { key: string; title: string; rows: readonly NoteRow[] };
@@ -193,30 +194,30 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
   content: { paddingHorizontal: px(space.side) },
-  body: { marginTop: px(12), gap: px(10) },
-  box: { borderWidth: S.border },
-  pick: { padding: px(12), gap: px(12) },
+  body: { marginTop: px(spacing[12]), gap: px(spacing[10]) },
+  box: { borderRadius: radius.control, borderWidth: S.border },
+  pick: { padding: px(spacing[12]), gap: px(spacing[12]) },
   formats: T.rowMeta,
-  source: { minHeight: hit(52), paddingLeft: px(10), paddingRight: px(8), flexDirection: 'row', alignItems: 'center', gap: px(10) },
-  text: { flex: 1, minWidth: 0, gap: px(3) },
+  source: { minHeight: hit(controlSize[52]), paddingLeft: px(spacing[10]), paddingRight: px(spacing[8]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
+  text: { flex: 1, minWidth: 0, gap: px(spacing[3]) },
   title: { ...T.rowTitle },
   meta: T.rowMeta,
-  small: { height: 32, paddingHorizontal: px(10), borderWidth: S.border, justifyContent: 'center' },
+  small: { height: controlSize[32], paddingHorizontal: px(spacing[10]), borderRadius: radius.control, borderWidth: S.border, justifyContent: 'center' },
   smallText: T.small,
-  step: { paddingHorizontal: px(10), paddingVertical: px(10), flexDirection: 'row', gap: px(10) },
-  num: { width: 20, fontFamily: fonts.mono600, fontSize: 11, lineHeight: 19 },
+  step: { paddingHorizontal: px(spacing[10]), paddingVertical: px(spacing[10]), flexDirection: 'row', gap: px(spacing[10]) },
+  num: { width: controlSize[20], fontFamily: fonts.mono600, fontSize: 11, lineHeight: 19 },
   stepText: { flex: 1, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
-  more: { height: hit(S.row), paddingHorizontal: px(10), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline },
-  head: { height: hit(S.sectionHeader), paddingHorizontal: px(8), flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  more: { height: hit(S.row), paddingHorizontal: px(spacing[10]), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: S.hairline },
+  head: { height: hit(S.sectionHeader), paddingHorizontal: px(spacing[8]), flexDirection: 'row', alignItems: 'center', borderRadius: radius.compact, gap: px(spacing[8]) },
   headText: T.section,
-  row: { minHeight: hit(56), paddingHorizontal: px(10), paddingVertical: px(6), flexDirection: 'row', alignItems: 'center', gap: px(10), borderTopWidth: S.hairline },
+  row: { minHeight: hit(controlSize[56]), paddingHorizontal: px(spacing[10]), paddingVertical: px(spacing[6]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]), borderTopWidth: S.hairline },
   faded: { opacity: 0.4 },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: px(12), paddingHorizontal: px(space.side), gap: px(10), borderTopWidth: S.hairline },
-  dest: { height: hit(40), paddingHorizontal: px(10), borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(10) },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: px(spacing[12]), paddingHorizontal: px(space.side), gap: px(spacing[10]), borderTopWidth: S.hairline },
+  dest: { height: hit(controlSize[40]), paddingHorizontal: px(spacing[10]), borderRadius: radius.control, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
   destLabel: T.fieldLabel,
   destValue: { flex: 1, ...T.rowTitle },
-  buttons: { flexDirection: 'row', gap: px(8) },
-  button: { height: hit(44), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  buttons: { flexDirection: 'row', gap: px(spacing[8]) },
+  button: { height: hit(controlSize[44]), borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   main: { flex: 2 },
   buttonText: T.action,
 }));

@@ -29,6 +29,7 @@ import { TITLE_MAX } from './limits';
 import { titleShift } from './revealMath';
 import { ET } from './text';
 import { useWebAutoHeight } from './webAutoHeight';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 /** Верх полей под заголовком */
 /** Заголовок в одну строку: 28 + отступ 8 + линия */
@@ -269,7 +270,7 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
             accessibilityRole="button"
             accessibilityLabel={creating ? 'Отмена' : 'Удалить'}
             onPress={onSecondary}
-            style={[styles.button, onToggleDone ? [styles.trash, { borderColor: c.red, backgroundColor: c.panel }] : [styles.delete, { borderColor: creating ? c.border : c.red, backgroundColor: c.panel }]]}
+            style={[styles.button, onToggleDone ? [styles.trash, { borderColor: c.border, backgroundColor: c.panel }] : [styles.delete, { borderColor: c.border, backgroundColor: c.panel }]]}
           >
             {onToggleDone ? (
               <Icon name="trash" size={20} color={c.red} />
@@ -291,7 +292,7 @@ export const EditorScaffold = memo(function EditorScaffold(props: Props) {
               {combined && smallToggle ? null : done ? (
                 <Icon name="undo" size={18} color={c.text} />
               ) : (
-                <View style={[styles.checkBox, { borderColor: c.text }]} />
+                <View style={[styles.checkBox, { borderColor: c.hairStrong }]} />
               )}
               <Text
                 numberOfLines={2}
@@ -348,21 +349,21 @@ export const Notice = memo(function Notice({ label, text, tone }: EditorNotice) 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
   side: { position: 'absolute', left: px(space.side), right: px(space.side) },
-  head: { flexDirection: 'row', alignItems: 'center', gap: px(8) },
-  headIcon: { width: S.iconButton, height: S.iconButton, borderWidth: S.border, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]) },
+  headIcon: { width: S.iconButton, height: S.iconButton, borderRadius: radius.control, borderWidth: S.border, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   backArrow: { transform: [{ rotate: '180deg' }] },
-  headLead: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: px(10) },
-  kind: { height: S.iconButton, borderWidth: S.border, paddingHorizontal: px(10), maxWidth: '70%', flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(6) },
-  titleBox: { paddingLeft: px(12), paddingBottom: px(8), borderBottomWidth: S.border },
+  headLead: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
+  kind: { height: S.iconButton, borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: px(spacing[10]), maxWidth: '70%', flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: px(spacing[6]) },
+  titleBox: { paddingLeft: px(spacing[12]), paddingBottom: px(spacing[8]), borderBottomWidth: S.border },
   strip: { position: 'absolute', left: 0, top: 2, bottom: 10, width: S.strip },
   stripPart: { flex: 1 },
   /** Поле названия без своих отступов — текст там же, где у заголовка-текста */
   titleInput: { padding: 0, margin: 0, maxHeight: TITLE_MAX_HEIGHT },
   scroll: { position: 'absolute', left: 0, right: 0, ...WEB_SCROLL },
-  content: { paddingHorizontal: px(space.side), paddingBottom: px(16), gap: px(10) },
+  content: { paddingHorizontal: px(space.side), paddingBottom: px(spacing[16]), gap: px(spacing[10]) },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopWidth: S.hairline },
-  actions: { height: BUTTON, flexDirection: 'row', gap: px(8) },
-  button: { borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  actions: { height: BUTTON, flexDirection: 'row', gap: px(spacing[8]) },
+  button: { borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   /** Основное действие вдвое шире удаления */
   delete: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   save: { flexGrow: 2, flexShrink: 1, flexBasis: 0 },
@@ -370,21 +371,22 @@ const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   trash: { width: BUTTON },
   toggle: { flexGrow: 1.5, flexShrink: 1, flexBasis: 0 },
   /** Отступы внутри, чтобы не сбивать соотношение ширин кнопок */
-  toggleInner: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: px(8), paddingHorizontal: px(6) },
-  toggleInnerSmall: { gap: px(6), paddingHorizontal: px(2) },
+  toggleInner: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]), paddingHorizontal: px(spacing[6]) },
+  toggleInnerSmall: { gap: px(spacing[6]), paddingHorizontal: px(spacing[2]) },
   saveCompact: { flexGrow: 1 },
-  checkBox: { width: S.checkbox, height: S.checkbox, flexShrink: 0, borderWidth: S.border },
+  checkBox: { width: S.checkbox, height: S.checkbox, flexShrink: 0, borderRadius: radius.mark, borderWidth: S.border },
   toggleText: { flexShrink: 1, fontSize: 10, lineHeight: 13, letterSpacing: 0 },
   toggleTextSmall: { fontSize: 9, lineHeight: 12 },
   toggleTextCenter: { textAlign: 'center' },
   notice: {
-    minHeight: hit(40),
+    minHeight: hit(controlSize[40]),
     overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: px(8),
-    paddingLeft: px(11),
-    paddingRight: px(8),
+    gap: px(spacing[8]),
+    paddingLeft: px(spacing[11]),
+    paddingRight: px(spacing[8]),
+    borderRadius: radius.control,
     borderWidth: S.border,
   },
   noticeStrip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: S.strip },

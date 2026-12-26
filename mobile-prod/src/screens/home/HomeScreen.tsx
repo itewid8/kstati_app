@@ -13,6 +13,7 @@ import { FeedRow } from '../lists/components/FeedRow';
 import { ADD_KINDS, AddSheet } from './AddSheet';
 import { SearchScreen } from './SearchScreen';
 import type { HomeHit, HomeKind, HomeProps } from './types';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 const HOLD = 360;
 /** Дел на сегодня без «Ещё» */
@@ -89,7 +90,7 @@ function QuickAdd({ onCreate }: { onCreate: (kind: HomeKind) => void }) {
           style={(st) => [s.cell, i > 0 && [s.cellNext, { borderLeftColor: c.border }], dim(st)]}>
           <View>
             <Glyph name={glyph} color={c.text} />
-            <View style={[s.plus, { borderColor: c.text, backgroundColor: c.panel, boxShadow: `0 0 0 1px ${c.panel}` }]}>
+            <View style={[s.plus, { borderColor: c.border, backgroundColor: c.panel, boxShadow: `0 0 0 1px ${c.panel}` }]}>
               <Svg width={6} height={6} viewBox="0 0 6 6"><Path d="M3 0v6M0 3h6" stroke={c.text} strokeWidth={1.2} /></Svg>
             </View>
           </View>
@@ -178,7 +179,7 @@ function Home(p: HomeProps) {
       {WINTER ? <Snowfall /> : null}
       <ScrollView showsVerticalScrollIndicator={false}
         style={{ marginTop: barTop + S.topBarHeight, marginBottom: p.insets.bottom + density.bottom + WIN.bottom }}
-        contentContainerStyle={[s.content, { paddingTop: contentTop - barTop - S.topBarHeight, paddingBottom: density.px(8) }]}>
+        contentContainerStyle={[s.content, { paddingTop: contentTop - barTop - S.topBarHeight, paddingBottom: density.px(spacing[8]) }]}>
         <QuickAdd onCreate={createItem} />
         {p.offline ? <Notice text="Нет сети" action={p.pending ? `Ждут ${p.pending}` : undefined} onPress={p.onSync} />
           : p.rejected ? <Notice danger text={p.rejected === 1 ? 'Правка не отправлена' : `Не отправлено правок: ${p.rejected}`} onPress={p.onSync} /> : null}
@@ -239,21 +240,21 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   root: { flex: 1 },
   bar: { position: 'absolute', left: space.side, right: space.side },
   nav: { position: 'absolute', left: space.side, right: space.side },
-  content: { paddingHorizontal: space.side, gap: px(15) },
-  quick: { height: px(66), marginBottom: px(13), flexDirection: 'row', borderWidth: S.border },
-  cell: { flex: 1, minWidth: 0, paddingTop: px(4), alignItems: 'center', justifyContent: 'center', gap: px(6) },
+  content: { paddingHorizontal: space.side, gap: px(spacing[15]) },
+  quick: { height: px(66), marginBottom: px(spacing[13]), flexDirection: 'row', borderRadius: radius.section, borderWidth: S.border },
+  cell: { flex: 1, minWidth: 0, paddingTop: px(spacing[4]), alignItems: 'center', justifyContent: 'center', borderRadius: radius.control, gap: px(spacing[6]) },
   cellNext: { borderLeftWidth: S.border },
-  plus: { position: 'absolute', left: px(11) + 6, top: -4, width: 12, height: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  plus: { position: 'absolute', left: px(11) + 6, top: -4, width: controlSize[12], height: controlSize[12], borderRadius: radius.mark, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center' },
   strip: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
   half: { flex: 1 },
-  main: { flex: 1, minWidth: 0, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: px(8), paddingVertical: px(5), paddingRight: px(10) },
-  copy: { flex: 1, minWidth: 0, gap: px(2) },
+  main: { flex: 1, minWidth: 0, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]), paddingVertical: px(spacing[5]), paddingRight: px(spacing[10]) },
+  copy: { flex: 1, minWidth: 0, gap: px(spacing[2]) },
   done: { textDecorationLine: 'line-through' },
-  line: { justifyContent: 'center', paddingHorizontal: px(12) },
+  line: { justifyContent: 'center', paddingHorizontal: px(spacing[12]) },
   lineText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 17 },
-  notice: { minHeight: px(40), paddingLeft: px(8), paddingRight: px(10), borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(8) },
+  notice: { minHeight: px(controlSize[40]), paddingLeft: px(spacing[8]), paddingRight: px(spacing[10]), borderRadius: radius.control, borderWidth: S.border, flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]) },
   noticeText: { flex: 1, minWidth: 0, fontFamily: fonts.sans500, fontSize: 14, lineHeight: 17 },
-  sheet: { paddingHorizontal: space.side, paddingBottom: 18, gap: px(12) },
-  box: { borderWidth: S.border },
+  sheet: { paddingHorizontal: space.side, paddingBottom: spacing[18], gap: px(spacing[12]) },
+  box: { borderRadius: radius.section, borderWidth: S.border },
 }));

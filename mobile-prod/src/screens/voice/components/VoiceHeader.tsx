@@ -10,6 +10,7 @@ import { fonts, Icon, size as S, type as T, useTheme } from '@/ui';
 import type { VoiceRate, VoiceSheetHeader } from '../types';
 import { sentenceCase } from './SheetActions';
 import { Waveform } from './Waveform';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 /** Столбиков в волне */
 const BARS = 40;
@@ -76,13 +77,13 @@ const RateButtons = memo(function RateButtons({ rate }: { rate: VoiceRate }) {
 });
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: px(10) },
-  timer: { flexDirection: 'row', alignItems: 'center', gap: px(7) },
+  head: { flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
+  timer: { flexDirection: 'row', alignItems: 'center', gap: px(spacing[7]) },
   dot: { width: 8, height: 8, borderRadius: 4 },
   time: { fontFamily: fonts.mono600, fontSize: 12 },
-  badge: { minHeight: 26, borderWidth: S.border, flexShrink: 1, paddingHorizontal: px(8), justifyContent: 'center' },
+  badge: { minHeight: controlSize[26], borderRadius: radius.compact, borderWidth: S.border, flexShrink: 1, paddingHorizontal: px(spacing[8]), justifyContent: 'center' },
   badgeText: T.small,
   note: { flexShrink: 1, ...T.rowMeta },
-  rate: { flexDirection: 'row', marginRight: -8 },
-  rateBtn: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
+  rate: { flexDirection: 'row', marginRight: -spacing[8] },
+  rateBtn: { width: hit(controlSize[44]), height: hit(controlSize[44]), alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
 }));

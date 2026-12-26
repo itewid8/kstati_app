@@ -9,6 +9,7 @@ import { Text } from '@/ui/ScaledText';
 import type { LinkRow } from '@/adapters/links';
 import { BottomSheet, Checkbox, SectionBox, fonts, size as S, useTheme } from '@/ui';
 import { LinkRowView } from './LinkRowView';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 export type LinkDeleteSheetProps = {
   visible: boolean;
@@ -76,12 +77,12 @@ export const LinkDeleteSheet = memo(function LinkDeleteSheet({ visible, what, ro
 });
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  intro: { gap: px(4) },
+  intro: { gap: px(spacing[4]) },
   title: { fontFamily: fonts.sans600, fontSize: 17, lineHeight: 22 },
   body: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 20 },
   note: { fontFamily: fonts.sans500, fontSize: 13, lineHeight: 18 },
   list: { maxHeight: S.sectionHeader + S.border * 2 + S.row * 6, overflow: 'hidden' },
-  actions: { flexDirection: 'row', gap: px(8), minHeight: hit(44) },
-  button: { flex: 1, minHeight: hit(44), paddingHorizontal: px(8), paddingVertical: px(4), borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
+  actions: { flexDirection: 'row', gap: px(spacing[8]), minHeight: hit(controlSize[44]) },
+  button: { flex: 1, minHeight: hit(controlSize[44]), paddingHorizontal: px(spacing[8]), paddingVertical: px(spacing[4]), borderRadius: radius.control, borderWidth: S.hairline, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 18, textAlign: 'center' },
 }));

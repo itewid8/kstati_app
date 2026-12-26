@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import type { PhoneBlock as Block } from '@/lib/calendarLayout';
 import { Icon, fonts, tint, useTheme } from '@/ui';
+import { radius, spacing } from '@/ui/tokens';
 
 export type PhoneBlockSize = { title: number; time: number; icon: number; padding: number };
 export const WEEK_PHONE: PhoneBlockSize = { title: 8, time: 7, icon: 7, padding: 3 };
@@ -65,9 +66,9 @@ export const PhoneBlock = memo(function PhoneBlock({ block, left, top, title, ti
 
 const styles = StyleSheet.create({
   abs: { position: 'absolute' },
-  strip: { borderWidth: 1, borderStyle: 'dashed' },
-  block: { borderWidth: 1, borderStyle: 'dashed', overflow: 'hidden' },
+  strip: { borderRadius: radius.compact, borderWidth: 1, borderStyle: 'dashed' },
+  block: { borderRadius: radius.compact, borderWidth: 1, borderStyle: 'dashed', overflow: 'hidden' },
   title: { fontFamily: fonts.sans600 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginTop: spacing[1] },
   time: { fontFamily: fonts.mono400, flexShrink: 1 },
 });

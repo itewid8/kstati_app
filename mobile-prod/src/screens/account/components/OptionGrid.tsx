@@ -3,6 +3,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { size as S, type as T, useTheme } from '@/ui';
+import { spacing, radius } from '@/ui/tokens';
 
 export type Option<K extends string> = { key: K; label: string };
 
@@ -50,9 +51,9 @@ function OptionGridInner<K extends string>({ options, value, onChange, inset = f
 export const OptionGrid = memo(OptionGridInner) as typeof OptionGridInner;
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
-  inset: { padding: px(7) },
-  grid: { flexDirection: 'row', borderWidth: S.border },
-  option: { flex: 1, flexBasis: 0, minWidth: 0, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center' },
+  inset: { padding: px(spacing[7]) },
+  grid: { flexDirection: 'row', borderRadius: radius.control, borderWidth: S.border },
+  option: { flex: 1, flexBasis: 0, minWidth: 0, paddingHorizontal: spacing[2], alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
   next: { borderLeftWidth: S.border },
   small: { fontSize: 9, letterSpacing: 0 },
 }));

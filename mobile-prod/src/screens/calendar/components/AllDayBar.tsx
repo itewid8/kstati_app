@@ -12,7 +12,7 @@ import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import { fitTextLines } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
 import { Hatch, Icon, LONG_PRESS_MS, Marquee, fonts, tint, useLift, useTheme, type LiftHandler } from '@/ui';
-import { palettes } from '@/ui/tokens';
+import { palettes, spacing, radius } from '@/ui/tokens';
 import { EventMarks } from './EventMarks';
 import { PeopleFill, PeopleTip } from './PeopleColor';
 
@@ -152,7 +152,7 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
       onLongPress={lift.onLongPress}
       {...lift.menu}
       delayLongPress={LONG_PRESS_MS}
-      style={[styles.bar, { left: x, top: y, width, height, paddingLeft, paddingTop, paddingRight: multiline ? 1 : PAD_RIGHT }]}
+      style={[styles.bar, { left: x, top: y, width, height, paddingLeft, paddingTop, paddingRight: multiline ? spacing[1] : PAD_RIGHT }]}
     >
       <PeopleFill colors={colors} alpha={c.tintAlpha} />
       {props.hidden ? <Hatch /> : null}
@@ -175,16 +175,16 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
 });
 
 const styles = StyleSheet.create({
-  bar: { position: 'absolute', overflow: 'hidden', paddingRight: PAD_RIGHT },
-  phone: { borderWidth: 1, borderStyle: 'dashed' },
+  bar: { position: 'absolute', overflow: 'hidden', borderRadius: radius.compact, paddingRight: PAD_RIGHT },
+  phone: { borderRadius: radius.compact, borderWidth: 1, borderStyle: 'dashed' },
   /** Место значка высотой в первую строку названия */
   check: { flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
-  checkBox: { alignItems: 'center', justifyContent: 'center', backgroundColor: CHECK_BG },
+  checkBox: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.mark, backgroundColor: CHECK_BG },
   title: { fontFamily: fonts.sans600 },
   medium: { fontFamily: fonts.sans500 },
   rowTop: { alignItems: 'flex-start' },
-  row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   flex: { flex: 1, minWidth: 0 },
   /** Надпись диапазона справа: всегда целиком, сжимается только название */
-  range: { flexShrink: 0, marginLeft: 3, fontFamily: fonts.sans500, letterSpacing: 0, fontVariant: ['tabular-nums'] },
+  range: { flexShrink: 0, marginLeft: spacing[3], fontFamily: fonts.sans500, letterSpacing: 0, fontVariant: ['tabular-nums'] },
 });

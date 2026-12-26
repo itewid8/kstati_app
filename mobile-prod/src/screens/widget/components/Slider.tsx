@@ -6,6 +6,7 @@ import { memo, useCallback, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useTheme } from '@/ui';
+import { radius } from '@/ui/tokens';
 
 type Props = { value: number; onChange?: (value: number) => void; accessibilityLabel: string };
 
@@ -64,6 +65,7 @@ const styles = StyleSheet.create({
     right: 0,
     top: (AREA - TRACK) / 2,
     height: TRACK,
+    borderRadius: radius.mark,
     borderWidth: StyleSheet.hairlineWidth,
   },
   fill: { position: 'absolute', left: 0, top: (AREA - TRACK) / 2, height: TRACK },
@@ -71,6 +73,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: (AREA - THUMB) / 2,
     width: THUMB,
+    borderRadius: radius.mark,
     height: THUMB,
   },
 });

@@ -2,7 +2,7 @@ import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { Marquee } from './Marquee';
-import { size as S, type as T } from './tokens';
+import { radius, size as S, type as T, spacing } from './tokens';
 import { useTheme } from './useTheme';
 import { SnowCap } from './winter/Winter';
 
@@ -40,7 +40,7 @@ function TabsInner<K extends string>({ items, value, onChange, variant = 'tabs',
   const { width } = useWindowDimensions();
   const view = variant === 'view';
   return (
-    <View style={[styles.row, { height: view ? S.viewSwitch : tab }, style]}>
+    <View style={[styles.row, { height: view ? S.viewSwitch : tab, backgroundColor: c.panel }, style]}>
       {items.map((item, i) => {
         const on = item.key === value;
         const text = view ? (on ? T.viewActive : T.view) : on ? T.tabActive : T.tab;
@@ -54,7 +54,7 @@ function TabsInner<K extends string>({ items, value, onChange, variant = 'tabs',
               style={[
                 styles.button,
                 view && styles.fitButton,
-                { borderColor: c.border, backgroundColor: on ? c.text : c.panel },
+                { borderColor: c.border, backgroundColor: on ? c.text : 'transparent' },
                 i > 0 && (view ? styles.noLeft : styles.overlap),
               ]}
             >
@@ -73,7 +73,7 @@ function TabsInner<K extends string>({ items, value, onChange, variant = 'tabs',
 export const Tabs = memo(TabsInner) as typeof TabsInner;
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
-  row: { flexDirection: 'row' },
+  row: { flexDirection: 'row', borderRadius: radius.control },
   cell: { flex: 1, minWidth: 0 },
   /** Много людей: ширина по имени, свободное место поровну */
   tightCell: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 },
@@ -81,12 +81,13 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   button: {
     flex: 1,
     borderWidth: S.border,
+    borderRadius: radius.control,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: px(4),
+    gap: px(spacing[4]),
   },
-  fitButton: { paddingHorizontal: px(9) },
+  fitButton: { paddingHorizontal: px(spacing[9]) },
   overlap: { marginLeft: -S.border },
   noLeft: { borderLeftWidth: 0 },
   dot: { width: 8, height: 8 },

@@ -9,6 +9,7 @@ import { Text } from '@/ui/ScaledText';
 import type { SpendView } from '@/adapters/account/spend';
 import { Icon, SectionBox, fonts, size as S, space, useTheme } from '@/ui';
 import { AccountHeader } from './components/AccountHeader';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 export type SpendPeriod = { key: number; label: string; on: boolean };
 
@@ -65,7 +66,7 @@ export const SpendScreen = memo(function SpendScreen({ periods, view, insets = N
               <Pressable
                 accessibilityRole="button"
                 onPress={onRetry}
-                style={[styles.chip, { alignSelf: 'flex-start', borderColor: c.accent, backgroundColor: c.alt }]}
+                style={[styles.chip, { alignSelf: 'flex-start', borderColor: c.border, backgroundColor: c.alt }]}
               >
                 <Text style={[styles.chipText, { color: c.text }]}>Повторить</Text>
               </Pressable>
@@ -163,26 +164,26 @@ export const SpendScreen = memo(function SpendScreen({ periods, view, insets = N
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: px(space.side) },
-  body: { marginTop: px(12), gap: px(8) },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: px(6) },
-  chip: { minHeight: hit(44), minWidth: 44, paddingHorizontal: px(12), borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  body: { marginTop: px(spacing[12]), gap: px(spacing[8]) },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: px(spacing[6]) },
+  chip: { minHeight: hit(controlSize[44]), minWidth: controlSize[44], paddingHorizontal: px(spacing[12]), borderRadius: radius.compact, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   chipText: { fontFamily: fonts.sans500, fontSize: 13 },
-  wait: { marginTop: px(24) },
-  box: { borderWidth: S.hairline, padding: px(12), gap: px(6) },
+  wait: { marginTop: px(spacing[24]) },
+  box: { borderRadius: radius.control, borderWidth: S.hairline, padding: px(spacing[12]), gap: px(spacing[6]) },
   total: { fontFamily: fonts.sans600, fontSize: 28, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
-  totals: { flexDirection: 'row', flexWrap: 'wrap', marginTop: px(8), gap: px(8) },
-  cell: { flexGrow: 1, flexShrink: 1, flexBasis: 76, minWidth: 76, gap: px(3) },
+  totals: { flexDirection: 'row', flexWrap: 'wrap', marginTop: px(spacing[8]), gap: px(spacing[8]) },
+  cell: { flexGrow: 1, flexShrink: 1, flexBasis: 76, minWidth: 76, gap: px(spacing[3]) },
   cellValue: { fontFamily: fonts.sans500, fontSize: 17, fontVariant: ['tabular-nums'] },
-  chart: { padding: px(10), gap: px(6) },
-  bars: { height: BARS_H, flexDirection: 'row', alignItems: 'flex-end', gap: px(2) },
+  chart: { padding: px(spacing[10]), gap: px(spacing[6]) },
+  bars: { height: BARS_H, flexDirection: 'row', alignItems: 'flex-end', gap: px(spacing[2]) },
   barSlot: { flex: 1, height: BARS_H, justifyContent: 'flex-end' },
-  bar: { width: '100%',},
+  bar: { borderRadius: radius.mark, width: '100%',},
   axis: { flexDirection: 'row', justifyContent: 'space-between' },
-  row: { minHeight: hit(52), paddingHorizontal: px(10), paddingVertical: px(6), flexDirection: 'row', alignItems: 'center', gap: px(10) },
-  text: { flex: 1, minWidth: 0, gap: px(3) },
+  row: { minHeight: hit(controlSize[52]), paddingHorizontal: px(spacing[10]), paddingVertical: px(spacing[6]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
+  text: { flex: 1, minWidth: 0, gap: px(spacing[3]) },
   title: { fontFamily: fonts.sans500, fontSize: 14 },
   meta: { fontFamily: fonts.sans500, fontSize: 13 },
   value: { fontFamily: fonts.sans500, fontSize: 13, fontVariant: ['tabular-nums'] },
   rate: { flexDirection: 'row' },
-  rateBtn: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
+  rateBtn: { width: hit(controlSize[44]), height: hit(controlSize[44]), alignItems: 'center', borderRadius: radius.control, justifyContent: 'center' },
 }));

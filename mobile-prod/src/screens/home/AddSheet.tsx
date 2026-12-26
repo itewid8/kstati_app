@@ -5,6 +5,7 @@ import { Glyph, SheetHead, size as S, space, type as T, useTheme, type GlyphName
 import { createDensityStyles } from '@/ui/density';
 import { Text } from '@/ui/ScaledText';
 import type { HomeKind } from './types';
+import { spacing, radius } from '@/ui/tokens';
 
 /** Вид, значок, подпись, подпись для чтения с экрана в шторке */
 export const ADD_KINDS: readonly { kind: HomeKind; glyph: GlyphName; label: string; name: string }[] = [
@@ -51,9 +52,9 @@ export function AddSheet({ visible, onClose, onCreate }: { visible: boolean; onC
 }
 
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
-  body: { paddingHorizontal: space.side, paddingBottom: 18, gap: px(12) },
-  tiles: { height: px(78), flexDirection: 'row', borderWidth: S.border },
-  tile: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: px(7) },
+  body: { paddingHorizontal: space.side, paddingBottom: spacing[18], gap: px(spacing[12]) },
+  tiles: { height: px(78), flexDirection: 'row', borderRadius: radius.control, borderWidth: S.border },
+  tile: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control, gap: px(spacing[7]) },
   next: { borderLeftWidth: S.border },
   pressed: { opacity: 0.55 },
 }));

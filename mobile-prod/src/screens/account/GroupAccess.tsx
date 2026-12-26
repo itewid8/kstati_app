@@ -6,6 +6,7 @@ import { createDensityStyles } from '@/ui/density';
 import { Text } from '@/ui/ScaledText';
 import { ErrorLine } from './components/ErrorLine';
 import { GroupFrame } from './GroupFrame';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 export type AccessChoice = { selectOnly: boolean; marks: Record<string, boolean> };
 export type AccessRow = { id: string; title: string; detail: string; done: boolean; only: boolean };
@@ -79,7 +80,7 @@ function Box({ checked }: { checked: boolean }) {
   const styles = useStyles();
   const { c } = useTheme();
   return (
-    <View style={[styles.box, { borderColor: c.text, backgroundColor: checked ? c.text : 'transparent' }]}>
+    <View style={[styles.box, { borderColor: c.hairStrong, backgroundColor: checked ? c.text : 'transparent' }]}>
       {checked ? <Icon name="check" size={12} color={c.bg} /> : null}
     </View>
   );
@@ -293,7 +294,7 @@ export function GroupAccess(props: ReviewProps) {
                 onPress={() => setChoice({ ...choice, selectOnly: mode.selectOnly })}
                 style={[styles.row, { backgroundColor: c.panel, borderTopColor: c.hair }]}
               >
-                <View style={[styles.radio, { borderColor: c.text }]}>
+                <View style={[styles.radio, { borderColor: c.hairStrong }]}>
                   {checked && <View style={[styles.dot, { backgroundColor: c.text }]} />}
                 </View>
                 <Text style={[T.rowTitle, styles.grow, { color: c.text }]}>{mode.title}</Text>
@@ -363,12 +364,12 @@ export function GroupAccess(props: ReviewProps) {
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
   fit: { flexShrink: 0 },
-  grow: { flex: 1, minWidth: 0, gap: px(2) },
-  row: { minHeight: hit(S.row), paddingHorizontal: px(10), paddingVertical: px(6), borderTopWidth: S.hairline, flexDirection: 'row', alignItems: 'center', gap: px(10) },
-  box: { width: S.checkbox, height: S.checkbox, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  grow: { flex: 1, minWidth: 0, gap: px(spacing[2]) },
+  row: { minHeight: hit(S.row), paddingHorizontal: px(spacing[10]), paddingVertical: px(spacing[6]), borderTopWidth: S.hairline, flexDirection: 'row', alignItems: 'center', gap: px(spacing[10]) },
+  box: { width: S.checkbox, height: S.checkbox, borderRadius: radius.mark, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   lock: { width: S.checkbox, alignItems: 'center' },
   done: { textDecorationLine: 'line-through' },
   /** Круглый: выбор одного варианта */
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  radio: { width: controlSize[20], height: controlSize[20], borderRadius: 10, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5 },
 }));

@@ -17,6 +17,7 @@ import { AccountPage, MenuRow, MenuSection, MenuSwitch } from './components/Acco
 import { OptionGrid, type Option } from './components/OptionGrid';
 import { ScaleSlider } from './components/ScaleSlider';
 import { SaveBar } from './components/SaveBar';
+import { spacing, radius, controlSize } from '@/ui/tokens';
 
 export type RecognitionLang = 'ru' | 'en' | 'auto';
 
@@ -237,7 +238,7 @@ const ThemePicker = memo(function ThemePicker({ value, onChange }: ThemePickerPr
               </View>
               {selected ? (
                 <>
-                  <View style={[styles.thumbOutline, { borderColor: c.text }]} />
+                  <View style={[styles.thumbOutline, { borderColor: c.hairStrong }]} />
                   <View style={[styles.thumbCheck, { backgroundColor: c.text }]}>
                     <Svg width={13} height={13} viewBox="0 0 13 13" fill="none">
                       <Path d="M2.5 6.8 5.3 9.5 10.5 3.8" stroke={c.bg} strokeWidth={2} />
@@ -533,50 +534,52 @@ export const SettingsScreen = memo(function SettingsScreen(props: SettingsScreen
 });
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  thumbs: { flexDirection: 'row', gap: px(9), padding: px(8) },
+  thumbs: { flexDirection: 'row', gap: px(spacing[9]), padding: px(spacing[8]) },
   /** minWidth 0: на ширине 320 подпись сжимается, а не распирает колонку */
   thumbOption: { flex: 1, minWidth: 0 },
   thumbFrame: { alignSelf: 'stretch', height: px(67) },
   thumbFrameNarrow: { height: px(57) },
-  thumb: { flex: 1, borderWidth: S.border, overflow: 'hidden', flexDirection: 'row' },
+  thumb: { flex: 1, borderRadius: radius.control, borderWidth: S.border, overflow: 'hidden', flexDirection: 'row' },
   /** Обводка снаружи: размер миниатюры не меняется */
-  thumbOutline: { position: 'absolute', top: -3, right: -3, bottom: -3, left: -3, borderWidth: S.border },
-  thumbCheck: { position: 'absolute', right: 0, bottom: 0, width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
+  thumbOutline: { position: 'absolute', top: -3, right: -3, bottom: -3, left: -3, borderRadius: radius.control, borderWidth: S.border },
+  thumbCheck: { position: 'absolute', right: 0, bottom: 0, width: controlSize[18], height: controlSize[18], alignItems: 'center', borderRadius: radius.mark, justifyContent: 'center' },
   thumbPane: { flex: 1, overflow: 'hidden' },
-  thumbLabel: { ...T.tab, marginTop: px(8), maxWidth: '100%' },
+  thumbLabel: { ...T.tab, marginTop: px(spacing[8]), maxWidth: '100%' },
   thumbLabelNarrow: { fontSize: 9, letterSpacing: 0 },
-  panel: { padding: px(8) },
+  panel: { padding: px(spacing[8]) },
   exampleTitle: { fontFamily: fonts.sans700, fontSize: 16, lineHeight: 20, letterSpacing: -0.3 },
   exampleRow: {
-    marginTop: px(7),
-    minHeight: px(40),
-    paddingHorizontal: px(8),
+    marginTop: px(spacing[7]),
+    minHeight: px(controlSize[40]),
+    paddingHorizontal: px(spacing[8]),
+    borderRadius: radius.control,
     borderWidth: S.hairline,
     borderLeftWidth: S.strip,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: px(8),
+    gap: px(spacing[8]),
   },
   exampleText: { flex: 1, minWidth: 0, fontFamily: fonts.sans600, fontSize: 14, lineHeight: 17 },
   exampleTime: { fontFamily: fonts.mono600, fontSize: 12 },
-  recPanel: { borderTopWidth: S.hairline },
-  wave: { height: px(40), marginTop: px(8), marginBottom: px(14), flexDirection: 'row', alignItems: 'center', gap: px(3) },
+  recPanel: { borderRadius: radius.section, borderTopWidth: S.hairline },
+  wave: { height: px(controlSize[40]), marginTop: px(spacing[8]), marginBottom: px(spacing[14]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[3]) },
   waveBar: { flex: 1, maxWidth: px(6) },
   recCaption: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13 },
   recButton: {
-    marginTop: px(10),
+    marginTop: px(spacing[10]),
     minHeight: hit(S.row),
-    paddingHorizontal: px(12),
+    paddingHorizontal: px(spacing[12]),
+    borderRadius: radius.control,
     borderWidth: S.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: px(8),
+    gap: px(spacing[8]),
   },
   /** userSelect: при удержании в браузере текст кнопки не выделяется */
   recButtonText: { ...T.action, userSelect: 'none' },
   recButtonTextNarrow: { fontSize: 10 },
-  aboutHeader: { paddingVertical: px(6), gap: px(4) },
+  aboutHeader: { paddingVertical: px(spacing[6]), gap: px(spacing[4]) },
   aboutName: { fontFamily: fonts.sans700, fontSize: 34, lineHeight: 38, letterSpacing: -1.7 },
   aboutVersion: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 13 },
   scaleExample: {},

@@ -5,6 +5,7 @@ import { ScreenTitle, size as S, space, useTheme } from '@/ui';
 import { AccountPage as MenuPage } from './AccountMenu';
 import { AccountHeader } from './AccountHeader';
 import { SaveBar } from './SaveBar';
+import { spacing } from '@/ui/tokens';
 
 export type PageInsets = { top: number; bottom: number };
 
@@ -65,7 +66,7 @@ export const AccountPage = memo(function AccountPage(props: Props) {
           <ScrollView
             // Непрозрачный фон: на web прозрачный слой прокрутки выключает субпиксельное сглаживание текста
             style={[styles.screen, { backgroundColor: c.bg }]}
-            contentContainerStyle={[styles.content, { paddingTop: insets.top + S.innerTop, paddingBottom: save ? 24 : insets.bottom + 18 }]}
+            contentContainerStyle={[styles.content, { paddingTop: insets.top + S.innerTop, paddingBottom: save ? spacing[24] : insets.bottom + 18 }]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
@@ -90,7 +91,7 @@ export const AccountPage = memo(function AccountPage(props: Props) {
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   screen: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: px(space.side) },
-  title: { marginTop: px(14) },
-  body: { marginTop: px(14), gap: px(10) },
-  footer: { marginTop: 'auto', paddingTop: px(24) },
+  title: { marginTop: px(spacing[14]) },
+  body: { marginTop: px(spacing[14]), gap: px(spacing[10]) },
+  footer: { marginTop: 'auto', paddingTop: px(spacing[24]) },
 }));

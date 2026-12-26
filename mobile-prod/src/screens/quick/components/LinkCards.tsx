@@ -6,6 +6,7 @@ import { Image, Linking, Platform, Pressable, StyleSheet, View, useWindowDimensi
 import { Text } from '@/ui/ScaledText';
 import { fonts, Icon, size as S, useTheme } from '@/ui';
 import { GENRE_LABEL, ORIGIN_LABEL, type WatchItem } from '@/lib/types';
+import { spacing, controlSize, radius } from '@/ui/tokens';
 
 /** previews: load — запросить данные сайтов, known — показать только уже полученные */
 export function LinkCards({ urls, poster, onRemove, outlined, previews }: { outlined?: boolean; previews?: 'load' | 'known'; urls?: string[]; poster?: string; onRemove?: (url: string) => void }) {
@@ -158,38 +159,38 @@ export function FilmPreview({ item, editing = false }: { item: WatchItem; editin
 }
 
 const useStyles = createDensityStyles(({ px, hit }) => StyleSheet.create({
-  stack: { gap: px(5), marginTop: px(6) },
+  stack: { gap: px(spacing[5]), marginTop: px(spacing[6]) },
   item: { flexDirection: 'row', alignItems: 'center' },
-  remove: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  row: { flex: 1, minWidth: 0, borderWidth: S.border, paddingHorizontal: px(10), paddingVertical: px(6), minHeight: hit(46), flexDirection: 'row', alignItems: 'center', gap: px(8) },
-  poster: { width: hit(40), height: hit(56),},
-  siteImage: { width: 72, height: 72 },
+  remove: { width: controlSize[44], minHeight: controlSize[44], alignItems: 'center', justifyContent: 'center' },
+  row: { flex: 1, minWidth: 0, borderRadius: radius.control, borderWidth: S.border, paddingHorizontal: px(spacing[10]), paddingVertical: px(spacing[6]), minHeight: hit(controlSize[46]), flexDirection: 'row', alignItems: 'center', gap: px(spacing[8]) },
+  poster: { width: hit(controlSize[40]), borderRadius: radius.compact, height: hit(controlSize[56]),},
+  siteImage: { width: 72, borderRadius: radius.compact, height: 72 },
   siteTitle: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 22 },
   siteText: { fontSize: 14, lineHeight: 19 },
   info: { flex: 1, minWidth: 0 },
-  outlined: { minHeight: px(61), paddingHorizontal: px(12) },
+  outlined: { minHeight: px(61), paddingHorizontal: px(spacing[12]) },
   hostMono: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 14 },
   host: { fontFamily: fonts.sans600, fontSize: 13 },
   path: { fontFamily: fonts.sans400, fontSize: 12 },
-  filmHead: { flexDirection: 'row', alignItems: 'center', gap: px(15) },
-  filmNarrow: { gap: px(12) },
-  filmEdit: { gap: px(10) },
-  filmCaption: { paddingTop: px(3) },
-  filmSourceGap: { marginTop: px(4), marginBottom: px(-6) },
-  filmPoster: { width: px(92), height: px(138),},
+  filmHead: { flexDirection: 'row', alignItems: 'center', gap: px(spacing[15]) },
+  filmNarrow: { gap: px(spacing[12]) },
+  filmEdit: { gap: px(spacing[10]) },
+  filmCaption: { paddingTop: px(spacing[3]) },
+  filmSourceGap: { marginTop: px(spacing[4]), marginBottom: px(-spacing[6]) },
+  filmPoster: { width: px(92), borderRadius: radius.compact, height: px(138),},
   filmPosterSmall: { width: px(80), height: px(120),},
-  filmPosterEdit: { width: px(48), height: px(72),},
+  filmPosterEdit: { width: px(controlSize[48]), height: px(72),},
   filmInfo: { flex: 1, minWidth: 0, justifyContent: 'center' },
-  filmTitle: { fontFamily: fonts.sans700, fontSize: 22, lineHeight: 26, letterSpacing: -0.88, marginBottom: px(5) },
+  filmTitle: { fontFamily: fonts.sans700, fontSize: 22, lineHeight: 26, letterSpacing: -0.88, marginBottom: px(spacing[5]) },
   filmMeta: { fontFamily: fonts.mono400, fontSize: 11, lineHeight: 16 },
-  filmSource: { minHeight: hit(44), flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', alignItems: 'center', columnGap: px(8) },
-  filmRating: { borderWidth: S.border, paddingVertical: px(2), paddingHorizontal: px(6) },
+  filmSource: { minHeight: hit(controlSize[44]), flexDirection: 'row', flexWrap: 'wrap', alignContent: 'center', alignItems: 'center', columnGap: px(spacing[8]) },
+  filmRating: { borderRadius: radius.control, borderWidth: S.border, paddingVertical: px(spacing[2]), paddingHorizontal: px(spacing[6]) },
   filmRatingText: { fontFamily: fonts.mono600, fontSize: 12, lineHeight: 16 },
   filmLink: { flexDirection: 'row', alignItems: 'center' },
   filmLinkText: { fontFamily: fonts.sans500, fontSize: 14, lineHeight: 19 },
-  filmAbout: { marginTop: px(15) },
-  filmAboutSmall: { marginTop: px(12) },
-  filmAboutEdit: { marginTop: px(10) },
+  filmAbout: { marginTop: px(spacing[15]) },
+  filmAboutSmall: { marginTop: px(spacing[12]) },
+  filmAboutEdit: { marginTop: px(spacing[10]) },
   filmDescription: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 21, letterSpacing: -0.1, ...(Platform.OS === 'web' && { textWrap: 'pretty' }) },
-  filmMore: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
+  filmMore: { minHeight: controlSize[44], alignSelf: 'flex-start', justifyContent: 'center' },
 }));

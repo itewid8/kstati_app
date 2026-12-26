@@ -8,7 +8,7 @@ import Svg, { ClipPath, Defs, LinearGradient, Path, Stop } from 'react-native-sv
 import { COLUMN, fitTextLines, textRoom, timeOptions, titlePlan, type ColumnBlock, type TimeRow } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
 import { useHatchId, HatchPattern, Icon, LONG_PRESS_MS, Marquee, fonts, useLift, useTheme, type LiftHandler } from '@/ui';
-import { palettes } from '@/ui/tokens';
+import { palettes, radius } from '@/ui/tokens';
 import { EventMarks } from './EventMarks';
 import { hardStops, useSvgId } from './PeopleColor';
 import { useTextLines } from './useTextLines';
@@ -247,7 +247,7 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
 });
 
 const styles = StyleSheet.create({
-  block: { position: 'absolute' },
+  block: { overflow: 'hidden', borderRadius: radius.compact, position: 'absolute' },
   band: { position: 'absolute', overflow: 'hidden' },
   shift: { position: 'absolute' },
   /** Окно текста высотой в целые строки: что ниже — не видно */
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.sans600, fontSize: TITLE_SIZE, lineHeight: LINE.title, letterSpacing: TITLE_TRACKING },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: CHECK_GAP },
   check: { width: CHECK, height: LINE.title, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  checkBox: { alignItems: 'center', justifyContent: 'center', backgroundColor: CHECK_BG },
+  checkBox: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.mark, backgroundColor: CHECK_BG },
   timeRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', gap: MARK_GAP },
   /** Время не шире колонки: при нехватке — многоточие, а не наезд */
   time: { flexShrink: 1, minWidth: 0, fontFamily: fonts.mono400, fontSize: MONO_SIZE, lineHeight: LINE.mono, letterSpacing: MONO_TRACKING, fontVariant: ['tabular-nums'] },

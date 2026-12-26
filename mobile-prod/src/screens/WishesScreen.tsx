@@ -38,6 +38,7 @@ import {
   fonts,
 } from '@/ui';
 import { selectAction, type SelectionProps } from './lists/selection';
+import { controlSize, radius, spacing } from '@/ui/tokens';
 
 export type WishPerson = {
   id: ID;
@@ -427,12 +428,12 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   owner: { flexShrink: 0, maxWidth: '50%' },
   note: { flex: 1, minWidth: 0 },
   status: { fontFamily: fonts.mono500 },
-  link: { width: hit(32), height: hit(32), borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  link: { width: hit(controlSize[32]), height: hit(controlSize[32]), borderRadius: radius.control, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   links: { position: 'absolute', right: 2, top: 0, fontSize: 9 },
   /** Чужая запись: на месте галочки пусто, справа стрелка */
   lead: { width: hit(S.checkTap) },
-  chevron: { width: 20, alignItems: 'center' },
-  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 18, padding: px(12) },
+  chevron: { width: controlSize[20], alignItems: 'center' },
+  empty: { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 18, padding: px(spacing[12]) },
   /** Зимой над «Подарено» стоит снеговик в сугробе */
-  spacer: { flexGrow: 1, minHeight: WINTER ? 56 : 10 },
+  spacer: { flexGrow: 1, minHeight: WINTER ? controlSize[56] : 10 },
 }));

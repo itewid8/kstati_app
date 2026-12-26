@@ -5,6 +5,7 @@ import type { LinkRow } from '@/adapters/links';
 import { Icon, useTheme } from '@/ui';
 import { createDensityStyles } from '@/ui/density';
 import { FoundRow } from './Found';
+import { controlSize } from '@/ui/tokens';
 
 type Props = {
   row: LinkRow;
@@ -35,5 +36,5 @@ export const LinkRowView = memo(function LinkRowView({ row, onPress, onRemove, r
 
 const useStyles = createDensityStyles(({ hit }) => StyleSheet.create({
   side: { flexDirection: 'row', alignItems: 'center' },
-  remove: { width: hit(44), height: hit(44), alignItems: 'center', justifyContent: 'center' },
+  remove: { width: hit(controlSize[44]), height: hit(controlSize[44]), alignItems: 'center', justifyContent: 'center' },
 }));

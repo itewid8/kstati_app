@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type 
 import { Text, useUiScale } from '@/ui/ScaledText';
 import { useStore } from '@/lib/store';
 import { Icon, type IconName } from './Icon';
-import { fonts, size as S } from './tokens';
+import { fonts, size as S, radius, spacing, controlSize, navEdges } from './tokens';
 import { useTheme } from './useTheme';
 
 /** n — к скольким применится (нет — без числа, например «ПЕРЕНЕСТИ…» с выбором) */
@@ -95,7 +95,7 @@ function Cells({ cells, style, children }: { cells: readonly Cell[]; style?: Sty
   const scale = useUiScale();
   const tight = useWindowDimensions().width < 350 && cells.length > 3 && scale > 100;
   return (
-    <View style={[styles.bar, { borderColor: c.border, backgroundColor: c.panel }, style]}>
+    <View style={[styles.bar, { borderColor: c.border, backgroundColor: c.panel }, style, StyleSheet.flatten(style)?.position === 'absolute' && navEdges]}>
       {cells.map((b, i) => {
         const color = b.danger ? c.red : c.text;
         return (
@@ -143,7 +143,7 @@ export function SelectBox({ selected, order, done }: { selected: boolean; order?
   const styles = useStyles();
   const { c } = useTheme();
   return (
-    <View style={[styles.box, { borderColor: c.text }, selected && { backgroundColor: c.text }]}>
+    <View style={[styles.box, { borderColor: c.hairStrong }, selected && { backgroundColor: c.text }]}>
       {selected && order ? (
         <Text maxFontSizeMultiplier={1} numberOfLines={1} style={[styles.order, order > 99 && styles.orderSmall, { color: c.bg }]}>{order}</Text>
       ) : selected ? <Icon name="check" size={13} color={c.bg} strokeWidth={3} /> : null}
@@ -176,16 +176,16 @@ export const SelectBar = memo(function SelectBar({ actions, style, count, onMore
 const useStyles = createDensityStyles(({ nav, px, hit }) => StyleSheet.create({
   tight: { fontSize: 8.5, letterSpacing: 0 },
   /** Низ совпадает с нижней панелью, верх на 8 выше */
-  bar: { height: nav + 8, flexDirection: 'row', borderWidth: S.border },
-  cell: { flex: 1, minWidth: 0 },
+  bar: { height: nav + 8, flexDirection: 'row', borderRadius: radius.control, borderWidth: S.border },
+  cell: { flex: 1, borderRadius: radius.control, minWidth: 0 },
   next: { borderLeftWidth: S.border },
-  face: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: px(6), paddingHorizontal: 2 },
+  face: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: px(spacing[6]), paddingHorizontal: spacing[2] },
   label: { fontFamily: fonts.mono500, fontSize: 10, lineHeight: 12, letterSpacing: 0.4, textTransform: 'uppercase' },
   off: { opacity: 0.4 },
   live: { position: 'absolute', width: 1, height: 1 },
   mark: { width: hit(S.checkTap), height: hit(S.checkTap), alignItems: 'center', justifyContent: 'center' },
-  box: { flexShrink: 0, width: 20, height: 20, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
+  box: { flexShrink: 0, width: controlSize[20], height: controlSize[20], borderRadius: radius.mark, borderWidth: S.border, alignItems: 'center', justifyContent: 'center' },
   order: { fontFamily: fonts.mono600, fontSize: 11, lineHeight: 14 },
   orderSmall: { fontSize: 8 },
-  mini: { position: 'absolute', right: -6, bottom: -6, width: 12, height: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  mini: { position: 'absolute', right: -6, bottom: -6, width: controlSize[12], height: controlSize[12], borderRadius: radius.mark, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 }));

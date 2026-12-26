@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { fetchActivity, syncNow } from '@/lib/sync';
 import { size as S, useTheme } from '@/ui';
+import { radius } from '@/ui/tokens';
 
 /** Дольше крутилку не держим: синхронизация доделается в фоне, а экран не выглядит зависшим */
 const MAX_MS = 8_000;
@@ -198,6 +199,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: S.iconButton,
     height: S.iconButton,
+    borderRadius: radius.control,
     borderWidth: S.border,
     alignItems: 'center',
     justifyContent: 'center',
