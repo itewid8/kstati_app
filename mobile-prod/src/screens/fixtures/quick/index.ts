@@ -128,12 +128,12 @@ export const quickIdeaFixture: QuickFixture = {
       { key: 'copy', label: 'Скопировать' },
     ],
     section: {
-      label: 'В тему',
+      label: 'В папку',
       segments: [
         { key: 't-vacation', label: 'Отпуск' },
         { key: 't-gifts', label: 'Подарки' },
         { key: 't-books', label: 'Книги' },
-        { key: 'inbox', label: 'Без темы' },
+        { key: 'inbox', label: 'Без папки' },
       ],
       dropdown: { current: 'Ремонт' },
     },

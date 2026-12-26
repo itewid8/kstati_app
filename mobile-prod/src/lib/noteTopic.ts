@@ -11,28 +11,29 @@ export function isTopicRoot(idea: Idea, topic: Topic | undefined): boolean {
 }
 
 export function topicTitle(text: string) {
-  return (notePreview(text).title.trim() || 'Новая тема').slice(0, 80).replace(/[\uD800-\uDBFF]$/, '');
+  return (notePreview(text).title.trim() || 'Новая папка').slice(0, 80).replace(/[\uD800-\uDBFF]$/, '');
 }
 
 type TopicState = { ideas: Idea[]; topics: Topic[]; links?: unknown };
 
-const PLAIN_FIELDS = ['id', 'ownerId', 'title', 'createdAt', 'updatedAt', 'groupIds'];
+const PLAIN_FIELDS = ['id', 'ownerId', 'title', 'createdAt', 'updatedAt', 'sortOrder', 'groupIds'];
 const isEmpty = (v: unknown) => v == null || v === '' || v === false || (Array.isArray(v) && !v.length);
 
 /** Почему тему нельзя вернуть в обычную заметку; null — можно. Незнакомые данные темы считаем важными. */
 export function noteTopicBlock(state: TopicState, owner: ID, noteId: ID): string | null {
   const note = state.ideas.find(x => x.id === noteId && x.ownerId === owner);
   const topic = note && state.topics.find(t => t.id === note.topicId);
-  if (!note || !topic || !isTopicRoot(note, topic)) return 'Эту заметку нельзя вернуть: тема создана не из неё';
-  if (state.ideas.some(x => x !== note && x.topicId === topic.id)) return 'В теме есть другие заметки';
-  if (topic.groupIds?.length) return 'Сначала закройте общий доступ к теме';
-  if (Object.entries(topic).some(([k, v]) => !PLAIN_FIELDS.includes(k) && !isEmpty(v))) return 'У темы есть своё содержимое — оно бы потерялось';
+  if (!note || !topic || !isTopicRoot(note, topic)) return 'Эту заметку нельзя вернуть: папка создана не из неё';
+  if (state.ideas.some(x => x !== note && x.topicId === topic.id)) return 'В папке есть другие заметки';
+  if (state.topics.some(t => t.parentId === topic.id)) return 'В папке есть вложенные папки';
+  if (topic.groupIds?.length) return 'Сначала закройте общий доступ к папке';
+  if (Object.entries(topic).some(([k, v]) => !PLAIN_FIELDS.includes(k) && !isEmpty(v))) return 'У папки есть своё содержимое — оно бы потерялось';
   // Только концы связей и точный id: лента, очередь и тексты тоже упоминают тему, но связями не являются
   const links: unknown[] = Object.values(state.links ?? {});
   const linked = links.some(l => !!l && Object.values(l).some(
     (v: unknown) => v === topic.id || (v as { id?: unknown } | null | undefined)?.id === topic.id,
   ));
-  return linked ? 'У темы есть связи — сначала уберите их' : null;
+  return linked ? 'У папки есть связи — сначала уберите их' : null;
 }
 
 /** Обратно к makeNoteTopic: заметка остаётся как есть, удаляется только пустая тема */

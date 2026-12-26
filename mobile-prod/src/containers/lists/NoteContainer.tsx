@@ -498,18 +498,18 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
     const live = st.ideas.find((x) => x.id === id);
     if (!live || !writable()) return;
     const targets = [
-      ...(live.topicId ? [{ id: null as ID | null, title: 'Без темы', open: false }] : []),
+      ...(live.topicId ? [{ id: null as ID | null, title: 'Без папки', open: false }] : []),
       ...st.topics.filter((t) => t.ownerId === st.me?.id && !t.archivedAt && t.id !== live.topicId).map((t) => ({ id: t.id as ID | null, title: t.title, open: t.groupIds.length > 0 })),
     ];
     if (!targets.length) return st.notice('Других тем пока нет');
     openMenu({
-      title: 'Перенести в тему',
+      title: 'Перенести в папку',
       actions: [...targets.map((t) => ({
         label: t.title,
         onPress: () => {
           const move = () => moveIdeasMany([id], t.id);
           // Тема открыта группам: заметку увидят новые люди
-          if (t.open) openConfirm({ title: `Тема «${t.title}» открыта группам: их участники увидят заметку. Перенести?`, action: 'Перенести', danger: false, onConfirm: move });
+          if (t.open) openConfirm({ title: `Папка «${t.title}» открыта группам: их участники увидят заметку. Перенести?`, action: 'Перенести', danger: false, onConfirm: move });
           else move();
         },
       })), ...(targets.length === 1 ? [{ label: 'Оставить как есть', onPress: () => {} }] : [])],
@@ -524,7 +524,7 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
       caption={caption}
       onTopic={editable && idea && !root ? onTopic : undefined}
       stamp={stamp}
-      access={idea ? { label: shownIn || (idea.ownerId === meId ? 'Только я' : 'Общая тема'), shared: !!shownIn || idea.ownerId !== meId } : undefined}
+      access={idea ? { label: shownIn || (idea.ownerId === meId ? 'Только я' : 'Общая папка'), shared: !!shownIn || idea.ownerId !== meId } : undefined}
       initial={initial}
       editable={editable}
       revision={revision}

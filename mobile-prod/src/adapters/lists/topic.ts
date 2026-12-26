@@ -37,10 +37,10 @@ export function topicProps(s: TopicSnapshot, colors: ColorMap, id: ID, today?: s
     .slice()
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const owner = topic && !own ? userOf(s, topic.ownerId) : undefined;
-  const caption = inbox ? 'Заметки' : !topic ? 'Темы нет' : owner ? `Тема · ${owner.name}` : 'Тема';
+  const caption = inbox ? 'Заметки' : !topic ? 'Папки нет' : owner ? `Папка · ${owner.name}` : 'Папка';
   return {
     caption,
-    title: inbox ? 'Без темы' : (topic?.title ?? 'Тема'),
+    title: inbox ? 'Без папки' : (topic?.title ?? 'Папка'),
     color: topic ? colorOf(colors, topic.ownerId) : null,
     shared: topic && own ? topic.groupIds.length > 0 : null,
     bodyText: inbox ? null : (topic?.body ?? ''),

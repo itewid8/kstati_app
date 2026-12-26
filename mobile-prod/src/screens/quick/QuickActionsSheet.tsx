@@ -361,7 +361,7 @@ export const QuickActionsSheet = memo(function QuickActionsSheet(props: QuickAct
   const promote = props.onPromoteNote ? (
     <Pressable accessibilityRole="button" onPress={props.onPromoteNote}
       style={[styles.button, styles.menuDelete, { borderColor: c.border, backgroundColor: c.panel }]}>
-      <Text style={[T.action, { color: c.text }]}>Сделать темой</Text>
+      <Text style={[T.action, { color: c.text }]}>Создать папку из заметки</Text>
     </Pressable>
   ) : null;
 

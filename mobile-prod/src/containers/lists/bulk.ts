@@ -311,7 +311,7 @@ export function moveIdeasMany(ids: readonly ID[], topicId: ID | null) {
   const st = useStore.getState();
   const topic = topicId ? st.topics.find((t) => t.id === topicId) : undefined;
   if (topicId && !topic) return;
-  withUndo(`Перенесено: ${ids.length} · ${topic ? topic.title : 'Без темы'}`, () => {
+  withUndo(`Перенесено: ${ids.length} · ${topic ? topic.title : 'Без папки'}`, () => {
     const items = useStore
       .getState()
       .ideas.filter((i) => ids.includes(i.id))

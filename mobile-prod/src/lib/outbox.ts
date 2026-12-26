@@ -77,7 +77,7 @@ const PUT_REFS: Record<string, readonly [string, readonly string[]]> = {
   'task.put': ['task', ['groupId', 'parentId', 'seriesOrigin']],
   'watch.put': ['watch', ['groupId']],
   'wish.put': ['wish', []],
-  'topic.put': ['topic', ['groupIds']],
+  'topic.put': ['topic', ['groupIds', 'parentId']],
   'idea.put': ['idea', ['topicId']],
   'link.put': ['link', ['a', 'b']],
 };

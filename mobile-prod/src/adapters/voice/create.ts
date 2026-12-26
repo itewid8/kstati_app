@@ -15,7 +15,7 @@ const TYPE_LABEL: Record<DraftItem['type'], string> = {
   wish: 'Хочу',
   watch: 'Смотреть',
   idea: 'Заметка',
-  topic: 'Тема',
+  topic: 'Папка',
 };
 
 /** Пункты текста темы одной строкой: «МОЛОКО, ЯЙЦА, ХЛЕБ» */
@@ -90,12 +90,12 @@ export function createFields(item: DraftItem, s: Snapshot): RecognizedField[] {
       const topic = newTopic?.trim()
         ? newTopic.trim()
         : topicId && topicId !== INBOX
-          ? (s.topics.find((t) => t.id === topicId)?.title ?? 'Без темы')
-          : 'Без темы';
+          ? (s.topics.find((t) => t.id === topicId)?.title ?? 'Без папки')
+          : 'Без папки';
       return [
         type,
         { key: 'title', label: 'Что', kind: 'title', value: clip(item.data.title, 80) },
-        text('topic', 'Тема', clip(topic, 28)),
+        text('topic', 'Папка', clip(topic, 28)),
       ];
     }
     case 'topic': {

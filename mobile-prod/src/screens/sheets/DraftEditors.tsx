@@ -444,7 +444,7 @@ export const IdeaDraftEditor = memo(function IdeaDraftEditor({ head, value, topi
   const creating = value.newTopic !== null;
   const items = useMemo<ChipItem<string>[]>(
     () => [
-      { key: NO_TOPIC, label: 'Без темы', state: !creating && !value.topicId ? 'selected' : 'normal' },
+      { key: NO_TOPIC, label: 'Без папки', state: !creating && !value.topicId ? 'selected' : 'normal' },
       ...topics.map((t): ChipItem<string> => ({ key: t.id, label: t.title, state: !creating && value.topicId === t.id ? 'selected' : 'normal' })),
       { key: NEW_TOPIC, label: '+ Новая', state: creating ? 'selected' : 'normal' },
     ],
@@ -475,14 +475,14 @@ export const IdeaDraftEditor = memo(function IdeaDraftEditor({ head, value, topi
           maxLength: NOTE_MAX,
         }}
       />
-      <ChoiceSection label="Тема" items={items} columns={2} onPress={pick} />
+      <ChoiceSection label="Папка" items={items} columns={2} onPress={pick} />
       {creating ? (
         <FieldBox>
-          <FieldLine label="Новая тема" first>
+          <FieldLine label="Новая папка" first>
             <FieldInput
               value={value.newTopic ?? ''}
               onChangeText={(newTopic) => set({ newTopic })}
-              accessibilityLabel="Новая тема"
+              accessibilityLabel="Новая папка"
               autoFocus={!value.newTopic}
               maxLength={TITLE_MAX}
             />
@@ -501,7 +501,7 @@ export const TopicDraftEditor = memo(function TopicDraftEditor({ head, value, on
       meta={head.meta}
       colors={head.colors}
       onRemove={head.onRemove}
-      input={{ value: value.title, onChangeText: (title) => onChange({ title }), accessibilityLabel: 'Название темы', autoFocus: head.autoFocus, maxLength: TITLE_MAX }}
+      input={{ value: value.title, onChangeText: (title) => onChange({ title }), accessibilityLabel: 'Название папки', autoFocus: head.autoFocus, maxLength: TITLE_MAX }}
     />
   );
 });

@@ -387,7 +387,7 @@ const moveIdea = (v: QuickIdeaView, key: string, shown = ''): void => {
   const topicId = key === NO_TOPIC ? null : key;
   const topic = topicId ? st.topics.find((t) => t.id === topicId) : undefined;
   // Корневая заметка темы переносится отдельной командой в редакторе
-  if (st.topics.some((t) => t.id === v.idea.id)) return void st.notice('Заметку темы можно перенести только в редакторе');
+  if (st.topics.some((t) => t.id === v.idea.id)) return void st.notice('Текст папки можно перенести только в редакторе');
   const me = st.me?.id;
   const idea = st.ideas.find((i) => i.id === v.idea.id);
   if (!me || !idea || idea.ownerId !== me || (topicId && topic?.ownerId !== me)) {
@@ -402,7 +402,7 @@ const moveIdea = (v: QuickIdeaView, key: string, shown = ''): void => {
       actions: [{ label: 'Перенести', danger: true, onPress: () => moveIdea(v, key, seen) }],
     });
   }
-  withUndo(topic ? `Перенесено в «${topic.title}»` : 'Перенесено в «Без темы»', () =>
+  withUndo(topic ? `Перенесено в «${topic.title}»` : 'Перенесено в корень', () =>
     useStore.getState().saveItems([{ key: idea.id, id: idea.id, type: 'idea', data: { title: idea.text, topicId, newTopic: null } }]),
   );
 };

@@ -163,6 +163,10 @@ export type Topic = {
   groupIds: string[];
   /** Тема в архиве (S2): отметил владелец; нет — обычная */
   archivedAt?: string | null;
+  /** Папка-родитель того же владельца; нет или null — корень */
+  parentId?: string | null;
+  /** Ручной порядок; нет или null — не задан */
+  sortOrder?: number | null;
   /** Текст самой темы (тема — тоже заметка); нет — пустая */
   body?: string;
   createdAt: string;
@@ -176,6 +180,8 @@ export type Idea = {
   ownerId: string;
   topicId: string | null;
   text: string;
+  /** Ручной порядок; нет или null — не задан */
+  sortOrder?: number | null;
   createdAt: string;
   updatedAt: string;
 };

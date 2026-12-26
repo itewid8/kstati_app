@@ -24,7 +24,7 @@ const IDEAS: Idea[] = [
   idea('b', 's', 't1', 'Шарф', '2026-10-02'),
   idea('c', 'k', 't2', 'Алтай', '2026-10-03'),
   idea('d', 's', null, 'Позвонить в сервис', '2026-10-05'),
-  idea('e', 'k', null, 'Чужая без темы', '2026-10-05'),
+  idea('e', 'k', null, 'Чужая без папки', '2026-10-05'),
 ];
 const WISH: Wish = { id: 'w1', ownerId: 's', title: 'Наушники', note: '', link: '', receivedAt: null, createdAt: at('2026-09-28') };
 const WATCH: WatchItem = {
@@ -46,7 +46,7 @@ const colors = colorMap(s);
 describe('topicProps (тема идей)', () => {
   test('своя тема: идеи новыми сверху, открыта группе, цвет владельца', () => {
     const got = topicProps(s, colors, 't1');
-    assert.equal(got.caption, 'Тема');
+    assert.equal(got.caption, 'Папка');
     assert.equal(got.title, 'Подарки');
     assert.equal(got.color, 'blue');
     assert.equal(got.shared, true);
@@ -59,7 +59,7 @@ describe('topicProps (тема идей)', () => {
 
   test('чужая тема: имя владельца в подписи, кнопки «открыть группам» нет', () => {
     const got = topicProps(s, colors, 't2');
-    assert.equal(got.caption, 'Тема · Карина');
+    assert.equal(got.caption, 'Папка · Карина');
     assert.equal(got.shared, null);
     assert.equal(got.own, false);
     assert.deepEqual(got.ideas.map((i) => i.id), ['c']);
@@ -67,13 +67,13 @@ describe('topicProps (тема идей)', () => {
 
   test('«Без темы» — только мои идеи без темы, полоса нейтральная', () => {
     const got = topicProps(s, colors, INBOX);
-    assert.deepEqual([got.caption, got.title, got.color, got.shared, got.own], ['Заметки', 'Без темы', null, null, true]);
+    assert.deepEqual([got.caption, got.title, got.color, got.shared, got.own], ['Заметки', 'Без папки', null, null, true]);
     assert.deepEqual(got.ideas.map((i) => i.id), ['d']);
   });
 
   test('темы нет — пусто', () => {
     const got = topicProps(s, colors, 'gone');
-    assert.deepEqual([got.caption, got.exists, got.ideas.length], ['Темы нет', false, 0]);
+    assert.deepEqual([got.caption, got.exists, got.ideas.length], ['Папки нет', false, 0]);
   });
 });
 

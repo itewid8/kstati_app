@@ -181,7 +181,7 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
   const add = useCallback(() => {
     if (inbox) return router.push(nav.note(NEW_NOTE, null));
     if (!titleOf(titleRef.current, ed.text())) {
-      const name = topic?.title || 'Новая тема';
+      const name = topic?.title || 'Новая папка';
       titleRef.current = name;
       setTitle(name);
     }
@@ -215,13 +215,13 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
   const chosen = selected ?? [];
   const selectActions: SelectAction[] = [
     {
-      label: 'В тему',
+      label: 'В папку',
       n: chosen.length,
       onPress: () => {
         const st = useStore.getState();
         const here = topic?.id ?? null;
         const targets = [
-          ...(here ? [{ id: null as string | null, title: 'Без темы' }] : []),
+          ...(here ? [{ id: null as string | null, title: 'Без папки' }] : []),
           ...st.topics.filter((t) => t.ownerId === st.me?.id && !t.archivedAt && t.id !== here).map((t) => ({ id: t.id as string | null, title: t.title })),
         ];
         const moveTo = (to: string | null, name: string) => {
@@ -231,10 +231,10 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
           };
           // Тема открыта группам — заметки станут видны их участникам
           if (to && topicProps(s, colors, to).shared) {
-            openConfirm({ title: `Тема «${name}» открыта группам: их участники увидят заметки (${chosen.length}). Перенести?`, action: 'Перенести', danger: false, onConfirm: move });
+            openConfirm({ title: `Папка «${name}» открыта группам: их участники увидят заметки (${chosen.length}). Перенести?`, action: 'Перенести', danger: false, onConfirm: move });
           } else move();
         };
-        openMenu({ title: `В тему: ${chosen.length}`, actions: targets.map((t) => ({ label: t.title, onPress: () => moveTo(t.id, t.title) })) });
+        openMenu({ title: `В папку: ${chosen.length}`, actions: targets.map((t) => ({ label: t.title, onPress: () => moveTo(t.id, t.title) })) });
       },
     },
     { label: 'Копировать', n: chosen.length, onPress: () => (copyIdeasMany(chosen), cancelSelect()) },
@@ -309,7 +309,7 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
         <TopicScreen
           {...data}
           title={shownTitle}
-          caption={isNew && !topic ? 'Тема' : data.caption}
+          caption={isNew && !topic ? 'Папка' : data.caption}
           onChangeTitle={editable ? onChangeTitle : undefined}
           focusTitle={isNew && !topic}
           body={

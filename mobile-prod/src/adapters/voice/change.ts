@@ -48,7 +48,7 @@ function taskCard(s: Snapshot, colors: ColorMap, series: Task, shown: Task): Voi
 }
 
 const topicName = (s: Pick<Snapshot, 'topics'>, id: ID | null | undefined): string =>
-  id && id !== INBOX ? (s.topics.find((t) => t.id === id)?.title ?? 'Без темы') : 'Без темы';
+  id && id !== INBOX ? (s.topics.find((t) => t.id === id)?.title ?? 'Без папки') : 'Без папки';
 
 /** Карточка записи не-дела: хотелка, «Смотреть», идея */
 function itemCard(s: Snapshot, colors: ColorMap, change: ChangeDraft): VoiceTaskCard | null {
@@ -223,7 +223,7 @@ function itemMove(change: ChangeDraft, s: Snapshot, colors: ColorMap): MoveSheet
     const x = s.ideas.find((i) => i.id === change.chosen);
     if (!x || change.action !== 'update' || (p.topicId === undefined && !p.newTopic?.trim())) return null;
     const now = p.newTopic?.trim() ? p.newTopic.trim() : topicName(s, p.topicId ?? null);
-    changes.push(row('topic', 'Тема', topicName(s, x.topicId), now));
+    changes.push(row('topic', 'Папка', topicName(s, x.topicId), now));
   } else if (change.type === 'wish' || change.type === 'watch') {
     const [a, b] = STATUS[change.type];
     if (change.action === 'mark') changes.push(row('status', 'Статус', a, b));

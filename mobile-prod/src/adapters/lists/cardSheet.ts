@@ -18,7 +18,7 @@ export const TYPE_TAG: Record<ItemType, string> = {
   wish: 'Хочу',
   watch: 'Смотреть',
   idea: 'Заметка',
-  topic: 'Тема',
+  topic: 'Папка',
 };
 
 export type DraftHeadData = { tag: string; meta?: string; colors: PersonColor[] };

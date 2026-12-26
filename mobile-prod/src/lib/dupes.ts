@@ -24,7 +24,7 @@ export function duplicateOf(item: DraftItem, ctx: Ctx): string | null {
   if (item.type === 'idea') return null;
   if (item.type === 'topic') {
     const hit = ctx.topics?.find((x) => x.id !== item.id && x.ownerId === ctx.meId && normTitle(x.title) === t);
-    return hit ? `Тема «${hit.title}» уже есть` : null;
+    return hit ? `Папка «${hit.title}» уже есть` : null;
   }
   if (item.type === 'task') {
     const d = item.data.date ?? null;

@@ -23,6 +23,7 @@ import { DEFAULT_REMINDERS, migrateRules } from './remind';
 import * as M from './mock';
 import { NO_PHONE_SETTINGS, type PhoneCal, type PhoneCalSettings, type PhoneDraft, type PhoneEvent, type PhoneExt } from './phoneCalendar';
 import { uid as newUid } from './ids';
+import { changeFolders, folderChangeLabel, folderTree, type FolderChange } from './folders';
 import type { IncomingNote } from './noteImport';
 import { addToTrash, canRestore, removedEntries, restore as restoreFromTrash, trashKey, type TrashEntry } from './trash';
 import { applyAccess, canEditTask, PERSONAL as PERSONAL_VIEW, newTaskShare as shareFor } from './visibility';
@@ -218,6 +219,8 @@ type State = {
    * «watch.watched», «ideas.topics», «ideas.archive». Нет ключа — раздел открыт
    */
   collapsedSections: string[];
+  /** Вид папок: список или значки */
+  folderView: 'list' | 'icons';
   /** Планы в списке дел, раскрытые до подзадач (остальные свёрнуты); помнится между запусками */
   expandedPlans: string[];
   /** Кнопка-жучок поверх приложения и её место (доли ширины и высоты экрана); null — у правого края по центру */
@@ -370,6 +373,9 @@ type Actions = {
   deleteTopic: (id: ID) => void;
   /** Несколько тем разом вместе с заметками внутри — одна отмена на всё */
   deleteTopics: (ids: readonly ID[]) => void;
+  /** Любая операция с папками и заметками в них — одна отмена */
+  folderChange: (change: FolderChange) => { error?: string; id?: ID };
+  setFolderView: (view: 'list' | 'icons') => void;
   updateTopic: (id: ID, patch: Partial<Pick<Topic, 'title' | 'groupIds'>>) => void;
   /** Своя тема: в архив / из архива */
   archiveTopic: (id: ID, archived: boolean) => void;
@@ -486,6 +492,7 @@ const initial: State = {
   tasksView: 'week',
   calendarView: 'week' as Exclude<TasksView, 'list'>,
   collapsedSections: ['past', 'done', 'ideas.archive'],
+  folderView: 'icons' as 'list' | 'icons',
   expandedPlans: [],
   bugButton: true,
   compactLists: true,
@@ -701,8 +708,14 @@ export const useStore = create<State & Actions>()(
     } else if (r.type === 'watch') set({ watch: s.watch.filter((w) => !sameRef(watchRef(w), r)) });
     else if (r.type === 'wish') set({ wishes: s.wishes.filter((w) => !sameRef(wishRef(w), r)) });
     else if (r.type === 'note') {
-      const topic = s.topics.find((t) => sameRef(noteRef(t), r));
-      set({ topics: s.topics.filter((t) => t !== topic), ideas: s.ideas.filter((i) => !sameRef(noteRef(i), r) && !(topic && i.topicId === topic.id)) });
+      // Папка уходит со всем вложенным, но только своим: id чужих записей могут совпасть
+      const owner = get().me?.id;
+      const topic = s.topics.find((t) => t.ownerId === owner && sameRef(noteRef(t), r));
+      const gone = topic ? folderTree(s.topics, [topic.id], topic.ownerId) : new Set<ID>();
+      set({
+        topics: s.topics.filter((t) => t.ownerId !== owner || !gone.has(t.id)),
+        ideas: s.ideas.filter((i) => i.ownerId !== owner || !(sameRef(noteRef(i), r) || (!!i.topicId && gone.has(i.topicId)))),
+      });
     }
   };
   const taskRefOf = (id: ID) => {
@@ -721,6 +734,34 @@ export const useStore = create<State & Actions>()(
   const noteRefOf = (id: ID) => {
     const n = get().topics.find((x) => x.id === id) ?? get().ideas.find((x) => x.id === id);
     return n ? [noteRef(n)] : [];
+  };
+
+  /** Из ids — только свои папки */
+  const ownFolderIds = (ids: readonly ID[]): ID[] => {
+    const { me, topics } = get();
+    return topics.filter((t) => t.ownerId === me?.id && ids.includes(t.id)).map((t) => t.id);
+  };
+  /** Свои папки и заметки из ids вместе со всем вложенным — их связи проверяем перед удалением */
+  const folderRefs = (ids: ID[]): LinkRef[] => {
+    const { me, topics, ideas } = get();
+    if (!me) return [];
+    const gone = folderTree(topics, ids, me.id);
+    return [
+      ...topics.filter((t) => t.ownerId === me.id && gone.has(t.id)).map((t) => noteRef(t)),
+      ...ideas
+        .filter((i) => i.ownerId === me.id && (ids.includes(i.id) || (!!i.topicId && gone.has(i.topicId))))
+        .map((i) => noteRef(i)),
+    ];
+  };
+  /** Удаление папок и заметок; пока открыто окно со связанным, возвращает {} */
+  const deleteFolders = (ids: ID[]): { id?: ID; error?: string } => {
+    const owner = get().me?.id;
+    let result: { id?: ID; error?: string } = {};
+    guard(folderRefs(ids), () => {
+      // Пока окно было открыто, мог войти другой пользователь
+      if (get().me?.id === owner) result = base.folderChange({ kind: 'delete', ids });
+    });
+    return result;
   };
 
   const base: State & Actions = {
@@ -1332,17 +1373,14 @@ export const useStore = create<State & Actions>()(
       withUndo(ids.length === 1 ? 'Заметка удалена' : `Удалено заметок: ${ids.length}`, before);
     },
     deleteTopics: (ids) => {
-      const gone = new Set(ids);
-      const before = { topics: get().topics, ideas: get().ideas };
-      set({ topics: before.topics.filter((t) => !gone.has(t.id)), ideas: before.ideas.filter((x) => !x.topicId || !gone.has(x.topicId)) });
-      withUndo(ids.length === 1 ? 'Тема удалена' : `Удалено тем: ${ids.length}`, before);
+      const own = ownFolderIds(ids);
+      if (own.length) base.folderChange({ kind: 'delete', ids: own });
     },
-    deleteTopic: (id) => {
-      const before = { topics: get().topics, ideas: get().ideas };
-      set({ topics: before.topics.filter((t) => t.id !== id), ideas: before.ideas.filter((x) => x.topicId !== id) });
-      withUndo('Тема удалена', before);
+    deleteTopic: (id) => base.deleteTopics([id]),
+    updateTopic: (id, patch) => {
+      const owner = get().me?.id;
+      set({ topics: get().topics.map((t) => (t.id === id && t.ownerId === owner ? { ...t, ...patch } : t)) });
     },
-    updateTopic: (id, patch) => set({ topics: get().topics.map((t) => (t.id === id ? { ...t, ...patch } : t)) }),
     archiveTopic: (id, archived) => {
       const meId = get().me?.id;
       set({
@@ -1374,6 +1412,21 @@ export const useStore = create<State & Actions>()(
       }
       set({ topics: [...s.topics, { id, ownerId: me.id, title: name, groupIds: [], body, createdAt: new Date().toISOString() }] });
     },
+    folderChange: (change) => {
+      const { me, topics, ideas } = get();
+      if (!me) return { error: 'Сначала войдите в аккаунт' };
+      try {
+        const next = changeFolders({ topics, ideas }, me.id, change, () => newUid(), new Date().toISOString());
+        if (next.topics !== topics || next.ideas !== ideas) {
+          set({ topics: next.topics, ideas: next.ideas });
+          withUndo(folderChangeLabel(change), { topics, ideas });
+        }
+        return next.id ? { id: next.id } : {};
+      } catch (e) {
+        return { error: e instanceof Error ? e.message : 'Не удалось изменить папку' };
+      }
+    },
+    setFolderView: (folderView) => set({ folderView }),
     setVoiceTopic: (voiceTopicId) => set({ voiceTopicId }),
     setVoiceParent: (voiceParentId) => set({ voiceParentId }),
 
@@ -1605,9 +1658,16 @@ export const useStore = create<State & Actions>()(
     deleteWatchMany: (ids) => guard(ids.flatMap(watchRefOf), () => base.deleteWatchMany(ids)),
     deleteIdea: (id) => guard(noteRefOf(id), () => base.deleteIdea(id)),
     deleteIdeas: (ids) => guard(ids.flatMap(noteRefOf), () => base.deleteIdeas(ids)),
-    // Тема удаляется с заметками внутри — их связи тоже в счёт
-    deleteTopic: (id) => guard([id, ...get().ideas.filter((i) => i.topicId === id).map((i) => i.id)].flatMap(noteRefOf), () => base.deleteTopic(id)),
-    deleteTopics: (ids) => guard([...ids, ...get().ideas.filter((i) => i.topicId && ids.includes(i.topicId)).map((i) => i.id)].flatMap(noteRefOf), () => base.deleteTopics(ids)),
+    // Папка удаляется со всеми вложенными папками и заметками — их связи тоже в счёт
+    folderChange: (change) => (change.kind === 'delete' ? deleteFolders(change.ids) : base.folderChange(change)),
+    deleteTopic: (id) => {
+      const own = ownFolderIds([id]);
+      if (own.length) deleteFolders(own);
+    },
+    deleteTopics: (ids) => {
+      const own = ownFolderIds(ids);
+      if (own.length) deleteFolders(own);
+    },
   };
   },
   {
@@ -1684,6 +1744,7 @@ export const useStore = create<State & Actions>()(
       uiScale: s.uiScale,
       micMode: s.micMode,
       collapsedSections: s.collapsedSections,
+      folderView: s.folderView,
       expandedPlans: s.expandedPlans,
       bugButton: s.bugButton,
       compactLists: s.compactLists,

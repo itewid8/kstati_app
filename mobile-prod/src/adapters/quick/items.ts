@@ -109,7 +109,7 @@ const lastActivity = (t: Topic, ideas: readonly Idea[]) =>
  * Список «В ТЕМУ»: все мои темы (не в архиве), кроме текущей, свежие первыми, и «БЕЗ ТЕМЫ», если идея в теме
  */
 export const topicSegments = (s: Pick<QuickSnapshot, 'me' | 'topics' | 'ideas'>, idea: Pick<Idea, 'topicId'>): QuickSegment[] => {
-  const inbox: QuickSegment[] = idea.topicId ? [{ key: NO_TOPIC, label: 'Без темы' }] : [];
+  const inbox: QuickSegment[] = idea.topicId ? [{ key: NO_TOPIC, label: 'Без папки' }] : [];
   const topics = s.topics
     .filter((t) => t.ownerId === s.me.id && !t.archivedAt && t.id !== idea.topicId)
     .map((t) => ({ t, at: lastActivity(t, s.ideas) }))
@@ -134,7 +134,7 @@ export const quickIdeaView = (s: QuickSnapshot, colors: ColorMap, target: { id: 
     sheet: {
       card: {
         title: splitIdea(idea.text).title,
-        tag: topic ? topic.title : 'Без темы',
+        tag: topic ? topic.title : 'Без папки',
         meta: `${nameOf(s, idea.ownerId)} · ${added(idea.createdAt)}`,
         colors: [colorOf(colors, idea.ownerId)],
       },
@@ -143,7 +143,7 @@ export const quickIdeaView = (s: QuickSnapshot, colors: ColorMap, target: { id: 
         { key: 'toTask', label: 'В дела', primary: true },
         { key: 'copy', label: 'Скопировать' },
       ],
-      ...(segments.length ? { section: { label: 'В тему', segments, dropdown: { current: topic ? topic.title : 'Без темы' } } } : null),
+      ...(segments.length ? { section: { label: 'В папку', segments, dropdown: { current: topic ? topic.title : 'Без папки' } } } : null),
       deletable: own,
     },
   };

@@ -146,12 +146,12 @@ function records(s: Snapshot, colors: ColorMap): Rec[] {
   }
   for (const t of s.topics) {
     if (t.ownerId !== me && !t.groupIds.some((g) => groups.has(g))) continue;
-    add({ key: `topic:${t.id}`, kind: 'note', id: t.id, title: t.title, color: colorOf(colors, t.ownerId) }, 'Тема', linesOf(t.body), nameOf(t.ownerId), t.groupIds.length ? inGroups(t.groupIds) : [PERSONAL]);
+    add({ key: `topic:${t.id}`, kind: 'note', id: t.id, title: t.title, color: colorOf(colors, t.ownerId) }, 'Папка', linesOf(t.body), nameOf(t.ownerId), t.groupIds.length ? inGroups(t.groupIds) : [PERSONAL]);
   }
   for (const i of s.ideas) {
     if (i.ownerId !== me) continue;
     const [title = '', ...rest] = linesOf(i.text);
-    add({ key: `idea:${i.id}`, kind: 'note', id: i.id, title, color: colorOf(colors, me) }, 'Заметка', rest, i.topicId ? (topics.get(i.topicId) ?? '') : 'без темы', topicGroups.get(i.topicId ?? '')?.length ? inGroups(topicGroups.get(i.topicId ?? '') ?? []) : [PERSONAL]);
+    add({ key: `idea:${i.id}`, kind: 'note', id: i.id, title, color: colorOf(colors, me) }, 'Заметка', rest, i.topicId ? (topics.get(i.topicId) ?? '') : 'без папки', topicGroups.get(i.topicId ?? '')?.length ? inGroups(topicGroups.get(i.topicId ?? '') ?? []) : [PERSONAL]);
   }
   return out;
 }

@@ -66,11 +66,11 @@ describe('createFields — C-Voice «В субботу в семь ужин у �
     assert.deepEqual(label(createFields({ key: '1', type: 'idea', data: { title: 'Байкал', topicId: 't1', newTopic: null } }, s)), [
       ['Тип', 'Заметка'],
       ['Что', 'Байкал'],
-      ['Тема', 'Отпуск'],
+      ['Папка', 'Отпуск'],
     ]);
     // Список голосом: новый — пункты, правка — что поменялось
     assert.deepEqual(label(createFields({ key: '1', type: 'topic', data: { title: 'Список продуктов', body: '- [ ] Молоко\n- [x] Хлеб' } }, s)), [
-      ['Тип', 'Тема'],
+      ['Тип', 'Папка'],
       ['Что', 'Список продуктов'],
       ['Список', 'Молоко, Хлеб'],
     ]);

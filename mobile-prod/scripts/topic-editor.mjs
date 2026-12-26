@@ -61,8 +61,8 @@ async function check(browser, width, colorScheme, mode) {
       const more = page.getByRole('button', { name: 'Ещё', exact: true }).last();
       await more.tap();
       await page.getByText('Другие действия', { exact: true }).last().tap();
-      await page.getByText('Сделать темой', { exact: true }).last().tap();
-      const open = page.getByRole('button', { name: 'Открыть тему' });
+      await page.getByText('Создать папку из заметки', { exact: true }).last().tap();
+      const open = page.getByRole('button', { name: 'Открыть папку' });
       await open.waitFor();
       await more.tap();
       await page.getByText('Вернуть в заметки', { exact: true }).last().tap();

@@ -4,6 +4,7 @@
  */
 import { openConfirm, openMenu } from '@/components/ActionMenu';
 import { toTab } from '@/containers/common/go';
+import { folderTree } from './folders';
 import { useStore } from './store';
 import { INBOX, type ID, type Idea, type Topic } from './types';
 
@@ -38,17 +39,23 @@ export function editIdea(idea: Idea) {
  */
 export function deleteTopicsAsk(ids: readonly ID[], onDone?: () => void) {
   const s = useStore.getState();
-  const topics = s.topics.filter((t) => ids.includes(t.id));
+  const owner = s.me?.id;
+  const topics = s.topics.filter((t) => t.ownerId === owner && ids.includes(t.id));
   if (!topics.length) return;
-  const inside = s.ideas.filter((i) => !!i.topicId && ids.includes(i.topicId)).length;
+  const tree = folderTree(s.topics, topics.map((t) => t.id), owner);
+  const folders = tree.size - topics.length;
+  const notes = s.ideas.filter((i) => i.ownerId === owner && !!i.topicId && tree.has(i.topicId)).length;
   const run = () => {
+    // Пока окно было открыто, мог войти другой пользователь
+    if (useStore.getState().me?.id !== owner) return;
     useStore.getState().deleteTopics(topics.map((t) => t.id));
     onDone?.();
   };
-  if (!inside) return run();
-  const what = topics.length === 1 ? `тему «${topics[0]!.title}»` : `темы (${topics.length})`;
+  if (!folders && !notes) return run();
+  const what = topics.length === 1 ? `папку «${topics[0]!.title}»` : `папки (${topics.length})`;
+  const inside = [...(folders ? [`папок — ${folders}`] : []), ...(notes ? [`заметок — ${notes}`] : [])].join(', ');
   // Окно меню только что закрылось — новое открываем следом
-  setTimeout(() => openConfirm({ title: `Удалить ${what}? Заметки внутри тоже удалятся: ${inside}`, action: 'Удалить всё', onConfirm: run }), 250);
+  setTimeout(() => openConfirm({ title: `Удалить ${what}? Всё внутри тоже удалится: ${inside}`, action: 'Удалить всё', onConfirm: run }), 250);
 }
 
 /** Меню своей темы (название правится прямо в заголовке темы): открыть группам, выбрать заметки, в архив, удалить */
@@ -61,7 +68,7 @@ export function topicMenu(t: Topic, onShare: () => void, onSelect?: () => void) 
       ...(onSelect ? [{ label: 'Выбрать заметки', onPress: onSelect }] : []),
       { label: t.archivedAt ? 'Вернуть из архива' : 'В архив', onPress: () => s.archiveTopic(t.id, !t.archivedAt) },
       {
-        label: 'Удалить тему',
+        label: 'Удалить папку',
         danger: true,
         onPress: () => deleteTopicsAsk([t.id], () => toTab('ideas')),
       },

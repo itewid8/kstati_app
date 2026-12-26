@@ -331,7 +331,7 @@ const TITLES: Readonly<Record<string, string>> = {
   смотреть: 'Новый фильм',
   хочу: 'Новое желание',
   заметка: 'Новая заметка',
-  тема: 'Новая тема',
+  папка: 'Новая папка',
 };
 
 function fieldText(field: RecognizedField): string {

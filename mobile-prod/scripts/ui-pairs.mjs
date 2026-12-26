@@ -226,9 +226,96 @@ Object.assign(scenes, {
   's-wish-select': { path:'/wishes', run:async h => {await everyone(h); await checkSelection(h, /^Наушники/, 5);} },
   's-gifted-select': { path:'/wishes', run:async h => {await everyone(h); await h.btn('Подарено').tap(); await h.btn('Хочу').tap(); await checkSelection(h, /^Дорожный рюкзак/, 1);} },
   's-watched-select': { path:'/watch', run:async h => {await h.btn('Посмотрели').tap(); await h.btn('В очереди').tap(); await checkSelection(h, /^Амели/, 2);} },
-  's-topic-select': { path:'/ideas', run:h => checkSelection(h, /^Путешествия/, 3) },
-  's-note-select': { path:'/ideas', run:h => checkSelection(h, /^Идеи на праздники/, 2) },
-  's-archive-select': { path:'/ideas', run:async h => {await h.btn('Архив').tap(); await h.btn('Записи').tap(); await checkSelection(h, /^Ремонт/, 1);} },
+  's-folders-list': { path:'/ideas', run:async h => {
+    await h.tab('Список');
+    await h.page.reload();
+    await h.btn(/^Папка Путешествия/).waitFor();
+    assert.equal(await h.role('tab','Список').getAttribute('aria-selected'), 'true');
+  } },
+  's-folder-open': { path:'/ideas', run:async h => {
+    await h.btn(/^Папка Путешествия, записей: 3/).tap();
+    await h.btn(/^Маршрут по Карелии/).waitFor();
+    await h.btn(/Карелия, 3–6 января/).waitFor();
+    await h.btn(/^Поездка в Тулу/).waitFor();
+  } },
+  's-folder-promoted': { path:'/ideas', state: {
+    topics:[topic('nt-jan-x', 'Прежняя тема')], ideas:[note('jan','nt-jan-x','# Сохранённая заметка')]
+  }, run:async h => {
+    await h.btn(/^Папка Прежняя тема/).tap();
+    await h.btn(/^Сохранённая заметка/).waitFor();
+  } },
+  's-folders-move': { path:'/ideas', run:async h => {
+    await holdRow(h.page, h.btn(/^Папка Для дома/));
+    await h.btn('Перенести').tap();
+    await h.btn('Путешествия').tap();
+    await h.btn('Переместить сюда').tap();
+    await h.wait(450);
+    await h.btn(/^Папка Путешествия, записей: 4/).tap();
+    await h.btn(/^Папка Для дома/).tap();
+    await h.btn(/^Замеры для кухни/).waitFor();
+    await h.btn(/^Назад: Путешествия/).tap();
+    await holdRow(h.page, h.btn(/^Папка Для дома/));
+    await h.btn('Перенести').tap();
+    await h.btn('Переместить сюда').tap();
+    await h.wait(450);
+    await h.btn(/^Назад: Заметки/).tap();
+    await h.btn(/^Папка Для дома, записей: 1/).waitFor();
+  } },
+  's-folders-picker': { path:'/ideas', run:async h => {
+    await holdRow(h.page, h.btn(/^Идеи на праздники/));
+    await h.btn('Перенести').tap();
+    await h.btn(/^Книги, Общая/).tap();
+  } },
+  's-folders-empty': {path:'/ideas',state:{topics:[], ideas:[]}},
+  's-folders-drag': {path:'/ideas',run:async h=>{
+    const drag = async (from, to) => {
+      const a = await h.btn(from).boundingBox(), b = await h.btn(to).boundingBox();
+      const cdp = await h.page.context().newCDPSession(h.page);
+      const point = (type,t) => cdp.send('Input.dispatchTouchEvent',{type,touchPoints:
+        type==='touchEnd'?[]:[{x:(a.x+a.width/2)*(1-t)+(b.x+b.width/2)*t,y:(a.y+a.height/2)*(1-t)+(b.y+b.height/2)*t}]});
+      try {
+        await point('touchStart',0);
+        await h.wait(550);
+        for(let n=1;n<=16;n++){await point('touchMove',n/16);await h.wait(32);}
+        await point('touchEnd',1);
+        await h.wait(250);
+      } finally { await cdp.detach(); }
+    };
+    await drag(/^Папка Для дома/,/^Папка Путешествия/);
+    await h.btn(/^Папка Путешествия, записей: 4/).tap();
+    await h.wait(300);
+    await drag(/^Папка Для дома/,/^Назад: Заметки/);
+    await h.btn(/^Назад: Заметки/).tap();
+    await h.btn(/^Папка Для дома, записей: 1/).waitFor();
+  }},
+  's-folders-create': {path:'/ideas',run:async h=>{
+    await h.btn(/^Папка Путешествия/).tap();
+    await h.btn('Создать папку').tap();
+    await h.page.getByRole('textbox').last().fill('Подробный маршрут на зимние каникулы');
+    await h.btn('Создать').tap();
+    await h.wait(400);
+    await h.btn(/^Папка Подробный маршрут/).tap();
+    await h.btn('Новая заметка').tap();
+    await h.page.locator('[contenteditable=true]').last().waitFor();
+    assert.match(h.page.url(),/topic=/);
+  }},
+  's-folders-copy': {path:'/ideas',run:async h=>{
+    await holdRow(h.page, h.btn(/^Папка Для дома/));
+    await h.btn('Копировать').tap();
+    await h.btn('Копировать сюда').tap();
+    await h.wait(450);
+    await h.btn(/^Папка Для дома \(2\)/).tap();
+    await h.btn(/^Замеры для кухни/).waitFor();
+  }},
+  's-folders-read': {path:'/ideas',run:async h=>{
+    await h.btn(/^Папка Выходные/).tap();
+    assert.equal(await h.btn('Создать папку').count(),0);
+    assert.equal(await h.role('checkbox',/.*/).count(),0);
+    await h.btn(/^Назад: Заметки/).waitFor();
+  }},
+  's-topic-select': { path:'/ideas', run:h => checkSelection(h, /^Папка Путешествия/, 5) },
+  's-note-select': { path:'/ideas', run:h => checkSelection(h, /^Идеи на праздники/, 5) },
+  's-archive-select': { path:'/ideas', run:async h => {await h.btn(/^Архив/).tap(); await checkSelection(h, /^Папка Ремонт/, 1);} },
 });
 
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });

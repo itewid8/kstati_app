@@ -191,6 +191,10 @@ const TopicIn = z.object({
   groupIds: z.array(Id).max(20),
   /** В архиве с этого момента; null — вернуть из архива; нет поля — не трогать */
   archivedAt: Stamp.optional(),
+  /** Папка-родитель; null — корень; нет поля — не трогать */
+  parentId: Id.nullable().optional(),
+  /** Ручной порядок; null — сбросить; нет поля — не трогать */
+  sortOrder: z.number().finite().nullable().optional(),
   /** Тема — сама заметка: её текст (строки с разметкой, как у заметки). Нет поля — не трогать */
   body: z.string().max(20000).optional(),
 });
@@ -200,6 +204,8 @@ const IdeaIn = z.object({
   id: Id,
   topicId: Id.nullable(),
   text: z.string().trim().min(1).max(20000),
+  /** Ручной порядок; null — сбросить; нет поля — не трогать */
+  sortOrder: z.number().finite().nullable().optional(),
 });
 
 /** Конец связи: тип, id и где запись лежит (дело — автор, фильм — группа, хотелка и заметка — владелец) */
@@ -868,6 +874,25 @@ export class Data {
         // Архив (S2): менять может только владелец — тема пишется только в его идеи. Нет поля — как было
         const archivedAt = op.topic.archivedAt === undefined ? (old?.kind === 'topic' ? (old.archivedAt ?? null) : null) : op.topic.archivedAt;
         const body = op.topic.body === undefined ? (old?.kind === 'topic' ? (old.body ?? '') : '') : op.topic.body.trimEnd();
+        const sortOrder = op.topic.sortOrder === undefined ? (old?.kind === 'topic' ? old.sortOrder : null) : op.topic.sortOrder;
+        // Папка-родитель: только своя тема и без циклов. Права от родителя не наследуются
+        let parentId: string | null = old?.kind === 'topic' ? (old.parentId ?? null) : null;
+        if (op.topic.parentId !== undefined) {
+          parentId = op.topic.parentId;
+          const seen = new Set<string>([op.topic.id]);
+          let cur: string | null = parentId;
+          while (cur) {
+            if (seen.has(cur)) throw new HttpError(409, 'conflict');
+            seen.add(cur);
+            const p: Note | null | undefined = await s.getNote(user.id, cur);
+            if (p?.kind !== 'topic') {
+              // Родителя нет (удалён на другом телефоне) или это не папка — в корень
+              if (cur === parentId) parentId = null;
+              break;
+            }
+            cur = p.parentId ?? null;
+          }
+        }
         const t: Topic = {
           kind: 'topic',
           id: op.topic.id,
@@ -876,6 +901,8 @@ export class Data {
           groupIds,
           ...(archivedAt && { archivedAt }),
           ...(body && { body }),
+          ...(parentId && { parentId }),
+          ...(typeof sortOrder === 'number' && { sortOrder }),
           createdAt: old?.createdAt ?? now,
           updatedAt: now,
         };
@@ -890,6 +917,9 @@ export class Data {
       case 'topic.delete': {
         // Тема удаляется вместе со своими идеями
         const all = await s.listNotes(user.id);
+        // Прямые подпапки — в корень: их содержимое не теряется (новый клиент удаляет потомков сам)
+        for (const n of all)
+          if (n.kind === 'topic' && n.id !== op.id && n.parentId === op.id) await s.putNote({ ...n, parentId: null, updatedAt: now });
         for (const n of all) if (n.id === op.id || (n.kind === 'idea' && n.topicId === op.id)) await s.deleteNote(user.id, n.id);
         await s.incr(irev(user.id));
         return {};
@@ -909,7 +939,8 @@ export class Data {
           }
         }
         const photos = op.idea.photos ?? old?.photos;
-        const idea: Idea = { ...(photos?.length && { photos }), kind: 'idea', id: op.idea.id, ownerId: user.id, topicId, text: op.idea.text, createdAt: old?.createdAt ?? now, updatedAt: now };
+        const sortOrder = op.idea.sortOrder === undefined ? old?.sortOrder : op.idea.sortOrder;
+        const idea: Idea = { ...(photos?.length && { photos }), ...(typeof sortOrder === 'number' && { sortOrder }), kind: 'idea', id: op.idea.id, ownerId: user.id, topicId, text: op.idea.text, createdAt: old?.createdAt ?? now, updatedAt: now };
         await s.putNote(idea);
         await s.incr(irev(user.id));
         // Один id в личной и общей ленте. Текст и фото никогда не копируются в журнал.
@@ -1161,8 +1192,17 @@ export class Data {
     const topics = notes.filter((n): n is Topic => n.kind === 'topic' && (own || n.groupIds.some((g) => common.has(g))));
     const ids = new Set(topics.map((t) => t.id));
     const ideas = notes.filter((n): n is Idea => n.kind === 'idea' && (own || (!!n.topicId && ids.has(n.topicId))));
-    // Чужим не показываем, каким ещё группам открыта тема
-    return { topics: own ? topics : topics.map((t) => ({ ...t, groupIds: t.groupIds.filter((g) => common.has(g)) })), ideas };
+    // Чужим не показываем, каким ещё группам открыта тема и id недоступной им папки-родителя
+    return {
+      topics: own
+        ? topics
+        : topics.map((t) => ({
+            ...t,
+            groupIds: t.groupIds.filter((g) => common.has(g)),
+            ...(t.parentId && !ids.has(t.parentId) && { parentId: null }),
+          })),
+      ideas,
+    };
   }
 
   /**

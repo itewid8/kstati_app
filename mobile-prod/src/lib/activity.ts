@@ -64,7 +64,7 @@ export function activityText(e: Activity, actor: User | undefined, users: User[]
     case 'group.rename':
       return `${v('переименовал')} группу в ${q(e.title)}`;
     case 'topic.share':
-      return `${v('открыл')} тему ${q(e.title)} группе`;
+      return `${v('открыл')} папку ${q(e.title)} группе`;
     case 'idea.add':
       return `${v('добавил')} заметку${e.title ? ` ${q(e.title)}` : ''}`;
     case 'idea.edit':
@@ -206,7 +206,7 @@ export function eventLines(e: Activity, actor: User | undefined, users: User[], 
     case 'group.rename':
       return lines(`${v('переименовал')} группу`);
     case 'topic.share':
-      return lines(`${v('открыл')} тему группе`);
+      return lines(`${v('открыл')} папку группе`);
     case 'idea.add':
       return lines(`${v('добавил')} заметку`);
     case 'idea.edit':

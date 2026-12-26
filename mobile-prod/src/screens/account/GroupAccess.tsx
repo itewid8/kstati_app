@@ -30,7 +30,7 @@ const MODES = [
 
 const OTHER_LISTS = [
   { icon: 'gift', title: 'Хочу', detail: 'все мои желания' },
-  { icon: 'note', title: 'Заметки', detail: 'только общие темы' },
+  { icon: 'note', title: 'Заметки', detail: 'только общие папки' },
   { icon: 'play', title: 'Смотреть', detail: 'фильмы этой группы' },
 ] as const;
 

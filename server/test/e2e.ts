@@ -328,7 +328,25 @@ async function scenario(name: string, store: Store) {
   assert.deepEqual(n2.notes[sasha.me.id], { topics: [], ideas: [], links: [] }, 'личные идеи Саши Маше не видны');
   // Саша открывает тему группе (чужую группу добавить нельзя — молча отбрасывается)
   await ops(T1, { op: 'topic.put', topic: { id: 'tp1', title: 'Идеи для приложения', groupIds: ['g1', 'чужая'] } });
+  // Клиент со старым форматом не стирает новую структуру и текст. Вложение не открывает доступ.
+  const sub = { id: 'tp1', title: 'Идеи для приложения', groupIds: ['g1'] };
+  const container = { id: 'tp2', title: 'Подарки Маше', groupIds: [] };
+  const place = await ops(T1,
+    { op: 'topic.put', topic: { ...sub, parentId: 'tp2', body: '# Список', sortOrder: 3 } },
+    { op: 'idea.put', idea: { ...update, sortOrder: 4 } },
+    { op: 'topic.put', topic: sub }, { op: 'idea.put', idea: update });
+  assert.ok(place.every((r: {ok: boolean}) => r.ok));
+  const snapshot = async () => (await ok('POST', '/sync', { ideas: {} }, T1)).notes[SA];
+  const ownerNotes = await snapshot();
+  const folder = ownerNotes.topics.find((t: any) => t.id === sub.id);
+  const child = ownerNotes.ideas.find((i: any) => i.id === 'i1');
+  assert.deepEqual([folder.parentId, folder.body, folder.sortOrder], ['tp2', '# Список', 3]);
+  assert.deepEqual([child.topicId, child.photos, child.sortOrder], ['tp1', [photo], 4]);
+  for (const topic of [sub, container]) {
+    assert.equal((await ops(T1, { op: 'topic.put', topic: { ...topic, parentId: 'tp1' } }))[0].ok, false);
+  }
   const n3 = await ok('POST', '/sync', { ideas: n2.ideaRevs }, T2);
+  assert.equal(n3.notes[SA].topics[0].parentId, null, 'id закрытого родителя скрыт');
   assert.deepEqual(n3.notes[sasha.me.id].topics.map((t: any) => [t.id, t.groupIds]), [['tp1', ['g1']]]);
   assert.deepEqual(n3.notes[sasha.me.id].ideas.map((i: any) => i.id), ['i1'], 'видны только идеи открытой темы');
   assert.deepEqual((await ok('POST', '/sync', { ideas: n3.ideaRevs }, T2)).notes, {}, 'без изменений — без содержимого');
@@ -336,6 +354,9 @@ async function scenario(name: string, store: Store) {
   await ops(T1, { op: 'idea.put', idea: { ...update, photos: [] } });
   const afterPhotoRemoval = await ok('POST', '/sync', { ideas: n3.ideaRevs }, T2);
   assert.equal(afterPhotoRemoval.notes[sasha.me.id].ideas[0].photos, undefined, 'удаление вложения видно участнику');
+  await ops(T1, { op: 'topic.put', topic: { ...sub, parentId: null, sortOrder: null, body: '' } });
+  const unlinked = (await snapshot()).topics.find((t: any) => t.id === 'tp1');
+  assert.ok(!unlinked.parentId && unlinked.sortOrder == null);
   // Маша писать в тему Саши не может: её идея остаётся у неё, без темы
   await ops(T2, { op: 'idea.put', idea: { id: 'i9', topicId: 'tp1', text: 'Моя идея' } });
   const n4 = await ok('POST', '/sync', { ideas: {} }, T2);

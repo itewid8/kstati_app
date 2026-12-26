@@ -168,8 +168,8 @@ export const NoteImportScreen = memo(function NoteImportScreen(props: NoteImport
       </ScrollView>
       {ready && groups.length ? (
         <View style={[styles.bottom, { paddingBottom: insets.bottom + 16, borderTopColor: c.hair, backgroundColor: c.bg }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`В какие темы: ${destLabel}`} onPress={props.onPickDest} style={[styles.dest, { borderColor: c.border, backgroundColor: c.panel }]}>
-            <Text style={[styles.destLabel, { color: c.muted }]}>В темы</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={`В какие папки: ${destLabel}`} onPress={props.onPickDest} style={[styles.dest, { borderColor: c.border, backgroundColor: c.panel }]}>
+            <Text style={[styles.destLabel, { color: c.muted }]}>В папки</Text>
             <Text numberOfLines={1} style={[styles.destValue, { color: c.text }]}>{destLabel}</Text>
             <Icon name="chevronDown" size={10} color={c.text} />
           </Pressable>

@@ -84,10 +84,37 @@ const watchOp = (w: WatchItem, outbox: readonly Op[]): Op => {
 };
 const wishOp = (w: Wish): Op => ({ op: 'wish.put', wish: { id: w.id, title: w.title, note: w.note, link: w.link, receivedAt: w.receivedAt } });
 // archivedAt уходит, только если его трогали: чужие правки его не стирают
-const topicOp = (t: Topic): Op => ({
+const topicOp = (t: Topic, old?: Topic): Op => ({
   op: 'topic.put',
-  topic: { id: t.id, title: t.title, groupIds: t.groupIds, body: t.body ?? '', ...(t.archivedAt !== undefined && { archivedAt: t.archivedAt }) },
+  topic: {
+    id: t.id,
+    title: t.title,
+    groupIds: t.groupIds,
+    body: t.body ?? '',
+    ...(t.archivedAt !== undefined && { archivedAt: t.archivedAt }),
+    // Поле было и пропало (например, отмена) — явно сбрасываем; не было и нет — не шлём
+    ...((t.parentId !== undefined || !!old?.parentId) && { parentId: t.parentId ?? null }),
+    ...((t.sortOrder !== undefined || typeof old?.sortOrder === 'number') && { sortOrder: t.sortOrder ?? null }),
+  },
 });
+
+/** Папки-предки раньше потомков: сервер должен уже знать родителя. Цикл в данных не зацикливает */
+function parentsFirst(topics: readonly Topic[]): Topic[] {
+  const byId = new Map(topics.map((t) => [t.id, t] as const));
+  const done = new Set<string>();
+  const out: Topic[] = [];
+  for (const t of topics) {
+    const chain: Topic[] = [];
+    let cur: Topic | undefined = t;
+    while (cur && !done.has(cur.id)) {
+      done.add(cur.id);
+      chain.push(cur);
+      cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+    }
+    out.push(...chain.reverse());
+  }
+  return out;
+}
 const linkOp = (l: Link): Op => ({ op: 'link.put', link: { id: l.id, a: l.a, b: l.b } });
 
 /* ---------- base правки дела: от какого состояния на сервере она считается ---------- */
@@ -166,7 +193,7 @@ useStore.subscribe((s, p) => {
     // Сначала темы: новая идея может ссылаться на только что созданную тему
     ...diff(
       p.topics.filter((t) => t.ownerId === meId),
-      s.topics.filter((t) => t.ownerId === meId),
+      parentsFirst(s.topics.filter((t) => t.ownerId === meId)),
       topicOp,
       (t) => ({ op: 'topic.delete', id: t.id }),
     ),

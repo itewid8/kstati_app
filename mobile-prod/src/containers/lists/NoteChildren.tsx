@@ -22,11 +22,11 @@ export function NoteChildren({ topicId, rootId, editable }: { topicId: ID; rootI
   return (
     <View>
       <View style={[styles.head, { borderTopColor: c.hair }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Открыть тему" style={styles.open} onPress={() => toTopic(topicId)}>
-          <Text numberOfLines={1} style={[styles.title, { color: c.text }]}>Заметки в теме · {children.length}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Открыть папку" style={styles.open} onPress={() => toTopic(topicId)}>
+          <Text numberOfLines={1} style={[styles.title, { color: c.text }]}>Заметки в папке · {children.length}</Text>
           <Icon name="chevronRight" size={14} color={c.muted} />
         </Pressable>
-        {editable && <Pressable accessibilityRole="button" accessibilityLabel="Добавить заметку в тему" style={styles.add}
+        {editable && <Pressable accessibilityRole="button" accessibilityLabel="Добавить заметку в папку" style={styles.add}
           onPress={() => router.push(nav.note(NEW_NOTE, topicId))}>
           <Icon name="plus" size={21} color={c.accent} />
         </Pressable>}

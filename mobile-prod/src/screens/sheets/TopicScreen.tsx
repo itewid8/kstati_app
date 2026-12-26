@@ -227,14 +227,14 @@ export const TopicScreen = memo(function TopicScreen(props: TopicScreenProps) {
 
   return (
     <View ref={root} style={[styles.screen, { backgroundColor: c.bg }]}>
-      <TopBar lead={{ kind: 'back', label: 'Тема', onBack }} actions={actions} iconSize={S.iconSmall} style={[styles.abs, { top: insets.top + S.innerTop }]} />
+      <TopBar lead={{ kind: 'back', label: 'Папка', onBack }} actions={actions} iconSize={S.iconSmall} style={[styles.abs, { top: insets.top + S.innerTop }]} />
       <View style={[styles.abs, styles.title, { top: insets.top + TITLE_TOP }]}>
         <TitleField
           value={title}
           onChange={props.onChangeTitle}
           autoFocus={props.focusTitle}
           onNext={body?.editable ? body.onStart : undefined}
-          placeholder="Новая тема"
+          placeholder="Новая папка"
           maxLength={80}
           textStyle={styles.titleText}
         />

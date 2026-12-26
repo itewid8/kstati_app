@@ -12,7 +12,7 @@ import { fonts, size as S, radius, spacing, controlSize, navEdges, type as T } f
 import { useTheme } from './useTheme';
 
 /** n — к скольким применится (нет — без числа, например «ПЕРЕНЕСТИ…» с выбором) */
-export type SelectAction = { label: string; n?: number; onPress?: () => void; danger?: boolean };
+export type SelectAction = { label: string; n?: number; onPress?: () => void; danger?: boolean; icon?: IconName };
 
 /** Панель из двух кнопок: смена статуса и «Удалить»; число выбранных стоит в шапке секции */
 export type SteadySelect = {
@@ -155,7 +155,7 @@ export function SelectBox({ selected, order, done }: { selected: boolean; order?
 }
 
 const iconOf = (a: SelectAction): IconName =>
-  a.danger ? 'trash' : /копир/i.test(a.label) ? 'copy' : /тему|архив/i.test(a.label) ? 'folder' : /перенес/i.test(a.label) ? 'calendar' : isUndo(a) ? 'undo' : 'check';
+  a.icon ? a.icon : /^ещ[её]/i.test(a.label) ? 'dots' : a.danger ? 'trash' : /копир/i.test(a.label) ? 'copy' : /папку|архив/i.test(a.label) ? 'folder' : /перенес/i.test(a.label) ? 'calendar' : isUndo(a) ? 'undo' : 'check';
 
 export const SelectBar = memo(function SelectBar({ actions, style, count, onMore, steady }: Props) {
   if (steady) return <SteadyBar actions={actions} style={style} count={count ?? 0} steady={steady} />;

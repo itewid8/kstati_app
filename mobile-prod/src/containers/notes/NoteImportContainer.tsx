@@ -65,10 +65,10 @@ export function NoteImportContainer({ tabs, onBack = back }: { tabs?: ReactNode;
 
   const topicTitle = useCallback(
     (label: string | null) => {
-      if (dest === 'none') return 'Без темы';
-      if (dest === 'each') return 'Каждая своей темой';
+      if (dest === 'none') return 'Без папки';
+      if (dest === 'each') return 'Каждая в своей папке';
       if (dest === 'new') return `Новая «${newTitle}»`;
-      if (dest === 'labels') return label ? (mine.find((t) => t.title.trim().toLowerCase() === label.toLowerCase())?.title ?? label) : 'Без темы';
+      if (dest === 'labels') return label ? (mine.find((t) => t.title.trim().toLowerCase() === label.toLowerCase())?.title ?? label) : 'Без папки';
       return (mine.find((t) => `t:${t.id}` === dest)?.title ?? '');
     },
     [dest, newTitle, mine],
@@ -118,8 +118,8 @@ export function NoteImportContainer({ tabs, onBack = back }: { tabs?: ReactNode;
   };
   const destOptions: { key: NoteDest; label: string }[] = [
     ...(hasLabels ? [{ key: 'labels' as const, label: 'По ярлыкам Keep' }] : []),
-    { key: 'each', label: 'Каждая — отдельной темой' },
-    { key: 'none', label: 'Без темы' },
+    { key: 'each', label: 'Каждая в отдельной папке' },
+    { key: 'none', label: 'Без папки' },
     { key: 'new', label: `Новая «${newTitle}»` },
     ...mine.map((t) => ({ key: `t:${t.id}` as NoteDest, label: t.title })),
   ];
@@ -151,7 +151,7 @@ export function NoteImportContainer({ tabs, onBack = back }: { tabs?: ReactNode;
         .filter(Boolean)
         .join(' · ')}
       groups={groups}
-      destLabel={destOptions.find((d) => d.key === dest)?.label ?? 'Без темы'}
+      destLabel={destOptions.find((d) => d.key === dest)?.label ?? 'Без папки'}
       selected={count}
       allChecked={!!free.length && count === free.length}
       error={error}
@@ -168,7 +168,7 @@ export function NoteImportContainer({ tabs, onBack = back }: { tabs?: ReactNode;
         if (g) toggle(g.rows.filter((r) => r.state === 'new').map((r) => r.key));
       }}
       onToggleAll={() => setSelected(count === free.length ? new Set() : new Set(free))}
-      onPickDest={() => openMenu({ title: 'В какие темы', actions: destOptions.map((d) => ({ label: d.label, onPress: () => setDest(d.key) })) })}
+      onPickDest={() => openMenu({ title: 'В какие папки', actions: destOptions.map((d) => ({ label: d.label, onPress: () => setDest(d.key) })) })}
       onTransfer={onTransfer}
     />
     <NoteShareHelp visible={help} onClose={() => setHelp(false)} />

@@ -63,9 +63,9 @@ export type Op =
   /** Подарок чужой хотелки: снять может только подаривший */
   | { op: 'wish.gift'; ownerId: ID; id: ID; gifted: boolean }
   /** archivedAt: строка — в архив, null — из архива, нет поля — не трогать */
-  | { op: 'topic.put'; topic: { id: string; title: string; groupIds: string[]; body?: string; archivedAt?: string | null } }
+  | { op: 'topic.put'; topic: { id: string; title: string; groupIds: string[]; body?: string; archivedAt?: string | null; parentId?: string | null; sortOrder?: number | null } }
   | { op: 'topic.delete'; id: string }
-  | { op: 'idea.put'; idea: { photos?: string[]; id: string; topicId: string | null; text: string } }
+  | { op: 'idea.put'; idea: { photos?: string[]; id: string; topicId: string | null; text: string; sortOrder?: number | null } }
   | { op: 'idea.delete'; id: string }
   /** Связь записей; убрать может связавший или участник общей с ним группы */
   | { op: 'link.put'; link: { id: string; a: LinkRef; b: LinkRef } }
@@ -90,7 +90,9 @@ export type Op =
 export function ideaOp(i: Idea, old: Idea | undefined, queue: readonly Op[]): Extract<Op, { op: 'idea.put' }> {
   const pending = queue.some((o) => o.op === 'idea.put' && o.idea.id === i.id && o.idea.photos !== undefined);
   const photos = i.photos !== old?.photos || pending ? { photos: i.photos ?? [] } : {};
-  return { op: 'idea.put', idea: { id: i.id, topicId: i.topicId, text: i.text, ...photos } };
+  // Порядок был и пропал (например, отмена) — явно сбрасываем; не было и нет — поле не шлём
+  const order = i.sortOrder !== undefined || typeof old?.sortOrder === 'number' ? { sortOrder: i.sortOrder ?? null } : {};
+  return { op: 'idea.put', idea: { id: i.id, topicId: i.topicId, text: i.text, ...photos, ...order } };
 }
 
 export type OpResult = { ok: boolean; error?: string; message?: string; [k: string]: unknown };

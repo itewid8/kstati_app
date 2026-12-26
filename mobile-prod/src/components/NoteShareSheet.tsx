@@ -70,7 +70,7 @@ export function NoteShareSheet() {
   };
   const pickMore = () =>
     openMenu({
-      title: 'Тема',
+      title: 'Папка',
       actions: mine.map((t) => ({ label: t.title, onPress: () => (setNewName(null), setTopic(t.id)) })),
     });
   const chip = (key: string, label: string, on: boolean, onPress: () => void, dashed?: boolean) => (
@@ -136,9 +136,9 @@ export function NoteShareSheet() {
       {inbox.skipped ? <Text style={[styles.cap, { color: c.muted }]}>{`Картинки и файлы не переносятся · ${inbox.skipped}`}</Text> : null}
 
       <View style={styles.gap6}>
-        <Text style={[styles.cap, { color: c.muted }]}>Тема</Text>
+        <Text style={[styles.cap, { color: c.muted }]}>Папка</Text>
         <View style={styles.chips}>
-          {chip(NONE, 'Без темы', !newName && topic === NONE, () => (setNewName(null), setTopic(NONE)))}
+          {chip(NONE, 'Без папки', !newName && topic === NONE, () => (setNewName(null), setTopic(NONE)))}
           {chips.map((t) => chip(t.id, t.title, !newName && topic === t.id, () => (setNewName(null), setTopic(t.id))))}
           {mine.length > 4 ? chip('more', 'Ещё…', false, pickMore) : null}
           {chip('new', '+ Новая', newName !== null, () => setNewName(newName === null ? '' : null), true)}
@@ -148,7 +148,7 @@ export function NoteShareSheet() {
             autoFocus
             value={newName}
             onChangeText={setNewName}
-            placeholder="Название темы"
+            placeholder="Название папки"
             placeholderTextColor={c.muted}
             maxLength={200}
             selectionColor={ic.selectionColor}

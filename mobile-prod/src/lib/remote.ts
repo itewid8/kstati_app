@@ -224,6 +224,10 @@ export function toTopic(v: unknown, ownerId: ID): Topic | null {
     createdAt: str(r.createdAt),
     // Нет поля — не трогаем архив; null — не в архиве
     ...('archivedAt' in r && { archivedAt: strOrNull(r.archivedAt) }),
+    ...(typeof r.updatedAt === 'string' && { updatedAt: r.updatedAt }),
+    // Папка-родитель и ручной порядок: нет поля — корень и порядок не задан
+    ...('parentId' in r && { parentId: strOrNull(r.parentId) }),
+    ...('sortOrder' in r && { sortOrder: typeof r.sortOrder === 'number' && Number.isFinite(r.sortOrder) ? r.sortOrder : null }),
     // Текст самой темы (сервер не присылает пустой)
     ...(typeof r.body === 'string' && r.body && { body: r.body }),
   };
@@ -256,6 +260,7 @@ export function toIdea(v: unknown, ownerId: ID): Idea | null {
     ownerId: str(r.ownerId, ownerId),
     topicId: strOrNull(r.topicId),
     text: str(r.text),
+    ...('sortOrder' in r && { sortOrder: typeof r.sortOrder === 'number' && Number.isFinite(r.sortOrder) ? r.sortOrder : null }),
     ...(Array.isArray(r.photos) && { photos: r.photos.slice(0, 3).filter((p): p is string => typeof p === 'string' && p.length <= 60000 && p.startsWith('/9j/')) }),
     createdAt,
     updatedAt: str(r.updatedAt, createdAt),

@@ -44,7 +44,7 @@ export function describeRef(r: LinkRef, d: LinkData): { title: string; meta: str
   const topic = d.topics.find((x) => x.id === r.id);
   if (topic) {
     const p = topic.body ? notePreview(topic.body) : null;
-    return { title: topic.title, meta: p?.checks ? `список ${p.checks}` : 'тема' };
+    return { title: topic.title, meta: p?.checks ? `список ${p.checks}` : 'папка' };
   }
   const idea = d.ideas.find((x) => x.id === r.id);
   if (!idea) return null;

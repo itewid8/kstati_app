@@ -193,7 +193,7 @@ export const NoteScreen = memo(function NoteScreen(props: NoteScreenProps) {
 
   return (
     <View ref={root} style={[styles.screen, { backgroundColor: c.bg }]}>
-      <TopBar lead={{ kind: 'back', label: caption, onBack, onLabel: props.onTopic, labelHint: 'Тема:' }} actions={actions} style={[styles.side, { top: insets.top + S.innerTop }]} />
+      <TopBar lead={{ kind: 'back', label: caption, onBack, onLabel: props.onTopic, labelHint: 'Папка:' }} actions={actions} style={[styles.side, { top: insets.top + S.innerTop }]} />
       <View style={[styles.body, { top: insets.top + TOP, bottom }]}>
         {props.stamp || props.access ? (
           <View style={styles.metaRow}>

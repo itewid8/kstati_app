@@ -196,6 +196,11 @@ export type Topic = {
   title: string;
   groupIds: ID[];
   createdAt: string;
+  updatedAt?: string;
+  /** Папка-родитель. null — корень: так поле уйдёт на сервер; нет — корень, поле не отправляем */
+  parentId?: ID | null;
+  /** Ручной порядок. null — сбросить на сервере; нет — не задан */
+  sortOrder?: number | null;
   /** В архиве с этого времени. null — только что вернули из архива: так поле уйдёт на сервер */
   archivedAt?: string | null;
   /** Тема — сама заметка: её текст (строки с разметкой, lib/note.ts); нет — пустая */
@@ -216,6 +221,8 @@ export type Idea = {
   /** null — «Без темы» */
   topicId: ID | null;
   text: string;
+  /** Ручной порядок. null — сбросить на сервере; нет — не задан */
+  sortOrder?: number | null;
   createdAt: string;
   updatedAt: string;
 };

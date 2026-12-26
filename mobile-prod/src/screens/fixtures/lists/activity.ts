@@ -28,7 +28,7 @@ export const feedDays: FeedDay[] = [
     date: 'Вс 04',
     events: [
       { id: 'e4', person: karina, text: 'перенесла «Йога» на пн 5 окт · 19:00', time: '21:30', group: US },
-      { id: 'e5', person: lena, text: 'открыла тему «Подарки на НГ» группе', time: '18:02', group: FRIENDS },
+      { id: 'e5', person: lena, text: 'открыла папку «Подарки на НГ» группе', time: '18:02', group: FRIENDS },
       { id: 'e6', person: karina, text: 'добавила в «Смотреть» сериал «Разделение»', time: '12:47', group: US },
       { id: 'e7', person: dima, text: 'добавил в «Хочу» ручную кофемолку', time: '10:20', group: FRIENDS },
     ],
