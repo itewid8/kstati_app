@@ -1,5 +1,5 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Platform } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { ALL_IDEAS, ideasProps, type IdeasSnapshot } from '@/adapters/lists/ideas';
@@ -46,18 +46,54 @@ const pickIdeas = (s: StoreState): IdeasSnapshot => ({
 
 const stampOf = (item: Item): number => Date.parse(item.updatedAt ?? item.createdAt) || 0;
 
-function localTime(stamp: number): string {
-  if (!stamp) return '';
+function localTime(stamp: number): Pick<FolderRow, 'time' | 'compactTime'> {
+  if (!stamp) return { time: '' };
   const d = new Date(stamp);
   const now = new Date();
   const two = (n: number) => String(n).padStart(2, '0');
   const clock = `${two(d.getHours())}:${two(d.getMinutes())}`;
-  if (d.toDateString() === now.toDateString()) return clock;
-  if (d.getFullYear() === now.getFullYear()) return `${d.getDate()} ${MONTHS[d.getMonth()] ?? ''}, ${clock}`;
-  return `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`;
+  if (d.toDateString() === now.toDateString()) return { time: clock };
+  const date = `${two(d.getDate())}.${two(d.getMonth() + 1)}`;
+  if (d.getFullYear() !== now.getFullYear()) return { time: `${date}.${d.getFullYear()}` };
+  return { time: `${d.getDate()} ${MONTHS[d.getMonth()] ?? ''}, ${clock}`, compactTime: `${date} ${clock}` };
 }
 
-/** Папки и заметки: навигация по уровням живёт внутри контроллера */
+/** Минимум от навигатора, нужный для шагов по папкам */
+type NavRoute = { key: string; name: string; params?: object };
+type NavState = { key: string; index: number; routes: NavRoute[] };
+type LevelNav = {
+  getState: () => NavState | undefined;
+  dispatch: (action: { type: string; payload?: object; source?: string; target?: string }) => void;
+};
+
+const LEVEL_ROUTE = 'index';
+
+const folderOf = (route: NavRoute): string | null => {
+  const folder = (route.params as { folder?: unknown } | undefined)?.folder;
+  return typeof folder === 'string' && folder ? folder : null;
+};
+
+/** Общее для всех уровней: фильтр, буфер вырезания и кто последним задал тему для голоса */
+function useLevelsState() {
+  const groupId = useStore((st) => st.currentGroupId);
+  const [personId, setPersonId] = useState<ID>(ALL_IDEAS);
+  const [cut, setCut] = useState<string[]>([]);
+  const voiceOwner = useRef<object | null>(null);
+  useEffect(() => {
+    setCut([]);
+  }, [groupId, personId]);
+  return useMemo(() => ({ personId, setPersonId, cut, setCut, voiceOwner }), [personId, cut]);
+}
+
+const LevelsContext = createContext<ReturnType<typeof useLevelsState> | null>(null);
+
+/** Оборачивает Stack вкладки: внутри каждая папка — отдельный шаг навигации */
+export function IdeasLevels({ children }: { children: ReactNode }) {
+  const shared = useLevelsState();
+  return <LevelsContext.Provider value={shared}>{children}</LevelsContext.Provider>;
+}
+
+/** Папки и заметки: во вкладке уровни — шаги её стека, вне вкладки — локальное состояние */
 export const IdeasContainer = signedInOnly(function Ideas() {
   const s = useStore(useShallow(pickIdeas));
   const groupId = useStore((st) => st.currentGroupId);
@@ -71,10 +107,15 @@ export const IdeasContainer = signedInOnly(function Ideas() {
   const insets = useInsets();
   const theme = useTheme();
   const { groupLabel, onPickGroup, onOpenFeed, onOpenSettings, onNavigate, onRec } = useChrome('ideas');
-  const [personId, setPersonId] = useState<ID>(ALL_IDEAS);
-  const [wanted, setWanted] = useState<string | null>(null);
+  const shared = useContext(LevelsContext);
+  const own = useLevelsState();
+  const stacked = shared !== null;
+  const { personId, setPersonId, cut, setCut, voiceOwner } = shared ?? own;
+  const navigation = useNavigation<LevelNav>();
+  const { folder } = useLocalSearchParams<{ folder?: string }>();
+  const [localFolder, setLocalFolder] = useState<string | null>(null);
+  const wanted = stacked ? folder || null : localFolder;
   const [modal, setModal] = useState<Modal | null>(null);
-  const [cut, setCut] = useState<string[]>([]);
   const colors = usePersonColors(s);
   const data = useMemo(
     () => ideasProps(s, colors, { today }, { personId, collapsed, groupId }),
@@ -208,16 +249,69 @@ export const IdeasContainer = signedInOnly(function Ideas() {
   const resetKey = `${context}|${at ?? ROOT}`;
   const live = useRef(resetKey);
 
+  /** Переход на уровень: уже открытый — снять лишние шаги, вложенный — добавить шаг */
+  const setWanted = useCallback(
+    (to: string | null) => {
+      if (!stacked) {
+        setLocalFolder(to);
+        return;
+      }
+      const state = navigation.getState();
+      const top = state?.routes[state.index];
+      if (!state || !top || top.name !== LEVEL_ROUTE) return;
+      const target = state.key;
+      const found = state.routes.findIndex((r) => r.name === LEVEL_ROUTE && folderOf(r) === to);
+      if (found >= 0) {
+        const count = state.index - found;
+        if (count > 0) navigation.dispatch({ type: 'POP', payload: { count }, source: top.key, target });
+        return;
+      }
+      const above = new Set<string | null>();
+      if (to !== null) {
+        above.add(null);
+        let up: string = to === ARCHIVE ? ROOT : (tree.levels.get(to) ?? ROOT);
+        while (up !== ROOT && !above.has(up)) {
+          above.add(up);
+          up = up === ARCHIVE ? ROOT : (tree.levels.get(up) ?? ROOT);
+        }
+      }
+      const route = { name: LEVEL_ROUTE, params: to === null ? undefined : { folder: to } };
+      // Первый шаг, который не ведёт к нужной папке: бывает после прямой ссылки или переноса
+      const wrong = state.routes.findIndex((r) => r.name !== LEVEL_ROUTE || !above.has(folderOf(r)));
+      if (wrong < 0) navigation.dispatch({ type: 'PUSH', payload: route, target });
+      else {
+        navigation.dispatch({
+          type: 'RESET',
+          payload: { ...state, index: wrong, routes: [...state.routes.slice(0, wrong), route] },
+          target,
+        });
+      }
+    },
+    [stacked, navigation, tree],
+  );
+
   useEffect(() => {
-    if (wanted !== at) setWanted(at);
-  }, [wanted, at]);
+    if (!stacked && wanted !== at) setLocalFolder(at);
+  }, [stacked, wanted, at]);
   useEffect(() => {
-    setWanted(null);
-    setCut([]);
-  }, [context]);
+    if (!stacked) setLocalFolder(null);
+  }, [stacked, context]);
+  // В стеке уровень поправляет только видимый экран, скрытые ждут своего фокуса
+  const seenContext = useRef(context);
+  useFocusEffect(
+    useCallback(() => {
+      if (!stacked) return;
+      const changed = seenContext.current !== context;
+      seenContext.current = context;
+      if (changed || wanted !== at) setWanted(changed ? null : at);
+    }, [stacked, context, at, wanted, setWanted]),
+  );
   useEffect(() => {
     live.current = resetKey;
     setModal(null);
+    return () => {
+      live.current = '';
+    };
   }, [resetKey]);
 
   /** Ответ из меню или подтверждения не действует, если экран уже показывает другое */
@@ -255,7 +349,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
           ...base,
           title: p.title || (item.photos?.length ? 'Фото' : 'Пустая заметка'),
           folder: false,
-          time: localTime(stampOf(item)),
+          ...localTime(stampOf(item)),
           preview: p.line ?? '',
           count: 0,
         };
@@ -265,7 +359,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
           ...base,
           title: item.title || 'Без названия',
           folder: false,
-          time: localTime(stampOf(item)),
+          ...localTime(stampOf(item)),
           preview: ownText(item),
           count: 0,
           shared: item.groupIds.length > 0,
@@ -276,7 +370,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
         ...base,
         title: item.title || 'Без названия',
         folder: true,
-        time: localTime(inside.reduce((max, x) => Math.max(max, stampOf(x)), stampOf(item))),
+        ...localTime(inside.reduce((max, x) => Math.max(max, stampOf(x)), stampOf(item))),
         // Свой текст папки показан листом внутри неё, здесь он только в счётчике
         preview: '',
         count: inside.length + (ownText(item) ? 1 : 0),
@@ -289,7 +383,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
       id: bodyRowId,
       title: current.title || 'Без названия',
       folder: false,
-      time: localTime(stampOf(current)),
+      ...localTime(stampOf(current)),
       preview: ownText(current),
       count: 0,
       color: author?.color ?? PLAIN_COLOR,
@@ -332,9 +426,14 @@ export const IdeasContainer = signedInOnly(function Ideas() {
 
   useFocusEffect(
     useCallback(() => {
+      const token = {};
+      voiceOwner.current = token;
       setVoiceTopic(writableId);
-      return () => setVoiceTopic(null);
-    }, [writableId, setVoiceTopic]),
+      return () => {
+        // Новый уровень мог уже задать свою тему до ухода этого
+        if (voiceOwner.current === token) setVoiceTopic(null);
+      };
+    }, [writableId, setVoiceTopic, voiceOwner]),
   );
 
   const selecting = sel.selected !== null;
@@ -350,7 +449,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
         return true;
       });
       return () => sub.remove();
-    }, [modalOpen, selecting, cancelSelect, at, parentLevel]),
+    }, [modalOpen, selecting, cancelSelect, at, parentLevel, setWanted]),
   );
 
   const isOwn = (id: string) => tree.shown.get(id)?.ownerId === me;

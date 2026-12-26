@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Icon, SnowCap, WINTER, radius, spacing, type as T, useTheme } from '@/ui';
-import { Text } from '@/ui/ScaledText';
+import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 
-export type FolderRow = { id:string; title:string; folder:boolean; time:string; preview:string; count:number; color:string; readOnly:boolean; owner?:string; shared?:boolean };
+export type FolderRow = { id:string; title:string; folder:boolean; time:string; preview:string; count:number; color:string; readOnly:boolean; owner?:string; shared?:boolean; compactTime?:string };
 export type BoardProps = {
  rows: FolderRow[]; path: {id:string|null; title:string}[]; view:'icons'|'list'; selected:readonly string[]|null; allSelected:boolean;
  onView:(v:'icons'|'list')=>void; onGo:(id:string|null)=>void; onOpen:(row:FolderRow)=>void; onHold:(id:string)=>void; onToggle:(id:string)=>void; onAll:()=>void; onCancel:()=>void;
@@ -21,8 +21,14 @@ type WebListener = (name: string, fn: (e: WebEvent) => void, options: { capture:
 const WEB = Platform.OS === 'web';
 const scope = globalThis as unknown as { scrollX?: number; scrollY?: number; addEventListener?: WebListener; removeEventListener?: WebListener };
 const COLUMNS = 4;
-// Вмещает две строки названия и две строки меты при масштабе текста 110%.
-const ROW_H = 116;
+const CELL_BORDER = 1.5;
+const CELL_TOP = 2.5;
+const ART_H = 36;
+const META_GAP = 1;
+// Часть высоты ряда, которая не зависит от масштаба текста.
+const ROW_FIXED = 2 * spacing[2] + 2 * CELL_BORDER + CELL_TOP + ART_H + spacing[7] + META_GAP;
+// Ширина символа моноширинного шрифта в долях кегля, с небольшим запасом.
+const MONO_CHAR = 0.62;
 const PAGER_H = 28;
 const noSelect = WEB ? ({ userSelect: 'none', WebkitTouchCallout: 'none' } as unknown as ViewStyle) : null;
 
@@ -57,7 +63,21 @@ export function FolderBoard(p: BoardProps) {
   const icons = p.view === 'icons';
   const lead = p.onCreate ? 1 : 0;
   const total = p.rows.length + lead;
-  const fit = (h: number) => COLUMNS * Math.max(1, Math.floor(h / ROW_H));
+  const resize = useFontScaler();
+  const scale = useUiScale();
+  const titleH = 2 * Math.round(resize(T.desktopItemTitle.lineHeight, scale));
+  const metaLine = Math.round(resize(T.rowMeta.lineHeight, scale));
+  // Строка автора нужна, только если в папке есть чужие записи.
+  const metaH = metaLine * (p.rows.some((r) => r.owner) ? 2 : 1);
+  // Единая метрика: шаг рядов и ёмкость страницы.
+  const rowH = Math.ceil(ROW_FIXED + titleH + metaH);
+  const metaChars = (box.w / COLUMNS - 2 * CELL_BORDER) / (resize(T.rowMeta.fontSize, scale) * MONO_CHAR);
+  // Если дата со временем не помещается, оставляем только дату.
+  const shortTime = (row: FolderRow) => {
+    if (row.time.length <= metaChars || !row.compactTime) return row.time;
+    return row.compactTime.length <= metaChars ? row.compactTime : row.compactTime.split(' ')[0];
+  };
+  const fit = (h: number) => COLUMNS * Math.max(1, Math.floor(h / rowH));
   // box включает место индикатора, поэтому его появление не меняет замер и не вызывает дрожания.
   const paged = box.h > 0 && total > fit(box.h);
   const gridH = paged ? Math.max(0, box.h - PAGER_H) : box.h;
@@ -216,7 +236,7 @@ export function FolderBoard(p: BoardProps) {
 
   useEffect(() => {
     if (drag) measure();
-  }, [drag, p.rows, p.view, pathW, box, capacity]);
+  }, [drag, p.rows, p.view, pathW, box, capacity, rowH]);
 
   const level = p.path[p.path.length - 1]?.id ?? null;
   useEffect(() => {
@@ -362,7 +382,9 @@ export function FolderBoard(p: BoardProps) {
     const checked = !!p.selected?.includes(row.id);
     const aim = target?.key === key ? target.edge : null;
     const title = row.title || 'Без названия';
-    const meta = [row.owner || (row.shared ? 'Общая' : ''), row.time].filter(Boolean).join(' · ');
+    const meta = [row.owner, row.time].filter(Boolean).join(' · ');
+    // «Общая» не показываем, но сообщаем скринридеру.
+    const spoken = [row.owner || (row.shared ? 'Общая' : ''), row.time].filter(Boolean).join(' · ');
     const disabled = selecting && row.readOnly;
     // Смена роли меняет DOM-элемент в браузере, поэтому ждём конца жеста.
     const asCheck = selecting && !locked;
@@ -382,8 +404,8 @@ export function FolderBoard(p: BoardProps) {
         accessibilityRole={asCheck ? 'checkbox' : 'button'}
         accessibilityState={asCheck ? { checked, disabled } : undefined}
         aria-checked={asCheck ? checked : undefined}
-        accessibilityLabel={[row.folder ? 'Папка ' + title + ', записей: ' + row.count : title, meta].filter(Boolean).join(', ')}
-        style={[list ? s.full : s.quarter, { opacity: disabled || drag?.includes(row.id) ? 0.4 : 1 }]}
+        accessibilityLabel={[row.folder ? 'Папка ' + title + ', записей: ' + row.count : title, spoken].filter(Boolean).join(', ')}
+        style={[list ? s.full : s.quarter, !list && { height: rowH }, { opacity: disabled || drag?.includes(row.id) ? 0.4 : 1 }]}
       >
         {list ? (
           <View style={[s.line, { borderColor: border, borderRadius: radius.control, backgroundColor: checked || aim === 'in' ? c.panel : 'transparent' }]}>
@@ -425,10 +447,13 @@ export function FolderBoard(p: BoardProps) {
                 </View>
               )}
             </View>
-            <Text numberOfLines={2} style={[s.name, { color: c.text }]}>{title}</Text>
-            {!!meta && (
-              <Text numberOfLines={2} style={[T.rowMeta, s.meta, s.center, { color: c.muted }]}>{meta}</Text>
-            )}
+            <View style={[s.full, { height: spacing[7] + titleH }]}>
+              <Text numberOfLines={2} style={[s.name, { color: c.text }]}>{title}</Text>
+            </View>
+            <View style={[s.meta, { height: metaH }]}>
+              {!!row.time && <Text numberOfLines={1} style={[T.rowMeta, s.center, { color: c.muted }]}>{shortTime(row)}</Text>}
+              {!!row.owner && <Text numberOfLines={1} style={[T.rowMeta, s.center, { color: c.muted }]}>{row.owner}</Text>}
+            </View>
             {mark && <View style={s.corner}>{mark}</View>}
           </View>
         )}
@@ -447,7 +472,7 @@ export function FolderBoard(p: BoardProps) {
       accessibilityLabel='Создать'
       accessibilityState={{ disabled: selecting }}
       onPress={p.onCreate}
-      style={[icons ? s.quarter : s.full, { opacity: selecting ? 0.4 : 1 }]}
+      style={[icons ? s.quarter : s.full, icons && { height: rowH }, { opacity: selecting ? 0.4 : 1 }]}
     >
       <View style={[icons ? s.cell : s.line, { borderColor: 'transparent' }]}>
         <View style={icons ? s.art : s.lead}>
@@ -606,16 +631,16 @@ const s = StyleSheet.create({
   content: { paddingBottom: 24 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', overflow: 'hidden' },
   full: { width: '100%' },
-  quarter: { width: `${100 / COLUMNS}%`, height: ROW_H, paddingVertical: spacing[2] },
+  quarter: { width: `${100 / COLUMNS}%`, paddingVertical: spacing[2] },
   line: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, paddingVertical: 4, borderWidth: 1.5 },
   lead: { width: 24, alignItems: 'center' },
   sheet: { width: 16, height: 20, borderWidth: 1.5, borderRadius: 3, justifyContent: 'center', gap: 3, paddingHorizontal: 2 },
   stroke: { height: 1.5 },
   // До иконки 14 px от шапки: её отступ 8 + ячейка 2 + рамка 1.5 + 2.5.
-  cell: { flex: 1, alignItems: 'center', paddingTop: 2.5, borderWidth: 1.5, overflow: 'hidden' },
-  art: { height: 36, alignItems: 'center', justifyContent: 'flex-start' },
+  cell: { flex: 1, alignItems: 'center', paddingTop: CELL_TOP, borderWidth: CELL_BORDER, overflow: 'hidden' },
+  art: { height: ART_H, alignItems: 'center', justifyContent: 'flex-start' },
   name: { ...T.desktopItemTitle, width: '100%', marginTop: spacing[7], textAlign: 'center' },
-  meta: { width: '100%', marginTop: spacing[2] },
+  meta: { width: '100%', marginTop: META_GAP },
   plus: { width: 36, height: 36, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   plusSmall: { width: 24, height: 24, borderRadius: 6 },
   folder: { width: 44, height: 36 },

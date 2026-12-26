@@ -275,6 +275,102 @@ Object.assign(scenes, {
     await h.btn(/^Папка Путешествия/).waitFor();
     await h.btn('Показать ярлыками').waitFor();
   } },
+  's-folder-system-back': {path:'/home',run:async h=>{
+    await h.tab('Заметки');
+    await h.btn(/^Папка Путешествия,/).tap();
+    await h.btn(/^Назад: Заметки/).waitFor();
+    await h.page.goBack();
+    await h.wait(450);
+    assert.equal(await h.btn(/^Папка Путешествия,/).isVisible(),true,'Ожидался рабочий стол заметок');
+    await h.tab('Домой');
+    await h.tab('Заметки');
+    await h.btn(/^Папка Путешествия,/).waitFor();
+  }},
+  's-folder-levels': {path:'/ideas',state:{
+    topics:[topic('top','Поездка'),topic('inside','Город',{parentId:'top'})],ideas:[note('route','inside','# Набережная')],
+  },run:async h=>{
+    const top = h.btn(/^Папка Поездка,/), inside = h.btn(/^Папка Город,/);
+    await top.tap();
+    await inside.tap();
+    await h.btn(/^Набережная,/).tap();
+    await h.page.locator('[contenteditable=true]').last().waitFor();
+    await h.page.goBack();
+    await h.btn(/^Набережная,/).waitFor();
+    await h.page.goBack();
+    await inside.waitFor();
+    await h.page.goForward();
+    await h.btn(/^Набережная,/).waitFor();
+    await h.btn('Назад: Поездка').tap();
+    await inside.waitFor();
+    await h.page.goBack();
+    await top.waitFor();
+    await top.tap();
+    await inside.tap();
+    await h.btn('Назад: Поездка').waitFor();
+    await h.btn('Заметки').tap();
+    await top.waitFor();
+  }},
+  's-folder-return-tab': {path:'/ideas',run:async h=>{
+    await h.btn(/^Папка Путешествия,/).tap();
+    await h.btn('Назад: Заметки').waitFor();
+    await h.tab('Домой');
+    await h.tab('Заметки');
+    await h.btn(/^Папка Путешествия,/).waitFor();
+  }},
+  's-folder-root-back': {path:'/home',run:async h=>{
+    await h.tab('Заметки');
+    await h.btn(/^Папка Путешествия,/).tap();
+    await h.btn('Назад: Заметки').tap();
+    await h.btn(/^Папка Путешествия,/).waitFor();
+    await h.page.goBack();
+    await h.page.waitForURL('**/home');
+    await h.tab('Заметки');
+    await h.btn(/^Папка Путешествия,/).waitFor();
+  }},
+  's-folder-filter-back': {path:'/ideas',run:async h=>{
+    await h.btn(/^Папка Путешествия,/).tap();
+    await h.btn('Назад: Заметки').waitFor();
+    await h.tab('Лена');
+    await h.btn(/^Папка Выходные,/).waitFor();
+    await h.btn(/^Папка Выходные,/).tap();
+    await h.btn(/^Лыжная прогулка,/).waitFor();
+    await h.page.goBack();
+    await h.btn(/^Папка Выходные,/).waitFor();
+    assert.equal(await h.btn(/^Папка Путешествия,/).isVisible(),false);
+  }},
+  's-folder-retap': {path:'/ideas',run:async h=>{
+    await h.btn(/^Папка Для дома,/).tap();
+    await h.btn('Назад: Заметки').waitFor();
+    await h.tab('Заметки');
+    await h.btn(/^Папка Для дома,/).waitFor();
+    await h.btn(/^Папка Путешествия,/).tap();
+    await h.btn('Назад: Заметки').waitFor();
+    await h.page.goBack();
+    await h.btn(/^Папка Путешествия,/).waitFor();
+  }},
+  's-folder-cut': {path:'/ideas',run:async h=>{
+    await holdRow(h.page,h.btn(/^Идеи на праздники,/));
+    await h.btn('Ещё').tap();
+    await h.btn('Вырезать').tap();
+    await h.wait(400);
+    await h.btn(/^Папка Для дома,/).tap();
+    await h.btn('Назад: Заметки').waitFor();
+    await h.btn('Меню').tap();
+    await h.btn('Вставить (1)').tap();
+    await h.btn(/^Идеи на праздники,/).waitFor();
+    await h.page.goBack();
+    await h.btn(/^Папка Для дома, записей: 2/).waitFor();
+  }},
+  's-folder-archive-back': {path:'/ideas',run:async h=>{
+    await h.btn('Меню').tap();
+    await h.btn(/^Архив/).tap();
+    await h.btn(/^Папка Ремонт,/).tap();
+    await h.btn('Назад: Архив').waitFor();
+    await h.page.goBack();
+    await h.btn(/^Папка Ремонт,/).waitFor();
+    await h.page.goBack();
+    await h.btn(/^Папка Путешествия,/).waitFor();
+  }},
   's-folder-open': { path:'/ideas', run:async h => {
     await h.btn(/^Папка Путешествия, записей: 4/).tap();
     await h.btn(/^Маршрут по Карелии/).waitFor();
@@ -296,6 +392,7 @@ Object.assign(scenes, {
     await h.btn('Показать списком').tap();
     await h.btn(/^Маршрут,/).waitFor();
     await h.txt(legacyNotes.topics[0].body).waitFor();
+    assert.ok(!(await h.btn(/^Гид,/).innerText()).includes('Общая'));
     await h.btn(/^Папка Поездка, записей: 3/).waitFor();
   }},
   's-notes-legacy-open': {path:'/ideas',state:legacyNotes,run:async h=>{
@@ -512,6 +609,29 @@ Object.assign(scenes, {
   's-note-select': { path:'/ideas', run:h => checkSelection(h, /^Идеи на праздники/, 5) },
   's-archive-select': { path:'/ideas', run:async h => {await h.btn('Меню').tap(); await h.btn(/^Архив/).tap(); await h.wait(400); await checkSelection(h, /^Папка Ремонт/, 1);} },
 });
+
+for (const uiScale of [100,110,75]) {
+  scenes['s-board-compact'+(uiScale===100?'':'-'+uiScale)] = {path:'/ideas', state:{
+    uiScale,topics:[
+      topic('t1','План поездки',{body:'Текст',sortOrder:0}),
+      topic('t2','Рабочие материалы',{groupIds:['g'],body:'Текст',sortOrder:1,updatedAt:at('16:32',day(11))}),
+      topic('t3','Книги',{groupIds:['g'],body:'Текст',sortOrder:2,updatedAt:at('10:42',day(12))}),
+      topic('t4','Билеты',{groupIds:['g'],sortOrder:3,updatedAt:at('20:08',day(19))}),
+    ],ideas:[note('t5','t4','Билет')],
+  },run:async h=>{
+    const boxes = await Promise.all(['План поездки','Рабочие материалы','Книги'].map(t =>
+      h.btn(new RegExp('^'+t+',')).evaluate(el=>{
+        const text=[...el.querySelectorAll('div,span')].filter(e=>e.children.length===0 && e.textContent);
+        const date=text.at(-1);
+        return {top:date.getBoundingClientRect().y,clipped:date.scrollWidth>date.clientWidth+1,label:el.innerText};
+      })));
+    const start=await h.btn('Создать').boundingBox(), next=await h.btn(/^Папка Билеты,/).boundingBox();
+    const step=next.y-start.y;
+    assert.ok(Math.max(...boxes.map(b=>b.top))-Math.min(...boxes.map(b=>b.top))<=1, 'Высоты дат '+boxes.map(b=>b.top)+' шаг '+step);
+    assert.ok(step<=100 && step===start.height,'Шаг '+step);
+    assert.ok(boxes.every(b=>!b.clipped && !b.label.includes('Общая')));
+  }};
+}
 
 for (const used of [0, 60, 120, 125]) {
   const limit = 120, left = Math.max(0, limit - used);
