@@ -1,12 +1,12 @@
 /**
- * «Смотреть» (C-Watch): очередь фильмов и сериалов. Открыта одна секция, она занимает
- * всё место; свёрнутая «Посмотрели» прижата к низу. Прокрутка у каждой секции своя. Галочка в строке — быстрая отметка «посмотрели».
+ * «Смотреть» (C-Watch): очередь фильмов и сериалов. Секции открываются независимо двумя кнопками
+ * в закреплённой строке, прокрутка общая. Галочка в строке — быстрая отметка «посмотрели».
  */
 import { personTile } from '@/ui/useTheme';
 import { createDensityStyles, useDensity } from '@/ui/density';
 import { memo, useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { SteadySection } from '@/ui/SectionBox';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { DualList } from '@/ui/SectionBox';
 import { SelectMark } from '@/ui/SelectBar';
 import { Text } from '@/ui/ScaledText';
 import type { ID, PersonColor } from '@/lib/types';
@@ -16,7 +16,6 @@ import {
   ListMotion,
   ListRow,
   RowMotion,
-  SunkSprite,
   fonts,
   SelectBar,
   TopBar,
@@ -239,7 +238,6 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
   const avatar = useMemo(() => personTile(me.color, theme), [me.color, theme]);
 
   const density = useDensity();
-  const { width } = useWindowDimensions();
 
   // «＋» на телефоне — в нижней навигации справа от REC; на компьютере нижней навигации нет, он остаётся в шапке
   const desktop = useDesktop();
@@ -265,10 +263,8 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
     <Text style={[styles.empty, { color: c.muted }]}>{tags.length ? 'По этим фильтрам ничего нет' : text}</Text>
   );
   const picked = useMemo(() => new Map<ID, number>((props.selected ?? []).map((id, i) => [id, i + 1])), [props.selected]);
-  // Кнопки и счётчик выбора — в одной открытой секции: если открыты обе, в верхней
+  // При выделении общая шапка со счётчиком и действиями заменяет обе кнопки
   const selectHeader = selectionHeader(props);
-  const selectInQueue = selecting && queueOpen;
-  const selectInWatched = selecting && watchedOpen && !queueOpen;
   const toggleQueue = useCallback(() => onToggleSection?.('queue'), [onToggleSection]);
   const toggleWatched = useCallback(() => onToggleSection?.('watched'), [onToggleSection]);
 
@@ -318,59 +314,53 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
           </View>
         ) : null}
         <ListMotion key={props.listKey ?? filter}>
-        <SteadySection
-          title="В очереди"
-          snow={WINTER ? 19 : undefined}
-          count={String(selectInQueue ? picked.size : queueCount)}
-          open={queueOpen}
-          onToggle={selecting ? undefined : toggleQueue}
-          {...(selectInQueue ? selectHeader : undefined)}
-        >
-          {!queue.length ? empty('Очередь пуста') : null}
-          {queue.map((item) => (
-            <RowMotion key={item.id}>
-              <QueueRow
-                item={item}
-                side={item.year}
-                checked={!!item.checked}
-                onToggleWatched={onToggleWatched}
-                onOpenItem={onOpenItem}
-                onLongPressItem={onLongPressItem}
-                selected={selecting ? picked.has(item.id) : undefined}
-                order={picked.get(item.id)}
-                onToggleSelect={props.onToggleSelect}
-              />
-            </RowMotion>
-          ))}
-        </SteadySection>
-        <View style={styles.spacer} />
-        <SteadySection
-          title="Посмотрели"
-          snow={WINTER ? 7 : undefined}
-          decor={WINTER && !selecting ? <WatchScene narrow={width < 360} /> : null}
-          variant="muted"
-          count={String(selectInWatched ? picked.size : watchedCount)}
-          open={watchedOpen}
-          onToggle={selecting ? undefined : toggleWatched}
-          {...(selectInWatched ? selectHeader : undefined)}
-        >
-          {!watched.length ? empty('Ничего нет') : null}
-          {watched.map((w) => (
-            <RowMotion key={w.id}>
-              <QueueRow
-                item={w}
-                side={w.date}
-                checked={w.checked ?? true}
-                onToggleWatched={onToggleWatched}
-                onOpenItem={onOpenItem}
-                onLongPressItem={onLongPressItem}
-                selected={selecting ? picked.has(w.id) : undefined}
-                order={picked.get(w.id)}
-                onToggleSelect={props.onToggleSelect}
-              />
-            </RowMotion>
-          ))}
-        </SteadySection>
+          <DualList
+            colors={c}
+            snow={WINTER ? 19 : undefined}
+            selection={selecting ? { count: picked.size, ...selectHeader } : undefined}
+            topHead={{ title: 'В очереди', count: queueCount, open: queueOpen, onToggle: toggleQueue }}
+            bottomHead={{ title: 'Посмотрели', count: watchedCount, open: watchedOpen, onToggle: toggleWatched }}
+            top={
+              <>
+                {!queue.length ? empty('Очередь пуста') : null}
+                {queue.map((item) => (
+                  <RowMotion key={item.id}>
+                    <QueueRow
+                      item={item}
+                      side={item.year}
+                      checked={!!item.checked}
+                      onToggleWatched={onToggleWatched}
+                      onOpenItem={onOpenItem}
+                      onLongPressItem={onLongPressItem}
+                      selected={selecting ? picked.has(item.id) : undefined}
+                      order={picked.get(item.id)}
+                      onToggleSelect={props.onToggleSelect}
+                    />
+                  </RowMotion>
+                ))}
+              </>
+            }
+            bottom={
+              <>
+                {!watched.length ? empty('Ничего нет') : null}
+                {watched.map((w) => (
+                  <RowMotion key={w.id}>
+                    <QueueRow
+                      item={w}
+                      side={w.date}
+                      checked={w.checked ?? true}
+                      onToggleWatched={onToggleWatched}
+                      onOpenItem={onOpenItem}
+                      onLongPressItem={onLongPressItem}
+                      selected={selecting ? picked.has(w.id) : undefined}
+                      order={picked.get(w.id)}
+                      onToggleSelect={props.onToggleSelect}
+                    />
+                  </RowMotion>
+                ))}
+              </>
+            }
+          />
         </ListMotion>
       </View>
 
@@ -393,21 +383,10 @@ export const WatchScreen = memo(function WatchScreen(props: WatchScreenProps) {
   );
 });
 
-/** Зимняя сцена на сугробе «Посмотрели»: две ёлки и снеговик */
-const WatchScene = ({ narrow }: { narrow: boolean }) => (
-  <>
-    <SunkSprite kind="tree" cell={2.4} frac={0.18} lip={3} seed={67} side="left" x={75} />
-    <SunkSprite kind="man" cell={2} frac={0.25} lip={3} seed={68} side="left" x={152} />
-    {narrow ? null : <SunkSprite kind="tree" cell={1.8} frac={0.18} lip={3} seed={69} side="right" x={77} />}
-  </>
-);
-
 const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   screen: { flex: 1 },
   abs: { position: 'absolute', left: px(space.side), right: px(space.side) },
   empty: { ...T.empty, padding: px(spacing[12]) },
-  /** Зимой над «Посмотрели» — ёлки и снеговик в сугробе */
-  spacer: { flexGrow: 1, minHeight: WINTER ? 70 : 10 },
   meta: { flexDirection: 'row', gap: px(spacing[8]) },
   metaRest: { flex: 1, minWidth: 0, overflow: 'hidden' },
   rating: { flexShrink: 0 },

@@ -1,8 +1,7 @@
 /**
  * «Хочу» — вишлисты людей из групп. Чисто презентационный экран: данные и состояние секций
- * приходят пропсами, действия уходят колбэками. Открыта одна секция,
- * она занимает всё место; свёрнутая «Подарено» прижата к низу над навигацией.
- * Прокрутка у каждой секции своя, шапка остаётся на месте.
+ * приходят пропсами, действия уходят колбэками. Секции «Хочу» и «Подарено»
+ * открываются независимо двумя кнопками в закреплённой строке, прокрутка общая.
  */
 import { personTile } from '@/ui/useTheme';
 import { createDensityStyles, useDensity } from '@/ui/density';
@@ -10,7 +9,7 @@ import { memo, useCallback, useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import { Icon } from '@/ui/Icon';
-import { SteadySection } from '@/ui/SectionBox';
+import { DualList } from '@/ui/SectionBox';
 import { SelectMark } from '@/ui/SelectBar';
 import type { ID, PersonColor } from '@/lib/types';
 import {
@@ -22,7 +21,6 @@ import {
   RowMotion,
   SelectBar,
   Tabs,
-  SunkSprite,
   TopBar,
   size as S,
   space,
@@ -281,10 +279,8 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
   const picked = useMemo(() => new Map<ID, number>((props.selected ?? []).map((id, i) => [id, i + 1])), [props.selected]);
   const pickSet = useMemo(() => (props.pickable ? new Set(props.pickable) : null), [props.pickable]);
   const canPick = useCallback((id: ID) => !pickSet || pickSet.has(id), [pickSet]);
-  // Кнопки и счётчик выбора — в одной открытой секции: если открыты обе, в верхней
+  // При выделении общая шапка со счётчиком и действиями заменяет обе кнопки
   const selectHeader = selectionHeader(props);
-  const selectInWishes = selecting && wishesOpen;
-  const selectInGifted = selecting && giftedOpen && !wishesOpen;
   const toggleWishes = useCallback(() => onToggleSection?.('wishes'), [onToggleSection]);
   const toggleGifted = useCallback(() => onToggleSection?.('gifted'), [onToggleSection]);
 
@@ -297,93 +293,87 @@ export const WishesScreen = memo(function WishesScreen(props: WishesScreenProps)
       <View style={[styles.content, { top: insets.top + density.listTop + WIN.content, bottom: insets.bottom + density.bottom + WIN.bottom }]}>
         {/* Другой человек — новый список целиком, без анимации строк */}
         <ListMotion key={selectedPersonId}>
-        <SteadySection
-          title="Хочу"
-          snow={WINTER ? 19 : undefined}
-          count={String(selectInWishes ? picked.size : wishesCount)}
-          open={wishesOpen}
-          onToggle={selecting ? undefined : toggleWishes}
-          {...(selectInWishes ? selectHeader : undefined)}
-        >
-          {!wishes.length ? <Text style={[styles.empty, { color: c.muted }]}>Желаний нет</Text> : null}
-          {wishes.map((w) => (
-            <RowMotion key={w.id}>
-              <WishItem
-                wish={w}
-                owner={selectedPersonId === ALL_PEOPLE ? names.get(w.id.split('/')[0] ?? '') : undefined}
-                onToggleGift={onToggleGift}
-                onOpenLink={onOpenLink}
-                onOpenWish={onOpenWish}
-                onLongPressWish={onLongPressWish}
-                selected={selecting ? picked.has(w.id) : undefined}
-                order={picked.get(w.id)}
-                canSelect={canPick(w.id)}
-                onToggleSelect={props.onToggleSelect}
-              />
-            </RowMotion>
-          ))}
-        </SteadySection>
-        <View style={styles.spacer} />
-        <SteadySection
-          title="Подарено"
-          snow={WINTER ? 7 : undefined}
-          decor={WINTER && !selecting ? <SunkSprite kind="man" cell={1.5} frac={0.25} lip={3} seed={66} side="right" x={40} /> : null}
-          variant="muted"
-          count={String(selectInGifted ? picked.size : giftedCount)}
-          open={giftedOpen}
-          onToggle={selecting ? undefined : toggleGifted}
-          {...(selectInGifted ? selectHeader : undefined)}
-        >
-          {gifted.map((g) => (
-            <RowMotion key={g.id}>
-              {g.own === false ? (
-                // Чужая: только просмотр — шеврон вместо галочки, в выборе не участвует
-                <ListRow
-                  title={g.title}
-                  label={[g.title, g.from].filter(Boolean).join(', ')}
-                  metaContent={g.from ? <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }]}>{g.from}</Text> : undefined}
-                  end={<View style={styles.lead} />}
-                  right={<View style={styles.chevron}><Icon name="chevronRight" size={12} color={c.muted} /></View>}
-                  checked={false}
-                  checkLabel={g.action ?? 'Уже получено'}
-                  onPress={!selecting && onOpenWish ? () => onOpenWish(g.id) : undefined}
-                  onLongPress={!selecting && onLongPressWish ? () => onLongPressWish(g.id) : undefined}
-                  style={selecting && styles.off}
-                />
-              ) : selecting ? (
-                <ListRow
-                  title={g.title}
-                  label={[g.title, g.from].filter(Boolean).join(', ')}
-                  metaContent={g.from ? <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }]}>{g.from}</Text> : undefined}
-                  end={
-                    <SelectMark
-                      title={g.title}
-                      selected={picked.has(g.id)}
-                      order={picked.get(g.id)}
-                      done={g.checked ?? true}
-                      onPress={canPick(g.id) && props.onToggleSelect ? () => props.onToggleSelect?.(g.id) : undefined}
+          <DualList
+            colors={c}
+            snow={WINTER ? 19 : undefined}
+            selection={selecting ? { count: picked.size, ...selectHeader } : undefined}
+            topHead={{ title: 'Хочу', count: wishesCount, open: wishesOpen, onToggle: toggleWishes }}
+            bottomHead={{ title: 'Подарено', count: giftedCount, open: giftedOpen, onToggle: toggleGifted }}
+            top={
+              <>
+                {!wishes.length ? <Text style={[styles.empty, { color: c.muted }]}>Желаний нет</Text> : null}
+                {wishes.map((w) => (
+                  <RowMotion key={w.id}>
+                    <WishItem
+                      wish={w}
+                      owner={selectedPersonId === ALL_PEOPLE ? names.get(w.id.split('/')[0] ?? '') : undefined}
+                      onToggleGift={onToggleGift}
+                      onOpenLink={onOpenLink}
+                      onOpenWish={onOpenWish}
+                      onLongPressWish={onLongPressWish}
+                      selected={selecting ? picked.has(w.id) : undefined}
+                      order={picked.get(w.id)}
+                      canSelect={canPick(w.id)}
+                      onToggleSelect={props.onToggleSelect}
                     />
-                  }
-                  checked={picked.has(g.id)}
-                  checkLabel="Выбрать"
-                  onToggle={canPick(g.id) && props.onToggleSelect ? () => props.onToggleSelect?.(g.id) : undefined}
-                  onPress={canPick(g.id) && props.onToggleSelect ? () => props.onToggleSelect?.(g.id) : undefined}
-                  style={!canPick(g.id) && styles.off}
-                />
-              ) : (
-              <DoneRow
-                title={g.title}
-                meta={g.from}
-                checked={g.checked ?? true}
-                onPress={() => onOpenWish?.(g.id)}
-                onLongPress={onLongPressWish ? () => onLongPressWish(g.id) : undefined}
-                checkLabel={g.action ?? (g.checked === false ? 'Подарено' : 'Вернуть в список')}
-                onToggle={onToggleGift ? () => onToggleGift(g.id, g.checked === false) : undefined}
-              />
-              )}
-            </RowMotion>
-          ))}
-        </SteadySection>
+                  </RowMotion>
+                ))}
+              </>
+            }
+            bottom={
+              <>
+                {gifted.map((g) => (
+                  <RowMotion key={g.id}>
+                    {g.own === false ? (
+                      // Чужая: только просмотр — шеврон вместо галочки, в выборе не участвует
+                      <ListRow
+                        title={g.title}
+                        label={[g.title, g.from].filter(Boolean).join(', ')}
+                        metaContent={g.from ? <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }]}>{g.from}</Text> : undefined}
+                        end={<View style={styles.lead} />}
+                        right={<View style={styles.chevron}><Icon name="chevronRight" size={12} color={c.muted} /></View>}
+                        checked={false}
+                        checkLabel={g.action ?? 'Уже получено'}
+                        onPress={!selecting && onOpenWish ? () => onOpenWish(g.id) : undefined}
+                        onLongPress={!selecting && onLongPressWish ? () => onLongPressWish(g.id) : undefined}
+                        style={selecting && styles.off}
+                      />
+                    ) : selecting ? (
+                      <ListRow
+                        title={g.title}
+                        label={[g.title, g.from].filter(Boolean).join(', ')}
+                        metaContent={g.from ? <Text numberOfLines={1} style={[T.rowMeta, { color: c.muted }]}>{g.from}</Text> : undefined}
+                        end={
+                          <SelectMark
+                            title={g.title}
+                            selected={picked.has(g.id)}
+                            order={picked.get(g.id)}
+                            done={g.checked ?? true}
+                            onPress={canPick(g.id) && props.onToggleSelect ? () => props.onToggleSelect?.(g.id) : undefined}
+                          />
+                        }
+                        checked={picked.has(g.id)}
+                        checkLabel="Выбрать"
+                        onToggle={canPick(g.id) && props.onToggleSelect ? () => props.onToggleSelect?.(g.id) : undefined}
+                        onPress={canPick(g.id) && props.onToggleSelect ? () => props.onToggleSelect?.(g.id) : undefined}
+                        style={!canPick(g.id) && styles.off}
+                      />
+                    ) : (
+                    <DoneRow
+                      title={g.title}
+                      meta={g.from}
+                      checked={g.checked ?? true}
+                      onPress={() => onOpenWish?.(g.id)}
+                      onLongPress={onLongPressWish ? () => onLongPressWish(g.id) : undefined}
+                      checkLabel={g.action ?? (g.checked === false ? 'Подарено' : 'Вернуть в список')}
+                      onToggle={onToggleGift ? () => onToggleGift(g.id, g.checked === false) : undefined}
+                    />
+                    )}
+                  </RowMotion>
+                ))}
+              </>
+            }
+          />
         </ListMotion>
       </View>
 
@@ -424,6 +414,4 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
   lead: { width: hit(S.checkTap) },
   chevron: { width: controlSize[20], alignItems: 'center' },
   empty: { ...T.empty, padding: px(spacing[12]) },
-  /** Зимой над «Подарено» стоит снеговик в сугробе */
-  spacer: { flexGrow: 1, minHeight: WINTER ? controlSize[56] : 10 },
 }));

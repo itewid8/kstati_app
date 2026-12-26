@@ -105,30 +105,40 @@ export const WatchContainer = signedInOnly(function Watch() {
   const groupItems = useMemo(() => watchInView(s), [s]);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  // Видна одна секция. Новая группа — снова очередь; новый фильтр уводит из пустого раздела в непустой
+  // Секции независимы. Новая группа — снова только очередь; новый фильтр открывает непустой раздел, если иначе ничего не видно
   const group = s.currentGroupId;
   const filterKey = JSON.stringify(filters);
   const listKey = `${group}|${filterKey}`;
-  const [section, setSection] = useState({ history: false, group, filterKey });
+  const [section, setSection] = useState({ queue: true, history: false, group, filterKey });
+  let queueOpen = section.queue;
   let historyOpen = section.history;
   if (section.group !== group || section.filterKey !== filterKey) {
-    if (section.group !== group) historyOpen = false;
-    if (section.filterKey !== filterKey) {
-      const current = historyOpen ? data.watched.length : data.queue.length;
-      const other = historyOpen ? data.queue.length : data.watched.length;
-      if (!current && other) historyOpen = !historyOpen;
+    if (section.group !== group) {
+      queueOpen = true;
+      historyOpen = false;
     }
-    setSection({ history: historyOpen, group, filterKey });
+    if (section.filterKey !== filterKey) {
+      const visible = (queueOpen ? data.queue.length : 0) + (historyOpen ? data.watched.length : 0);
+      if (!visible) {
+        if (data.queue.length) queueOpen = true;
+        else if (data.watched.length) historyOpen = true;
+      }
+    }
+    setSection({ queue: queueOpen, history: historyOpen, group, filterKey });
   }
-  const onToggleSection = useCallback((next: WatchSection) => setSection((v) => ({ ...v, history: next === 'watched' })), []);
+  const onToggleSection = useCallback(
+    (next: WatchSection) =>
+      setSection((v) => (next === 'watched' ? { ...v, history: !v.history } : { ...v, queue: !v.queue })),
+    [],
+  );
   useEffect(() => {
     if (s.currentGroupId && s.currentGroupId !== PERSONAL) void enrichGroup(s.currentGroupId);
   }, [s.currentGroupId]);
 
   const onOpenFilters = useCallback(() => setFiltersOpen(true), []);
   const onCloseFilters = useCallback(() => setFiltersOpen(false), []);
-  // Отметки не двигают строки до смены секции, пользователя, группы или фильтров
-  const pin = usePin(`${s.me.id}|${listKey}`, data.queue, data.watched, historyOpen, true);
+  // Отметки не двигают строки до переключения секции, смены пользователя, группы или фильтров
+  const pin = usePin(`${s.me.id}|${listKey}`, data.queue, data.watched, historyOpen, true, queueOpen);
   const layout = useMemo(() => {
     const find = (id: ID) => s.watch.find((w) => w.id === id);
     return pinSections(
@@ -146,12 +156,15 @@ export const WatchContainer = signedInOnly(function Watch() {
     );
   }, [data.queue, data.watched, pin, s.watch, colors]);
   // Выбор и «все» — только по видимым строкам
-  const pickable = useMemo(() => (historyOpen ? layout.bottom.map((w) => w.id) : layout.top.map((q) => q.id)), [historyOpen, layout]);
+  const pickable = useMemo(
+    () => [...(queueOpen ? layout.top.map((q) => q.id) : []), ...(historyOpen ? layout.bottom.map((w) => w.id) : [])],
+    [queueOpen, historyOpen, layout],
+  );
   const sel = useSelection(pickable);
   const { cancel } = sel;
   useEffect(() => {
     cancel();
-  }, [listKey, historyOpen, cancel]);
+  }, [listKey, queueOpen, historyOpen, cancel]);
   const selected = sel.selected;
   const picked = selected ?? [];
   const deleteSelected = () => {
@@ -160,8 +173,8 @@ export const WatchContainer = signedInOnly(function Watch() {
   };
   const ws = watchStates(picked);
   const selectActions: SelectAction[] = [
-    // Закреплённые строки дают смешанный выбор — нужны оба действия; без выбора — действие раздела
-    ...(ws.queue.length || (!ws.watched.length && !historyOpen)
+    // Смешанный выбор — нужны оба действия; без выбора — действия открытых разделов
+    ...(ws.queue.length || (!ws.watched.length && queueOpen)
       ? [{ label: 'Посмотрели', n: ws.queue.length, onPress: () => (setWatched(ws.queue, true), sel.cancel()) }]
       : []),
     ...(ws.watched.length || (!ws.queue.length && historyOpen)
@@ -192,7 +205,7 @@ export const WatchContainer = signedInOnly(function Watch() {
         watched={layout.bottom}
         queueCount={data.queue.length}
         watchedCount={data.watched.length}
-        queueOpen={!historyOpen}
+        queueOpen={queueOpen}
         watchedOpen={historyOpen}
         filterTags={filterTags}
         onResetFilters={resetFilters}

@@ -21,7 +21,7 @@ export type SelectionProps = {
 
 type HeaderAction = { label: string; onPress: () => void; accessibilityLabel?: string };
 
-/** Кнопки шапки (SectionBox, SteadySection) в режиме выбора; вне режима кнопок нет */
+/** Кнопки шапки (SectionBox, DualList) в режиме выбора; вне режима кнопок нет */
 export function selectionHeader(p: SelectionProps): { action?: HeaderAction; secondaryAction?: HeaderAction } {
   if (!p.selected) return {};
   return {

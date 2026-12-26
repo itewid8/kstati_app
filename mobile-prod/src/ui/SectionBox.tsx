@@ -160,46 +160,156 @@ export const SectionBox = memo(function SectionBox({
   );
 });
 
-type SteadySectionProps = Pick<Props, 'title' | 'count' | 'variant' | 'onToggle' | 'action' | 'secondaryAction' | 'snow' | 'decor'> & {
-  open: boolean;
-  children?: ReactNode;
+type DualHead = { title: string; count: number | string; open: boolean; onToggle: () => void };
+
+type DualListProps = {
+  topHead: DualHead;
+  bottomHead: DualHead;
+  /** Строки верхнего и нижнего блоков */
+  top: ReactNode;
+  bottom: ReactNode;
+  colors: { text: string; bg: string; panel: string };
+  /** Зерно снега над парой кнопок */
+  snow?: number;
+  /** Идёт выделение: одна шапка вместо двух кнопок */
+  selection?: { count: number } & Pick<Props, 'action' | 'secondaryAction'>;
 };
 
-/** Секция не выше свободного места; свёрнутый список скрыт, но смонтирован, его прокрутка восстанавливается */
-export function SteadySection({ open, children, ...head }: SteadySectionProps) {
+const twoDigits = (n: number | string) => String(n).padStart(2, '0');
+
+/** Две независимые кнопки в строку и одна прокрутка с двумя блоками; закрытый блок скрыт, но смонтирован */
+export function DualList({ topHead, bottomHead, top, bottom, colors: c, snow, selection }: DualListProps) {
   const styles = useStyles();
+  const topOpen = topHead.open;
+  const bottomOpen = bottomHead.open;
+  const both = topOpen && bottomOpen;
   const scroll = useRef<ScrollView>(null);
   const y = useRef(0);
-  /** false — список скрыт или ещё не восстановлен: его события прокрутки не запоминаем */
-  const live = useRef(false);
-  const restore = () => scroll.current?.scrollTo({ y: y.current, animated: false });
+  /** Позиция верхнего списка до открытия истории или сворачивания */
+  const saved = useRef(0);
+  /** Куда прокрутить, когда разметка будет готова */
+  const goal = useRef<'bottom' | number | null>(null);
+  const sizes = useRef({ view: 0, content: 0, start: 0 });
+  const was = useRef({ top: topOpen, bottom: bottomOpen });
+
+  const settle = () => {
+    let to = goal.current;
+    if (to === null) return;
+    if (to === 'bottom') {
+      const { view: height, content, start } = sizes.current;
+      // Порядок onLayout и onContentSizeChange не гарантирован: нужны оба новых размера
+      if (!height || !content || !start) return;
+      if (content <= height) {
+        goal.current = null;
+        return;
+      }
+      // Над историей остаётся видна часть верхнего списка
+      to = Math.min(Math.max(0, content - height), Math.max(0, start - height * 0.35));
+    }
+    goal.current = null;
+    y.current = to;
+    scroll.current?.scrollTo({ y: to, animated: false });
+  };
+
   useLayoutEffect(() => {
-    live.current = false;
-    if (open) restore();
-  }, [open]);
+    const prev = was.current;
+    if (prev.top === topOpen && prev.bottom === bottomOpen) return;
+    was.current = { top: topOpen, bottom: bottomOpen };
+    if (prev.top && !prev.bottom) saved.current = y.current;
+    if (prev.top && topOpen && bottomOpen) {
+      sizes.current.content = 0;
+      sizes.current.start = 0;
+      goal.current = 'bottom';
+      return;
+    }
+    const to = topOpen ? saved.current : 0;
+    // Сразу и ещё раз после пересчёта высоты содержимого
+    goal.current = to;
+    y.current = to;
+    scroll.current?.scrollTo({ y: to, animated: false });
+  }, [topOpen, bottomOpen]);
+
+  const button = (head: DualHead) => {
+    const color = head.open ? c.bg : c.text;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={head.title}
+        aria-expanded={head.open}
+        accessibilityState={{ expanded: head.open }}
+        onPress={head.onToggle}
+        style={[styles.dualButton, { backgroundColor: head.open ? c.text : c.panel }]}
+      >
+        <Text numberOfLines={1} style={[styles.dualTitle, { color }]}>{head.title}</Text>
+        <Text style={[styles.dualCount, { color }]}>{twoDigits(head.count)}</Text>
+        <Icon name={head.open ? 'chevronUp' : 'chevronDown'} size={14} color={color} />
+      </Pressable>
+    );
+  };
+  const act = (action: Props['action']) =>
+    action ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={action.accessibilityLabel ?? action.label}
+        onPress={action.onPress}
+        style={styles.dualAction}
+      >
+        <Text numberOfLines={1} style={[styles.dualCount, { color: c.bg }]}>{action.label}</Text>
+      </Pressable>
+    ) : null;
+
   return (
-    <SectionBox {...head} collapsed={!open} keepBody style={open ? styles.sectionOpen : styles.sectionClosed}>
+    <View style={styles.dual}>
+      <View style={styles.dualHead}>
+        {selection ? (
+          <View style={[styles.dualButton, { backgroundColor: c.text }]}>
+            <Text numberOfLines={1} style={[styles.dualTitle, { color: c.bg }]}>Выбрано</Text>
+            <Text style={[styles.dualCount, { color: c.bg }]}>{twoDigits(selection.count)}</Text>
+            {act(selection.secondaryAction)}
+            {act(selection.action)}
+          </View>
+        ) : (
+          <>
+            {button(topHead)}
+            {button(bottomHead)}
+          </>
+        )}
+        {snow != null ? <SnowCap seed={snow} inset={0} /> : null}
+      </View>
       <ScrollView
         ref={scroll}
-        aria-hidden={!open}
-        accessibilityElementsHidden={!open}
-        importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
-        style={[styles.scroll, !open && styles.sectionHidden]}
+        style={styles.dualScroll}
         bounces={false}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={(e) => {
-          if (live.current) y.current = e.nativeEvent.contentOffset.y;
+          y.current = e.nativeEvent.contentOffset.y;
+        }}
+        onScrollBeginDrag={() => {
+          goal.current = null;
         }}
         onLayout={(e) => {
-          if (!open || live.current || !e.nativeEvent.layout.height) return;
-          restore();
-          live.current = true;
+          const { height } = e.nativeEvent.layout;
+          sizes.current.view = height;
+          if (goal.current === 'bottom') settle();
+        }}
+        onContentSizeChange={(_, height) => {
+          sizes.current.content = height;
+          settle();
         }}
       >
-        {children}
+        <View style={[styles.dualPanel, { backgroundColor: c.panel }, !topOpen && styles.dualHidden]}>{top}</View>
+        <View
+          style={[styles.dualPanel, { backgroundColor: c.panel }, both && styles.dualGap, !bottomOpen && styles.dualHidden]}
+          onLayout={(e) => {
+            sizes.current.start = e.nativeEvent.layout.y;
+            if (goal.current === 'bottom') settle();
+          }}
+        >
+          {bottom}
+        </View>
       </ScrollView>
-    </SectionBox>
+    </View>
   );
 }
 
@@ -230,8 +340,24 @@ const useStyles = createDensityStyles(({ hit, px }) => StyleSheet.create({
     borderBottomLeftRadius: radius.section - S.border,
     borderBottomRightRadius: radius.section - S.border,
   },
-  /** Рамка по высоте строк, но не больше свободного места */
-  sectionOpen: { flexShrink: 1, minHeight: 0 },
-  sectionClosed: { flexShrink: 0 },
-  sectionHidden: { display: 'none' },
+  dual: { flex: 1, minHeight: 0 },
+  dualHead: { flexDirection: 'row', gap: px(spacing[6]), marginBottom: px(spacing[6]) },
+  /** Равная ширина: основа нулевая, содержимое сжимается */
+  dualButton: {
+    flex: 1,
+    minWidth: 0,
+    height: hit(S.tab),
+    borderRadius: radius.control,
+    paddingHorizontal: px(spacing[8]),
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: px(spacing[6]),
+  },
+  dualTitle: { ...T.section, flex: 1, minWidth: 0 },
+  dualCount: { ...T.section },
+  dualAction: { height: '100%', justifyContent: 'center', paddingHorizontal: px(spacing[6]) },
+  dualScroll: { flex: 1, minHeight: 0 },
+  dualPanel: { borderRadius: radius.section, overflow: 'hidden' },
+  dualGap: { marginTop: px(spacing[8]) },
+  dualHidden: { display: 'none' },
 }));

@@ -311,20 +311,24 @@ async function checkWatch(browser, width, theme) {
     await snap('queue');
     // Заголовок, раздел, первая строка и её метаданные по «Общему стилю» при 100%.
     for (const [label, family, size, line, x, y] of [
-      ['В очереди', 'GeistMono_600SemiBold', 9.5, 12, 25, 192],
-      [first, 'Geist_600SemiBold', 14, 17, 69, 218],
-      ['КП 8,1', 'GeistMono_400Regular', 10, 12, 69, 237],
+      ['В очереди', 'GeistMono_600SemiBold', 9, 'normal', 24, 197],
+      [first, 'Geist_600SemiBold', 14, 17, 68, 233],
+      ['КП 8,1', 'GeistMono_400Regular', 10, 12, 68, 252],
     ]) {
       const metrics = await page.getByText(label, { exact: true }).first().evaluate(el => {
         const style = getComputedStyle(el);
         const range = document.createRange();
         range.selectNodeContents(el);
         const b = range.getBoundingClientRect();
-        return [style.fontFamily.split(',')[0], parseFloat(style.fontSize), parseFloat(style.lineHeight), b.x, b.y];
+        return [style.fontFamily.split(',')[0], parseFloat(style.fontSize), style.lineHeight === 'normal' ? style.lineHeight : parseFloat(style.lineHeight), b.x, b.y];
       });
       assert.deepEqual(metrics, [family, size, line, x, y], label);
     }
-    assert.ok((await button('Посмотрели').boundingBox()).y > height - 145);
+    const queueHeader = await button('В очереди').boundingBox();
+    const historyHeader = await button('Посмотрели').boundingBox();
+    assert.equal(historyHeader.y, queueHeader.y);
+    assert.equal(historyHeader.width, queueHeader.width);
+    assert.ok(historyHeader.x >= queueHeader.x + queueHeader.width);
     assert.equal(await row('Архивный фильм').count(), 0);
     const at = await pos(first);
     const below = await pos(next);
@@ -342,11 +346,12 @@ async function checkWatch(browser, width, theme) {
     await snap('history');
     await row('Архивный фильм').waitFor();
     await page.getByText('14 декабря', { exact: true }).first().waitFor();
-    assert.equal(await row(next).count(), 0);
+    assert.equal(await row(next).count(), 1);
+    assert.ok((await row('Архивный фильм').boundingBox()).y < height - 80);
     await cb(first).tap();
     await page.waitForTimeout(350);
     await row(first).waitFor();
-    await tap('В очереди');
+    await tap('Посмотрели');
     assert.deepEqual(await pos(first), at);
     assert.equal(await button('Выбрать').count(), 0);
     await holdRow(page, row(first));
@@ -400,7 +405,7 @@ async function checkWatch(browser, width, theme) {
     await cb(last).tap();
     await page.waitForTimeout(350);
     await tap('Посмотрели');
-    await tap('В очереди');
+    await tap('Посмотрели');
     assert.deepEqual(await pos(last), end);
     await row(first).scrollIntoViewIfNeeded();
     await page.waitForTimeout(250);
@@ -437,7 +442,7 @@ async function checkWatch(browser, width, theme) {
     await tap('Посмотрели');
     await cb(first).tap();
     await page.waitForTimeout(350);
-    await tap('В очереди');
+    await tap('Посмотрели');
     await role('tab', 'Фильмы').tap();
     await row(next).waitFor();
     assert.equal(await row('Остров собак').count(), 0);

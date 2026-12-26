@@ -166,6 +166,32 @@ Object.assign(scenes, {
   's-search-empty': { ...scenes.search, run: h => h.page.locator('input').last().fill('щщщ') },
 });
 
+// Открытие истории не должно скрывать первый список. Заголовки закреплены рядом.
+async function bothLists(h, top, bottom, first, last, total) {
+  const a = h.btn(top), b = h.btn(bottom);
+  const shown = async (main, history) => {
+    await h.wait(320);
+    assert.equal(await h.btn(first).count(), Number(main), top);
+    assert.equal(await h.btn(last).count(), Number(history), bottom);
+    for (const [btn,open] of [[a, main],[b, history]]) assert.equal(await btn.getAttribute('aria-expanded'), String(open));
+    const [x,y] = await Promise.all([a.boundingBox(),b.boundingBox()]);
+    assert.ok(Math.abs(x.y-y.y)<1 && x.x+x.width<=y.x && Math.abs(x.width-y.width)<1);
+  };
+  await b.tap();
+  await shown(true, true);
+  const recent = await h.btn(last).boundingBox();
+  assert.ok(recent.y > (await a.boundingBox()).y + 70 && recent.y + recent.height < h.page.viewportSize().height - 65,
+    'При двух открытых списках короткая история и часть основного списка видны вместе');
+  await a.tap();
+  await shown(false, true);
+  await b.tap();
+  await shown(false, false);
+  await a.tap();
+  await shown(true, false);
+  await b.tap();
+  await shown(true, true);
+  await checkSelection(h, last, total);
+}
 // После удержания и отпускания выбрана ровно эта строка. Проверяем также смену команды и выход.
 async function checkSelection(h, row, total) {
   const button = name => h.page.getByRole('button', {name, exact: true});
@@ -193,9 +219,13 @@ async function checkSelection(h, row, total) {
   await cancel.waitFor();
 }
 Object.assign(scenes, {
+  's-open-watch': { path:'/watch', run:h => h.btn('Посмотрели').tap() },
+  's-open-wishes': { path:'/wishes', run:async h => {await everyone(h); await h.btn('Подарено').tap();} },
+  's-both-wishes': { path:'/wishes', run:async h => {await everyone(h); await bothLists(h, 'Хочу', 'Подарено', /^Наушники/, /^Дорожный рюкзак/, 6);} },
+  's-both-watch': { path:'/watch', run:h => bothLists(h, 'В очереди', 'Посмотрели', /^Разделение/, /^Амели/, 13) },
   's-wish-select': { path:'/wishes', run:async h => {await everyone(h); await checkSelection(h, /^Наушники/, 5);} },
-  's-gifted-select': { path:'/wishes', run:async h => {await everyone(h); await h.btn('Подарено').tap(); await checkSelection(h, /^Дорожный рюкзак/, 1);} },
-  's-watched-select': { path:'/watch', run:async h => {await h.btn('Посмотрели').tap(); await checkSelection(h, /^Амели/, 2);} },
+  's-gifted-select': { path:'/wishes', run:async h => {await everyone(h); await h.btn('Подарено').tap(); await h.btn('Хочу').tap(); await checkSelection(h, /^Дорожный рюкзак/, 1);} },
+  's-watched-select': { path:'/watch', run:async h => {await h.btn('Посмотрели').tap(); await h.btn('В очереди').tap(); await checkSelection(h, /^Амели/, 2);} },
   's-topic-select': { path:'/ideas', run:h => checkSelection(h, /^Путешествия/, 3) },
   's-note-select': { path:'/ideas', run:h => checkSelection(h, /^Идеи на праздники/, 2) },
   's-archive-select': { path:'/ideas', run:async h => {await h.btn('Архив').tap(); await h.btn('Записи').tap(); await checkSelection(h, /^Ремонт/, 1);} },
