@@ -3,7 +3,7 @@ import { Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Vi
 import { Icon, SnowCap, WINTER, radius, spacing, type as T, useTheme } from '@/ui';
 import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 
-export type FolderRow = { id:string; title:string; folder:boolean; time:string; preview:string; count:number; color:string; readOnly:boolean; owner?:string; shared?:boolean; compactTime?:string };
+export type FolderRow = { id:string; title:string; folder:boolean; time:string; preview:string; count:number; color:string; readOnly:boolean; owner?:string; shared?:boolean };
 export type BoardProps = {
  rows: FolderRow[]; path: {id:string|null; title:string}[]; view:'icons'|'list'; selected:readonly string[]|null; allSelected:boolean;
  onView:(v:'icons'|'list')=>void; onGo:(id:string|null)=>void; onOpen:(row:FolderRow)=>void; onHold:(id:string)=>void; onToggle:(id:string)=>void; onAll:()=>void; onCancel:()=>void;
@@ -26,9 +26,7 @@ const CELL_TOP = 2.5;
 const ART_H = 36;
 const META_GAP = 1;
 // Часть высоты ряда, которая не зависит от масштаба текста.
-const ROW_FIXED = 2 * spacing[2] + 2 * CELL_BORDER + CELL_TOP + ART_H + spacing[7] + META_GAP;
-// Ширина символа моноширинного шрифта в долях кегля, с небольшим запасом.
-const MONO_CHAR = 0.62;
+const ROW_FIXED = 2 * spacing[2] + 2 * CELL_BORDER + CELL_TOP + ART_H + spacing[7];
 const PAGER_H = 28;
 const noSelect = WEB ? ({ userSelect: 'none', WebkitTouchCallout: 'none' } as unknown as ViewStyle) : null;
 
@@ -66,17 +64,10 @@ export function FolderBoard(p: BoardProps) {
   const resize = useFontScaler();
   const scale = useUiScale();
   const titleH = 2 * Math.round(resize(T.desktopItemTitle.lineHeight, scale));
-  const metaLine = Math.round(resize(T.rowMeta.lineHeight, scale));
-  // Строка автора нужна, только если в папке есть чужие записи.
-  const metaH = metaLine * (p.rows.some((r) => r.owner) ? 2 : 1);
+  // Строка автора с отступом нужна, только если в папке есть чужие записи.
+  const metaH = p.rows.some((r) => r.owner) ? META_GAP + Math.round(resize(T.rowMeta.lineHeight, scale)) : 0;
   // Единая метрика: шаг рядов и ёмкость страницы.
   const rowH = Math.ceil(ROW_FIXED + titleH + metaH);
-  const metaChars = (box.w / COLUMNS - 2 * CELL_BORDER) / (resize(T.rowMeta.fontSize, scale) * MONO_CHAR);
-  // Если дата со временем не помещается, оставляем только дату.
-  const shortTime = (row: FolderRow) => {
-    if (row.time.length <= metaChars || !row.compactTime) return row.time;
-    return row.compactTime.length <= metaChars ? row.compactTime : row.compactTime.split(' ')[0];
-  };
   const fit = (h: number) => COLUMNS * Math.max(1, Math.floor(h / rowH));
   // box включает место индикатора, поэтому его появление не меняет замер и не вызывает дрожания.
   const paged = box.h > 0 && total > fit(box.h);
@@ -383,8 +374,8 @@ export function FolderBoard(p: BoardProps) {
     const aim = target?.key === key ? target.edge : null;
     const title = row.title || 'Без названия';
     const meta = [row.owner, row.time].filter(Boolean).join(' · ');
-    // «Общая» не показываем, но сообщаем скринридеру.
-    const spoken = [row.owner || (row.shared ? 'Общая' : ''), row.time].filter(Boolean).join(' · ');
+    // «Общая» не показываем, но сообщаем скринридеру; время есть только в списке.
+    const spoken = [row.owner || (row.shared ? 'Общая' : ''), list && row.time].filter(Boolean).join(' · ');
     const disabled = selecting && row.readOnly;
     // Смена роли меняет DOM-элемент в браузере, поэтому ждём конца жеста.
     const asCheck = selecting && !locked;
@@ -450,10 +441,7 @@ export function FolderBoard(p: BoardProps) {
             <View style={[s.full, { height: spacing[7] + titleH }]}>
               <Text numberOfLines={2} style={[s.name, { color: c.text }]}>{title}</Text>
             </View>
-            <View style={[s.meta, { height: metaH }]}>
-              {!!row.time && <Text numberOfLines={1} style={[T.rowMeta, s.center, { color: c.muted }]}>{shortTime(row)}</Text>}
-              {!!row.owner && <Text numberOfLines={1} style={[T.rowMeta, s.center, { color: c.muted }]}>{row.owner}</Text>}
-            </View>
+            {!!row.owner && <Text numberOfLines={1} style={[T.rowMeta, s.meta, s.center, { color: c.muted }]}>{row.owner}</Text>}
             {mark && <View style={s.corner}>{mark}</View>}
           </View>
         )}

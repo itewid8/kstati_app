@@ -46,16 +46,15 @@ const pickIdeas = (s: StoreState): IdeasSnapshot => ({
 
 const stampOf = (item: Item): number => Date.parse(item.updatedAt ?? item.createdAt) || 0;
 
-function localTime(stamp: number): Pick<FolderRow, 'time' | 'compactTime'> {
-  if (!stamp) return { time: '' };
+function localTime(stamp: number): string {
+  if (!stamp) return '';
   const d = new Date(stamp);
   const now = new Date();
   const two = (n: number) => String(n).padStart(2, '0');
   const clock = `${two(d.getHours())}:${two(d.getMinutes())}`;
-  if (d.toDateString() === now.toDateString()) return { time: clock };
-  const date = `${two(d.getDate())}.${two(d.getMonth() + 1)}`;
-  if (d.getFullYear() !== now.getFullYear()) return { time: `${date}.${d.getFullYear()}` };
-  return { time: `${d.getDate()} ${MONTHS[d.getMonth()] ?? ''}, ${clock}`, compactTime: `${date} ${clock}` };
+  if (d.toDateString() === now.toDateString()) return clock;
+  if (d.getFullYear() === now.getFullYear()) return `${d.getDate()} ${MONTHS[d.getMonth()] ?? ''}, ${clock}`;
+  return `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`;
 }
 
 /** Минимум от навигатора, нужный для шагов по папкам */
@@ -334,6 +333,8 @@ export const IdeasContainer = signedInOnly(function Ideas() {
         color: known?.color ?? (d.ownerColor ? theme.person(d.ownerColor) : undefined),
       });
     }
+    const timeOf = (item: Item, inside: Item[] = []) =>
+      folderView === 'list' ? localTime(inside.reduce((max, x) => Math.max(max, stampOf(x)), stampOf(item))) : '';
     const list = items.map((item): FolderRow => {
       const person = people.get(item.ownerId);
       const readOnly = item.ownerId !== me;
@@ -349,7 +350,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
           ...base,
           title: p.title || (item.photos?.length ? 'Фото' : 'Пустая заметка'),
           folder: false,
-          ...localTime(stampOf(item)),
+          time: timeOf(item),
           preview: p.line ?? '',
           count: 0,
         };
@@ -359,7 +360,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
           ...base,
           title: item.title || 'Без названия',
           folder: false,
-          ...localTime(stampOf(item)),
+          time: timeOf(item),
           preview: ownText(item),
           count: 0,
           shared: item.groupIds.length > 0,
@@ -370,7 +371,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
         ...base,
         title: item.title || 'Без названия',
         folder: true,
-        ...localTime(inside.reduce((max, x) => Math.max(max, stampOf(x)), stampOf(item))),
+        time: timeOf(item, inside),
         // Свой текст папки показан листом внутри неё, здесь он только в счётчике
         preview: '',
         count: inside.length + (ownText(item) ? 1 : 0),
@@ -383,7 +384,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
       id: bodyRowId,
       title: current.title || 'Без названия',
       folder: false,
-      ...localTime(stampOf(current)),
+      time: timeOf(current),
       preview: ownText(current),
       count: 0,
       color: author?.color ?? PLAIN_COLOR,
@@ -394,7 +395,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
     };
     return [sheet, ...list];
     // После полуночи data.topics собирается заново (зависит от today), и подписи времени обновляются
-  }, [items, tree, data.topics, theme, me, current, bodyRowId]);
+  }, [items, tree, data.topics, theme, me, current, bodyRowId, folderView]);
 
   const pickable = useMemo(() => rows.filter((r) => !r.readOnly).map((r) => r.id), [rows]);
   const sel = useSelection(pickable, { resetKey });
