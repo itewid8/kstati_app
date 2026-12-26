@@ -1404,12 +1404,14 @@ export const useStore = create<State & Actions>()(
       const me = s.me;
       const name = title.trim();
       if (!me || !name) return;
-      const cur = s.topics.find((t) => t.id === id);
+      const cur = s.topics.find((t) => t.id === id && t.ownerId === me.id);
       if (cur) {
-        if (cur.ownerId !== me.id || (cur.title === name && (cur.body ?? '') === body)) return;
-        set({ topics: s.topics.map((t) => (t.id === id ? { ...t, title: name, body } : t)) });
+        if (cur.title === name && (cur.body ?? '') === body) return;
+        const updatedAt = new Date().toISOString();
+        set({ topics: s.topics.map((t) => (t === cur ? { ...t, title: name, body, updatedAt } : t)) });
         return;
       }
+      if (s.topics.some(t => t.id === id)) return;
       set({ topics: [...s.topics, { id, ownerId: me.id, title: name, groupIds: [], body, createdAt: new Date().toISOString() }] });
     },
     folderChange: (change) => {

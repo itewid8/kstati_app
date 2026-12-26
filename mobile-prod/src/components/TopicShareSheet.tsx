@@ -12,7 +12,7 @@ const sharedMeta = (n: number) => (n ? `Открыта ${n} ${plural(n, 'гру�
 
 /** Каким группам открыта тема идей: участники видят её, но менять не могут */
 export const TopicShareSheet = ({ topicId, onClose }: { topicId: ID | null; onClose: () => void }) => {
-  const live = useStore((s) => s.topics.find((t) => t.id === topicId) ?? null);
+  const live = useStore((s) => s.topics.find((t) => t.id === topicId && t.ownerId === s.me?.id) ?? null);
   const me = useStore((s) => s.me ?? NO_ME);
   const users = useStore((s) => s.users);
   const groups = useStore((s) => s.groups);

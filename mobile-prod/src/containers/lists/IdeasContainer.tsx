@@ -6,6 +6,7 @@ import { ALL_IDEAS, ideasProps, type IdeasSnapshot } from '@/adapters/lists/idea
 import { openConfirm, openMenu } from '@/components/ActionMenu';
 import { compareFolderItems, type FolderChange } from '@/lib/folders';
 import { notePreview } from '@/lib/note';
+import { ownText, topicSheets } from '@/lib/noteTopic';
 import { useStore } from '@/lib/store';
 import type { ID, Idea, Topic } from '@/lib/types';
 import { FolderBoard, type FolderRow } from '@/screens/lists/FolderBoard';
@@ -27,6 +28,8 @@ type Modal =
 /** Псевдопапки уровней: настоящих id с такими именами нет */
 const ARCHIVE = '__archive__';
 const ROOT = '__root__';
+/** Префикс строки с собственным текстом папки: это проекция, а не запись */
+const BODY_ROW = '__body__:';
 const TITLE_MAX = 80;
 const PLAIN_COLOR = '#8E8E93';
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
@@ -52,12 +55,6 @@ function localTime(stamp: number): string {
   if (d.toDateString() === now.toDateString()) return clock;
   if (d.getFullYear() === now.getFullYear()) return `${d.getDate()} ${MONTHS[d.getMonth()] ?? ''}, ${clock}`;
   return `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`;
-}
-
-function previewLine(text: string): string {
-  if (!text) return '';
-  const p = notePreview(text);
-  return [p.title, p.line].filter(Boolean).join(' ');
 }
 
 /** Папки и заметки: навигация по уровням живёт внутри контроллера */
@@ -95,6 +92,12 @@ export const IdeasContainer = signedInOnly(function Ideas() {
     for (const t of s.topics) if (!topics.has(t.id) || t.ownerId === me) topics.set(t.id, t);
     const ideas = new Map<string, Idea>();
     for (const i of s.ideas) if (!ideas.has(i.id) || i.ownerId === me) ideas.set(i.id, i);
+    // Папка со своим текстом и без записей внутри показывается листом; считаем до фильтров
+    const sheets = topicSheets({ topics: s.topics, ideas: s.ideas });
+    const isSheet = (id: string): boolean => {
+      const t = topics.get(id);
+      return t !== undefined && sheets.has(t);
+    };
     // Строка данных и запись — об одном владельце: обе мои или обе чужие
     const matches = (x: { ownerId: ID }, readOnly?: boolean) => (x.ownerId === me) === !readOnly;
 
@@ -187,11 +190,13 @@ export const IdeasContainer = signedInOnly(function Ideas() {
       else if (loose.has(i.id)) put(ROOT, i);
     }
     for (const list of kids.values()) list.sort(compareFolderItems);
-    return { topics, ideas, known, shown, hidden, reachable, parentTopic, kids, levels };
+    return { topics, ideas, known, shown, hidden, reachable, parentTopic, kids, levels, isSheet };
   }, [s.topics, s.ideas, data.topics, data.archive, me]);
 
   // Папку могли удалить или скрыть фильтром — тогда мы в корне
-  const at = wanted === null || wanted === ARCHIVE || tree.known.has(wanted) ? wanted : null;
+  // Папка стала листом (внутри ничего не осталось) — показываем уровень, где он лежит
+  const landed = wanted !== null && tree.isSheet(wanted) ? (tree.levels.get(wanted) ?? null) : wanted;
+  const at = landed === null || landed === ARCHIVE || tree.known.has(landed) ? landed : null;
   const current = at !== null && at !== ARCHIVE ? tree.topics.get(at) : undefined;
   const ownCurrent = current?.ownerId === me;
   const ownTab = personId === ALL_IDEAS || personId === me;
@@ -221,6 +226,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
   };
 
   const items = useMemo(() => tree.kids.get(at ?? ROOT) ?? [], [tree, at]);
+  const bodyRowId = current && ownText(current) ? `${BODY_ROW}${current.id}` : null;
 
   const rows = useMemo<FolderRow[]>(() => {
     const people = new Map<string, { name?: string; color?: string }>();
@@ -234,7 +240,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
         color: known?.color ?? (d.ownerColor ? theme.person(d.ownerColor) : undefined),
       });
     }
-    return items.map((item): FolderRow => {
+    const list = items.map((item): FolderRow => {
       const person = people.get(item.ownerId);
       const readOnly = item.ownerId !== me;
       const base = {
@@ -254,19 +260,47 @@ export const IdeasContainer = signedInOnly(function Ideas() {
           count: 0,
         };
       }
+      if (tree.isSheet(item.id)) {
+        return {
+          ...base,
+          title: item.title || 'Без названия',
+          folder: false,
+          time: localTime(stampOf(item)),
+          preview: ownText(item),
+          count: 0,
+          shared: item.groupIds.length > 0,
+        };
+      }
       const inside = tree.kids.get(item.id) ?? [];
       return {
         ...base,
         title: item.title || 'Без названия',
         folder: true,
         time: localTime(inside.reduce((max, x) => Math.max(max, stampOf(x)), stampOf(item))),
-        preview: previewLine(item.body ?? ''),
-        count: inside.length,
+        // Свой текст папки показан листом внутри неё, здесь он только в счётчике
+        preview: '',
+        count: inside.length + (ownText(item) ? 1 : 0),
         shared: item.groupIds.length > 0,
       };
     });
+    if (!current || bodyRowId === null) return list;
+    const author = people.get(current.ownerId);
+    const sheet: FolderRow = {
+      id: bodyRowId,
+      title: current.title || 'Без названия',
+      folder: false,
+      time: localTime(stampOf(current)),
+      preview: ownText(current),
+      count: 0,
+      color: author?.color ?? PLAIN_COLOR,
+      // Прикреплённый текст нельзя выделить или утащить как всю папку
+      readOnly: true,
+      owner: current.ownerId !== me ? author?.name : undefined,
+      shared: current.groupIds.length > 0,
+    };
+    return [sheet, ...list];
     // После полуночи data.topics собирается заново (зависит от today), и подписи времени обновляются
-  }, [items, tree, data.topics, theme, me]);
+  }, [items, tree, data.topics, theme, me, current, bodyRowId]);
 
   const pickable = useMemo(() => rows.filter((r) => !r.readOnly).map((r) => r.id), [rows]);
   const sel = useSelection(pickable, { resetKey });
@@ -338,7 +372,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
     if (!ids.length) return;
     if (to === ARCHIVE) {
       if (at === ARCHIVE) return;
-      if (ids.some((id) => !tree.topics.has(id))) notice('В архив можно убрать только папки');
+      if (ids.some((id) => !tree.topics.has(id))) notice('Среди выбранного есть заметки, которые нельзя убрать в архив');
       else setArchived(ids, true);
       return;
     }
@@ -346,6 +380,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
     if (to !== null) {
       if (!target || !tree.reachable(target.id)) return notice('Папка не найдена');
       if (target.ownerId !== me) return notice('Чужая папка доступна только для чтения');
+      if (tree.isSheet(target.id)) return notice('Выберите папку для переноса');
       const seen = new Set<string>();
       let up: Topic | undefined = target;
       while (up && !seen.has(up.id)) {
@@ -386,12 +421,15 @@ export const IdeasContainer = signedInOnly(function Ideas() {
     }
     // Set дополняется во время обхода, поэтому проходим всё поддерево без повторов
     for (const id of folders) for (const child of children.get(id) ?? []) folders.add(child);
-    const notes = s.ideas.filter(
+    // Листы для пользователя — заметки: их текст уже входит в счёт заметок
+    const folderCount = Array.from(folders).filter((id) => !tree.isSheet(id)).length;
+    const texts = s.topics.filter((t) => t.ownerId === me && folders.has(t.id) && ownText(t)).length;
+    const notes = texts + s.ideas.filter(
       (i) => i.ownerId === me && (ids.includes(i.id) || (i.topicId !== null && folders.has(i.topicId))),
     ).length;
     openConfirm({
-      title: folders.size
-        ? `Удалить со всем содержимым? Папок: ${folders.size}, заметок: ${notes}, включая все вложенные`
+      title: folderCount
+        ? `Удалить со всем содержимым? Папок: ${folderCount}, заметок: ${notes}, включая все вложенные`
         : `Удалить заметки: ${notes}?`,
       action: 'Удалить',
       danger: true,
@@ -418,7 +456,12 @@ export const IdeasContainer = signedInOnly(function Ideas() {
         notice('Вырезано. Откройте нужную папку и выберите «Вставить» в её меню');
       }),
     });
-    if (active.length) actions.push({ label: 'Папки в архив', onPress: guard(() => setArchived(active, true)) });
+    if (active.length) {
+      actions.push({
+        label: active.some((id) => tree.isSheet(id)) ? `В архив (${active.length})` : 'Папки в архив',
+        onPress: guard(() => setArchived(active, true)),
+      });
+    }
     if (archived.length) actions.push({ label: 'Вернуть из архива', onPress: guard(() => setArchived(archived, false)) });
     openMenu({ title: `Выбрано: ${ids.length}`, actions });
   };
@@ -467,9 +510,10 @@ export const IdeasContainer = signedInOnly(function Ideas() {
     menu.push({ label: 'Новая заметка', onPress: guard(newNote) }, { label: 'Новая папка', onPress: newFolder });
   }
 
+  const renamingSheet = modal?.kind === 'rename' && tree.isSheet(modal.id);
   const submitTitle = (text: string) => {
     const title = text.trim();
-    if (!title) return notice('Введите название папки');
+    if (!title) return notice(renamingSheet ? 'Введите название заметки' : 'Введите название папки');
     if (modal?.kind === 'create') {
       if (!canCreate) return notice('Здесь нельзя создать папку');
       if (run({ kind: 'create', title, to: writableId }).error) return;
@@ -481,14 +525,24 @@ export const IdeasContainer = signedInOnly(function Ideas() {
   };
 
   const pickerFolders = useMemo(
-    () => Array.from(tree.topics.values()).filter((t) => t.ownerId === me && !tree.hidden(t.id) && tree.reachable(t.id)),
+    () => Array.from(tree.topics.values()).filter(
+      (t) => t.ownerId === me && !tree.isSheet(t.id) && !tree.hidden(t.id) && tree.reachable(t.id),
+    ),
     [tree, me],
   );
   const archiveCount = tree.kids.get(ARCHIVE)?.length ?? 0;
   if (at === null && archiveCount > 0) {
     menu.push({ label: `Архив (${archiveCount})`, onPress: guard(() => setWanted(ARCHIVE)) });
   }
-  const body = previewLine(current?.body ?? '');
+
+  const openRow = (row: FolderRow) => {
+    if (current && row.id === bodyRowId) {
+      router.push({ pathname: '/ideas/[id]', params: { id: current.id, sheet: 'inside' } });
+    } else if (tree.isSheet(row.id)) {
+      router.push(nav.topic(row.id));
+    } else if (row.folder) setWanted(row.id);
+    else router.push(nav.note(row.id));
+  };
 
   return (
     <IdeasScreen
@@ -514,7 +568,7 @@ export const IdeasContainer = signedInOnly(function Ideas() {
         allSelected={sel.allSelected}
         onView={setFolderView}
         onGo={setWanted}
-        onOpen={(row) => (row.folder ? setWanted(row.id) : router.push(nav.note(row.id)))}
+        onOpen={openRow}
         onHold={(id) => {
           if (pickable.includes(id)) sel.start(id);
         }}
@@ -526,15 +580,13 @@ export const IdeasContainer = signedInOnly(function Ideas() {
         onDrop={(ids, to, place) => transfer('move', ids, to, place)}
         onCreate={canCreate ? create : undefined}
         onMore={menu.length ? () => openMenu({ title: current?.title || 'Заметки', actions: menu }) : undefined}
-        body={body || undefined}
-        onBody={current ? () => router.push(nav.topic(current.id)) : undefined}
       />
       {modal?.kind === 'create' || modal?.kind === 'rename' ? (
         <InputSheet
           key={modal.kind === 'rename' ? modal.id : 'create'}
           visible
           value={modal.kind === 'rename' ? modal.title : ''}
-          title={modal.kind === 'rename' ? 'Название папки' : 'Новая папка'}
+          title={modal.kind === 'rename' ? (renamingSheet ? 'Название заметки' : 'Название папки') : 'Новая папка'}
           submitLabel={modal.kind === 'rename' ? 'Сохранить' : 'Создать'}
           maxLength={TITLE_MAX}
           bottomInset={insets.bottom}
@@ -547,6 +599,8 @@ export const IdeasContainer = signedInOnly(function Ideas() {
           folders={pickerFolders}
           from={writableId}
           ids={modal.ids}
+          hasSheets={modal.ids.some(tree.isSheet)}
+          hasNotes={modal.ids.some(id => tree.ideas.has(id))}
           copy={modal.copy}
           bottom={insets.bottom}
           onChoose={(to) => {

@@ -8,7 +8,7 @@ import * as Clipboard from 'expo-clipboard';
 import { router, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Keyboard, Platform, Share } from 'react-native';
-import { isTopicRoot, noteTopicBlock, revertNoteTopic } from '@/lib/noteTopic';
+import { isTopicRoot, noteDestinations, noteTopicBlock, revertNoteTopic } from '@/lib/noteTopic';
 import { NoteChildren } from './NoteChildren';
 import { uid } from '@/lib/ids';
 import { isBlankNote, notePlain, parseNote } from '@/lib/note';
@@ -69,7 +69,7 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
     if (voiceDraft && useStore.getState().voiceNoteSeed === voiceDraft) useStore.setState({ voiceNoteSeed: null });
   }, [voiceDraft]);
   const topicId = idea ? idea.topicId : routeTopic;
-  const topic = useStore((s) => topicId ? s.topics.find((t) => t.id === topicId) : undefined);
+  const topic = useStore((s) => topicId ? s.topics.find((t) => t.id === topicId && t.ownerId === (idea?.ownerId ?? meId)) : undefined);
   const root = idea && isTopicRoot(idea, topic);
   const topicTitle = topic?.title ?? (!idea ? voiceDraft?.newTopic : null);
   const insets = useInsets();
@@ -499,9 +499,9 @@ export const NoteContainer = signedInOnly(function Note({ id: routeId, topicId: 
     if (!live || !writable()) return;
     const targets = [
       ...(live.topicId ? [{ id: null as ID | null, title: 'Без папки', open: false }] : []),
-      ...st.topics.filter((t) => t.ownerId === st.me?.id && !t.archivedAt && t.id !== live.topicId).map((t) => ({ id: t.id as ID | null, title: t.title, open: t.groupIds.length > 0 })),
+      ...noteDestinations(st, st.me?.id).filter(t => t.id !== live.topicId).map((t) => ({ id: t.id as ID | null, title: t.title, open: t.groupIds.length > 0 })),
     ];
-    if (!targets.length) return st.notice('Других тем пока нет');
+    if (!targets.length) return st.notice('Других папок пока нет');
     openMenu({
       title: 'Перенести в папку',
       actions: [...targets.map((t) => ({

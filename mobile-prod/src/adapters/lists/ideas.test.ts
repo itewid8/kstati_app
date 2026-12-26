@@ -121,3 +121,26 @@ describe('ideasProps (C-Ideas)', () => {
     assert.equal(got.archive[0]?.readOnly, true);
   });
 });
+
+test('без папки видны все свои записи без родителя, включая потерянную ссылку и прежний inbox', () => {
+  const loose = (id: string, parent: string | null, owner = 's') => ({
+    ...IDEAS[0]!, id, topicId: parent, ownerId: owner, text: id,
+  });
+  const state = snapshot({
+    topics: TOPICS,
+    ideas: [
+      loose('plain', null), loose('old', 'inbox'), loose('missing', 'removed'),
+      loose('other-parent', 'i5'), loose('foreign', null, 'k'), loose('shared', 'i1'),
+      loose('archived', 'a1'), loose('inside', 'i2'),
+    ],
+  });
+  const visible = (personId: string, groupId: string) => ideasProps(state, colors, CLOCK, {
+    personId, groupId, collapsed: [],
+  }).topics.filter(t => t.standalone).map(t => t.id);
+  for (const group of ['@me', 'g1', 'g2']) {
+    for (const person of [ALL_IDEAS, 's']) {
+      assert.deepEqual(visible(person, group), ['plain', 'old', 'missing', 'other-parent']);
+    }
+  }
+  assert.deepEqual(visible('k', 'g1'), []);
+});

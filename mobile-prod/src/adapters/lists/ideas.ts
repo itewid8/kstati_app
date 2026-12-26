@@ -6,13 +6,14 @@ import { PERSONAL } from '@/lib/visibility';
 import { isFreshEvent } from '@/lib/activity';
 import { isTopicRoot } from '@/lib/noteTopic';
 import { notePreview } from '@/lib/note';
-import { INBOX, type ID, type Idea, type Topic } from '@/lib/types';
+import type { ID, Idea, Topic } from '@/lib/types';
 import type { ALL_IDEAS as SCREEN_ALL, ArchivedTopic, IdeaTopic, IdeasPerson, IdeasScreenProps } from '@/screens/lists/IdeasScreen';
 import { MONTHS_SHORT, pad2, parts } from '@/screens/calendar/format';
 import { colorOf, meBadge, peopleIds, userOf, type ColorMap } from '../common/people';
 import { plural, relativeDay } from '../common/ru';
 import { dateOfStamp } from '../common/when';
 import type { Clock, DataOf, Snapshot } from '../snapshot';
+import { standaloneIdeas } from './topic';
 
 /** Вкладка «ВСЕ» — то же значение, что ALL_IDEAS экрана (из экрана адаптеру можно брать только типы) */
 export const ALL_IDEAS: typeof SCREEN_ALL = 'all';
@@ -27,12 +28,11 @@ export type IdeasUi = {
 
 export const IDEAS_SECTIONS = { topics: 'ideas.topics', archive: 'ideas.archive' } as const;
 
-/** Идеи темы, новые сверху; INBOX — мои идеи без темы. С ownerId — только заметки этого владельца (id тем у разных людей могут совпасть) */
-function ideasIn(ideas: readonly Idea[], topicId: ID, meId: ID, ownerId?: ID): Idea[] {
-  const list = topicId === INBOX
-    ? ideas.filter((i) => i.ownerId === meId && !i.topicId)
-    : ideas.filter((i) => i.topicId === topicId && (ownerId === undefined || i.ownerId === ownerId));
-  return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+/** Идеи темы, новые сверху; только заметки её владельца (id тем у разных людей могут совпасть) */
+function ideasIn(ideas: readonly Idea[], topic: Pick<Topic, 'id' | 'ownerId'>): Idea[] {
+  return ideas
+    .filter((i) => i.topicId === topic.id && i.ownerId === topic.ownerId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 /** Когда в теме что-то происходило: последняя идея, иначе создание темы (как lastActivity в lib/ideas.ts) */
@@ -58,7 +58,7 @@ export function ideasProps(s: IdeasSnapshot, colors: ColorMap, clock: Pick<Clock
   const meId = s.me.id;
   const scoped = topicsInGroup(s, ui.groupId);
   const rows: Row[] = scoped.map((topic) => {
-    const list = ideasIn(s.ideas, topic.id, meId, topic.ownerId);
+    const list = ideasIn(s.ideas, topic);
     return { topic, list, last: lastOf(topic, list) };
   });
   const fresh = (a: Row, b: Row) => b.last.localeCompare(a.last);
@@ -77,7 +77,8 @@ export function ideasProps(s: IdeasSnapshot, colors: ColorMap, clock: Pick<Clock
   const live = rows.filter((r) => !r.topic.archivedAt);
   const mine = live.filter((r) => r.topic.ownerId === meId).sort(fresh);
   const others = live.filter((r) => r.topic.ownerId !== meId).sort(fresh);
-  const inbox = ideasIn(s.ideas, INBOX, meId);
+  // Папки — по полному списку, не по scoped: заметки скрытых фильтром папок не самостоятельны
+  const inbox = standaloneIdeas(s.ideas, s.topics, meId);
 
   /** Чья тема: у чужой — имя владельца, у своей общей — группа */
   const ownerOf = (topic: Topic): Pick<IdeaTopic, 'owner'> => {

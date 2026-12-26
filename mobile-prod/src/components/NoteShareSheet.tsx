@@ -8,6 +8,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/ui/ScaledText';
 import { useShallow } from 'zustand/react/shallow';
 import { noteText } from '@/lib/noteImport';
+import { noteDestinations } from '@/lib/noteTopic';
 import { parseNote } from '@/lib/note';
 import { useStore } from '@/lib/store';
 import type { ID } from '@/lib/types';
@@ -26,11 +27,10 @@ export function useMyTopics() {
   return useMemo(() => {
     const recent = new Map<ID, string>();
     for (const i of st.ideas) if (i.topicId && (recent.get(i.topicId) ?? '') < i.createdAt) recent.set(i.topicId, i.createdAt);
-    const mine = st.topics
-      .filter((t) => t.ownerId === st.meId && !t.archivedAt)
+    const mine = noteDestinations(st, st.meId)
       .sort((a, b) => (a.id === st.last ? -1 : b.id === st.last ? 1 : (recent.get(b.id) ?? b.createdAt).localeCompare(recent.get(a.id) ?? a.createdAt)));
     const seenBy = (id: ID | null) => {
-      const t = id ? st.topics.find((x) => x.id === id) : null;
+      const t = id ? mine.find((x) => x.id === id) : null;
       const names = (t?.groupIds ?? []).map((g) => st.groups.find((x) => x.id === g)?.name).filter(Boolean) as string[];
       return names.length ? names.join(', ') : 'Только мне';
     };

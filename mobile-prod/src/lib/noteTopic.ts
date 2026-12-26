@@ -14,6 +14,30 @@ export function topicTitle(text: string) {
   return (notePreview(text).title.trim() || 'Новая папка').slice(0, 80).replace(/[\uD800-\uDBFF]$/, '');
 }
 
+/** Собственный текст темы одной строкой; пусто, если текста на самом деле нет */
+export function ownText(topic: Topic): string {
+  if (!topic.body) return '';
+  const p = notePreview(topic.body);
+  return [p.title, p.line].filter(Boolean).join(' ').trim();
+}
+
+type FolderSnapshot = { ideas: readonly Idea[]; topics: readonly Topic[] };
+
+/** Тема только с текстом выглядит как заметка. Проверяем полные данные до фильтров, включая архив. */
+export function topicSheets(state: FolderSnapshot): Set<Topic> {
+  const key = (owner: ID, id: ID) => `${owner}\n${id}`;
+  const parents = new Set<string>();
+  for (const i of state.ideas) if (i.topicId) parents.add(key(i.ownerId, i.topicId));
+  for (const t of state.topics) if (t.parentId && t.parentId !== t.id) parents.add(key(t.ownerId, t.parentId));
+  return new Set(state.topics.filter(t => !parents.has(key(t.ownerId, t.id)) && ownText(t)));
+}
+
+/** Не предлагать заметку как папку при переносе, создании и импорте. */
+export function noteDestinations(state: FolderSnapshot, ownerId: ID | undefined): Topic[] {
+  const sheets = topicSheets(state);
+  return state.topics.filter(t => t.ownerId === ownerId && !t.archivedAt && !sheets.has(t));
+}
+
 type TopicState = { ideas: Idea[]; topics: Topic[]; links?: unknown };
 
 const PLAIN_FIELDS = ['id', 'ownerId', 'title', 'createdAt', 'updatedAt', 'sortOrder', 'groupIds'];

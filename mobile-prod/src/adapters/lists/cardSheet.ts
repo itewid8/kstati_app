@@ -3,6 +3,7 @@
  * идеи, темы. Чистые подписи: карточка записи (ярлык типа, кто и когда добавил), темы для выбора, правки, дубликаты.
  * Подарок чужой хотелки здесь не показывается никогда (правятся только свои хотелки).
  */
+import { noteDestinations } from '@/lib/noteTopic';
 import { duplicateOf, repeatsInside } from '@/lib/dupes';
 import { pastEnd, type ChangeDraft, type DraftItem, type ID, type ItemType, type PersonColor } from '@/lib/types';
 import type { MoveChange, MoveConflict } from '@/screens/voice/AskMoveSheet';
@@ -72,8 +73,8 @@ export function draftHead(item: DraftItem, s: CardSnapshot, colors: ColorMap): D
 }
 
 /** Темы для выбора у идеи: только свои, по порядку хранилища */
-export const ownTopics = (s: Pick<Snapshot, 'me' | 'topics'>): { id: ID; title: string }[] =>
-  s.topics.filter((t) => t.ownerId === s.me.id).map((t) => ({ id: t.id, title: t.title }));
+export const ownTopics = (s: Pick<Snapshot, 'me' | 'topics' | 'ideas'>): { id: ID; title: string }[] =>
+  noteDestinations(s, s.me.id).map((t) => ({ id: t.id, title: t.title }));
 
 /** Повтор: такая запись уже есть (или повторяется в этом же ответе). null — не повтор */
 export function duplicates(

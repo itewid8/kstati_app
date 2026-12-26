@@ -8,7 +8,7 @@ export type BoardProps = {
  rows: FolderRow[]; path: {id:string|null; title:string}[]; view:'icons'|'list'; selected:readonly string[]|null; allSelected:boolean;
  onView:(v:'icons'|'list')=>void; onGo:(id:string|null)=>void; onOpen:(row:FolderRow)=>void; onHold:(id:string)=>void; onToggle:(id:string)=>void; onAll:()=>void; onCancel:()=>void;
  onDrop:(ids:string[],to:string|null,place?:{before?:string;after?:string})=>void;
- onCreate?:()=>void; onMore?:()=>void; body?:string; onBody?:()=>void;
+ onCreate?:()=>void; onMore?:()=>void;
 };
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -459,12 +459,7 @@ export function FolderBoard(p: BoardProps) {
       </View>
     </Pressable>
   ) : null;
-  const body = p.body ? (
-    <Pressable disabled={!p.onBody || selecting} accessibilityRole={p.onBody ? 'button' : 'text'} onPress={p.onBody} style={{ paddingVertical: spacing[8] }}>
-      <Text style={[T.detail, { color: c.text }]}>{p.body}</Text>
-    </Pressable>
-  ) : null;
-  const empty = !create && !p.rows.length && !body ? (
+  const empty = !create && !p.rows.length ? (
     <Text style={[T.detail, s.full, s.center, { color: c.muted, paddingVertical: spacing[12] }]}>Здесь пока пусто</Text>
   ) : null;
   const pageRows = (n: number) => p.rows.slice(Math.max(0, n * capacity - lead), (n + 1) * capacity - lead);
@@ -527,8 +522,6 @@ export function FolderBoard(p: BoardProps) {
         )}
       </View>
 
-      {icons && body && <ScrollView style={s.bodyBox}>{body}</ScrollView>}
-
       <View
         ref={(n) => { reg('scroll', n); }}
         collapsable={false}
@@ -566,7 +559,6 @@ export function FolderBoard(p: BoardProps) {
             </View>
           )) : (
             <>
-              {body}
               {create || empty}
               {p.rows.map(renderRow)}
             </>
@@ -607,7 +599,6 @@ const s = StyleSheet.create({
   crumbWrap: { flexDirection: 'row', alignItems: 'center' },
   crumb: { height: 32, maxWidth: 130, flexShrink: 1, minWidth: 0, justifyContent: 'center', paddingHorizontal: 4 },
   slash: { opacity: 0.5, flexShrink: 0 },
-  bodyBox: { flexGrow: 0, flexShrink: 0, maxHeight: 72 },
   pager: { height: PAGER_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   pageButton: { width: 36, height: 28, alignItems: 'center', justifyContent: 'center' },
   pageSign: { fontSize: 20, lineHeight: 24, fontWeight: '600' },

@@ -8,17 +8,18 @@
 import * as Clipboard from 'expo-clipboard';
 import type { SelectAction } from '@/ui';
 import { copyIdeasMany, moveIdeasMany } from './bulk';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Keyboard, StyleSheet, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
-import { topicProps, type TopicSnapshot } from '@/adapters/lists/topic';
+import { topicForId, topicProps, type TopicSnapshot } from '@/adapters/lists/topic';
 import { PullScreen, PullScrollView } from '@/components/PullRefresh';
 import { TopicShareSheet } from '@/components/TopicShareSheet';
 import { openConfirm, openMenu } from '@/components/ActionMenu';
 import { topicMenu } from '@/lib/ideas';
 import { uid } from '@/lib/ids';
 import { notePlain, parseNote, plainLine } from '@/lib/note';
+import { noteDestinations, topicSheets } from '@/lib/noteTopic';
 import { useStore } from '@/lib/store';
 import { INBOX, type ID } from '@/lib/types';
 import { TopicScreen } from '@/screens/sheets';
@@ -67,10 +68,21 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
   const { onNavigate, onRec, me, hasNews, groupLabel, onPickGroup, onOpenFeed, onOpenSettings } = useChrome('ideas');
   const colors = usePersonColors(s);
   const { today } = useClock();
-  const data = useMemo(() => topicProps(s, colors, id, today), [s, colors, id, today]);
-  const topic = useMemo(() => s.topics.find((t) => t.id === id), [s.topics, id]);
+  const topic = topicForId(s, id);
+  const params = useLocalSearchParams<{ sheet?: string }>();
+  const inside = !!topic && !isNew && params.sheet === 'inside';
+  // Тот же вид при входе с рабочего стола и по сохранённой ссылке.
+  const direct = useMemo(() => !!topic && !isNew && !inside && topicSheets(s).has(topic), [s, topic, isNew, inside]);
+  const sheet = inside || direct;
+  const data = useMemo<ReturnType<typeof topicProps>>(() => {
+    const full = topicProps(s, colors, id, today);
+    // Лист — без заметок внутри: ни списка, ни выбора, ни копирования
+    return sheet ? { ...full, ideas: [] } : full;
+  }, [s, colors, id, today, sheet]);
+  // В листе внутри папки название не правится — всегда текущее название папки
+  const fixedTitle = inside ? topic?.title : undefined;
   const [sharing, setSharing] = useState(false);
-  const inbox = id === INBOX;
+  const inbox = id === INBOX && data.bodyText === null;
   // Новая — своя, даже пока её нет в хранилище
   const own = data.own || isNew;
   const exists = data.exists || isNew;
@@ -95,7 +107,7 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
     if (!dirty()) return;
     const d = draft.current;
     const body = d ? d.text : ed.text();
-    const typed = titleOf(titleRef.current, body);
+    const typed = titleOf(fixedTitle ?? titleRef.current, body);
     // Всё очищено — у старой темы остаётся прежнее название
     const name = typed || (topic?.title ?? '');
     if (!name) return;
@@ -107,7 +119,7 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
     if (d) d.base = d.text;
     ed.markSaved();
     savedTitle.current = titleRef.current;
-  }, [dirty, ed, id, topic]);
+  }, [dirty, ed, id, topic, fixedTitle]);
   const discard = useCallback(() => {
     ed.revert();
     titleRef.current = savedTitle.current;
@@ -167,7 +179,7 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
   }, [format, formatBack]);
 
   // Голос, начатый на этом экране, кладёт заметки в эту тему
-  const voiceTopic = own && !inbox && topic ? topic.id : null;
+  const voiceTopic = own && !inbox && !sheet && topic ? topic.id : null;
   useFocusEffect(
     useCallback(() => {
       useStore.getState().setVoiceTopic(voiceTopic);
@@ -222,7 +234,7 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
         const here = topic?.id ?? null;
         const targets = [
           ...(here ? [{ id: null as string | null, title: 'Без папки' }] : []),
-          ...st.topics.filter((t) => t.ownerId === st.me?.id && !t.archivedAt && t.id !== here).map((t) => ({ id: t.id as string | null, title: t.title })),
+          ...noteDestinations(st, st.me?.id).filter(t => t.id !== here).map((t) => ({ id: t.id as string | null, title: t.title })),
         ];
         const moveTo = (to: string | null, name: string) => {
           const move = () => {
@@ -246,7 +258,7 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
   // Тема целиком: название, её текст и заметки внутри (в порядке списка), через пустую строку
   const copy = useCallback(() => {
     const body = ed.text();
-    const name = titleOf(titleRef.current, body);
+    const name = titleOf(fixedTitle ?? titleRef.current, body);
     const head = notePlain([name, body].filter((x) => x.trim()).join('\n'));
     const all = useStore.getState().ideas;
     const notes = data.ideas.flatMap((r) => {
@@ -259,7 +271,7 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
     Clipboard.setStringAsync(text)
       .then(() => useStore.getState().notice('Скопировано'))
       .catch(() => useStore.getState().notice('Не скопировалось'));
-  }, [ed, data.ideas]);
+  }, [ed, data.ideas, fixedTitle]);
   const pickLink = useRef<(() => void) | null>(null);
   const more = useCallback(() => {
     Keyboard.dismiss();
@@ -272,18 +284,19 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
           ...(canFormat ? [{ label: 'Форматировать текст', onPress: openFormat }] : []),
           copyItem,
           linkItem,
-          { label: 'Другие действия', onPress: () => topicMenu(topic, share) },
+          // Архив и удаление — действия папки, в листе их нет; доступ самостоятельного листа — через onShare
+          ...(sheet ? [] : [{ label: 'Другие действия', onPress: () => topicMenu(topic, share) }]),
         ],
       });
     } else if (topic) openMenu({ title: topic.title, actions: [copyItem, linkItem] });
-  }, [topic, own, share, canFormat, openFormat, copy]);
+  }, [topic, own, sheet, share, canFormat, openFormat, copy]);
   const open = useCallback((ideaId: ID) => router.push(nav.note(ideaId)), []);
   // Связи — у сохранённой темы
   const linkSelf = useMemo(() => (topic ? noteRef(topic) : null), [topic]);
   const hasLinks = useHasLinks(linkSelf);
   const links = useMemo(() => (linkSelf && hasLinks ? <LinksContainer self={linkSelf} /> : null), [linkSelf, hasLinks]);
   // Название показываем своё (правится), пока темы нет — пустое
-  const shownTitle = editable ? title : data.title;
+  const shownTitle = editable && !inside ? title : data.title;
 
   if (format !== null)
     return (
@@ -309,8 +322,8 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
         <TopicScreen
           {...data}
           title={shownTitle}
-          caption={isNew && !topic ? 'Папка' : data.caption}
-          onChangeTitle={editable ? onChangeTitle : undefined}
+          caption={isNew && !topic ? 'Папка' : direct && own ? 'Заметка' : data.caption}
+          onChangeTitle={editable && !inside ? onChangeTitle : undefined}
           focusTitle={isNew && !topic}
           body={
             data.bodyText !== null || isNew
@@ -330,10 +343,11 @@ function Topic({ id, isNew, onReload }: { id: ID; isNew: boolean; onReload: () =
           }
           insets={insets}
           Scroll={PullScrollView}
+          sheet={sheet}
           onBack={back}
           access={!topic ? undefined : !topic.groupIds.length ? 'Только я' : topic.groupIds.map((g) => s.groups.find((x) => x.id === g)?.name).filter(Boolean).join(', ')}
-          onShare={own && topic ? share : undefined}
-          onAdd={own && exists ? add : undefined}
+          onShare={own && topic && !inside ? share : undefined}
+          onAdd={own && exists ? (sheet ? () => router.push(nav.note(NEW_NOTE)) : add) : undefined}
           onMore={topic ? more : undefined}
           selected={selected}
           onToggleSelect={sel.toggle}

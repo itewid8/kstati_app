@@ -96,6 +96,19 @@ const note = (id, topicId, text, updatedAt = at('10:24'), extra = {}) => ({ id, 
 const ideas = [note('karelia', 'travel', karelia), note('route', 'travel', '# Маршрут по Карелии\nСортавала, Рускеала и Ладожские шхеры', at('14:04', day(19))), note('tula', 'travel', '# Поездка в Тулу\nМузей самоваров, кремль и набережная.', at('12:00', day(11))),
   note('jan', 'bookt', '# Книги на январь\nПатерсон'), note('club', 'bookt', '# Следующая встреча клуба\nОбсудить план'), note('kitchen', 'house', '# Замеры для кухни\n2,4 м'), note('party', null, '# Идеи на праздники\nСписок'), note('misc', null, '# Разное\nСписок'),
   note('swap', 'wk', '# Обмен подарками\nСписок', at('10:00'), { ownerId: 'l' }), note('sled', 'wk', '# Лыжная прогулка\nОбщий маршрут', at('10:00'), { ownerId: 'l' }), note('picnic', 'rec', '# Меню на пикник\nСписок', at('10:00'), { ownerId: 'o' })];
+const legacyNotes = {
+  topics: [
+    topic('trip-text','Маршрут',{body:'Встретиться на вокзале в пятницу.',sortOrder:0}),
+    topic('trip','Поездка',{sortOrder:1}),
+    topic('empty','Архив поездок',{body:'   ',sortOrder:3}),
+    topic('shared-text','Гид',{body:'Список музеев',groupIds:['g'],sortOrder:4}),
+    topic('friend-text','Расписание',{ownerId:'l',groupIds:['g'],body:'Встреча у моста',sortOrder:5}),
+  ],
+  ideas:[
+    note('buy',null,'# Покупки\nЧай и яблоки',at('10:24'),{sortOrder:2}),
+    note('file1','trip','# Жильё'),note('file2','trip','# Карта'),note('file3','trip','# Билеты'),
+  ],
+};
 const link = (id, type, x, owner = 'me') => ({ id: 'ln' + id, ownerId: 'me', a: { type: 'task', id: 'meet', owner: 'me' }, b: { type, id: x, owner }, createdAt });
 const links = [link(1, 'note', 'jan'), link(2, 'watch', 'sher', 'b')];
 const activity = [
@@ -263,11 +276,140 @@ Object.assign(scenes, {
     await h.btn('Показать ярлыками').waitFor();
   } },
   's-folder-open': { path:'/ideas', run:async h => {
-    await h.btn(/^Папка Путешествия, записей: 3/).tap();
+    await h.btn(/^Папка Путешествия, записей: 4/).tap();
     await h.btn(/^Маршрут по Карелии/).waitFor();
-    await h.btn(/Карелия, 3–6 января/).waitFor();
+    await h.btn(/^Путешествия,/).waitFor();
+    assert.equal(await h.txt(topics[0].body).count(),0);
     await h.btn(/^Поездка в Тулу/).waitFor();
   } },
+  's-notes-legacy': {path:'/ideas',state:legacyNotes,run:async h=>{
+    await h.btn('Создать').waitFor();
+    await h.btn(/^Папка Поездка, записей: 3/).waitFor();
+    await h.btn(/^Папка Архив поездок, записей: 0/).waitFor();
+    await h.btn(/^Покупки,/).waitFor();
+    assert.equal(await h.btn(/^Папка Маршрут,/).count(),0);
+    await h.btn(/^Маршрут,/).waitFor();
+    await h.btn(/^Гид, Общая/).waitFor();
+    await h.btn(/^Расписание, Лена/).waitFor();
+  }},
+  's-notes-legacy-list': {path:'/ideas',state:legacyNotes,run:async h=>{
+    await h.btn('Показать списком').tap();
+    await h.btn(/^Маршрут,/).waitFor();
+    await h.txt(legacyNotes.topics[0].body).waitFor();
+    await h.btn(/^Папка Поездка, записей: 3/).waitFor();
+  }},
+  's-notes-legacy-open': {path:'/ideas',state:legacyNotes,run:async h=>{
+    await h.btn(/^Маршрут,/).tap();
+    await h.btn('Поделиться').waitFor();
+    const line = h.page.locator('textarea').last();
+    await line.waitFor();
+    assert.equal(await line.inputValue(),legacyNotes.topics[0].body);
+    assert.equal(await h.btn(/^Назад: Заметки/).count(),0);
+  }},
+  's-notes-legacy-edit': {path:'/ideas',state:legacyNotes,run:async h=>{
+    await h.btn(/^Гид, Общая/).tap();
+    await h.btn('Поделиться').waitFor();
+    const line = h.page.locator('textarea').last();
+    await line.tap();
+    await h.page.keyboard.press('End');
+    await h.page.keyboard.insertText(' и выставок');
+    await h.btn('Готово').tap();
+    await h.btn('Назад').tap();
+    await h.btn(/^Гид, Общая/).waitFor();
+    await h.page.reload();
+    await h.btn(/^Гид, Общая/).tap();
+    await h.btn('Поделиться').waitFor();
+    assert.equal(await h.page.locator('textarea').last().inputValue(),'Список музеев и выставок');
+    const saved = await h.page.evaluate(() => JSON.parse(localStorage.getItem('kstati:kstati-state')).state);
+    assert.equal(saved.topics.length,legacyNotes.topics.length);
+    assert.equal(saved.ideas.length,legacyNotes.ideas.length);
+    assert.deepEqual(saved.topics.find(t=>t.id==='shared-text').groupIds,['g']);
+  }},
+  's-notes-legacy-read': {path:'/ideas',state:legacyNotes,run:async h=>{
+    await h.btn(/^Расписание,/).tap();
+    await h.txt('Встреча у моста').waitFor();
+    assert.equal(await h.btn('Поделиться').count(),0);
+    assert.equal(await h.page.locator('textarea:visible').count(),0);
+  }},
+  's-notes-legacy-move': {path:'/ideas',state:legacyNotes,run:async h=>{
+    await holdRow(h.page,h.btn(/^Маршрут,/));
+    await h.btn('Перенести').tap();
+    await h.btn('Поездка').waitFor();
+    assert.equal(await h.btn(/^Гид(,|$)/).count(),0);
+    await h.btn('Поездка').tap();
+    await h.btn('Переместить в «Поездка»').tap();
+    await h.wait(450);
+    await h.btn(/^Папка Поездка, записей: 4/).tap();
+    await h.btn(/^Маршрут,/).tap();
+    await h.btn('Поделиться').waitFor();
+    assert.equal(await h.page.locator('textarea').last().inputValue(), legacyNotes.topics[0].body);
+    await h.btn('Назад').tap();
+    await h.btn(/^Назад: Заметки/).waitFor();
+    await h.btn(/^Маршрут,/).waitFor();
+  }},
+  's-legacy-private': {path:'/ideas',state:{
+    ...legacyNotes, topics:[...legacyNotes.topics, topic('shared-dir','Общие планы',{groupIds:['g']})],
+  },run:async h=>{
+    await holdRow(h.page,h.btn(/^Маршрут,/));
+    await h.btn('Перенести').tap();
+    await h.btn('Общие планы, Общая').tap();
+    await h.txt('У заметок с отдельным доступом права сохранятся.').waitFor();
+    await h.btn('Переместить в «Общие планы»').tap();
+    await h.wait(450);
+    await h.btn(/^Папка Общие планы, записей: 1/).tap();
+    await h.btn(/^Маршрут,/).tap();
+    await h.btn('Кто видит: Только я').waitFor();
+    const saved = await h.page.evaluate(() => JSON.parse(localStorage.getItem('kstati:kstati-state')).state);
+    const leaf = saved.topics.find(t=>t.id==='trip-text');
+    assert.equal(leaf.parentId,'shared-dir');
+    assert.deepEqual(leaf.groupIds,[]);
+    assert.equal(leaf.body,legacyNotes.topics[0].body);
+  }},
+  's-folder-sheet-select': {path:'/ideas',run:async h=>{
+    await h.btn(/^Папка Путешествия,/).tap();
+    await checkSelection(h, /^Маршрут по Карелии,/, 3);
+    assert.ok(await h.role('checkbox',/^Путешествия,/).isDisabled());
+  }},
+  's-folder-sheet': {path:'/ideas',run:async h=>{
+    await h.btn(/^Папка Путешествия,/).tap();
+    await h.btn(/^Путешествия,/).waitFor();
+    await h.btn('Показать списком').tap();
+    await h.txt(topics[0].body).waitFor();
+    await h.btn(/^Путешествия,/).tap();
+    await h.page.waitForURL('**/ideas/travel?sheet=inside');
+    const line = h.page.locator('textarea').last();
+    await line.waitFor();
+    const text = await line.inputValue();
+    assert.equal(text,topics[0].body,'Исходная строка '+JSON.stringify(text));
+    assert.equal(await h.btn('Поделиться').count(),0,'В листе есть смена доступа папки');
+    assert.equal(await h.txt('Поездка в Тулу').isVisible(),false,'Вместе с листом открывается соседняя запись');
+    await line.tap();
+    await h.page.keyboard.press('End');
+    await h.page.keyboard.insertText(' Поезд.');
+    await h.btn('Готово').tap();
+    await h.btn('Назад').tap();
+    await h.txt(topics[0].body+' Поезд.').waitFor();
+    await h.btn(/^Поездка в Тулу/).waitFor();
+  }},
+  's-notes-loose': {path:'/ideas', state:{
+    topics:[topic('box','Дела'),topic('away','Архивная папка',{archivedAt:createdAt})],
+    ideas:[
+      note('plain',null,'# Черновик'),note('detached','gone','# Старинная запись'),
+      note('old-id','inbox','# Старый список'),note('arch','away','# Архивная запись'),
+      note('file','box','# Внутри'),note('private',null,'# Скрытая',at('10:00'),{ownerId:'l'}),
+    ],
+  },run:async h=>{
+    for(const view of ['icons','list']){
+      for(const title of ['Черновик','Старинная запись','Старый список']){
+        await h.btn(new RegExp('^'+title+',')).waitFor();
+      }
+      assert.equal(await h.btn(/^(Скрытая|Архивная запись|Внутри),/).count(),0);
+      if (view==='icons') await h.btn('Показать списком').tap();
+    }
+    await h.btn(/^Старинная запись,/).tap();
+    await h.page.waitForURL('**/note/detached');
+    await h.page.locator('[contenteditable=true]').last().waitFor();
+  }},
   's-folder-promoted': { path:'/ideas', state: {
     topics:[topic('nt-jan-x', 'Прежняя тема')], ideas:[note('jan','nt-jan-x','# Сохранённая заметка')]
   }, run:async h => {
@@ -280,7 +422,7 @@ Object.assign(scenes, {
     await h.btn('Путешествия').tap();
     await h.btn('Переместить в «Путешествия»').tap();
     await h.wait(450);
-    await h.btn(/^Папка Путешествия, записей: 4/).tap();
+    await h.btn(/^Папка Путешествия, записей: 5/).tap();
     await h.btn(/^Папка Для дома/).tap();
     await h.btn(/^Замеры для кухни/).waitFor();
     await h.btn(/^Назад: Путешествия/).tap();
@@ -333,7 +475,7 @@ Object.assign(scenes, {
     const idx = order.findIndex(x=>x.startsWith('Папка Для дома'));
     assert.match(order[idx-1] ?? '', /^Идеи на праздники/);
     await drag(/^Папка Для дома/,/^Папка Путешествия/);
-    await h.btn(/^Папка Путешествия, записей: 4/).tap();
+    await h.btn(/^Папка Путешествия, записей: 5/).tap();
     await h.wait(300);
     await drag(/^Папка Для дома/,/^Назад: Заметки/);
     await h.btn(/^Назад: Заметки/).tap();

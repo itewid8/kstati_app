@@ -9,6 +9,8 @@ export type PickerProps = {
   folders: readonly Topic[];
   from: string | null;
   ids: readonly string[];
+  hasSheets?: boolean;
+  hasNotes?: boolean;
   copy: boolean;
   bottom: number;
   onChoose: (to: string | null) => void;
@@ -135,10 +137,15 @@ export function FolderPicker(p: PickerProps) {
         <Text style={[T.rowTitle, s.title, { color: c.text }]}>На уровень выше</Text>
       </Pressable>
 
-      {groups > 0 && (
+      {(groups > 0 || p.hasSheets) && (
         <View style={[s.notice, { backgroundColor: c.panel }]}>
           <Text style={[T.rowMeta, { color: c.text }]}>
-            {`${groups > 1 ? 'Группы увидят' : 'Группа увидит'} заметки. Для подпапок доступ настраивается отдельно.`}
+            {p.hasSheets
+              ? [
+                  groups > 0 && p.hasNotes && 'Группа увидит обычные заметки.',
+                  p.copy ? 'Копии заметок с отдельным доступом увидите только вы.' : 'У заметок с отдельным доступом права сохранятся.',
+                ].filter(Boolean).join(' ')
+              : `${groups > 1 ? 'Группы увидят' : 'Группа увидит'} заметки. Для подпапок доступ настраивается отдельно.`}
           </Text>
         </View>
       )}

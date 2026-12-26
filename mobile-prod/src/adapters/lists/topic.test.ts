@@ -71,6 +71,16 @@ describe('topicProps (тема идей)', () => {
     assert.deepEqual(got.ideas.map((i) => i.id), ['d']);
   });
 
+  test('при совпадении id редактор видит свою тему и только её записи', () => {
+    const shared = { ...TOPICS[1]!, id: 't1', body: 'Чужой текст' };
+    const own = { ...TOPICS[0]!, body: 'Свой текст' };
+    const state = snapshot({topics: [shared, own], ideas: [...IDEAS, {...IDEAS[2]!, topicId:'t1'}]});
+    const got = topicProps(state, colors, 't1');
+    assert.equal(got.bodyText, 'Свой текст');
+    assert.equal(got.own, true);
+    assert.deepEqual(got.ideas.map(x => x.id), ['b','a']);
+  });
+
   test('темы нет — пусто', () => {
     const got = topicProps(s, colors, 'gone');
     assert.deepEqual([got.caption, got.exists, got.ideas.length], ['Папки нет', false, 0]);
@@ -119,4 +129,18 @@ describe('cardSheet (окно записей)', () => {
     assert.equal(opts.length, 2);
     assert.deepEqual(opts.map((o) => o.selected), [false, true]);
   });
+});
+
+test('без папки и одноимённые id разных владельцев не смешиваются', () => {
+  const state = snapshot({topics: TOPICS, ideas: [
+    ...IDEAS,
+    idea('orphan', 's', 'deleted', 'План', '2026-10-02'),
+    idea('legacy', 's', INBOX, 'Список', '2026-10-01'),
+    idea('unrelated', 's', 't2', 'Личное', '2026-10-03'),
+    idea('guest', 'k', 't1', 'Чужая', '2026-10-04'),
+  ]});
+  const ids = (id: string) => topicProps(state, colors, id).ideas.map(x => x.id);
+  assert.deepEqual(ids(INBOX), ['d', 'unrelated', 'orphan', 'legacy']);
+  assert.deepEqual(ids('t1'), ['b', 'a']);
+  assert.deepEqual(ids('t2'), ['c']);
 });

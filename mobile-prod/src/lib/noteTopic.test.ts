@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isTopicRoot, makeNoteTopic, noteTopicBlock, revertNoteTopic } from './noteTopic';
-import type { Idea } from './types';
+import { isTopicRoot, makeNoteTopic, noteDestinations, noteTopicBlock, revertNoteTopic, topicSheets } from './noteTopic';
+import type { Idea, Topic } from './types';
 
 const note: Idea = { ownerId: 'a', id: 'n', text: '# Горы\n- [x] **Билеты**', photos: ['demo'], topicId: null, createdAt: 'at', updatedAt: 'at' };
 const state = { ideas: [note], topics: [] };
@@ -75,4 +75,25 @@ test('длинные заголовки и идентификаторы поме
   const p = makeNoteTopic({ topics: [], ideas: [n] }, 'a', n.id, 'x'.repeat(18), 'now')!;
   assert.ok(p.topic.id.length <= 64);
   assert.equal(p.topic.title, 'я'.repeat(79));
+});
+
+test('темы только с текстом открываются как заметки, пустая папка, папка с фото и вложенные остаются папками', () => {
+  const topic = (id: string, extra: Partial<Topic> = {}): Topic => ({
+    id, ownerId:'a', groupIds:[], createdAt:'at', body:'# Маршрут\n- [x] Билеты', title:id, ...extra,
+  });
+  const topics = [
+    topic('single', {groupIds:['g']}), topic('blank', {body:'  '}), topic('empty', {body:undefined}),
+    topic('mixed'), topic('parent'), topic('child',{parentId:'parent'}), topic('archive',{archivedAt:'at'}),
+    topic('hiddenParent'), topic('archChild',{parentId:'hiddenParent', archivedAt:'at'}),
+    topic('single',{ownerId:'b'}), topic('parent',{ownerId:'c'}),
+  ];
+  const snapshot = {topics, ideas:[
+    {...note,text:'',topicId:'mixed'}, {...note,ownerId:'b',topicId:'single'},
+  ]};
+  const original = JSON.stringify(snapshot);
+  assert.deepEqual([...topicSheets(snapshot)].map(t => [t.ownerId,t.id]), [
+    ['a','single'], ['a','child'], ['a','archive'], ['a','archChild'], ['c','parent'],
+  ]);
+  assert.deepEqual(noteDestinations(snapshot, 'a').map(t => t.id), ['blank','empty','mixed','parent','hiddenParent']);
+  assert.equal(JSON.stringify(snapshot), original);
 });
