@@ -7,9 +7,10 @@ import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import Svg, { ClipPath, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { COLUMN, fitTextLines, textRoom, timeOptions, titlePlan, type ColumnBlock, type TimeRow } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
-import { useHatchId, HatchPattern, Icon, LONG_PRESS_MS, Marquee, useLift, useTheme, type LiftHandler } from '@/ui';
-import { palettes, radius, type as T } from '@/ui/tokens';
-import { EventMarks } from './EventMarks';
+import { useHatchId, HatchPattern, LONG_PRESS_MS, Marquee, useLift, useTheme, type LiftHandler } from '@/ui';
+import { radius, type as T } from '@/ui/tokens';
+import { DoneMark, EventMarks } from './EventMarks';
+import { NowStroke, nowOffsetIn } from './NowMarker';
 import { hardStops, useSvgId } from './PeopleColor';
 import { useTextLines } from './useTextLines';
 
@@ -23,9 +24,6 @@ const MARK_GAP = 2;
 /** Галочка «сделано» перед названием */
 const CHECK = 8;
 const CHECK_GAP = 2;
-/** Белая галочка на тёмно-зелёном: контраст около 5:1 в обеих темах */
-const CHECK_BG = palettes.light.success;
-const CHECK_INK = '#FFFFFF';
 const GAP = 1;
 
 /** Одна и та же высота строки при расчёте мест для соседних дел и при выводе. */
@@ -44,21 +42,36 @@ export function useWeekLineHeights() {
  * Название (titlePlan): переносится по словам, слово шире колонки — по слогам с дефисом (мягкие переносы);
  * если и слог не влезает — одна бегущая строка. Обычный перенос телефона по буквам не нужен — ширина считается заранее
  */
-type TitleProps = { maxLines: number; title: string; width: number; color: string; onLayout?: (e: LayoutChangeEvent) => void };
+type TitleProps = {
+  maxLines: number;
+  title: string;
+  width: number;
+  color: string;
+  lineHeight: number;
+  /** Размер галочки «сделано»; нет — без галочки */
+  checkSize?: number;
+  onLayout?: (e: LayoutChangeEvent) => void;
+};
 
-const Title = memo(function Title({ title, width, color, onLayout, maxLines }: TitleProps) {
+const Title = memo(function Title({ title, width, color, lineHeight, checkSize, onLayout, maxLines }: TitleProps) {
   const scaleFont = useFontScaler();
   const size = scaleFont(T.weekEventTitle.fontSize, useUiScale());
-  const plan = useMemo(() => titlePlan(title, width, size, T.weekEventTitle.letterSpacing), [title, width, size]);
+  const firstInset = checkSize ? checkSize + CHECK_GAP : 0;
+  const plan = useMemo(() => titlePlan(title, width, size, T.weekEventTitle.letterSpacing, firstInset), [title, width, size, firstInset]);
   const style = [styles.title, { color }];
+  const check = checkSize ? <DoneMark size={checkSize} gap={CHECK_GAP} lineHeight={lineHeight} inline={!plan.marquee} /> : null;
   if (plan.marquee)
     return (
-      <View onLayout={onLayout} style={{ width }}>
-        <Marquee style={style}>{title}</Marquee>
+      <View onLayout={onLayout} style={[styles.titleRow, { width }]}>
+        {check}
+        <View style={styles.marquee}>
+          <Marquee style={style}>{title}</Marquee>
+        </View>
       </View>
     );
   return (
     <Text numberOfLines={maxLines} onLayout={onLayout} android_hyphenationFrequency="normal" style={[style, { width }]}>
+      {check}
       {plan.text}
     </Text>
   );
@@ -83,18 +96,20 @@ type Props = {
   hidden?: boolean;
   onPress?: () => void;
   onPressIn?: PressStart;
+  /** y линии «сейчас» от верха блока, px; только если она его пересекает */
+  nowOffset?: number;
   /** Удержание: блок отдаёт своё место в окне и копию (быстрые действия) */
   onLongPress?: LiftHandler;
 };
 
 export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
-  const { colX, gridY, block, title, time, who, done, colors, onPress, onLongPress } = props;
+  const { colX, gridY, block, title, time, who, done, colors, nowOffset, onPress, onLongPress } = props;
   const { c } = useTheme();
   const ink = done ? c.muted : c.text;
   const a11y = [title, time, who, done ? 'сделано' : '', props.hidden ? 'скрыто от группы' : ''].filter(Boolean).join(', ');
   // Копия — в начале координат рамки: колонка и сетка сдвинуты на положение блока
   const lift = useLift(onLongPress, 'block', () => (
-    <WeekEventBlock {...props} colX={-block.x} gridY={-block.y} onPress={undefined} onLongPress={undefined} />
+    <WeekEventBlock {...props} colX={-block.x} gridY={-block.y} nowOffset={undefined} onPress={undefined} onLongPress={undefined} />
   ));
   const fid = useSvgId('wf');
   const tid = useSvgId('wt');
@@ -104,8 +119,6 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
   const multi = colors.length > 1;
   // При пересечении участок под текст уже блока; за правый край блока текст не выходит
   const textWidth = Math.max(0, Math.min(block.textWidth, w - textInsetLeft) - TEXT_RIGHT);
-  /** Галочка «сделано» стоит перед названием и забирает у него ширину */
-  const titleWidth = Math.max(0, textWidth - (done ? CHECK + CHECK_GAP : 0));
 
   const scale = useUiScale();
   const scaleFont = useFontScaler();
@@ -151,14 +164,15 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
   const text = (measured: boolean) => (
     <View style={[styles.text, { width: textWidth, height: fit.height }]}>
       <View style={styles.titleRow}>
-        {done ? (
-          <View style={[styles.check, { height: titleHeight }]}>
-            <View style={[styles.checkBox, { width: checkSize, height: checkSize }]}>
-              <Icon name="check" size={checkSize} color={CHECK_INK} />
-            </View>
-          </View>
-        ) : null}
-        <Title maxLines={titleLimit(rows.length)} title={title} width={titleWidth} color={ink} onLayout={measured ? measure[0] : undefined} />
+        <Title
+          maxLines={titleLimit(rows.length)}
+          title={title}
+          width={textWidth}
+          color={ink}
+          lineHeight={titleHeight}
+          checkSize={done ? checkSize : undefined}
+          onLayout={measured ? measure[0] : undefined}
+        />
       </View>
       {rows.length && fit.lines[1] ? (
         <View>
@@ -218,6 +232,8 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
       </Svg>
       {bands.map((b, i) => {
         const bw = b.right - b.left;
+        // Полоса обрезает линию точно по контуру, включая границу с соседним делом.
+        const lineY = nowOffsetIn(nowOffset, b.y0, b.y1 - b.y0);
         return (
           <Pressable
             key={i}
@@ -232,6 +248,7 @@ export const WeekEventBlock = memo(function WeekEventBlock(props: Props) {
             delayLongPress={LONG_PRESS_MS}
             style={[styles.band, { left: b.left, top: b.y0, width: bw, height: b.y1 - b.y0 }]}
           >
+            {lineY !== undefined ? <NowStroke y={lineY} /> : null}
             {fit.height > 0 && bw > COLUMN.STRIP + EPS ? (
               <View style={[styles.shift, { left: textInsetLeft - b.left, top: textInsetTop - b.y0 }]}>{text(i === firstText)}</View>
             ) : null}
@@ -249,9 +266,8 @@ const styles = StyleSheet.create({
   /** Окно текста высотой в целые строки: что ниже — не видно */
   text: { overflow: 'hidden', gap: GAP },
   title: T.weekEventTitle,
-  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: CHECK_GAP },
-  check: { width: CHECK, height: T.weekEventTitle.lineHeight, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  checkBox: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.mark, backgroundColor: CHECK_BG },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  marquee: { flex: 1, minWidth: 0 },
   timeRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', gap: MARK_GAP },
   /** Время не шире колонки: при нехватке — многоточие, а не наезд */
   time: { ...T.weekEventMeta, flexShrink: 1, minWidth: 0, fontVariant: ['tabular-nums'] },

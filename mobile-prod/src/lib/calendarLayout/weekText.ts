@@ -88,13 +88,18 @@ export type TitlePlan = { text: string; marquee: boolean };
 
 /**
  * Название для колонки ширины width: слова, которые не влезают, — с мягкими переносами;
- * если и кусок по слогам (с дефисом) не влезает — marquee (одна бегущая строка)
+ * если и кусок по слогам (с дефисом) не влезает — marquee (одна бегущая строка).
+ * firstInset — место в px, занятое в начале первой строки (галочка): учитывается только для первого слова.
+ * На marquee не влияет: кусок, которому тесно рядом с галочкой, уйдёт на следующую строку полной ширины
  */
-export function titlePlan(title: string, width: number, fontSize: number, tracking = 0): TitlePlan {
+export function titlePlan(title: string, width: number, fontSize: number, tracking = 0, firstInset = 0): TitlePlan {
   const words = title.split(/\s+/).filter(Boolean);
   const out: string[] = [];
   for (const w of words) {
-    if (sansWidth(w, fontSize, tracking) <= width) {
+    // Рядом с галочкой оставляем запас в полкегля на погрешность оценки ширины.
+    // Мягкие переносы только разрешают разрыв: если слово влезло, оно останется целым.
+    const room = out.length === 0 && firstInset > 0 ? width - firstInset - fontSize / 2 : width;
+    if (sansWidth(w, fontSize, tracking) <= room) {
       out.push(w);
       continue;
     }

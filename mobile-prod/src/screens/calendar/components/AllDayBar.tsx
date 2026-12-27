@@ -9,12 +9,12 @@ import { memo } from 'react';
 import { immediatePress, type PressStart } from './useDragMove';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
-import { COLUMN, fitTextLines } from '@/lib/calendarLayout';
+import { COLUMN, fitTextLines, titlePlan } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
 import { Hatch, Icon, LONG_PRESS_MS, Marquee, fonts, tint, useLift, useTheme, type LiftHandler } from '@/ui';
-import { palettes, spacing, radius, type as T } from '@/ui/tokens';
+import { spacing, radius, type as T } from '@/ui/tokens';
 import { PAD_LEFT } from './DayEventBlock';
-import { EventMarks } from './EventMarks';
+import { DoneMark, EventMarks, eventMarksWidth } from './EventMarks';
 import { PeopleFill, PeopleTip } from './PeopleColor';
 
 export type AllDayBarSize = {
@@ -40,9 +40,6 @@ export const DAY_BAR: AllDayBarSize = { ...T.dayEventTitle, height: 22, paddingL
 
 const TIP = 3;
 const PAD_RIGHT = 4;
-/** Белая галочка на тёмно-зелёном: контраст около 5:1 в обеих темах */
-const CHECK_BG = palettes.light.success;
-const CHECK_INK = '#FFFFFF';
 /** Высота компактной плашки с надписью диапазона (rangeLabel) */
 const RANGE_HEIGHT = 26;
 const RANGE_LINE = 14;
@@ -103,6 +100,19 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
   const fits = fitTextLines(height - paddingTop, [{ lineHeight: rowHeight, lines: 1 }]).height > 0;
   const textStyle = { fontFamily, fontSize, letterSpacing, lineHeight, color: ink };
   const rowStyle = [styles.row, paddingTop > 0 && styles.rowTop];
+  // В несколько строк галочка стоит внутри текста, в одну — отдельно слева (отступ даёт gap строки)
+  const check =
+    props.done && !props.phone ? (
+      <DoneMark size={markSize} gap={multiline ? spacing[3] : 0} lineHeight={rowHeight} inline={multiline} />
+    ) : null;
+  const inline = multiline && !!check;
+  const badges = { kind: props.kind, plan: props.plan, repeat: props.repeat, size: markSize };
+  const marks = <EventMarks {...badges} lineHeight={rowHeight} inlineGap={inline ? spacing[3] : undefined} />;
+  const extraWidth = inline ? eventMarksWidth(badges) : 0;
+  const firstInset = markSize + spacing[3] + (extraWidth ? extraWidth + spacing[3] : 0);
+  const displayTitle = inline
+    ? titlePlan(title, width - paddingLeft - spacing[1], scaleFont(fontSize, scale), letterSpacing, firstInset).text
+    : title;
   const label = range ? (
     <>
       <Text numberOfLines={1} ellipsizeMode="tail" style={[textStyle, styles.flex]}>
@@ -114,7 +124,8 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
     </>
   ) : multiline ? (
     <Text numberOfLines={lines} ellipsizeMode="tail" style={[textStyle, styles.flex]}>
-      {title}
+      {inline ? <>{check}{marks}</> : null}
+      {displayTitle}
       {meta ? <Text style={{ color: c.muted }}>{meta}</Text> : null}
     </Text>
   ) : (
@@ -158,14 +169,7 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
       <PeopleTip colors={colors} width={TIP} />
       {fits ? (
         <View style={rowStyle}>
-          {props.done ? (
-            <View style={[styles.check, { width: markSize, height: rowHeight }]}>
-              <View style={[styles.checkBox, { width: markSize, height: markSize }]}>
-                <Icon name="check" size={markSize} color={CHECK_INK} />
-              </View>
-            </View>
-          ) : null}
-          <EventMarks kind={props.kind} plan={props.plan} repeat={props.repeat} size={markSize} lineHeight={rowHeight} />
+          {inline ? null : <>{check}{marks}</>}
           {label}
         </View>
       ) : null}
@@ -176,9 +180,6 @@ export const AllDayBar = memo(function AllDayBar(props: Props) {
 const styles = StyleSheet.create({
   bar: { position: 'absolute', overflow: 'hidden', borderRadius: radius.compact, paddingRight: PAD_RIGHT },
   phone: { borderRadius: radius.compact, borderWidth: 1, borderStyle: 'dashed' },
-  /** Место значка высотой в первую строку названия */
-  check: { flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
-  checkBox: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.mark, backgroundColor: CHECK_BG },
   rowTop: { alignItems: 'flex-start' },
   row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   flex: { flex: 1, minWidth: 0 },

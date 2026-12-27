@@ -8,6 +8,7 @@ import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import type { PhoneBlock as Block } from '@/lib/calendarLayout';
 import { Icon, fonts, tint, useTheme } from '@/ui';
 import { radius, spacing } from '@/ui/tokens';
+import { NowStroke } from './NowMarker';
 
 export type PhoneBlockSize = { title: number; time: number; icon: number; padding: number };
 export const WEEK_PHONE: PhoneBlockSize = { title: 8, time: 7, icon: 7, padding: 3 };
@@ -20,14 +21,18 @@ type Props = {
   title: string;
   time: string;
   size: PhoneBlockSize;
+  /** y линии «сейчас» от верха блока, px; только если она его пересекает */
+  nowOffset?: number;
   onPress?: () => void;
 };
 
-export const PhoneBlock = memo(function PhoneBlock({ block, left, top, title, time, size, onPress }: Props) {
+export const PhoneBlock = memo(function PhoneBlock({ block, left, top, title, time, size, nowOffset, onPress }: Props) {
   const { c } = useTheme();
   const scale = useUiScale();
   const scaleFont = useFontScaler();
   const box = { left: left + block.x, top: top + block.y, width: block.w, height: block.h };
+  // Отсчёт внутри блока идёт от внутреннего края рамки 1px
+  const nowLine = nowOffset !== undefined ? <NowStroke y={nowOffset - 1} left={-1} width={block.w} /> : null;
   if (block.strip) {
     return (
       <Pressable
@@ -36,7 +41,9 @@ export const PhoneBlock = memo(function PhoneBlock({ block, left, top, title, ti
         hitSlop={{ left: 8, right: 4 }}
         onPress={onPress}
         style={[styles.abs, box, { backgroundColor: tint(c.muted, 0.35), borderColor: c.muted }, styles.strip]}
-      />
+      >
+        {nowLine}
+      </Pressable>
     );
   }
   const titleHeight = scaleFont(size.title * 1.2, scale);
@@ -49,6 +56,7 @@ export const PhoneBlock = memo(function PhoneBlock({ block, left, top, title, ti
       onPress={onPress}
       style={[styles.abs, box, styles.block, { borderColor: c.muted, backgroundColor: tint(c.panel, 0.75), padding: size.padding, paddingTop: size.padding - 1 }]}
     >
+      {nowLine}
       <Text numberOfLines={lines} style={[styles.title, { color: c.muted, fontSize: size.title, lineHeight: size.title * 1.2 }]}>
         {title}
       </Text>

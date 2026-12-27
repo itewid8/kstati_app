@@ -1060,6 +1060,88 @@ for (const uiScale of [100, 110]) {
   }) };
 }
 
+
+// Проверяем реальную ширину строк: на второй строке под галочкой должен быть текст.
+async function titleFlow(card, prefix) {
+  return card.evaluate((root, prefix) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let text; (text = walker.nextNode()); ) {
+      if (!text.data.replaceAll('\u00ad', '').trim().startsWith(prefix)) continue;
+      const range = new Range();
+      range.selectNodeContents(text);
+      const lines = [...range.getClientRects()].filter(r => r.width > 1);
+      const first = lines[0];
+      const second = lines.find(r => r.top > first.top + 3);
+      return { indent: second ? first.left - second.left : null, top: first?.top, bottom: first?.bottom };
+    }
+    return null;
+  }, prefix);
+}
+
+const checkedCards = [
+  task('report', 'На почту за посылкой и купить открытки на праздник', day(23), '10:00', '12:00', done),
+  task('other', 'Билеты в театр', day(22), '10:00', '12:00', done),
+  task('bar', 'До дома за ключами', day(23), null, null, done),
+];
+for (const [id, view, scale] of [
+  ['week', 'Неделя', 100], ['day', 'День', 100], ['large', 'Неделя', 110], ['small', 'Неделя', 75],
+]) {
+  scenes['s-now-' + id] = cal(checkedCards, view, {
+    now: at('10:12', day(23)), state: { uiScale: scale }, run: async h => {
+      await checkNow(h, 612);
+      const card = h.btn(/^На почту/);
+      const flow = await titleFlow(card, 'На');
+      if (view === 'Неделя') {
+        const neighbor = h.btn(/^Билеты в театр/);
+        const other = await titleFlow(neighbor, 'Билеты');
+        const mark = await neighbor.locator('svg').first().boundingBox();
+        assert.ok(other && mark && other.top < mark.y + mark.height && other.bottom > mark.y, 'Первое слово ушло под галочку');
+      }
+      const layers = await card.evaluate(el => {
+        const dot = document.querySelector('[data-testid="calendar-now"]');
+        const rect = el.getBoundingClientRect();
+        const y = dot.getBoundingClientRect().top + 3;
+        const color = getComputedStyle(dot).backgroundColor;
+        const outer = el.parentElement;
+        const strokes = [...outer.querySelectorAll('div')].filter(node => {
+          const r = node.getBoundingClientRect();
+          return r.width >= rect.width - 2 && Math.abs(r.top - y) < 0.6 && r.height > 0 &&
+            r.height <= 2 && getComputedStyle(node).backgroundColor === color;
+        });
+        const title = [...el.querySelectorAll('[dir=auto]')].find(t => t.textContent.includes('На'));
+        return {
+          underText: strokes.some(s => (s.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+            getComputedStyle(s).pointerEvents === 'none'),
+          tappable: el.contains(document.elementFromPoint(rect.left + rect.width / 2, y + 0.5)),
+        };
+      });
+      assert.ok(layers.underText && layers.tappable && flow?.indent > 5, JSON.stringify({ layers, flow }));
+    },
+  });
+}
+scenes['s-now-bar'] = cal(checkedCards, 'Неделя', { now: at('01:00', day(23)), run: async h => {
+  await hourGrid(h, 'top');
+  await h.wait(200);
+  const flow = await titleFlow(h.btn(/^До дома/), 'До');
+  assert.ok(flow?.indent > 5, JSON.stringify(flow));
+} });
+
+
+// Одновременные дела. Тап в месте пересечения с линией открывает именно выбранное дело.
+for (const [id, view] of [['week','Неделя'], ['day','День']]) {
+  scenes['s-now-tap-' + id] = cal([
+    task('left', 'Каток', day(23), '10:00', '12:00'),
+    task('right', 'Встреча', day(23), '10:00', '12:00', { people: ['o'] }),
+  ], view, {now: at('11:05', day(23)), run: async h => {
+    await checkNow(h, 665);
+    const dot = await h.page.getByTestId('calendar-now').boundingBox();
+    const card = await h.btn(/^Встреча/).boundingBox();
+    const y = dot.y + 3.5;
+    assert.ok(card.y < y && y < card.y + card.height);
+    await h.page.touchscreen.tap(card.x + card.width / 2, y);
+    await h.page.waitForURL('**/edit/task/right');
+  }});
+}
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 let bad = 0;
 // Данные сайтов для карточек «Хочу»: картинка нарисована здесь, сеть не нужна

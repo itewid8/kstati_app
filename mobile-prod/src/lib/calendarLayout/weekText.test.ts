@@ -31,4 +31,15 @@ describe('weekText — текст в узком блоке недели', () => 
     assert.equal(p.text, 'Ко­ман­ди­ров­ка в Питер');
     assert.equal(titlePlan('Командировка', 8, 8).marquee, true, 'слог не влезает — бегущая строка');
   });
+  test('отступ под галочку: первое слово по слогам, остальные — на полную ширину', () => {
+    assert.deepEqual(titlePlan('Билеты в театр', 30, 8), { text: 'Билеты в театр', marquee: false }, 'без отступа — как раньше');
+    assert.deepEqual(titlePlan('Билеты в театр', 30, 8, 0, 9), { text: 'Би\u00adле\u00adты в театр', marquee: false });
+    assert.deepEqual(titlePlan('Дорога в аэропорт', 40, 8, 0, 14), { text: 'До\u00adро\u00adга в аэропорт', marquee: false }, '«аэропорт» не сужается');
+    assert.deepEqual(titlePlan('Билеты в театр', 60, 8, 0, 9), { text: 'Билеты в театр', marquee: false }, 'рядом с галочкой хватает места');
+  });
+  test('отступ под галочку сам по себе не включает бегущую строку', () => {
+    assert.deepEqual(titlePlan('Кот', 14, 8, 0, 9), { text: 'Кот', marquee: false }, 'неделимое слово уйдёт ниже');
+    assert.deepEqual(titlePlan('Командировка', 30, 8, 0, 25), titlePlan('Командировка', 30, 8), 'слоги помещаются ниже');
+    assert.equal(titlePlan('Командировка', 8, 8, 0, 4).marquee, true, 'слог шире всей колонки — бегущая строка');
+  });
 });

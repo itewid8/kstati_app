@@ -31,7 +31,7 @@ import { EmptySlot } from './components/EmptySlot';
 import { HourLines } from './components/HourLines';
 import { useLongPressId } from './components/longPress';
 import { CalendarDragging, CalendarTouch, type PressStart, useDragMove } from './components/useDragMove';
-import { NowMarker } from './components/NowMarker';
+import { NowMarker, nowOffsetIn } from './components/NowMarker';
 import { usePeopleColors, usePeopleMap } from './components/PeopleColor';
 import { PeriodArrows, PeriodDay, TodayButton, WeekStrip } from './components/PeriodBar';
 import { PersonTabs } from './components/PersonTabs';
@@ -116,6 +116,7 @@ const DayEvent = memo(function DayEvent({
   lane,
   gridX,
   gridY,
+  nowOffset,
   byId,
   onOpenEvent,
   onLongPressEvent,
@@ -131,6 +132,7 @@ const DayEvent = memo(function DayEvent({
   lane: LaneBlock;
   gridX: number;
   gridY: number;
+  nowOffset?: number;
   onOpenEvent?: (id: ID) => void;
   onLongPressEvent?: (id: ID, lift: LiftTarget) => void;
 }) {
@@ -161,6 +163,7 @@ const DayEvent = memo(function DayEvent({
       y={gridY + lane.y}
       width={lane.w}
       height={lane.h}
+      nowOffset={drag.offset ? undefined : nowOffset}
       title={event.title}
       time={timeRange(event)}
       note={event.note}
@@ -311,6 +314,7 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
   const available = viewH - gridY;
   const range = useMemo(() => fullDayGrid(available, baseHour, density.scale), [available, baseHour, density.scale]);
   const { hourPx } = range;
+  const nowY = nowShown === undefined ? undefined : minuteToY(nowShown, { hourPx, h0: range.h0 });
   const hours = range.hEnd - range.h0;
   const lanes = useMemo(
     () => layoutDayLanes(events, { width: gw, hourPx, h0: range.h0, hEnd: range.hEnd, minHeight: minBlock }),
@@ -320,7 +324,7 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
   const scrolls = contentH > viewH + 0.5;
   const morning = useMemo(() => morningStart(events), [events]);
   const { scrollRef, onScroll, originY } = useScheduleScroll(date, scrollTop, viewH, contentH,
-    nowShown === undefined ? undefined : gridY + minuteToY(nowShown, { hourPx, h0: range.h0 }),
+    nowY === undefined ? undefined : gridY + nowY,
     gridY + minuteToY(morning ?? schedule.h0 * 60, { hourPx, h0: range.h0 }), entry);
   const evById = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
   const phoneBlocks = useMemo(
@@ -407,12 +411,23 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
       <EmptySlot date={date} top={gridY} left={gx} width={gw} height={hours * hourPx}
         hourPx={hourPx} h0={range.h0} onAdd={onAddAt} />
 
+      {nowY !== undefined && nowShown !== undefined ? (
+        <NowMarker
+          y={gridY + nowY}
+          left={gx}
+          width={gw}
+          label={hhmm(nowShown)}
+          busy={[...lanes, ...phoneBlocks].some((b) => b.y - 7 <= nowY && b.y + b.h + 7 >= nowY)}
+        />
+      ) : null}
+
       {lanes.map((lane) => {
         const ev = evById.get(lane.id);
         return ev ? (
           <DayEvent
             key={lane.id}
             event={ev}
+            nowOffset={nowOffsetIn(nowY, lane.y, lane.h)}
             lane={lane}
             gridX={gx}
             gridY={gridY}
@@ -437,16 +452,11 @@ export const DayScreen = memo(function DayScreen(props: DayScreenProps) {
             title={p.title}
             time={timeRange(p)}
             size={DAY_PHONE}
+            nowOffset={nowOffsetIn(nowY, b.y, b.h)}
             onPress={onOpenPhone ? () => onOpenPhone(p.id) : undefined}
           />
         ) : null;
       })}
-      {nowShown !== undefined ? (
-        <NowMarker busy={lanes.some((b) => {
-          const y = minuteToY(nowShown, { hourPx, h0: range.h0 });
-          return b.y - 7 <= y && b.y + b.h + 7 >= y;
-        })} y={gridY + minuteToY(nowShown, { hourPx, h0: range.h0 })} left={gx} width={gw} label={hhmm(nowShown)} />
-      ) : null}
       </View>
       </ScrollView>
       <View pointerEvents="none" style={[styles.rule, { top: scrollTop, backgroundColor: c.border }]} />

@@ -10,9 +10,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, useFontScaler, useUiScale } from '@/ui/ScaledText';
 import { fitTextLines } from '@/lib/calendarLayout';
 import type { TaskKind } from '@/lib/types';
-import { Hatch, Icon, LONG_PRESS_MS, useLift, useTheme, type LiftHandler } from '@/ui';
-import { palettes, radius, spacing, type as T } from '@/ui/tokens';
-import { EventMarks } from './EventMarks';
+import { Hatch, LONG_PRESS_MS, useLift, useTheme, type LiftHandler } from '@/ui';
+import { radius, spacing, type as T } from '@/ui/tokens';
+import { DoneMark, EventMarks } from './EventMarks';
+import { NowStroke } from './NowMarker';
 import { PeopleFill, PeopleTip } from './PeopleColor';
 import { useTextLines } from './useTextLines';
 
@@ -31,7 +32,6 @@ const GAP = 1;
 /** «Сделано»: зелёный квадрат и белая галочка в нём */
 const CHECK_BOX = 12;
 const CHECK = 9;
-const CHECK_INK = '#FFFFFF';
 /** Значок повтора в строке времени */
 const MARK = 10;
 /** Меньше места названию рядом со временем — время уходит строкой под название */
@@ -56,12 +56,14 @@ type Props = {
   repeat?: boolean;
   onPress?: () => void;
   onPressIn?: PressStart;
+  /** y линии «сейчас» от верха блока, px; только если она его пересекает */
+  nowOffset?: number;
   /** Удержание: блок отдаёт своё место в окне и копию (быстрые действия) */
   onLongPress?: LiftHandler;
 };
 
 export const DayEventBlock = memo(function DayEventBlock(props: Props) {
-  const { x, y, width, height, title, time, note, who, done, colors, onPress, onLongPress } = props;
+  const { x, y, width, height, title, time, note, who, done, colors, nowOffset, onPress, onLongPress } = props;
   const { c } = useTheme();
   const ink = done ? c.muted : c.text;
   const a11y = [title, time, note, who, done ? 'сделано' : '', props.hidden ? 'скрыто от группы' : ''].filter(Boolean).join(', ');
@@ -72,7 +74,7 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
   const timeSize = scaleFont(T.dayEventTime.fontSize, scale);
   const timeW = time.length * timeSize * 0.6;
   const stack = width - padLeft - PAD_RIGHT - HEAD_GAP - marksW - timeW < Math.max(scaleFont(MIN_TITLE, scale), Math.min(title.length, 16) * timeSize * 0.62);
-  const lift = useLift(onLongPress, 'block', () => <DayEventBlock {...props} x={0} y={0} onPress={undefined} onLongPress={undefined} />);
+  const lift = useLift(onLongPress, 'block', () => <DayEventBlock {...props} x={0} y={0} nowOffset={undefined} onPress={undefined} onLongPress={undefined} />);
   const heights = useMemo(() => {
     // Как в ScaledText: при 100% высота строки не округляется
     const line = (px: number) => scale === 100 ? px : Math.round(scaleFont(px, scale));
@@ -102,19 +104,16 @@ export const DayEventBlock = memo(function DayEventBlock(props: Props) {
       <PeopleFill colors={colors} alpha={c.tintAlpha} />
       {props.hidden ? <Hatch /> : null}
       <PeopleTip colors={colors} width={TIP} />
+      {nowOffset !== undefined ? <NowStroke y={nowOffset} /> : null}
       {fit.height > 0 ? (
         <View style={[styles.text, { height: fit.height }]}>
           <View onLayout={measure[0]} style={stack ? styles.headStack : styles.head}>
             <View style={stack ? styles.titleStack : styles.titleRow}>
-              {done ? (
-                <View style={[styles.check, { height: headHeight }]}>
-                  <View style={[styles.checkBox, { backgroundColor: palettes.light.success }]}>
-                    <Icon name="check" size={CHECK} color={CHECK_INK} />
-                  </View>
-                </View>
-              ) : null}
               <Text numberOfLines={Math.max(1, Math.floor((height - padTop) / headHeight) - (stack ? 1 : 0))}
-                style={[styles.title, { color: ink }]}>{title}</Text>
+                style={[styles.title, { color: ink }]}>
+                {done ? <DoneMark size={CHECK_BOX} iconSize={CHECK} gap={spacing[3]} lineHeight={headHeight} inline /> : null}
+                {title}
+              </Text>
             </View>
             <View style={styles.timeRow}>
               <EventMarks kind={props.kind} repeat={props.repeat} size={MARK} lineHeight={headHeight} />
@@ -146,11 +145,9 @@ const styles = StyleSheet.create({
   head: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: HEAD_GAP },
   /** Узкий блок: время строкой под названием */
   headStack: { flexShrink: 0 },
-  titleRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3] },
-  titleStack: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3] },
+  titleRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start' },
+  titleStack: { flexDirection: 'row', alignItems: 'flex-start' },
   timeRow: { flexShrink: 0, flexDirection: 'row', alignItems: 'flex-start', gap: spacing[3] },
-  check: { height: T.dayEventTitle.lineHeight, justifyContent: 'center', flexShrink: 0 },
-  checkBox: { width: CHECK_BOX, height: CHECK_BOX, alignItems: 'center', borderRadius: radius.mark, justifyContent: 'center' },
   title: { ...T.dayEventTitle, flexShrink: 1 },
   time: { ...T.dayEventTime, flexShrink: 1, minWidth: 0 },
   note: { ...T.dayEventNote, flexShrink: 0 },

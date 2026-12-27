@@ -22,7 +22,7 @@ import { CAL, CalendarScaffold, NO_INSETS, useScreenSize } from './components/Ca
 import { useScheduleScroll } from './components/useScheduleScroll';
 import { EmptySlot } from './components/EmptySlot';
 import { HourLines } from './components/HourLines';
-import { NowMarker } from './components/NowMarker';
+import { NowMarker, nowOffsetIn } from './components/NowMarker';
 import { usePeopleColors, usePeopleMap } from './components/PeopleColor';
 import { PeriodArrows, PeriodNote, PeriodTitle, TodayButton, WeekStrip } from './components/PeriodBar';
 import { PersonTabs } from './components/PersonTabs';
@@ -83,6 +83,7 @@ type DayEventsProps = {
   originY: () => number;
   colX: number;
   gridY: number;
+  nowOffset?: number;
   blocks: readonly ColumnBlock[];
   events: readonly TimedEvent[];
   byId: ReadonlyMap<ID, CalendarPerson>;
@@ -100,6 +101,7 @@ const WeekEvent = memo(function WeekEvent({
   block,
   colX,
   gridY,
+  nowOffset,
   originY,
   byId,
   onOpenEvent,
@@ -139,6 +141,7 @@ const WeekEvent = memo(function WeekEvent({
       colX={colX}
       gridY={gridY}
       block={block}
+      nowOffset={drag.offset ? undefined : nowOffset}
       title={event.title}
       time={timeRange(event)}
       who={who}
@@ -269,6 +272,7 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
   const available = viewH - gridY;
   const range = useMemo(() => fullDayGrid(available, baseHour, density.scale), [available, baseHour, density.scale]);
   const { hourPx } = range;
+  const nowY = nowShown === undefined ? undefined : minuteToY(nowShown, { hourPx, h0: range.h0 });
   const hours = range.hEnd - range.h0;
   const [titleHeight] = useWeekLineHeights();
   const columns = useMemo(
@@ -284,7 +288,7 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
   const contentH = [...columns.flat(), ...phoneColumns.flat()].reduce((h, b) => Math.max(h, gridY + b.y + b.h + 2), gridY + hours * hourPx + 8);
   const morning = useMemo(() => morningStart(days.flatMap((d) => events[d] ?? NO_EVENTS)), [days, events]);
   const { scrollRef, originY, onScroll } = useScheduleScroll(weekStart, scrollTop, viewH, contentH,
-    nowShown === undefined ? undefined : gridY + minuteToY(nowShown, { hourPx, h0: range.h0 }),
+    nowY === undefined ? undefined : gridY + nowY,
     gridY + minuteToY(morning ?? schedule.h0 * 60, { hourPx, h0: range.h0 }), entry);
   const first = parts(days[0]);
   const last = parts(days[DAYS - 1]);
@@ -365,6 +369,10 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
           hourPx={hourPx} h0={range.h0} onAdd={onAddAt} />
       ))}
 
+      {nowY !== undefined ? (
+        <NowMarker y={gridY + nowY} left={gx + todayIdx * col} width={col} />
+      ) : null}
+
       {days.map((d, i) => {
         const list = events[d] ?? NO_EVENTS;
         const blocks = columns[i];
@@ -375,6 +383,7 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
             <WeekEvent
               key={`${d}:${b.id}`}
               event={ev}
+              nowOffset={i === todayIdx ? nowOffsetIn(nowY, b.y, b.h) : undefined}
               block={b}
               colX={gx + i * col}
               gridY={gridY}
@@ -404,18 +413,13 @@ export const WeekScreen = memo(function WeekScreen(props: WeekScreenProps) {
               title={p.title}
               time={timeRange(p)}
               size={WEEK_PHONE}
+              nowOffset={i === todayIdx ? nowOffsetIn(nowY, b.y, b.h) : undefined}
               onPress={onOpenPhone ? () => onOpenPhone(p.id) : undefined}
             />
           ) : null;
         });
       })}
 
-      {nowShown !== undefined ? (
-        <NowMarker busy={columns[todayIdx]?.some((b) => {
-          const y = minuteToY(nowShown, { hourPx, h0: range.h0 });
-          return b.y <= y && b.y + b.h >= y;
-        })} y={gridY + minuteToY(nowShown, { hourPx, h0: range.h0 })} left={gx + todayIdx * col} width={col} />
-      ) : null}
 
       </View>
       </ScrollView>
