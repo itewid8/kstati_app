@@ -988,6 +988,78 @@ scenes['s-motion-group'] = {...scenes.welcome, motion:true, run:async h=>{
   await h.wait(330);
   assert.equal(await h.btn('Кто увидит мои записи?').getAttribute('aria-expanded'),'true');
 }};
+
+// Зимняя шапка. Проверяем и промежуточные кадры: исчезновение до onLayout
+// не видно на снимке уже открытого периода.
+for (const uiScale of [100, 110]) {
+  const id = uiScale === 100 ? 's-winter-stable' : 's-winter-large';
+  scenes[id] = { motion: true, ...cal(agenda, 'Неделя', {
+    now: at('11:30', day(27)), state: { uiScale },
+    run: async h => {
+      await h.page.evaluate(() => {
+        const read = () => {
+          const tab = document.querySelector('[role="tab"][aria-label="Неделя"]');
+          const svg = tab?.parentElement.querySelector('[data-winter="sprite"] svg');
+          if (!svg?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return 'нет';
+          const { x, y, width, height } = svg.getBoundingClientRect();
+          return [x, y, width, height].join(',');
+        };
+        const frames = window.snowFrames = new Set();
+        const sample = () => {
+          frames.add(read());
+          window.snowFrame = requestAnimationFrame(sample);
+        };
+        sample();
+      });
+      const step = async label => {
+        await h.btn(label).tap();
+        await h.wait(260);
+      };
+      await step('Следующая неделя');
+      await h.txt('28—03').waitFor({ timeout: 1800 });
+      await step('Предыдущая неделя');
+      await h.txt('21—27').waitFor({ timeout: 1800 });
+      const cdp = await h.page.context().newCDPSession(h.page);
+      const { width } = h.page.viewportSize();
+      for (let i = 0; i <= 10; i++) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: i ? 'touchMove' : 'touchStart',
+          touchPoints: [{ x: width * (0.72 - i * 0.053), y: 440 }],
+        });
+        await h.wait(15);
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+      await h.txt('28—03').waitFor({ timeout: 1800 });
+      await step('Сегодня');
+      await h.txt('21—27').waitFor({ timeout: 1800 });
+      for (const [view, next, prev] of [
+        ['День', 'Следующий день', 'Предыдущий день'],
+        ['Месяц', 'Следующий месяц', 'Предыдущий месяц'],
+        ['Год', 'Следующий год', 'Предыдущий год'],
+      ]) {
+        await h.view(view);
+        await step(next);
+        await step(prev);
+      }
+      await h.view('Список');
+      await h.view('Неделя');
+      const man = h.role('tab', 'Неделя').locator('..').locator('[data-winter="sprite"]');
+      const box = await man.boundingBox();
+      assert.ok(box && Math.abs(box.x + box.width / 2 - width / 2) < 1, 'Центр переключателя');
+      const today = await h.btn('Сегодня').boundingBox();
+      assert.ok(Math.abs(box.y - today.y - today.height) <= 1, 'Снеговик у нижнего края кнопки');
+      await h.page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await h.wait(300);
+      const positions = await h.page.evaluate(() => {
+        cancelAnimationFrame(window.snowFrame);
+        return Array.from(window.snowFrames);
+      });
+      assert.ok(positions.length === 1 && positions[0] !== 'нет', 'Снеговик: ' + positions.join(' / '));
+    },
+  }) };
+}
+
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 let bad = 0;
 // Данные сайтов для карточек «Хочу»: картинка нарисована здесь, сеть не нужна

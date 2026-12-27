@@ -9,22 +9,9 @@ import { GRID, type ViewFrame } from '@/lib/calendarLayout';
 import { BottomNav, KnitWatermark, Snowfall, TopBar, WIN, WINTER, size as S, space, useDesktop, useTheme, type TopBarAction } from '@/ui';
 import { personTile } from '@/ui/useTheme';
 import type { CalendarChromeProps, CalendarView } from '../types';
-import { PeriodSlots, type PeriodSlot } from './PeriodBar';
-import { HEADER_SIDE, ViewSwitch, type TasksSwitchValue } from './ViewSwitch';
+import { ViewSwitch, type TasksSwitchValue } from './ViewSwitch';
 
 const PERIOD_GAP = 6;
-
-/** Свободное место от центра экрана до ближайшего элемента строки периода; до измерения — 0 */
-function freeGap(slots: Record<string, PeriodSlot>, width: number) {
-  const all = Object.values(slots);
-  if (!all.length) return undefined;
-  const used = (side: PeriodSlot['side']) => {
-    const items = all.filter((s) => s.side === side);
-    return items.reduce((sum, s) => sum + s.width, 0) + PERIOD_GAP * Math.max(0, items.length - 1);
-  };
-  const right = used('right');
-  return { right, width: width - 2 * HEADER_SIDE - used('left') - right };
-}
 
 /** Вертикальная сетка экрана календаря (макеты C-Day/Week/Month/Year) */
 export const CAL = {
@@ -121,18 +108,6 @@ export const CalendarScaffold = memo(function CalendarScaffold(props: Props) {
     onTogglePhone,
   } = props;
   const { c } = useTheme();
-  const { width } = useWindowDimensions();
-  const [slots, setSlots] = useState<Record<string, PeriodSlot>>({});
-  const reportSlot = useCallback((id: string, slot: PeriodSlot | null) => {
-    setSlots((prev) => {
-      const old = prev[id];
-      if (slot ? old && old.side === slot.side && old.width === slot.width : !old) return prev;
-      const next = { ...prev };
-      if (slot) next[id] = slot;
-      else delete next[id];
-      return next;
-    });
-  }, []);
   const Wrap = useContext(CalendarContentWrap);
   const desktop = useDesktop();
   const changeView = useCallback(
@@ -153,11 +128,10 @@ export const CalendarScaffold = memo(function CalendarScaffold(props: Props) {
         phoneOn={phoneOn}
         onTogglePhone={onTogglePhone}
         snow={WINTER}
-        snowGap={freeGap(slots, width)}
         style={[styles.side, { top: insets.top + CAL.viewTop }]}
       />
       <View style={[styles.side, styles.period, { top: insets.top + CAL.periodTop }]}>
-        <PeriodSlots.Provider value={reportSlot}>{period}</PeriodSlots.Provider>
+        {period}
       </View>
       <BottomNav active="tasks" onSelect={onNavigate} onRec={onRec} onAdd={onAdd} addLabel="Добавить" style={[styles.side, { bottom: insets.bottom + S.navBottom }]} />
     </View>

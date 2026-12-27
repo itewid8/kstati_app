@@ -134,13 +134,13 @@ type SunkProps = {
   ground?: 'edge' | 'floor';
 };
 
-/** Снеговик или ёлка, частично в сугробе: рисунок, а спереди свой сугроб закрывает его низ. По нажатию оживают */
+/** Снеговик или ёлка, частично в сугробе: рисунок, а спереди свой сугроб закрывает его низ. Только ёлка реагирует на нажатие */
 export const SunkSprite = memo(function SunkSprite({ kind, cell, frac, lip, seed, pad = 14, side, x, ground = 'edge' }: SunkProps) {
   const w = useWinterColors();
   const tree = useTree(cell);
   const man = useSnowman(cell);
   const s: Sunk = useMemo(() => sink(kind === 'man' ? man : tree, frac, lip, seed, pad), [kind, man, tree, frac, lip, seed, pad]);
-  // Нажатие: снеговик подпрыгивает и качается, ёлка трясёт ветками
+  // Ёлка по нажатию трясёт ветками
   const [k, kick] = useKick(900);
   if (!WINTER) return null;
   const dx = (pad / 2) | 0;
@@ -148,17 +148,23 @@ export const SunkSprite = memo(function SunkSprite({ kind, cell, frac, lip, seed
   const driftPos: ViewStyle = ground === 'edge' ? { top: s.d.t } : { bottom: 0 };
   return (
     <>
-      <Pressable
-        accessible={false}
-        focusable={false}
-        onPress={kick}
-        {...SPRITE_MARK}
-        style={[styles.sprite, styles.tappable, { [side]: x, zIndex: 3 }, objPos]}
-      >
-        <View key={k} style={k ? (kind === 'man' ? styles.hop : styles.shake) : null}>
+      {kind === 'man' ? (
+        <View pointerEvents="none" {...SPRITE_MARK} style={[styles.sprite, { [side]: x, zIndex: 3 }, objPos]}>
           <PixelSprite art={s.o} />
         </View>
-      </Pressable>
+      ) : (
+        <Pressable
+          accessible={false}
+          focusable={false}
+          onPress={kick}
+          {...SPRITE_MARK}
+          style={[styles.sprite, styles.tappable, { [side]: x, zIndex: 3 }, objPos]}
+        >
+          <View key={k} style={k ? styles.shake : null}>
+            <PixelSprite art={s.o} />
+          </View>
+        </Pressable>
+      )}
       <View pointerEvents="none" style={[styles.sprite, { [side]: x - dx, zIndex: 4 }, driftPos]}>
         <Svg width={s.d.w} height={s.d.h} viewBox={`0 0 ${s.d.w} ${s.d.h}`}>
           <Path d={s.d.fill} fill={w.capFill} />
@@ -420,23 +426,6 @@ const styles = StyleSheet.create({
       },
     ],
     animationDuration: '2.4s',
-    animationTimingFunction: 'ease-out',
-  }),
-  /** Снеговик: подпрыгивает из сугроба и качается */
-  hop: css({
-    transformOrigin: '50% 100%',
-    animationKeyframes: [
-      {
-        '0%': { transform: 'translateY(0px) rotate(0deg)' },
-        '18%': { transform: 'translateY(-14px) rotate(-8deg)' },
-        '36%': { transform: 'translateY(0px) rotate(7deg)' },
-        '52%': { transform: 'translateY(-6px) rotate(-5deg)' },
-        '68%': { transform: 'translateY(0px) rotate(3deg)' },
-        '84%': { transform: 'translateY(0px) rotate(-1.5deg)' },
-        '100%': { transform: 'translateY(0px) rotate(0deg)' },
-      },
-    ],
-    animationDuration: '0.9s',
     animationTimingFunction: 'ease-out',
   }),
   /** Ёлка: трясёт ветками, затухая */

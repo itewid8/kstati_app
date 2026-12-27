@@ -136,8 +136,6 @@ const sectionMeta = (sec: TaskSection) => {
   return `${sec.items.filter((item) => item.done).length} из ${total}`;
 };
 
-/** Снеговик у правого края переключателя, справа от «Готово» */
-const LIST_GAP = { width: 60, right: 8 };
 /** Делений больше не нарисовать: дальше сплошная полоса */
 const MAX_TICKS = 12;
 
@@ -260,7 +258,7 @@ export const TasksListScreen = memo(function TasksListScreen(props: TasksListScr
           </>
         ) : <PeriodTitle text="Список дел" />}
       </View>
-      <ViewSwitch value="list" onChange={props.onChangeView} snow={WINTER} snowGap={selected ? undefined : LIST_GAP} style={[styles.edge, { top: top + CAL.viewTop }]} />
+      <ViewSwitch value="list" onChange={props.onChangeView} snow={WINTER} style={[styles.edge, { top: top + CAL.viewTop }]} />
       {filter ? (
         <View style={[styles.edge, styles.row, { top: top + CAL.viewTop + VIEW_HEIGHT, height: FILTER_ROW }]}>
           <Text numberOfLines={1} style={[styles.filter, { color: c.muted }]}>{filter}</Text>
@@ -319,7 +317,6 @@ const useStyles = createDensityStyles(({ px }) => StyleSheet.create({
   selectCount: { flex: 1, minWidth: 0 },
   selectBtn: { flexShrink: 0 },
   selectBtnPressed: { opacity: 0.6 },
-  /** Справа место снеговика на переключателе */
   progress: { flex: 1, minWidth: 0, marginRight: 60, gap: spacing[6] },
   progressHead: { flexDirection: 'row', justifyContent: 'space-between' },
   progressText: { fontFamily: fonts.mono400, fontSize: 10, lineHeight: 12, letterSpacing: 0.6, textTransform: 'uppercase' },

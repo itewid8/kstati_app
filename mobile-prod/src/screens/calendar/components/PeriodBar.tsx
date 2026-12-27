@@ -2,25 +2,13 @@
  * Части строки периода (top 104, h 40, зазор 6): крупный заголовок «05—11», приглушённая подпись «ОКТ / 2026»,
  * стрелки назад/вперёд (прижаты вправо) и «СЕГОДНЯ».
  */
-import { createContext, memo, useCallback, useContext, useEffect, useId } from 'react';
-import { Pressable, useWindowDimensions, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type TextStyle } from 'react-native';
+import { memo } from 'react';
+import { Pressable, useWindowDimensions, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import { Text, useUiScale } from '@/ui/ScaledText';
 import { fonts, radius, IconButton, size as S, useTheme } from '@/ui';
 import { GRID, MONTH_GRID } from '@/lib/calendarLayout';
 import { MONTHS_GEN, WEEKDAYS, parts } from '../format';
 import { controlSize, spacing, type as T } from '@/ui/tokens';
-
-export type PeriodSlot = { side: 'left' | 'right'; width: number };
-/** Элементы строки периода сообщают свою ширину: по ней решается, есть ли место снеговику */
-export const PeriodSlots = createContext<((id: string, slot: PeriodSlot | null) => void) | null>(null);
-
-/** onLayout для элемента строки периода. Важна только ширина: на вебе сдвиг без смены размера не сообщается */
-export function usePeriodSlot(side: PeriodSlot['side']) {
-  const report = useContext(PeriodSlots);
-  const id = useId();
-  useEffect(() => () => report?.(id, null), [report, id]);
-  return useCallback((e: LayoutChangeEvent) => report?.(id, { side, width: e.nativeEvent.layout.width }), [report, id, side]);
-}
 
 /** onPress — заголовок становится кнопкой (месяц → год); без него рендер тот же */
 export const PeriodTitle = memo(function PeriodTitle({ text, onPress }: { text: string; onPress?: () => void }) {
@@ -28,10 +16,8 @@ export const PeriodTitle = memo(function PeriodTitle({ text, onPress }: { text: 
   const { width } = useWindowDimensions();
   const scale = useUiScale();
   const narrow = (width < 360 && text.length > 4) || (width < 390 && scale > 100 && text.includes('—'));
-  const onLayout = usePeriodSlot('left');
   return (
     <Text
-      onLayout={onLayout}
       accessibilityRole={onPress ? 'button' : undefined}
       onPress={onPress}
       numberOfLines={1}
@@ -47,20 +33,18 @@ export const PeriodTitle = memo(function PeriodTitle({ text, onPress }: { text: 
 /** Строки: «ОКТ» / «2026»; на узком экране диапазон месяцев переносится: «ОКТ» / «НОЯ» / «2026» */
 export const PeriodNote = memo(function PeriodNote({ lines, style }: { lines: readonly string[]; style?: StyleProp<TextStyle> }) {
   const { c } = useTheme();
-  const onLayout = usePeriodSlot('left');
   const { width } = useWindowDimensions();
   const scale = useUiScale();
   const stacked = width < 375 || (width < 390 && scale > 100);
   const noteText = lines.join('\n');
-  return <Text onLayout={onLayout} style={[styles.note, { color: c.muted }, style]}>{stacked ? noteText.replace('–', '\n') : noteText}</Text>;
+  return <Text style={[styles.note, { color: c.muted }, style]}>{stacked ? noteText.replace('–', '\n') : noteText}</Text>;
 });
 
 /** Точка «сегодня», число и под ним месяц с годом: день и список */
 export const PeriodDay = memo(function PeriodDay({ day, month, year, today, label }: { day: number; month: string; year: number; today: boolean; label?: string }) {
   const { c } = useTheme();
-  const onLayout = usePeriodSlot('left');
   return (
-    <View onLayout={onLayout} style={styles.day} {...(label ? { accessible: true, accessibilityRole: 'header', accessibilityLabel: label } : null)}>
+    <View style={styles.day} {...(label ? { accessible: true, accessibilityRole: 'header', accessibilityLabel: label } : null)}>
       {today ? <View style={[styles.dot, { backgroundColor: c.red }]} /> : null}
       <Text style={[styles.title, { color: c.text }]}>{day}</Text>
       <Text numberOfLines={2} style={[styles.note, { color: c.muted }]}>{`${month}\n${year}`}</Text>
@@ -76,9 +60,8 @@ type NavProps = {
 };
 
 export const PeriodArrows = memo(function PeriodArrows({ prevLabel, nextLabel, onPrev, onNext }: NavProps) {
-  const onLayout = usePeriodSlot('right');
   return (
-    <View onLayout={onLayout} style={styles.arrows}>
+    <View style={styles.arrows}>
       <IconButton icon="back" iconSize={S.iconSmall} accessibilityLabel={prevLabel} onPress={onPrev} />
       <IconButton icon="forward" iconSize={S.iconSmall} accessibilityLabel={nextLabel} onPress={onNext} />
     </View>
@@ -87,7 +70,6 @@ export const PeriodArrows = memo(function PeriodArrows({ prevLabel, nextLabel, o
 
 /** «СЕГОДНЯ»: залита, когда на экране уже сегодняшний день */
 export const TodayButton = memo(function TodayButton({ active, onPress }: { active?: boolean; onPress?: () => void }) {
-  const onLayout = usePeriodSlot('right');
   const { c } = useTheme();
   return (
     <Pressable
@@ -96,7 +78,6 @@ export const TodayButton = memo(function TodayButton({ active, onPress }: { acti
       onPress={onPress}
       accessibilityState={{ selected: !!active }} aria-selected={!!active}
       hitSlop={{ top: 2, bottom: 2 }}
-      onLayout={onLayout}
       style={[styles.today, { borderColor: c.border, backgroundColor: active ? c.text : c.panel }]}
     >
       <Text style={[styles.todayText, { color: active ? c.bg : c.text }]}>Сегодня</Text>
