@@ -331,7 +331,7 @@ export function FeedbackEditor({ draft, close, modalBack }: { draft: BugReportDr
         onBack={close}
         kind={kind}
         onChangeKind={setKind}
-        text={text}
+        text={dictation.preview ? appendText(text, dictation.preview) : text}
         onChangeText={(value) => { setError(null); setText(value); }}
         device={DEVICE}
         dictate={dictation.state}
@@ -379,7 +379,7 @@ export function FeedbackEditor({ draft, close, modalBack }: { draft: BugReportDr
 
           <Box>
             <TextInput
-              value={text}
+              value={dictation.preview ? appendText(text, dictation.preview) : text}
               onChangeText={setText}
               multiline
               editable={!busy && idle}

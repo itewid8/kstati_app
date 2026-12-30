@@ -3,6 +3,7 @@ import { toHHMM, toISODate } from './dates';
 import type { ParseResult } from './mockParser';
 import { ApiError, NetError, request } from './net';
 import { useStore } from './store';
+import { transcribeTiny, useTinySpeech as tinyEnabled } from './tinySpeech';
 import { PERSONAL, voiceGroup } from './visibility';
 
 export type VoiceProblem = 'offline' | 'server' | 'limit';
@@ -189,6 +190,18 @@ export async function sendFeedback(
 
 /** POST /feedback/voice — отзыв голосом: запись → текст (без разбора). Ошибка — { problem } */
 export async function transcribeFeedback(uri: string): Promise<{ text: string } | { problem: string }> {
+  const lang = useStore.getState().voiceLang;
+  if (tinyEnabled(lang)) {
+    // Распознаём в браузере: запись на сервер не уходит даже при сбое
+    try {
+      const text = (await transcribeTiny(uri, lang)).trim();
+      return text ? { text } : { problem: 'Речь не распознана. Попробуйте ещё раз.' };
+    } catch {
+      return { problem: 'Не удалось распознать речь в браузере. Запись не отправлена. Попробуйте ещё раз.' };
+    } finally {
+      deleteRecording(uri);
+    }
+  }
   let audio: string;
   try {
     audio = toBase64(await readBytes(uri));

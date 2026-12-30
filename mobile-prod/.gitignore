@@ -1,1 +1,5 @@
 dist-web/
+
+# TinyASR downloads are verified and placed in public before web export.
+/public/tinyasr/*/*.gz
+/public/tinyasr/*/*.wasm

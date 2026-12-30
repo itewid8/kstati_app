@@ -121,6 +121,8 @@ async function check(width, theme, scenario, group='@me') {
     if(process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'voice-'+tag+'-'+width+'-'+theme+'.png')});
   };
   try {
+    // Этот набор проверяет прежний путь с тестовым ответом POST /voice.
+    await page.addInitScript(()=>localStorage.setItem('kstati.tinyasr','0'));
     await page.goto(origin+'/home');
     const rec=btn('Голосовая команда');
     await rec.waitFor();

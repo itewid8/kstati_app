@@ -49,7 +49,7 @@ export function FeedbackContainer() {
   return (
     <FeedbackScreen
       kind={kind}
-      text={text}
+      text={dictation.preview ? appendText(text, dictation.preview) : text}
       error={error}
       busy={busy}
       dictate={dictation.state}

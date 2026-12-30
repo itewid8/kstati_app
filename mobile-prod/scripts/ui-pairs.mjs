@@ -1159,6 +1159,8 @@ async function shoot(id, scene, width, theme) {
   page.setDefaultTimeout(3500);
   const errors = [];
   if (scene === voicePair) await page.addInitScript(() => {
+    // Стенд подменяет звук и ответ POST /voice. Настоящий TinyASR проверяет ui-tinyasr.
+    localStorage.setItem('kstati.tinyasr', '0');
     navigator.mediaDevices.getUserMedia = async () => {
       const ctx = new AudioContext();
       const stream = ctx.createMediaStreamDestination();

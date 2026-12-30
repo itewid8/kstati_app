@@ -1,7 +1,7 @@
 /**
  * Голосовой ввод.
- *   С сервером (EXPO_PUBLIC_API_URL в .env): настоящая запись с микрофона → POST /voice (lang из настроек)
- *     → SpeechKit + YandexGPT → { transcript, result, left }.
+ *   При локальном распознавании (TinyASR в вебе или системная диктовка) → POST /voice/text.
+ *   При серверном распознавании → POST /voice (lang из настроек).
  *   Без сервера: запись имитируется, вместо речи — фразы из ТЗ по кругу, разбор — mockParser.
  * Сам микрофон живёт в компоненте <VoiceRecorder/> (хуки expo-audio) и регистрируется здесь.
  * Окна результата рисует VoiceHost (одна запись, одна правка, ответ о планах, ошибка), остальное — CardSheet.
@@ -15,6 +15,7 @@ import { MIN_HOLD_MS, recStep, type RecEvent, type RecMode, type RecState } from
 import { nav } from '@/containers/common/nav';
 import { toTab, toTopic } from '@/containers/common/go';
 import { deleteRecording, fetchVoiceQuota, parseOnServer, rateCommand, uploadVoice, type VoiceProblem, type VoiceSpend } from './api';
+import { transcribeTiny, useTinySpeech as tinyEnabled, warmTinySpeech } from './tinySpeech';
 import { spendNote } from '@/adapters/voice/header';
 import { abortDeviceSpeech, deviceSpeechAvailable, startDeviceSpeech, stopDeviceSpeech } from './deviceSpeech';
 import { track } from './analytics';
@@ -133,10 +134,12 @@ export const registerRecorder = (r: RecorderImpl | null) => {
   recorder = r;
 };
 const realMicOn = () => !!API_URL && !!recorder;
+/** Язык текущей записи, если её распознаёт TinyASR в браузере; иначе null. Фиксируется на старте */
+let tinyLang: string | null = null;
 
 /**
  * Чем записываем текущую команду: speech — распознаёт сам телефон (бесплатно, на сервер уходит текст),
- * mic — запись звука, распознаёт сервер (SpeechKit), fake — заглушка без сервера
+ * mic — запись для TinyASR или сервера (SpeechKit), fake — заглушка без сервера
  */
 let engine: 'speech' | 'mic' | 'fake' = 'fake';
 
@@ -156,7 +159,7 @@ function speechLevel(v: number) {
 /** Распознавания на телефоне нет: один раз говорим, что голос пойдёт через сервер */
 function speechNoticeDue(): boolean {
   const s = useStore.getState();
-  // В браузере не предупреждаем: там запись на сервер — обычный путь (телефоны, Firefox), а не замена
+  // Это предупреждение только для нативного приложения.
   if (!API_URL || Platform.OS === 'web' || s.speechNotice || deviceSpeechAvailable()) return false;
   s.setSpeechNotice(true);
   s.setCard({ source: 'voice', transcript: '', problem: 'info', query: 'На этом телефоне нет встроенного распознавания речи' });
@@ -301,7 +304,9 @@ async function begin(mode: RecMode) {
   if (speechNoticeDue()) return;
   if (s.session && (!s.voiceQuota || s.voiceQuotaDay !== voiceDay())) void refreshVoiceQuota();
   useVoiceUi.setState({ held: mode === 'hold' });
-  if (API_URL && deviceSpeechAvailable()) {
+  tinyLang = realMicOn() && tinyEnabled(s.voiceLang) ? s.voiceLang : null;
+  if (tinyLang) warmTinySpeech();
+  if (API_URL && !tinyLang && deviceSpeechAvailable()) {
     const id = run;
     starting = true;
     spoke = false;
@@ -448,6 +453,18 @@ export function stopRecording() {
   void finish();
 }
 
+/** Текст распознан на устройстве: разобрать на сервере и показать результат */
+async function parseHeard(text: string, id: number) {
+  const res = await parseOnServer(text, 'device');
+  if (id !== run) return;
+  useStore.getState().setVoice('idle');
+  if (!res.ok) return showFail(text, res);
+  noteLeft(res.left);
+  noteSpend(res.spend);
+  noteCmd(res.cmdId);
+  return applyResult(text, res.result);
+}
+
 /** Закончить запись и отправить на разбор */
 async function finish() {
   const s = useStore.getState();
@@ -470,17 +487,11 @@ async function finish() {
       return useStore.getState().setCard({ source: 'voice', transcript: '', problem: out.error === 'network' ? 'offline' : 'server', detail: `распознавание телефона: ${out.detail}` });
     }
     if (duration < MIN_MS || !out.text) return silence();
-    const res = await parseOnServer(out.text, 'device');
-    if (id !== run) return;
-    useStore.getState().setVoice('idle');
-    if (!res.ok) return showFail(out.text, res);
-    noteLeft(res.left);
-    noteSpend(res.spend);
-    noteCmd(res.cmdId);
-    return applyResult(out.text, res.result);
+    return parseHeard(out.text, id);
   }
 
   if (engine === 'mic' && recorder) {
+    const localLang = tinyLang;
     let uri: string | null;
     try {
       uri = await recorder.stop();
@@ -495,6 +506,23 @@ async function finish() {
       deleteRecording(uri);
       if (id !== run) return;
       return silence();
+    }
+    if (localLang) {
+      let text: string;
+      try {
+        text = (await transcribeTiny(uri, localLang)).trim();
+      } catch {
+        // Запись на сервер сама не уходит: только понятная ошибка и путь назад
+        if (id !== run) return;
+        useStore.getState().setVoice('idle');
+        useStore.getState().setCard({ source: 'voice', transcript: '', problem: 'info', query: 'Не удалось распознать речь в браузере. Запись не отправлена. Попробуйте ещё раз.' });
+        return;
+      } finally {
+        deleteRecording(uri);
+      }
+      if (id !== run) return;
+      if (!text) return silence();
+      return parseHeard(text, id);
     }
     const res = await uploadVoice(uri);
     // Запись уже на сервере (или не дошла — повтор всё равно новой записью): файл больше не нужен

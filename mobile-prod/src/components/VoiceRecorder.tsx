@@ -7,6 +7,7 @@ import {
 } from 'expo-audio';
 import { useEffect, useRef } from 'react';
 import { useStore } from '@/lib/store';
+import { startTinyPreview } from '@/lib/tinySpeech';
 import { registerRecorder, stopRecording, useVoiceLevel } from '@/lib/voice';
 
 /** AAC/m4a, моно, 16 кГц — речь, небольшой файл (7 с ≈ 30 КБ) */
@@ -30,6 +31,17 @@ export function VoiceRecorder() {
   const lastLoud = useRef(0);
 
   useEffect(() => {
+    let active = true;
+    let endPreview: (() => void) | null = null;
+    const stopPreview = () => {
+      const end = endPreview;
+      endPreview = null;
+      try {
+        end?.();
+      } catch {
+        /* превью не должно мешать записи */
+      }
+    };
     registerRecorder({
       start: async () => {
         try {
@@ -38,6 +50,14 @@ export function VoiceRecorder() {
           await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
           await rec.prepareToRecordAsync();
           rec.record();
+          stopPreview();
+          if (active) {
+            try {
+              endPreview = startTinyPreview(rec, useStore.getState().voiceLang);
+            } catch {
+              /* без живых слов запись идёт как обычно */
+            }
+          }
           spoke.current = false;
           lastLoud.current = Date.now();
           return 'ok';
@@ -46,6 +66,7 @@ export function VoiceRecorder() {
         }
       },
       stop: async () => {
+        stopPreview();
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
           // Браузер может не ответить на остановку записи — ждём не дольше 5 с, окно «разбор» не висит
@@ -64,7 +85,11 @@ export function VoiceRecorder() {
         }
       },
     });
-    return () => registerRecorder(null);
+    return () => {
+      active = false;
+      stopPreview();
+      registerRecorder(null);
+    };
   }, [rec]);
 
   // Уровень звука и автостоп по тишине: опрос по таймеру, чтобы ровная тишина не останавливала отсчёт

@@ -18,6 +18,7 @@ on:
       - 'mobile-prod/app/**'
       - 'mobile-prod/assets/**'
       - 'mobile-prod/public/**'
+      - 'mobile-prod/scripts/tiny-assets.mjs'
       - 'mobile-prod/modules/*/index.ts'
       - 'mobile-prod/app.json'
       - 'mobile-prod/package.json'
@@ -51,6 +52,9 @@ jobs:
 
       - name: Зависимости
         run: npm ci
+
+      - name: Подготовка TinyASR
+        run: node scripts/tiny-assets.mjs
 
       - name: Сборка веб-версии
         env:

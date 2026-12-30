@@ -6,11 +6,13 @@
  *   Разбор: шторка до низа экрана, записанная волна и кнопки из actions.
  */
 import { useDensity } from '@/ui/density';
-import { memo, type ReactNode } from 'react';
+import { memo, useRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/ui/ScaledText';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { dragProgress } from '@/adapters/voice/recording';
+import { useStore } from '@/lib/store';
+import { useTinyPreview, useTinySpeech as tinyEnabled } from '@/lib/tinySpeech';
 import { DIALOG_WIDTH, PushButton, SheetHead, WIN, fonts, size as S, space, type as T, useDesktop, useTheme } from '@/ui';
 import { Meter } from '../account/components/AccountMenu';
 import type { RecDrag } from '@/ui/BottomNav';
@@ -192,6 +194,40 @@ const HoldHint = memo(function HoldHint({ drag, ready }: { drag?: RecDrag | null
   );
 });
 
+const PREVIEW_CHARS = 160;
+
+/** Конец фразы в одну строку, начало отрезается по границе слова */
+function previewTail(text: string) {
+  const line = text.replace(/\s+/g, ' ').trim();
+  if (line.length <= PREVIEW_CHARS) return line;
+  const tail = line.slice(-PREVIEW_CHARS);
+  const space = tail.indexOf(' ');
+  return `…${space >= 0 ? tail.slice(space + 1) : tail}`;
+}
+
+/** Живые слова под волной: место занято заранее, видны всегда последние слова */
+function LivePreview() {
+  const { c } = useTheme();
+  const lang = useStore((s) => s.voiceLang);
+  const words = previewTail(useTinyPreview());
+  const scroll = useRef<ScrollView>(null);
+  const toEnd = () => scroll.current?.scrollToEnd({ animated: false });
+  if (!tinyEnabled(lang)) return null;
+  return (
+    <ScrollView
+      ref={scroll}
+      horizontal
+      scrollEnabled={false}
+      showsHorizontalScrollIndicator={false}
+      onContentSizeChange={toEnd}
+      onLayout={toEnd}
+      style={styles.preview}
+    >
+      <Text style={[styles.previewText, { color: words ? c.text : c.muted }]}>{words || 'Слова появятся здесь'}</Text>
+    </ScrollView>
+  );
+}
+
 export const RecordingSheet = memo(function RecordingSheet({
   header,
   mode,
@@ -210,6 +246,7 @@ export const RecordingSheet = memo(function RecordingSheet({
         <Wave levels={header.levels ?? []} color={live ? c.red : c.muted} />
         <Text style={[styles.duration, { color: c.text }]}>{header.duration}</Text>
       </View>
+      {live ? <LivePreview /> : null}
       {live ? <VoiceMeter quota={quota} /> : null}
       {live && mode === 'hold' ? (
         <HoldHint drag={drag} ready={ready} />
@@ -241,6 +278,8 @@ const styles = StyleSheet.create({
   sound: { height: controlSize[52], flexDirection: 'row', alignItems: 'center', gap: spacing[14] },
   wave: { flex: 1, minWidth: 0, height: BAR_MAX, flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   bar: { flex: 1, maxWidth: 5,},
+  preview: { flexGrow: 0, flexShrink: 0, minHeight: 22 },
+  previewText: { fontFamily: fonts.sans400, fontSize: 15, lineHeight: 22 },
   duration: { fontFamily: fonts.mono600, fontSize: 22, lineHeight: 28, letterSpacing: -0.66 },
   hold: { alignItems: 'center', gap: spacing[8], paddingTop: spacing[7], paddingBottom: spacing[3] },
   prompt: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 20, textAlign: 'center' },

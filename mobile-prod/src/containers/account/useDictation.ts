@@ -1,5 +1,5 @@
 /**
- * Диктовка текста отзыва: первое нажатие — запись, второе — стоп и распознавание (POST /feedback/voice).
+ * Диктовка текста отзыва: первое нажатие — запись, второе — стоп и распознавание (TinyASR или POST /feedback/voice).
  * onText получает распознанный текст. cancel — остановить без распознавания.
  * Ушли с экрана посреди записи — микрофон останавливается.
  * У освобождённого рекордера свойства читать нельзя (из-за этого падало при уходе) — запись помечается своим флагом.
@@ -9,6 +9,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 import { RECORD_OPTIONS } from '@/components/VoiceRecorder';
 import { transcribeFeedback } from '@/lib/api';
+import { useStore } from '@/lib/store';
+import { startTinyPreview, useTinyPreview } from '@/lib/tinySpeech';
 import type { DictateState } from '@/screens/account/FeedbackScreen';
 
 export function useDictation(onText: (text: string) => void, onError: (problem: string | null) => void) {
@@ -21,12 +23,26 @@ export function useDictation(onText: (text: string) => void, onError: (problem: 
   const mounted = useRef(true);
   const cb = useRef({ onText, onError });
   cb.current = { onText, onError };
+  /** Живые слова — только для показа, в текст попадает лишь финальное распознавание */
+  const words = useTinyPreview();
+  const endPreview = useRef<(() => void) | null>(null);
+
+  const stopPreview = useCallback(() => {
+    const end = endPreview.current;
+    endPreview.current = null;
+    try {
+      end?.();
+    } catch {
+      /* превью не должно мешать записи */
+    }
+  }, []);
 
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
       run.current += 1;
+      stopPreview();
       if (phase.current !== 'recording') return;
       phase.current = 'idle';
       try {
@@ -35,7 +51,7 @@ export function useDictation(onText: (text: string) => void, onError: (problem: 
         /* рекордер уже освобождён */
       }
     };
-  }, [rec]);
+  }, [rec, stopPreview]);
 
   const stopQuietly = useCallback(async () => {
     try {
@@ -66,6 +82,12 @@ export function useDictation(onText: (text: string) => void, onError: (problem: 
         if (!alive()) return await stopQuietly();
         rec.record();
         started = true;
+        stopPreview();
+        try {
+          endPreview.current = startTinyPreview(rec, useStore.getState().voiceLang);
+        } catch {
+          /* без живых слов запись идёт как обычно */
+        }
         setState('recording');
       } catch {
         if (alive()) cb.current.onError('Микрофон не включился');
@@ -75,6 +97,7 @@ export function useDictation(onText: (text: string) => void, onError: (problem: 
       return;
     }
 
+    stopPreview();
     setState('working');
     let uri: string | null = null;
     try {
@@ -100,11 +123,12 @@ export function useDictation(onText: (text: string) => void, onError: (problem: 
     if ('problem' in r) return cb.current.onError(r.problem);
     if (!r.text) return cb.current.onError('Не расслышал — попробуйте ещё раз');
     cb.current.onText(r.text);
-  }, [rec, stopQuietly]);
+  }, [rec, stopQuietly, stopPreview]);
 
   const cancel = useCallback(async () => {
     if (phase.current === 'idle') return;
     run.current += 1;
+    stopPreview();
     setState('idle');
     if (phase.current === 'transcribing') {
       phase.current = 'idle';
@@ -114,9 +138,9 @@ export function useDictation(onText: (text: string) => void, onError: (problem: 
       phase.current = 'idle';
     }
     // locked: фазу освободит сам toggle, когда рекордер закончит
-  }, [stopQuietly]);
+  }, [stopQuietly, stopPreview]);
 
-  return { state, toggle, cancel };
+  return { state, toggle, cancel, preview: state === 'recording' ? words.trim() : '' };
 }
 
 /** Распознанное — в конец уже написанного */
