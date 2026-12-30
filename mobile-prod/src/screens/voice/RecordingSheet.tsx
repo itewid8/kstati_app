@@ -12,7 +12,7 @@ import { Text } from '@/ui/ScaledText';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { dragProgress } from '@/adapters/voice/recording';
 import { useStore } from '@/lib/store';
-import { useTinyPreview, useTinySpeech as tinyEnabled } from '@/lib/tinySpeech';
+import { useTinyPreview, useTinyProgress, useTinySpeech as tinyEnabled } from '@/lib/tinySpeech';
 import { DIALOG_WIDTH, PushButton, SheetHead, WIN, fonts, size as S, space, type as T, useDesktop, useTheme } from '@/ui';
 import { Meter } from '../account/components/AccountMenu';
 import type { RecDrag } from '@/ui/BottomNav';
@@ -206,13 +206,17 @@ function previewTail(text: string) {
 }
 
 /** Живые слова под волной: место занято заранее, видны всегда последние слова */
-function LivePreview() {
+function LivePreview({ live }: { live: boolean }) {
   const { c } = useTheme();
   const lang = useStore((s) => s.voiceLang);
   const words = previewTail(useTinyPreview());
+  const progress = useTinyProgress();
+  const hint = progress === null ? 'Слова появятся здесь' : `Загрузка распознавания · ${progress}%`;
   const scroll = useRef<ScrollView>(null);
   const toEnd = () => scroll.current?.scrollToEnd({ animated: false });
-  if (!tinyEnabled(lang)) return null;
+  const enabled = tinyEnabled(lang);
+  // После остановки строка нужна, только пока модель ещё качается.
+  if (!enabled || (!live && progress === null)) return null;
   return (
     <ScrollView
       ref={scroll}
@@ -223,7 +227,7 @@ function LivePreview() {
       onLayout={toEnd}
       style={styles.preview}
     >
-      <Text style={[styles.previewText, { color: words ? c.text : c.muted }]}>{words || 'Слова появятся здесь'}</Text>
+      <Text style={[styles.previewText, { color: words ? c.text : c.muted }]}>{words || hint}</Text>
     </ScrollView>
   );
 }
@@ -246,7 +250,7 @@ export const RecordingSheet = memo(function RecordingSheet({
         <Wave levels={header.levels ?? []} color={live ? c.red : c.muted} />
         <Text style={[styles.duration, { color: c.text }]}>{header.duration}</Text>
       </View>
-      {live ? <LivePreview /> : null}
+      <LivePreview live={live} />
       {live ? <VoiceMeter quota={quota} /> : null}
       {live && mode === 'hold' ? (
         <HoldHint drag={drag} ready={ready} />

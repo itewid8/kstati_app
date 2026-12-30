@@ -39,6 +39,11 @@ try {
     return file.startsWith(root+path.sep)?route.fulfill({path:file}):route.abort();
   });
   await page.addInitScript(({me,groups,wav})=>{
+    // На локальном стенде модель может загрузиться за один кадр.
+    window.sawProgress=false;
+    new MutationObserver(()=>{
+      if (/Загрузка распознавания · \d+%/u.test(document.body?.textContent||''))window.sawProgress=true;
+    }).observe(document,{subtree:true,childList:true,characterData:true});
     localStorage.setItem('kstati:kstati-state',JSON.stringify({version:6,state:{session:{token:'local-only'},me,users:[me],groups,currentGroupId:'@me',voiceLang:'ru-RU',micMode:'tap',bugButton:true}}));
     navigator.mediaDevices.getUserMedia=async()=>{
       const ctx=new AudioContext(),dest=ctx.createMediaStreamDestination(),src=ctx.createBufferSource();
@@ -90,6 +95,7 @@ try {
     assert.equal(requests.length,1,JSON.stringify({assets,errors,screen:(await page.locator('body').innerText()).slice(-210)}));
   }
   await record('live');
+  assert(await page.evaluate(()=>window.sawProgress),'На первом запуске нет индикатора загрузки');
   const [{body,url}]=requests;
   assert(url.endsWith('/voice/text'),url);
   assert.equal(body.src,'device');

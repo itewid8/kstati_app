@@ -30,6 +30,40 @@ function withBuffers(sizes, fn) {
   }
 }
 
+const MODEL_FILE = 'en-ru-uk.tzf.gz';
+const MODEL_BYTES = 33400935;
+const PROGRESS_INTERVAL_MS = 5000;
+
+async function readWithProgress(body) {
+  const reader = body.getReader();
+  const chunks = [];
+  let size = 0;
+  let percent = 0;
+  let sentAt = Date.now();
+  self.postMessage({ type: 'progress', percent });
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    size += value.length;
+    // Если сервер уже распаковал файл, байтов будет больше — держим 100.
+    const next = Math.min(100, Math.floor((size * 100) / MODEL_BYTES));
+    const now = Date.now();
+    if (next !== percent || now - sentAt >= PROGRESS_INTERVAL_MS) {
+      percent = next;
+      sentAt = now;
+      self.postMessage({ type: 'progress', percent });
+    }
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return bytes;
+}
+
 async function loadAsset(name) {
   const url = new URL(name, self.location.href).href;
   try {
@@ -47,7 +81,8 @@ async function loadAsset(name) {
   if (!res.ok || (res.headers.get('content-type') || '').includes('text/html')) {
     throw new Error('asset');
   }
-  let bytes = new Uint8Array(await res.arrayBuffer());
+  const streamed = name.endsWith(MODEL_FILE) && res.body && typeof res.body.getReader === 'function';
+  let bytes = streamed ? await readWithProgress(res.body) : new Uint8Array(await res.arrayBuffer());
   // Сервер мог уже распаковать файл, поэтому смотрим на magic, а не на расширение.
   if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));

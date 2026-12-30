@@ -6,6 +6,7 @@ import { captureTiny } from './tinyStream.web';
 const WORKER_URL = '/tinyasr/c2e03f2/worker.js';
 const STORAGE_KEY = 'kstati.tinyasr';
 const SAMPLE_RATE = 16000;
+// Пока модель качается, отсчёт идёт заново с каждым сообщением о прогрессе.
 const INIT_TIMEOUT_MS = 120_000;
 const DECODE_TIMEOUT_MS = 30_000;
 const RUN_TIMEOUT_MS = 60_000;
@@ -25,6 +26,7 @@ type Lang = 'ru' | 'en';
 type Timer = ReturnType<typeof setTimeout>;
 type Reply =
   | { type: 'ready' }
+  | { type: 'progress'; percent: number }
   | { type: 'text'; id: number; text: string }
   | { type: 'partial'; id: number; text: string }
   | { type: 'error' };
@@ -74,7 +76,14 @@ let activeCalls = 0;
 let nextId = 1;
 let activePreview: Preview | null = null;
 let previewText = '';
+let loadProgress: number | null = null;
 const previewListeners = new Set<() => void>();
+
+function setLoadProgress(percent: number | null): void {
+  if (loadProgress === percent) return;
+  loadProgress = percent;
+  previewListeners.forEach((listener) => listener());
+}
 
 function toLang(lang: string): Lang | null {
   if (lang === 'ru-RU') return 'ru';
@@ -97,7 +106,10 @@ function getEngine(): Engine {
   ready.catch(() => undefined);
 
   const close = (error: Error) => {
-    if (engine === created) engine = null;
+    if (engine === created) {
+      engine = null;
+      setLoadProgress(null);
+    }
     clearTimeout(initTimer);
     worker.terminate();
     failReady(error);
@@ -109,13 +121,21 @@ function getEngine(): Engine {
     if (activePreview?.engine === created) stopPreview(activePreview);
   };
   const created: Engine = { worker, ready, jobs, busyUntil: 0, close };
-  const initTimer = setTimeout(() => close(new Error('TinyASR: init timeout')), INIT_TIMEOUT_MS);
+  const startInitTimer = (): Timer =>
+    setTimeout(() => close(new Error('TinyASR: init timeout')), INIT_TIMEOUT_MS);
+  let initTimer = startInitTimer();
 
   worker.onmessage = (event: MessageEvent<Reply>) => {
     const reply = event.data;
     if (reply.type === 'ready') {
       clearTimeout(initTimer);
+      if (engine === created) setLoadProgress(null);
       markReady();
+    } else if (reply.type === 'progress') {
+      if (engine !== created) return;
+      clearTimeout(initTimer);
+      initTimer = startInitTimer();
+      setLoadProgress(reply.percent);
     } else if (reply.type === 'text') {
       const job = jobs.get(reply.id);
       if (!job) return;
@@ -334,6 +354,15 @@ export function startTinyPreview(recorder: unknown, lang: string): () => void {
 
 export function useTinyPreview(): string {
   return useSyncExternalStore(subscribePreview, getPreviewText, getPreviewText);
+}
+
+function getLoadProgress(): number | null {
+  return loadProgress;
+}
+
+/** Процент загрузки модели; null, если загрузка не идёт */
+export function useTinyProgress(): number | null {
+  return useSyncExternalStore(subscribePreview, getLoadProgress, getLoadProgress);
 }
 
 // Обычный синхронный предикат, не хук React.

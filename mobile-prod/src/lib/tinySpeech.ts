@@ -14,6 +14,10 @@ export function useTinyPreview(): string {
   return '';
 }
 
+export function useTinyProgress(): number | null {
+  return null;
+}
+
 export async function transcribeTiny(_uri: string, _lang: string): Promise<string> {
   throw new Error('TinyASR доступен только в веб-версии');
 }
