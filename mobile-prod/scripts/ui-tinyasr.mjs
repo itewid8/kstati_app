@@ -18,7 +18,8 @@ try {
   page.setDefaultTimeout(12500);
   page.on('pageerror',e=>errors.push(e.message));
   const requests=[],assets=[];
-  let unavailable=false;
+  let unavailable=false, releaseModel;
+  const gate=new Promise(resolve=>{releaseModel=resolve});
   await page.context().route('**/*', async route=>{
     const r=route.request(),u=new URL(r.url()),url=u.pathname;
     const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'*, Authorization'};
@@ -35,17 +36,15 @@ try {
     if (u.origin!==origin)return route.abort();
     if (url.startsWith('/tinyasr/'))assets.push(url);
     if (unavailable&&url.endsWith('tinyasr.wasm'))return route.abort();
+    if (url.endsWith('.tzf.gz'))await gate;
     const file=path.resolve(root,'.'+(['/home','/settings/feedback'].includes(url)?'/index.html':url));
     return file.startsWith(root+path.sep)?route.fulfill({path:file}):route.abort();
   });
   await page.addInitScript(({me,groups,wav})=>{
-    // На локальном стенде модель может загрузиться за один кадр.
-    window.sawProgress=false;
-    new MutationObserver(()=>{
-      if (/Загрузка распознавания · \d+%/u.test(document.body?.textContent||''))window.sawProgress=true;
-    }).observe(document,{subtree:true,childList:true,characterData:true});
+    window.micCalls=0;
     localStorage.setItem('kstati:kstati-state',JSON.stringify({version:6,state:{session:{token:'local-only'},me,users:[me],groups,currentGroupId:'@me',voiceLang:'ru-RU',micMode:'tap',bugButton:true}}));
     navigator.mediaDevices.getUserMedia=async()=>{
+      window.micCalls++;
       const ctx=new AudioContext(),dest=ctx.createMediaStreamDestination(),src=ctx.createBufferSource();
       src.buffer=await ctx.decodeAudioData(Uint8Array.from(atob(wav),c=>c.charCodeAt(0)).buffer);
       src.connect(dest);
@@ -55,6 +54,56 @@ try {
     };
   },{me,groups,wav});
   const button=name=>page.getByRole('button',{name,exact:true}).last();
+  const download=button('Скачать'), later=button('Позже');
+  const noMic=async()=>assert.equal(await page.evaluate(()=>window.micCalls),0);
+  async function postpone() {
+    await download.waitFor();
+    assert((await page.locator('body').innerText()).includes('36 МБ'));
+    await later.click();
+    await later.waitFor({state:'hidden'});
+    await noMic();
+    assert.equal(assets.length,0);
+  }
+  await page.goto(origin+'/home');
+  await postpone();
+  await button('Голосовая команда').click();
+  await postpone();
+  await page.setViewportSize({width:320,height:660});
+  await page.goto(origin+'/settings/feedback');
+  await postpone();
+  await button('Надиктовать').click();
+  await postpone();
+  assert.equal(requests.length,0);
+  console.log('Позже, повторный вход и оба микрофона без загрузки и записи OK');
+  await page.setViewportSize({width:390,height:760});
+  await page.goto(origin+'/home');
+  await download.click();
+  await button('В фоне').waitFor();
+  await noMic();
+  await button('В фоне').click();
+  await button('В фоне').waitFor({state:'hidden'});
+  releaseModel();
+  async function cached() {
+    return page.evaluate(async()=>{
+      const name=(await caches.keys()).find(k=>k.startsWith('kstati-tinyasr-'));
+      if(!name)return false;
+      const cache=await caches.open(name);
+      return (await cache.keys()).length===3;
+    });
+  }
+  async function waitForCache() {
+    for(let i=0;i<120;i++) {
+      if(await cached())return;
+      await page.waitForTimeout(100);
+    }
+    assert.fail('Файлы модели не попали в кэш');
+  }
+  await waitForCache();
+  await noMic();
+  assert.equal(assets.filter(url=>url.endsWith('.tzf.gz')).length,1);
+  assert(assets.some(url=>url.endsWith('tinyasr.wasm')));
+  console.log('Фоновая загрузка по согласию до включения микрофона OK');
+  assets.length=0;
   async function record(mode) {
     if (mode==='legacy')await page.evaluate(()=>localStorage.setItem('kstati.tinyasr','0'));
     // Даже со старой тестовой ссылкой включение TinyASR должно сохраниться.
@@ -87,21 +136,16 @@ try {
     }
     await page.waitForTimeout(Math.max(0,3700-(Date.now()-started)));
     if (await button('Разобрать').isVisible())await button('Разобрать').click();
-    if(mode==='blocked') {
-      await page.getByText(/Запись не отправлена/).last().waitFor();
-      return;
-    }
     for(let i=0;!requests.length&&i<100;i++)await page.waitForTimeout(150);
     assert.equal(requests.length,1,JSON.stringify({assets,errors,screen:(await page.locator('body').innerText()).slice(-210)}));
   }
   await record('live');
-  assert(await page.evaluate(()=>window.sawProgress),'На первом запуске нет индикатора загрузки');
   const [{body,url}]=requests;
   assert(url.endsWith('/voice/text'),url);
   assert.equal(body.src,'device');
   assert(!Object.hasOwn(body,'audio'));
   assert.match(body.text,/купить молоко/iu);
-  assert(assets.some(s=>s.endsWith('tinyasr.wasm')));
+  assert(!assets.some(url=>/\.(gz|wasm)$/.test(url)),'Повторная загрузка при полном кэше');
   console.log('TinyASR OK',body.text);
   requests.length=0;
   await page.setViewportSize({width:320,height:660});
@@ -121,12 +165,27 @@ try {
   }
   assert.equal(requests.length,0);
   console.log('Диктовка отзыва и отмена OK');
-  await page.evaluate(async()=>{for(const key of await caches.keys())await caches.delete(key)});
+  await page.evaluate(async()=>{
+    const name=(await caches.keys()).find(k=>k.startsWith('kstati-tinyasr-'));
+    const cache=await caches.open(name);
+    await cache.delete((await cache.keys()).find(r=>r.url.endsWith('tinyasr.wasm')));
+  });
+  assets.length=0;
   unavailable=true;
-  await record('blocked');
+  await page.goto(origin+'/home');
+  await download.waitFor();
+  assert.equal(assets.length,0);
+  await download.click();
+  await button('Повторить').waitFor();
+  await noMic();
   assert.equal(requests.length,0);
-  console.log('Сбой модели без отправки аудио OK');
+  console.log('Частичный кэш, сбой загрузки без включения микрофона OK');
   unavailable=false;
+  await button('Повторить').click();
+  await waitForCache();
+  await later.waitFor({state:'hidden'});
+  await button('В фоне').waitFor({state:'hidden'});
+  await noMic();
   assets.length=0;
   await record('legacy');
   assert(requests[0].url.endsWith('/voice'));

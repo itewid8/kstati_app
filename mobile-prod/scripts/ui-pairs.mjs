@@ -1156,11 +1156,11 @@ const jpeg = await (async () => { const p = await browser.newPage(); const data 
 async function shoot(id, scene, width, theme) {
   const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 640 }, isMobile: true, hasTouch: true, reducedMotion: scene.motion ? 'no-preference' : 'reduce', colorScheme: theme, timezoneId: 'Europe/Moscow', locale: 'ru-RU', serviceWorkers: 'block',
     userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/132.0.0.0 Mobile Safari/537.36' });
+  await page.addInitScript(() => localStorage.setItem('kstati.tinyasr', '0')); // Диалог загрузки проверяет ui-tinyasr
   page.setDefaultTimeout(3500);
   const errors = [];
   if (scene === voicePair) await page.addInitScript(() => {
     // Стенд подменяет звук и ответ POST /voice. Настоящий TinyASR проверяет ui-tinyasr.
-    localStorage.setItem('kstati.tinyasr', '0');
     navigator.mediaDevices.getUserMedia = async () => {
       const ctx = new AudioContext();
       const stream = ctx.createMediaStreamDestination();

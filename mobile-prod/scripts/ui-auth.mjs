@@ -12,6 +12,7 @@ async function checkAuth(width, theme, finish) {
     viewport: { width, height: width === 390 ? 720 : 640 }, isMobile: true, hasTouch: true,
     colorScheme: theme, serviceWorkers: 'block',
   });
+  await page.addInitScript(() => localStorage.setItem('kstati.tinyasr', '0')); // Диалог загрузки проверяет ui-tinyasr
   page.setDefaultTimeout(5000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));

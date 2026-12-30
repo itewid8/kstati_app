@@ -15,7 +15,7 @@ import { MIN_HOLD_MS, recStep, type RecEvent, type RecMode, type RecState } from
 import { nav } from '@/containers/common/nav';
 import { toTab, toTopic } from '@/containers/common/go';
 import { deleteRecording, fetchVoiceQuota, parseOnServer, rateCommand, uploadVoice, type VoiceProblem, type VoiceSpend } from './api';
-import { transcribeTiny, useTinySpeech as tinyEnabled, warmTinySpeech } from './tinySpeech';
+import { requestTinyConsent, transcribeTiny, useTinySpeech as tinyEnabled, warmTinySpeech } from './tinySpeech';
 import { spendNote } from '@/adapters/voice/header';
 import { abortDeviceSpeech, deviceSpeechAvailable, startDeviceSpeech, stopDeviceSpeech } from './deviceSpeech';
 import { track } from './analytics';
@@ -282,6 +282,8 @@ async function begin(mode: RecMode) {
   const s = useStore.getState();
   useVoiceUi.setState({ armed: false });
   if (s.voice !== 'idle' || starting) return;
+  // Сначала согласие на загрузку модели: микрофон и карточку не трогаем
+  if (realMicOn() && !requestTinyConsent(s.voiceLang)) return;
   const previous = s.card;
   if (previous?.source === 'voice' && !('problem' in previous)) {
     const rate = useVoiceRate.getState();

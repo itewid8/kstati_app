@@ -13,6 +13,7 @@ async function fixture(browser, width, scale, theme, solo = false, film = false)
     viewport: { width, height }, isMobile: true, hasTouch: true,
     colorScheme: theme, serviceWorkers: 'block',
   });
+  await page.addInitScript(() => localStorage.setItem('kstati.tinyasr', '0')); // Диалог загрузки проверяет ui-tinyasr
   page.setDefaultTimeout(9000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));

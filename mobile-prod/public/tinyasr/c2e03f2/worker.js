@@ -64,7 +64,7 @@ async function readWithProgress(body) {
   return bytes;
 }
 
-async function loadAsset(name) {
+async function loadAsset(name, cacheOnly) {
   const url = new URL(name, self.location.href).href;
   try {
     const cache = await self.caches.open(CACHE);
@@ -76,6 +76,9 @@ async function loadAsset(name) {
   } catch (_) {
     // Кэш необязателен.
   }
+
+  // Без явного согласия в сеть не ходим.
+  if (cacheOnly) throw new Error('consent');
 
   const res = await fetch(url, { credentials: 'omit', mode: 'same-origin' });
   if (!res.ok || (res.headers.get('content-type') || '').includes('text/html')) {
@@ -108,10 +111,12 @@ async function saveAssets(assets) {
   }
 }
 
-async function init() {
+async function init(cacheOnly) {
   try {
     const assets = await Promise.all(
-      ['tinyasr.wasm', 'en-ru-uk.tzf.gz', 'silero_vad.onnx.gz'].map(loadAsset),
+      ['tinyasr.wasm', 'en-ru-uk.tzf.gz', 'silero_vad.onnx.gz'].map((name) =>
+        loadAsset(name, cacheOnly),
+      ),
     );
     const [wasm, weights, vad] = assets.map((a) => a.bytes);
     const { instance } = await WebAssembly.instantiate(wasm.buffer, {
@@ -126,8 +131,13 @@ async function init() {
       return x.tinyasr_load(weightsPtr, weights.length, vadPtr, vad.length, errPtr, 256);
     });
     if (!model) throw new Error('load');
-    void saveAssets(assets);
+    await saveAssets(assets);
   } catch (e) {
+    if (e && e.message === 'consent') {
+      // Файла нет в кэше: клиент должен спросить. Остальные файлы не удаляем.
+      self.postMessage({ type: 'consent' });
+      throw e;
+    }
     // Повреждённый кэш не должен ломать следующие запуски.
     try {
       await self.caches.delete(CACHE);
@@ -290,7 +300,7 @@ self.onmessage = async ({ data }) => {
   const id = data && data.id;
   try {
     if (data.type === 'init') {
-      if (!initPromise) initPromise = init();
+      if (!initPromise) initPromise = init(data.cacheOnly === true);
       await initPromise;
       self.postMessage({ type: 'ready' });
     } else if (data.type === 'run') {

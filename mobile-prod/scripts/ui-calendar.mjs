@@ -37,6 +37,7 @@ async function check(width, theme, uiScale, gestures = false) {
     userAgent:'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/132.0.0.0 Mobile Safari/537.36',
     timezoneId:'Europe/Moscow', serviceWorkers:'block',
   });
+  await page.addInitScript(() => localStorage.setItem('kstati.tinyasr', '0')); // Диалог загрузки проверяет ui-tinyasr
   page.setDefaultTimeout(4500);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));

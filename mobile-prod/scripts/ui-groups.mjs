@@ -22,6 +22,7 @@ async function check(width, theme, create) {
   const empty = (theme==='light') !== create;
   const page = await browser.newPage({ viewport:{width, height:width===390?720:640}, isMobile:true, hasTouch:true,
     colorScheme:theme, timezoneId:'Europe/Moscow', serviceWorkers:'block' });
+  await page.addInitScript(() => localStorage.setItem('kstati.tinyasr', '0')); // Диалог загрузки проверяет ui-tinyasr
   page.setDefaultTimeout(4000);
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));

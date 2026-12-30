@@ -10,7 +10,7 @@ import { Keyboard } from 'react-native';
 import { RECORD_OPTIONS } from '@/components/VoiceRecorder';
 import { transcribeFeedback } from '@/lib/api';
 import { useStore } from '@/lib/store';
-import { startTinyPreview, useTinyPreview } from '@/lib/tinySpeech';
+import { requestTinyConsent, startTinyPreview, useTinyPreview } from '@/lib/tinySpeech';
 import type { DictateState } from '@/screens/account/FeedbackScreen';
 
 export function useDictation(onText: (text: string) => void, onError: (problem: string | null) => void) {
@@ -64,6 +64,8 @@ export function useDictation(onText: (text: string) => void, onError: (problem: 
   const toggle = useCallback(async () => {
     if (phase.current !== 'idle' && phase.current !== 'recording') return;
     const starting = phase.current === 'idle';
+    // Сначала согласие на загрузку модели: микрофон не включаем
+    if (starting && !requestTinyConsent(useStore.getState().voiceLang)) return;
     phase.current = 'locked';
     const id = ++run.current;
     const alive = () => mounted.current && run.current === id;

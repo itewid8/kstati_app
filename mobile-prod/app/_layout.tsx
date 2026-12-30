@@ -19,6 +19,7 @@ import { GroupSheet } from '@/components/GroupSheet';
 import { PullIndicator } from '@/components/PullRefresh';
 import { UndoToast } from '@/components/UndoToast';
 import { ActivityNotification } from '@/containers/lists/ActivityNotification';
+import { TinyDownloadSheet } from '@/components/TinyDownloadSheet';
 import { VoiceRecorder } from '@/components/VoiceRecorder';
 import { useSignedIn } from '@/containers/common/signedIn';
 import { QuickActionsHost } from '@/containers/quick/QuickActionsHost';
@@ -160,6 +161,7 @@ export default function RootLayout() {
           {/* Кнопка-жучок и окно отчёта — поверх всего */}
           <ShareHost />
           <BugHost />
+          <TinyDownloadSheet />
         </RecButtonContext.Provider>
         </RecordingContext.Provider>
       </SafeAreaProvider>

@@ -6,6 +6,22 @@ export function useTinySpeech(_lang: string): boolean {
 
 export function warmTinySpeech(): void {}
 
+export type TinyDownload = 'idle' | 'ask' | 'loading' | 'error';
+
+export function useTinyDownload(): TinyDownload {
+  return 'idle';
+}
+
+export function prepareTinyConsent(_lang: string): void {}
+
+export function requestTinyConsent(_lang: string): boolean {
+  return true;
+}
+
+export function deferTinyDownload(): void {}
+
+export function acceptTinyDownload(): void {}
+
 export function startTinyPreview(_recorder: unknown, _lang: string): () => void {
   return () => undefined;
 }

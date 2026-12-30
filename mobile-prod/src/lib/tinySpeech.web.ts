@@ -5,6 +5,9 @@ import { captureTiny } from './tinyStream.web';
 
 const WORKER_URL = '/tinyasr/c2e03f2/worker.js';
 const STORAGE_KEY = 'kstati.tinyasr';
+// Имя кэша и файлы должны совпадать с worker.js.
+const CACHE_NAME = 'kstati-tinyasr-c2e03f2-v1';
+const ASSETS = ['tinyasr.wasm', 'en-ru-uk.tzf.gz', 'silero_vad.onnx.gz'];
 const SAMPLE_RATE = 16000;
 // Пока модель качается, отсчёт идёт заново с каждым сообщением о прогрессе.
 const INIT_TIMEOUT_MS = 120_000;
@@ -79,6 +82,54 @@ let previewText = '';
 let loadProgress: number | null = null;
 const previewListeners = new Set<() => void>();
 
+export type TinyDownload = 'idle' | 'ask' | 'loading' | 'error';
+
+// Согласие на загрузку модели живёт только в памяти вкладки.
+let download: TinyDownload = 'idle';
+let accepted = false;
+let cacheReady = false;
+let dismissed = false;
+let applicable = false;
+let cacheCheck: Promise<boolean> | null = null;
+
+function setDownload(next: TinyDownload): void {
+  if (download === next) return;
+  download = next;
+  previewListeners.forEach((listener) => listener());
+}
+
+// Только наличие файлов: тела не читаем, пустой кэш не создаём.
+async function hasCachedAssets(): Promise<boolean> {
+  try {
+    const base = new URL(WORKER_URL, window.location.href);
+    const hits = await Promise.all(
+      ASSETS.map((name) =>
+        window.caches.match(new URL(name, base).href, { cacheName: CACHE_NAME }),
+      ),
+    );
+    return hits.every((hit) => hit !== undefined);
+  } catch {
+    return false;
+  }
+}
+
+function checkCache(): void {
+  if (cacheCheck) return;
+  const current = hasCachedAssets();
+  cacheCheck = current;
+  void current.then((complete) => {
+    // Пока проверяли, пользователь мог уже согласиться.
+    if (cacheCheck !== current) return;
+    cacheCheck = null;
+    cacheReady = complete;
+    if (complete) {
+      if (download === 'ask') setDownload('idle');
+    } else if (download === 'idle' && applicable && !dismissed) {
+      setDownload('ask');
+    }
+  });
+}
+
 function setLoadProgress(percent: number | null): void {
   if (loadProgress === percent) return;
   loadProgress = percent;
@@ -93,6 +144,9 @@ function toLang(lang: string): Lang | null {
 
 function getEngine(): Engine {
   if (engine) return engine;
+  if (!accepted && !cacheReady) throw new Error('TinyASR: consent required');
+  const cacheOnly = !accepted;
+  let loaded = false;
 
   const worker = new Worker(WORKER_URL);
   const jobs = new Map<number, Job>();
@@ -109,6 +163,11 @@ function getEngine(): Engine {
     if (engine === created) {
       engine = null;
       setLoadProgress(null);
+      if (cacheOnly && !loaded) {
+        // Кэш не подошёл: дальше только с явного согласия.
+        cacheReady = false;
+        if (download === 'idle') setDownload('ask');
+      }
     }
     clearTimeout(initTimer);
     worker.terminate();
@@ -125,10 +184,11 @@ function getEngine(): Engine {
     setTimeout(() => close(new Error('TinyASR: init timeout')), INIT_TIMEOUT_MS);
   let initTimer = startInitTimer();
 
-  worker.onmessage = (event: MessageEvent<Reply>) => {
+  worker.onmessage = (event: MessageEvent<Reply | { type: 'consent' }>) => {
     const reply = event.data;
     if (reply.type === 'ready') {
       clearTimeout(initTimer);
+      loaded = true;
       if (engine === created) setLoadProgress(null);
       markReady();
     } else if (reply.type === 'progress') {
@@ -147,7 +207,7 @@ function getEngine(): Engine {
       // До первого слова (пробелы, пунктуация) превью остаётся пустым.
       const text = reply.text.trim();
       setPreviewText(/[0-9a-zа-яё]/i.test(text) ? text : '');
-    } else if (reply.type === 'error') {
+    } else if (reply.type === 'consent' || reply.type === 'error') {
       close(new Error('TinyASR: worker error'));
     }
   };
@@ -158,7 +218,7 @@ function getEngine(): Engine {
   worker.onmessageerror = () => close(new Error('TinyASR: bad worker message'));
 
   engine = created;
-  worker.postMessage({ type: 'init' });
+  worker.postMessage({ type: 'init', cacheOnly });
   return created;
 }
 
@@ -321,7 +381,7 @@ function beginPreview(preview: Preview, lang: Lang): void {
 export function startTinyPreview(recorder: unknown, lang: string): () => void {
   if (activePreview) stopPreview(activePreview);
   const target = toLang(lang);
-  if (!available || !target) return () => undefined;
+  if (!available || !target || (!accepted && !cacheReady)) return () => undefined;
 
   const preview: Preview = {
     id: nextId,
@@ -368,6 +428,70 @@ export function useTinyProgress(): number | null {
 // Обычный синхронный предикат, не хук React.
 export function useTinySpeech(lang: string): boolean {
   return available && toLang(lang) !== null;
+}
+
+export function useTinyDownload(): TinyDownload {
+  return useSyncExternalStore(
+    subscribePreview,
+    (): TinyDownload => download,
+    (): TinyDownload => 'idle',
+  );
+}
+
+// Можно вызывать повторно: при рендерах и смене языка.
+export function prepareTinyConsent(lang: string): void {
+  applicable = available && toLang(lang) !== null;
+  if (!applicable) {
+    if (download === 'ask') setDownload('idle');
+    return;
+  }
+  if (accepted || cacheReady || dismissed || download !== 'idle') return;
+  checkCache();
+}
+
+// Вызывать синхронно до обращения к микрофону.
+export function requestTinyConsent(lang: string): boolean {
+  if (!available || toLang(lang) === null) return true;
+  if (accepted || cacheReady) return true;
+  applicable = true;
+  dismissed = false;
+  setDownload('ask');
+  checkCache();
+  return false;
+}
+
+// Закрывает окно. Начатая загрузка продолжается.
+export function deferTinyDownload(): void {
+  if (download === 'idle') return;
+  dismissed = true;
+  setDownload('idle');
+}
+
+// Только по кнопке «Скачать» или «Повторить».
+export function acceptTinyDownload(): void {
+  if (!available || (download !== 'ask' && download !== 'error')) return;
+  accepted = true;
+  dismissed = false;
+  cacheCheck = null;
+  setDownload('loading');
+  void loadAccepted();
+}
+
+async function loadAccepted(): Promise<void> {
+  // Активная загрузка не должна закрыться по IDLE_MS.
+  activeCalls += 1;
+  clearTimeout(idleTimer);
+  try {
+    await getEngine().ready;
+    if (download === 'loading') setDownload('idle');
+  } catch {
+    accepted = false;
+    // Свёрнутое окно не открываем до клика по микрофону.
+    if (download === 'loading') setDownload('error');
+  } finally {
+    activeCalls -= 1;
+    scheduleIdle();
+  }
 }
 
 export function warmTinySpeech(): void {
